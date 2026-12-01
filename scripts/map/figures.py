@@ -70,11 +70,16 @@ def save_figure_sheet(
         raise ValueError("Artwork reaches beyond its sprite cell")
     width, tall = crop[2] - crop[0], crop[3] - crop[1]
     sheet = Image.new("P", (columns * width, math.ceil(len(frames) / columns) * tall))
-    for raw, frame in frames.items():
+    for frame, raw in enumerate(frames):
         sheet.paste(
             Image.frombytes("P", (cell, cell), raw).crop(crop),
             ((frame % columns) * width, (frame // columns) * tall),
         )
+    save_palette(sheet, path, materials, underlay)
+    return {"left": crop[0], "top": crop[1], "width": width, "height": tall}
+
+
+def save_palette(sheet, path, materials, underlay=(65, 58, 48, 60)):
     palette = [0, 0, 0, *underlay[:3]]
     for colour in materials:
         for shade in SHADES:
@@ -85,4 +90,19 @@ def save_figure_sheet(
             )
     sheet.putpalette(palette)
     sheet.save(path, transparency=bytes([0, underlay[3]]), optimize=True)
-    return {"left": crop[0], "top": crop[1], "width": width, "height": tall}
+
+
+def save_model_strip(frames, columns, path, materials, underlay=(65, 58, 48, 60)):
+    # Symmetric padding around the base cell centre preserves every ground anchor.
+    cell = len(frames[0])
+    y, x = np.where(np.any(frames, axis=0))
+    left = min(x.min(), cell - 1 - x.max())
+    top = min(y.min(), cell - 1 - y.max())
+    width, height = cell - 2 * left, cell - 2 * top
+    sheet = Image.new("P", (columns * width, height))
+    for i, pose in enumerate(frames):
+        sheet.paste(
+            Image.fromarray(pose[top : top + height, left : left + width]),
+            (i * width, 0),
+        )
+    save_palette(sheet, path, materials, underlay)

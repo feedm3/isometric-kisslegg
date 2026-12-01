@@ -1,5 +1,8 @@
-// Each leg accelerates from rest and brakes symmetrically. Short legs use
-// a triangular speed profile when there is too little track to reach line speed.
+// One departure wave clears all three single-track approaches before the next
+// wave appears at the map edges. Elapsed zero opens on the platform calls.
+const approachWindow = 245;
+export const servicePeriod = approachWindow + 277;
+
 export function trainService(
   start: number,
   stop: number,
@@ -7,31 +10,25 @@ export function trainService(
   speed: number,
   dwell: number,
   phase: number,
+  exitTime: number,
 ) {
-  function leg(length: number) {
-    const acceleration = speed / 7;
-    const ramp = Math.min(7, Math.sqrt(length / acceleration));
-    const peak = acceleration * ramp;
-    const duration = length / peak + ramp;
-    function distance(t: number) {
-      if (t <= ramp) return (acceleration * t * t) / 2;
-      if (t >= duration - ramp) return length - (acceleration * (duration - t) ** 2) / 2;
-      return peak * (t - ramp / 2);
-    }
-    return { duration, distance };
+  function leg(length: number, duration: number, t: number) {
+    // Seven seconds from rest to station speed. Outside the yard a gentle
+    // change in cruising speed fits the actual length of each approach.
+    const ramp = 7;
+    const yard = 45;
+    if (t <= ramp) return (speed * t * t) / (2 * ramp);
+    const adjustment = length - speed * (duration - ramp / 2);
+    return speed * (t - ramp / 2) + adjustment * (Math.max(0, t - yard) / (duration - yard)) ** 2;
   }
-  const approach = leg(stop - start);
-  const departure = leg(end - stop);
-  const trip = approach.duration + dwell + departure.duration;
-  const turnaround = 8;
-  const cycle = 2 * (trip + turnaround);
   return (elapsed: number) => {
-    const t = (elapsed + phase + approach.duration) % cycle;
-    // Reflect the outbound trip for the return. Both cabs stay on their own
-    // ends of the formation as the driver changes ends at the terminus.
-    const outbound = t < trip ? t : Math.max(0, Math.min(trip, 2 * trip + turnaround - t));
-    if (outbound < approach.duration) return start + approach.distance(outbound);
-    const leaving = outbound - approach.duration - dwell;
-    return leaving <= 0 ? stop : stop + departure.distance(leaving);
+    const t =
+      ((((elapsed + approachWindow) % servicePeriod) + servicePeriod) % servicePeriod) -
+      approachWindow;
+    const sinceArrival = t + phase;
+    if (sinceArrival < 0) return stop - leg(stop - start, approachWindow - phase, -sinceArrival);
+    if (sinceArrival <= dwell) return stop;
+    if (t >= exitTime) return end;
+    return stop + leg(end - stop, exitTime + phase - dwell, sinceArrival - dwell);
   };
 }

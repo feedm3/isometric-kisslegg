@@ -1,0 +1,349 @@
+import geometry from "../data/geometry.json";
+import { fetchMapAsset } from "./map-asset";
+
+// Geometry cells are in native map pixels. The camera always sees the same
+// orthographic projection; only the last rasterization depends on zoom/DPR.
+const cellSize = geometry.span;
+type Surface = [string, number, string];
+type Face = [number[], number[], number[], number, number, number];
+type Crown = [number, number, number, number, number, number];
+type Elevations = [number, number, string];
+type Pack = [Surface[], string, string, Face[], Crown[], Elevations];
+type TreeFace = [number[], number[], number[]];
+type Cell = {
+  paths: [string, number, Path2D][];
+  shadows: Path2D;
+  light: HTMLCanvasElement;
+  dark: HTMLCanvasElement;
+  vertices: Float32Array;
+  ground: { offset: number; range: number; values: Uint8Array<ArrayBuffer> };
+};
+
+async function unpack<T>(path: string, signal: AbortSignal): Promise<T> {
+  const response = await fetchMapAsset(`regional-geometry/${path}.pack`, { signal });
+  if (!response.ok || !response.body) throw Error(`Missing geometry cell ${path}`);
+  return new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json();
+}
+
+// There are twelve deterministic foliage models. Each instance contributes a
+// surveyed foot position, height, radius and seed. Trunk width is fixed.
+function appendTrees(vertices: number[], trees: Crown[], models: TreeFace[][]) {
+  const [a, b, c, d, metresToPixels] = geometry.camera;
+  for (const [px, py, base, height, radius, seed] of trees) {
+    for (const [index, [points, indices, color]] of models[seed].entries()) {
+      const scale = index === 0 ? 1 : radius;
+      for (const id of indices) {
+        const x = points[id * 3] * scale,
+          y = points[id * 3 + 1] * scale,
+          z = points[id * 3 + 2] * height;
+        vertices.push(
+          px + metresToPixels * (a * x - b * y),
+          py - metresToPixels * (c * (b * x + a * y) + d * z),
+          base + z,
+          0,
+          0,
+          0,
+          0,
+          ...color,
+        );
+      }
+    }
+  }
+}
+
+function decodeCell(
+  [paths, shadows, light, faces, trees, [offset, range, values]]: Pack,
+  models: TreeFace[][],
+): Cell {
+  const vertices: number[] = [];
+  for (const [points, indices, color, kind, base, phase] of faces) {
+    for (const id of indices) {
+      const start = id * 4;
+      vertices.push(
+        points[start],
+        points[start + 1],
+        points[start + 2],
+        points[start + 3],
+        kind,
+        base,
+        phase,
+        ...color,
+      );
+    }
+  }
+  appendTrees(vertices, trees, models);
+  // The regional rasterizer adds a signed terrain illumination value per RGB
+  // channel. Two tiny interpolated grayscale images reproduce that operation.
+  const illumination = atob(light);
+  function lighting(sign: number) {
+    const shade = document.createElement("canvas");
+    shade.width = shade.height = 33;
+    const ctx = shade.getContext("2d");
+    if (!ctx) throw Error("Missing canvas");
+    const data = ctx.createImageData(33, 33);
+    for (let i = 0; i < illumination.length; i++) {
+      const delta = Math.max(0, sign * (illumination.charCodeAt(i) - 128));
+      data.data.set([delta, delta, delta, 255], i * 4);
+    }
+    ctx.putImageData(data, 0, 0);
+    return shade;
+  }
+  return {
+    paths: paths.map(([color, width, d]) => [color, width, new Path2D(d)]),
+    shadows: new Path2D(shadows),
+    light: lighting(1),
+    dark: lighting(-1),
+    vertices: new Float32Array(vertices),
+    ground: { offset, range, values: Uint8Array.from(atob(values), (c) => c.charCodeAt(0)) },
+  };
+}
+
+const vertexSource = `
+attribute vec4 point;
+attribute vec3 material;
+attribute vec3 color;
+uniform vec3 view;
+varying highp vec2 parameters;
+varying highp vec3 style;
+varying highp vec3 rgb;
+varying highp vec2 groundUv;
+void main() {
+  vec2 p = (point.xy - view.xy) / view.z;
+  gl_Position = vec4(p.x*2.0-1.0,1.0-p.y*2.0,-point.z/512.0,1.0);
+  groundUv=(point.xy * (32.0 / ${cellSize.toFixed(1)}) + 0.5) / 33.0;
+  parameters = point.zw; style = material; rgb = color / 255.0;
+}`;
+const fragmentSource = `
+precision highp float;
+varying vec2 parameters;
+varying vec3 style;
+varying vec3 rgb;
+varying vec2 groundUv;
+uniform sampler2D elevation;
+uniform vec2 groundRange;
+void main() {
+  float z=parameters.x, u=parameters.y, relative=z-style.y, tone=1.0;
+  if (z < groundRange.x + texture2D(elevation, groundUv).r*groundRange.y - 0.05) discard;
+  if (style.x==1.0) {
+    float level=mod(relative,3.0), bay=mod(u,3.25);
+    if(relative>1.0 && level>0.9 && level<2.35 && bay>0.65 && bay<1.95)
+      tone=bay<1.72 && level>1.02?0.49:0.74;
+    else if(relative<0.7) tone=0.84;
+  } else if (style.x==2.0 && mod(u+floor(z*2.0)*0.4,1.3)<0.19) tone=0.95;
+  gl_FragColor=vec4(rgb*tone,1.0);
+}`;
+
+// A single scratch context paints a tile once. Each retained tile owns only a
+// flat canvas; panning and scene animation do not redraw stationary geometry.
+function createPainter() {
+  const canvas = document.createElement("canvas");
+  const gl = canvas.getContext("webgl", {
+    antialias: true,
+    alpha: true,
+    depth: true,
+    preserveDrawingBuffer: false,
+  });
+  if (!gl) throw Error("WebGL unavailable");
+  const program = gl.createProgram();
+  if (!program) throw Error("WebGL unavailable");
+  for (const [type, source] of [
+    [gl.VERTEX_SHADER, vertexSource],
+    [gl.FRAGMENT_SHADER, fragmentSource],
+  ] as const) {
+    const shader = gl.createShader(type);
+    if (!shader) throw Error("WebGL unavailable");
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    gl.attachShader(program, shader);
+    gl.deleteShader(shader);
+  }
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error("Survey shader unavailable");
+  // biome-ignore lint/correctness/useHookAtTopLevel: WebGL program binding.
+  gl.useProgram(program);
+  const buffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  for (const [name, size, offset] of [
+    ["point", 4, 0],
+    ["material", 3, 4],
+    ["color", 3, 7],
+  ] as const) {
+    const attr = gl.getAttribLocation(program, name);
+    gl.enableVertexAttribArray(attr);
+    gl.vertexAttribPointer(attr, size, gl.FLOAT, false, 40, offset * 4);
+  }
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthFunc(gl.LEQUAL);
+  const view = gl.getUniformLocation(program, "view");
+  let previous: Float32Array | undefined;
+  const texture = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  for (const param of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+    gl.texParameteri(gl.TEXTURE_2D, param, gl.CLAMP_TO_EDGE);
+  for (const param of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
+    gl.texParameteri(gl.TEXTURE_2D, param, gl.LINEAR);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  const groundRange = gl.getUniformLocation(program, "groundRange");
+  const draw = (cell: Cell, x: number, y: number, span: number, side: number) => {
+    const { vertices, ground } = cell;
+    if (gl.isContextLost()) throw Error("Survey context lost");
+    if (canvas.width !== side || canvas.height !== side) canvas.width = canvas.height = side;
+    if (previous !== vertices) {
+      gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.LUMINANCE,
+        33,
+        33,
+        0,
+        gl.LUMINANCE,
+        gl.UNSIGNED_BYTE,
+        ground.values,
+      );
+      gl.uniform2f(groundRange, ground.offset, ground.range);
+      previous = vertices;
+    }
+    gl.viewport(0, 0, side, side);
+    gl.uniform3f(view, x, y, span);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.drawArrays(gl.TRIANGLES, 0, vertices.length / 10);
+    if (gl.isContextLost()) throw Error("Survey context lost");
+    return canvas;
+  };
+  return {
+    draw,
+    lost: () => gl.isContextLost(),
+    close() {
+      if (!gl.isContextLost()) gl.getExtension("WEBGL_lose_context")?.loseContext();
+      canvas.width = canvas.height = 0;
+    },
+  };
+}
+
+export class RegionalGeometry {
+  private cells = new Map<string, Cell>();
+  private pending = new Map<
+    string,
+    { load: Promise<Cell>; abort: AbortController; users: number }
+  >();
+  private painter = createPainter();
+  private nextRecovery = 0;
+
+  private drawMesh(cell: Cell, left: number, top: number, span: number, size: number) {
+    try {
+      return this.painter.draw(cell, left, top, span, size);
+    } catch (error) {
+      if (!this.painter.lost() || performance.now() < this.nextRecovery) throw error;
+      // A load queue can contain dozens of tiles. Try a single replacement for
+      // that queue and keep its decoded survey cells through GPU eviction.
+      this.nextRecovery = performance.now() + 10_000;
+      this.painter.close();
+      this.painter = createPainter();
+      return this.painter.draw(cell, left, top, span, size);
+    }
+  }
+  private abort = new AbortController();
+  private trees?: Promise<TreeFace[][]>;
+
+  private async read(key: string, signal: AbortSignal) {
+    const pack = await unpack<Pack>(key, signal);
+    if (pack[4].length) {
+      this.trees ??= unpack<TreeFace[][]>("trees", this.abort.signal).catch((error) => {
+        this.trees = undefined;
+        throw error;
+      });
+    }
+    const templates = this.trees ? await this.trees : [];
+    signal.throwIfAborted();
+    const cell = decodeCell(pack, templates);
+    this.cells.set(key, cell);
+    if (this.cells.size > 6) this.cells.delete(this.cells.keys().next().value as string);
+    return cell;
+  }
+
+  private async cell(key: string, signal: AbortSignal) {
+    signal.throwIfAborted();
+    const cached = this.cells.get(key);
+    if (cached) {
+      this.cells.delete(key);
+      this.cells.set(key, cached);
+      return cached;
+    }
+    let entry = this.pending.get(key);
+    if (!entry) {
+      const abort = new AbortController();
+      entry = { abort, users: 0, load: this.read(key, abort.signal) };
+      this.pending.set(key, entry);
+    }
+    const active = entry;
+    active.users++;
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      if (--active.users === 0) {
+        active.abort.abort();
+        if (this.pending.get(key) === active) this.pending.delete(key);
+      }
+    };
+    signal.addEventListener("abort", release, { once: true });
+    try {
+      return await active.load;
+    } finally {
+      signal.removeEventListener("abort", release);
+      release();
+    }
+  }
+  async paint(x: number, y: number, span: number, signal: AbortSignal) {
+    const col = Math.floor(x / cellSize),
+      row = Math.floor(y / cellSize);
+    const cell = await this.cell(`${col}/${row}`, signal);
+    signal.throwIfAborted();
+    const size = Math.ceil(256 * Math.min(2, window.devicePixelRatio || 1));
+    const left = x - col * cellSize,
+      top = y - row * cellSize;
+    // Resolve the GPU pass before allocating a tile backing store. Failed GPU
+    // allocation can fall straight back to the existing regional image.
+    const mesh = cell.vertices.length ? this.drawMesh(cell, left, top, span, size) : undefined;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    canvas.className = "regional-detail";
+    canvas.style.width = canvas.style.height = "256px";
+    const ctx = canvas.getContext("2d", { alpha: false });
+    if (!ctx) throw Error("Canvas unavailable");
+    const scale = size / span;
+    ctx.fillStyle = "#bdca94";
+    ctx.fillRect(0, 0, size, size);
+    ctx.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
+    ctx.lineJoin = "round";
+    for (const [color, width, path] of cell.paths) {
+      if (width) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.stroke(path);
+      } else {
+        ctx.fillStyle = color;
+        ctx.fill(path, "evenodd");
+      }
+    }
+    ctx.globalCompositeOperation = "lighter";
+    ctx.drawImage(cell.light, 0, 0, cellSize, cellSize);
+    // All base terrain colours exceed the largest negative shade magnitude.
+    ctx.globalCompositeOperation = "difference";
+    ctx.drawImage(cell.dark, 0, 0, cellSize, cellSize);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "rgba(0,0,0,.24)";
+    ctx.fill(cell.shadows);
+    ctx.resetTransform();
+    if (mesh) ctx.drawImage(mesh, 0, 0);
+    return canvas;
+  }
+  close() {
+    this.abort.abort();
+    for (const entry of this.pending.values()) entry.abort.abort();
+    this.pending.clear();
+    this.cells.clear();
+    this.painter.close();
+  }
+}

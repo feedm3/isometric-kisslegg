@@ -18,6 +18,7 @@ from landscape import (
 from PIL import Image
 from raster import WIDTH, draw_face, ground, project
 from region_sources import inverse
+from scene_tiles import save_tile
 from shapely import MultiPoint, Polygon, contains_xy, union_all
 from sources import CACHE, ROOT
 from walkers import MATERIALS, WARDROBES
@@ -90,10 +91,14 @@ def courtyard_wing(model):
 
 
 class Schoolyard:
-    def __init__(self, height):
+    def __init__(self, height, bounds=BOUNDS, density=DENSITY):
+        self.bounds = bounds
+        self.density = density
         self.height = height
-        l, t, r, b = BOUNDS
-        self.depth = np.full(((b - t) * DENSITY, (r - l) * DENSITY), -100, np.float32)
+        l, t, r, b = self.bounds
+        self.depth = np.full(
+            ((b - t) * self.density, (r - l) * self.density), -100, np.float32
+        )
         self.rgb = np.zeros((*self.depth.shape, 3), np.uint8)
 
     def mesh(self, points, indices, tint):
@@ -103,8 +108,8 @@ class Schoolyard:
             points,
             indices,
             np.array(tuple(bytes.fromhex(tint)), float),
-            offset=BOUNDS[:2],
-            density=DENSITY,
+            offset=self.bounds[:2],
+            density=self.density,
         )
 
     def face(self, vertices, tint):
@@ -135,7 +140,11 @@ class Schoolyard:
 
     def school(self, updated):
         draw_buildings(
-            self.rgb, self.depth, [updated], offset=BOUNDS[:2], density=DENSITY
+            self.rgb,
+            self.depth,
+            [updated],
+            offset=self.bounds[:2],
+            density=self.density,
         )
         faces = updated[1]
         for kind, rings in faces:
@@ -296,9 +305,9 @@ class Schoolyard:
         # Paving perimeter and the inset rectangular fall surface follow the orthophoto.
         # Invert the camera against the terrain for each paving sample. Large
         # planar polygons can bridge hollows and cover an inset surface.
-        x0, y0 = BOUNDS[:2]
+        x0, y0 = self.bounds[:2]
         row, col = np.ogrid[: self.depth.shape[0], : self.depth.shape[1]]
-        u, v = x0 + (col + 0.5) / DENSITY, y0 + (row + 0.5) / DENSITY
+        u, v = x0 + (col + 0.5) / self.density, y0 + (row + 0.5) / self.density
         elevation = ground(self.height, *MAST)
         for _ in range(4):
             e, n = inverse(u, v, elevation)
@@ -474,9 +483,15 @@ class Schoolyard:
                         self.tube(at(0.13, a, z), at(radius, a, z), 0.042, "536461")
 
 
-def pupil(role, index, heading, beat):
+def pupil(role, index, heading, beat, scale=1):
     pixels, depth, oval = figure(
-        heading, CELL, DENSITY, AX, AY, PAINT, shadow=role != "climb"
+        heading,
+        CELL * scale,
+        DENSITY * scale,
+        AX * scale,
+        AY * scale,
+        PAINT,
+        shadow=role != "climb",
     )
     coat, pants, skin, hair = WARDROBES[index % len(WARDROBES)]
     adult = role == "teacher"
@@ -521,18 +536,16 @@ def pupil(role, index, heading, beat):
     return pixels, depth
 
 
-def bake_schoolyard(height, scene, models, out):
-    yard = Schoolyard(height)
-    model = next(m for m in models if m[0] == SCHOOL_ID)
-    corrected = courtyard_wing(model)
+def courtyard_image(height, scene, model, corrected, bounds, density):
+    yard = Schoolyard(height, bounds, density)
     yard.school(corrected)
     yard.courtyard(corrected)
     yard.net()
-    l, t, r, b = BOUNDS
+    l, t, r, b = bounds
     scene_density = scene.shape[1] / WIDTH
 
     def samples(origin, count):
-        return ((origin + (np.arange(count) + 0.5) / DENSITY) * scene_density).astype(
+        return ((origin + (np.arange(count) + 0.5) / density) * scene_density).astype(
             int
         )
 
@@ -558,7 +571,7 @@ def bake_schoolyard(height, scene, models, out):
     ]
     replaced = (old > -99) & (np.abs(old - background) < 0.01)
     y, x = np.ogrid[: yard.depth.shape[0], : yard.depth.shape[1]]
-    east, north = inverse(l + (x + 0.5) / DENSITY, t + (y + 0.5) / DENSITY, background)
+    east, north = inverse(l + (x + 0.5) / density, t + (y + 0.5) / density, background)
     # These two low nDOM peaks are the metal canopy, classified as crowns
     # in the general town survey. Keep unrelated foreground silhouettes.
     for e, n in [(356, 114), (355, 130)]:
@@ -570,7 +583,7 @@ def bake_schoolyard(height, scene, models, out):
         "RGB", window.point(window.east, window.south), PALETTE["residential"]
     )
     lawn_rgb, lawn_z = shade_ground(
-        lawn, height, [corrected], [], DENSITY, bounds=BOUNDS, window=window
+        lawn, height, [corrected], [], density, bounds=bounds, window=window
     )
     bay = np.array(
         [(345.55, 124.04), (350.94, 124.23), (350.48, 137.88), (345.09, 137.69)]
@@ -585,8 +598,26 @@ def bake_schoolyard(height, scene, models, out):
     yard.rgb[bare], yard.depth[bare] = lawn_rgb[bare], lawn_z[bare]
     mask = (yard.depth > -99) & (yard.depth + 0.10 >= background)
     image = Image.fromarray(np.dstack((yard.rgb, mask.astype(np.uint8) * 255)))
+    return image, np.maximum(yard.depth, background)
+
+
+def bake_schoolyard(height, scene, models, out):
+    model = next(m for m in models if m[0] == SCHOOL_ID)
+    corrected = courtyard_wing(model)
+    image, visible_depth = courtyard_image(
+        height, scene, model, corrected, BOUNDS, DENSITY
+    )
     image.save(out / "schoolyard-decor.png", optimize=True)
-    visible_depth = np.maximum(yard.depth, background)
+    l, t, r, b = BOUNDS
+    # Limit temporary survey arrays and mobile textures to one 48-native-pixel block.
+    tiles = []
+    for y in range(t, b, 48):
+        for x in range(l, r, 48):
+            bounds = (x, y, min(r, x + 48), min(b, y + 48))
+            tile, _ = courtyard_image(height, scene, model, corrected, bounds, 18)
+            saved = save_tile(tile, out / "schoolyard-close", x, y, 18)
+            if saved:
+                tiles.append(saved)
 
     # Climbers face the mast on distinct sides of the net, resting their
     # feet on a ring between reaches. The children on the painted circles hop.
@@ -614,6 +645,8 @@ def bake_schoolyard(height, scene, models, out):
         ("teacher", -10.8, 8.4, 0, -0.5),
     ]
     frames, routes, poses = {}, [], bytearray()
+    groups = []
+    scale = 4
     for i, (role, x, y, lift, yaw) in enumerate(actors):
         count = 1 if role == "teacher" else 20
         routes.append(
@@ -625,6 +658,8 @@ def bake_schoolyard(height, scene, models, out):
                 "phase": round((i * 0.31) % 1, 2),
             }
         )
+        high = []
+        positions = []
         for j in range(count):
             beat = math.sin(math.tau * j / count)
             xx, yy, zz = x, y, lift
@@ -653,16 +688,52 @@ def bake_schoolyard(height, scene, models, out):
             )
             if np.count_nonzero(sprite > 1) < np.count_nonzero(pixels > 1) * 0.52:
                 raise ValueError(f"{role} {i + 1} is hidden in the courtyard")
+            high_pixels, high_z = pupil(role, i, ROT + yaw, beat, scale)
+            if role == "hop" and beat > 0:
+                high_pixels[high_pixels == 1] = 0
+            rows = (
+                (py / 4 - t) * DENSITY + (np.arange(CELL * scale) + 0.5) / scale - AY
+            ).astype(int)
+            cols = (
+                (px / 4 - l) * DENSITY + (np.arange(CELL * scale) + 0.5) / scale - AX
+            ).astype(int)
+            high.append(
+                np.where(
+                    z + high_z + 0.04 >= visible_depth[np.ix_(rows, cols)],
+                    high_pixels,
+                    0,
+                ).astype(np.uint8)
+            )
+            positions.append([px / 4, py / 4])
             poses.extend(
                 struct.pack(
                     "<hhH", px, py, frames.setdefault(sprite.tobytes(), len(frames))
                 )
             )
+        file = f"schoolyard-close/actor-{i}.png"
+        # Keep duplicate frames in their temporal slots so the base pose offsets still apply.
+        picture = save_figure_sheet(
+            [p.tobytes() for p in high], out / file, CELL * scale, 4, PAINT
+        )
+        groups.append(
+            {
+                "first": i,
+                "count": 1,
+                "bounds": [
+                    *(np.floor(np.min(positions, axis=0)) - 12),
+                    *(np.ceil(np.max(positions, axis=0)) + 12),
+                ],
+                "art": file,
+                "frame": picture,
+            }
+        )
     columns = 16
     frame = save_figure_sheet(frames, out / "schoolyard.png", CELL, columns, PAINT)
     (out / "schoolyard.bin").write_bytes(poses)
     manifest = {
         "bounds": list(BOUNDS),
+        "decorTiles": tiles,
+        "details": [{"scale": scale, "columns": 4, "groups": groups}],
         "focus": [3068, 829, 3208, 931],
         "decor": {"left": l, "top": t, "width": r - l, "height": b - t},
         "cell": CELL,

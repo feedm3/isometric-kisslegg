@@ -3,10 +3,10 @@
 import json
 import math
 import struct
-from functools import lru_cache
+from functools import cache, lru_cache
 
 import numpy as np
-from figures import SHADES, figure
+from figures import figure, save_model_strip, save_palette
 from PIL import Image
 from raster import HEIGHT, TOWN_MARGIN, WIDTH, ground, project
 from roads import ROAD, sidewalk_sides, surfaces
@@ -121,10 +121,15 @@ def walking_routes(features, definitions, buildings=None):
 
 
 @lru_cache(maxsize=384)
-def person(wardrobe, heading, stride):
+def person(wardrobe, heading, stride, scale=1):
     """Ray-cast small shaded ellipsoids. Every painted sample carries world Z."""
     pixels, depth, oval = figure(
-        heading * math.tau / 16, CELL, DENSITY, ANCHOR_X, ANCHOR_Y, MATERIALS
+        heading * math.tau / 16,
+        CELL * scale,
+        DENSITY * scale,
+        ANCHOR_X * scale,
+        ANCHOR_Y * scale,
+        MATERIALS,
     )
     jacket, legs, skin, hair = WARDROBES[wardrobe]
     phase = stride * math.tau / 10
@@ -160,6 +165,18 @@ def person(wardrobe, heading, stride):
     return pixels, depth
 
 
+DETAIL_SCALE = 8
+
+
+@cache
+def close_gait(wardrobe, heading, out):
+    scale = DETAIL_SCALE
+    poses = [person(wardrobe, heading, stride, scale)[0] for stride in range(-1, 10)]
+    folder = out / "walker-art"
+    folder.mkdir(exist_ok=True)
+    save_model_strip(poses, len(poses), folder / f"{wardrobe}-{heading}.png", MATERIALS)
+
+
 def ground_poses(name, line, height):
     for distance in np.arange(0, line.length, STEP):
         p = line.interpolate(distance)
@@ -185,6 +202,7 @@ def ground_poses(name, line, height):
 def bake_walks(features, height, world, world_density, models, out):
     definitions = json.loads((ROOT / "data/walks.json").read_text())
     frames = {}
+    details = []
     binary = bytearray()
     routes = []
     paths = []
@@ -225,6 +243,19 @@ def bake_walks(features, height, world, world_density, models, out):
                     best_distance = candidate_distance
                 key = sprite.tobytes()
                 frame = frames.setdefault(key, len(frames))
+                if frame == len(details):
+                    wardrobe = route_index % len(WARDROBES)
+                    code = 1 + (wardrobe * 16 + heading) * 11 + stride + 1
+                    visible = sprite.any()
+                    details.append(
+                        0
+                        if not visible
+                        else code
+                        if np.array_equal(sprite, pixels)
+                        else -code
+                    )
+                    if visible:
+                        close_gait(wardrobe, heading, out)
                 binary.extend(struct.pack("<hhH", px, py, frame))
             if not returning:
                 if "startPose" not in route:
@@ -245,14 +276,9 @@ def bake_walks(features, height, world, world_density, models, out):
         )
     # Indexed PNG preserves the exact mask and contact-shadow opacity. Using the
     # same finite lighting ramp for every model also keeps the sheet compact.
-    palette = [0, 0, 0, 65, 58, 48]
-    for colour in MATERIALS:
-        base = np.array(tuple(bytes.fromhex(colour)))
-        for shade in SHADES:
-            palette.extend((base * shade).clip(0, 255).astype(int))
-    sheet.putpalette(palette)
-    sheet.save(out / "walkers.png", transparency=bytes([0, 60]), optimize=True)
+    save_palette(sheet, out / "walkers.png", MATERIALS)
     (out / "walkers.bin").write_bytes(binary)
+    (out / "walker-models.bin").write_bytes(np.array(details, dtype="<i2").tobytes())
     manifest = {
         "step": STEP,
         "cell": CELL,

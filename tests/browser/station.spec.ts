@@ -151,7 +151,9 @@ test("the guide finds each moving train after time away and preserves a paused j
     await row.click();
     await page.clock.runFor(32); // Apply the queued camera frame.
     await expect(row).toContainText(title);
-    const coaches = page.locator(`.train-car[data-route="${id}"]`);
+    const coaches = page.locator(
+      `.train-car[data-route="${id}"]:visible, .rural-coach[data-route="${id}"]:visible`,
+    );
     await expect(coaches.first()).toBeInViewport();
     await expect
       .poll(() =>
@@ -239,7 +241,7 @@ test("returning to the station retries an interrupted train pack", async ({ page
   await page.goto("/#bahnhof");
   await expect(page.getByText("Die Züge konnten nicht geladen werden.")).toBeVisible();
   await page.getByRole("button", { name: "Ganze Region zeigen" }).click();
-  await expect(page.locator(".leaflet-traffic-pane")).toHaveCSS("visibility", "hidden");
+  await expect(page.locator(".rail-symbol:visible").first()).toBeInViewport();
   await page.unroute(pack);
   await page.evaluate(() => {
     location.hash = "bahnhof";

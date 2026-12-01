@@ -7,7 +7,7 @@ from functools import lru_cache
 from itertools import groupby
 
 import numpy as np
-from figures import figure, save_figure_sheet
+from figures import figure, save_figure_sheet, save_model_strip
 from PIL import Image, ImageDraw
 from raster import ground, project
 from shapely import LineString, Point, Polygon
@@ -22,13 +22,19 @@ GREEN, GOLD, CREAM, CHESTNUT, GREY, UMBER, FAWN, OCHRE = PAINT
 
 
 @lru_cache(maxsize=2 * HEADINGS)
-def mallard(drake, direction):
+def mallard(drake, direction, scale=1):
     heading = math.tau * direction / HEADINGS
     pixels, depth, oval = figure(
-        heading, CELL, DENSITY, ANCHOR, ANCHOR, PAINT, shadow=False
+        heading,
+        CELL * scale,
+        DENSITY * scale,
+        ANCHOR * scale,
+        ANCHOR * scale,
+        PAINT,
+        shadow=False,
     )
     # A narrow pair of curved surface ripples starts at the flanks and fans aft.
-    wake = Image.new("1", (CELL, CELL))
+    wake = Image.new("1", (CELL * scale, CELL * scale))
     pen = ImageDraw.Draw(wake)
     co, si = math.cos(heading), math.sin(heading)
     ox, oy = project(0, 0, 0)
@@ -42,7 +48,12 @@ def mallard(drake, direction):
             (-0.13, 0.25),
         ]:
             x, y = project(co * a - si * b * side, si * a + co * b * side, 0)
-            outline.append((ANCHOR + (x - ox) * DENSITY, ANCHOR + (y - oy) * DENSITY))
+            outline.append(
+                (
+                    (ANCHOR + (x - ox) * DENSITY) * scale,
+                    (ANCHOR + (y - oy) * DENSITY) * scale,
+                )
+            )
         pen.polygon(outline, fill=1)
     ripple = np.asarray(wake)
     pixels[ripple], depth[ripple] = 1, 0.01
@@ -106,7 +117,7 @@ def bake_ducks(features, height, scene, scene_density, out):
         (1, True, 0.50),
         (1, False, 0.84),
     ]
-    frames, anchors = {}, []
+    frames, anchors, codes = {}, [], []
     binary = bytearray()
     samples = (np.arange(CELL) + 0.5 - ANCHOR) / DENSITY
     tracks = {}
@@ -131,7 +142,8 @@ def bake_ducks(features, height, scene, scene_density, out):
                 path.interpolate((at + delta) % path.length) for delta in (-0.08, 0.08)
             )
             heading = math.atan2(after.y - before.y, after.x - before.x)
-            pixels, z = mallard(drake, round(heading * HEADINGS / math.tau) % HEADINGS)
+            bearing = round(heading * HEADINGS / math.tau) % HEADINGS
+            pixels, z = mallard(drake, bearing)
             level = ground(height, p.x, p.y)
             px, py = [round(v * POSITION_SCALE) for v in project(p.x, p.y, level)]
             anchors.append((px / POSITION_SCALE, py / POSITION_SCALE))
@@ -143,9 +155,18 @@ def bake_ducks(features, height, scene, scene_density, out):
                 np.count_nonzero(mask & body) < 0.3 * np.count_nonzero(body)
             )
             key = np.where(mask, pixels, 0).astype(np.uint8).tobytes()
-            binary.extend(
-                struct.pack("<hhH", px, py, frames.setdefault(key, len(frames)))
-            )
+            frame = frames.setdefault(key, len(frames))
+            if frame == len(codes):
+                code = 1 + int(drake) * HEADINGS + bearing
+                visible = np.count_nonzero(mask & (pixels != 0))
+                codes.append(
+                    0
+                    if not visible
+                    else code
+                    if visible == np.count_nonzero(pixels)
+                    else -code
+                )
+            binary.extend(struct.pack("<hhH", px, py, frame))
         # Include the seam of the loop when checking time behind a foreground tree.
         longest = max(
             (sum(1 for _ in run) for hidden, run in groupby(obscured * 2) if hidden),
@@ -155,6 +176,14 @@ def bake_ducks(features, height, scene, scene_density, out):
             raise ValueError(
                 f"Swim loop {group} hides a mallard for over three seconds"
             )
+    folder = out / "duck-art"
+    folder.mkdir(exist_ok=True)
+    (folder / "frames.bin").write_bytes(np.array(codes, dtype="<i2").tobytes())
+    for drake in (False, True):
+        for first in range(0, HEADINGS, 8):
+            poses = [mallard(drake, i, scale=3)[0] for i in range(first, first + 8)]
+            file = folder / f"{(int(drake) * HEADINGS + first) // 8}.png"
+            save_model_strip(poses, 8, file, PAINT, (208, 235, 219, 112))
     routes = [
         {"id": f"mallard-{i + 1}", **tracks[group, drake], "phase": phase}
         for i, (group, drake, phase) in enumerate(flock)
@@ -170,6 +199,7 @@ def bake_ducks(features, height, scene, scene_density, out):
     ]
     manifest = {
         "bounds": list(map(int, bounds)),
+        "models": {"folder": "duck-art", "columns": 8, "density": 24},
         "cell": CELL,
         "columns": COLUMNS,
         "density": DENSITY,

@@ -7,6 +7,7 @@ import struct
 
 import numpy as np
 from PIL import Image, ImageDraw
+from platform_models import save_platform_models, station_geometry
 from raster import HEIGHT, TOWN_MARGIN, WIDTH
 from region_scene import SpatialIndex, Terrain, add_survey
 from region_sources import inverse
@@ -14,6 +15,7 @@ from regional_traffic import BLOCK, road_surface, survey_depth
 from shapely import LineString, Point, box, get_coordinates, line_interpolate_point
 from sources import CACHE, OSM, ROOT
 from train_models import CELL, DENSITY, PITCH, carriage
+from vehicle_art import train_art
 
 # Signed, connected OSM ways in travel order. Each stop is the matching
 # railway=stop node from the same extract, in the atlas's local survey metres.
@@ -105,12 +107,16 @@ def bake(terrain, objects):
         for tags, points, _ in features
         for index, node in tags.get("rail_stops", [])
     }
-    decor = track_art(features, ways, project_xy, foreground, out)
-    services, bounds = bake_formations(ways, stops, project_xy, foreground, decor, out)
+    fine_depth = station_geometry(terrain)
+    decor = track_art(features, ways, project_xy, foreground, fine_depth, out)
+    services, bounds = bake_formations(
+        fine_depth, ways, stops, project_xy, foreground, decor, out
+    )
     stop_xy, _ = project_xy([stops[TRACKS[0][-1]]])
     bounds += [
         [d["left"], d["top"] - 25, d["left"] + d["width"], d["top"] + d["height"] + 25]
         for d in decor
+        if d["density"] == 2
     ]
     (ROOT / "src/data/station.json").write_text(
         json.dumps(
@@ -126,7 +132,7 @@ def bake(terrain, objects):
     )
 
 
-def track_art(features, ways, project_xy, foreground, out):
+def track_art(features, ways, project_xy, foreground, fine_depth, out):
     # Render static detail into cropped strips. Only the painted pixels enter
     # the depth test, keeping both the PNGs and their decoded textures small.
     shapes = []
@@ -165,70 +171,84 @@ def track_art(features, ways, project_xy, foreground, out):
             shape(rail, "#5f625e", width=3)
             shape(rail, "#d1d1bc", width=1)
     decor = []
-    # Composite each rail feature at its sampled height. Terrain tolerance
-    # allows for the regional grid's ground interpolation between OSM vertices.
-    allxy = np.vstack([s[0] for s in shapes])
-    for left in range(
-        math.floor(allxy[:, 0].min() / 256) * 256,
-        math.ceil(allxy[:, 0].max() / 256) * 256,
-        256,
-    ):
-        right = left + 256
-        relevant = [
-            s
-            for s in shapes
-            if s[0][:, 0].min() <= right + 2 and s[0][:, 0].max() >= left - 2
-        ]
-        near = np.vstack(
-            [
-                s[0][(s[0][:, 0] >= left - 12) & (s[0][:, 0] <= right + 12)]
-                for s in relevant
+    for span, density in ((256, 2), (64, 16)):
+        # Composite each rail feature at its sampled height. Terrain tolerance
+        # allows for the regional grid's ground interpolation between OSM vertices.
+        allxy = np.vstack([s[0] for s in shapes])
+        for left in range(
+            math.floor(allxy[:, 0].min() / span) * span,
+            math.ceil(allxy[:, 0].max() / span) * span,
+            span,
+        ):
+            right = left + span
+            relevant = [
+                s
+                for s in shapes
+                if s[0][:, 0].min() <= right + 2 and s[0][:, 0].max() >= left - 2
             ]
-        )
-        if not len(near):
-            continue
-        top = math.floor(near[:, 1].min()) - 16
-        bottom = math.ceil(near[:, 1].max()) + 16
-        im = Image.new("RGBA", (512, (bottom - top) * 2))
-        draw = ImageDraw.Draw(im)
-        for pts, col, poly, width in relevant:
-            local = list(map(tuple, (pts - [left, top]) * 2))
-            if poly:
-                draw.polygon(local, fill=col)
-            else:
-                draw.line(local, fill=col, width=width)
-        rgba = np.array(im)
-        row, col = np.where(rgba[:, :, 3] > 0)
-        x = left + (col + 0.5) / 2
-        y = top + (row + 0.5) / 2
-        z = np.zeros_like(x)
-        for _ in range(3):
-            wx, wy = inverse(x, y, z)
-            _, z = project_xy(np.column_stack([wx, wy]))
-        blocked = foreground(x, y) > z + 0.32
-        rgba[row[blocked], col[blocked], 3] = 0
-        im = Image.fromarray(rgba)
-        crop = im.getbbox()
-        if crop:
-            im.crop(crop).save(out / f"track-{left}.png", optimize=True)
-            decor.append(
-                {
-                    "file": f"track-{left}.png",
-                    "left": left + crop[0] / 2,
-                    "top": top + crop[1] / 2,
-                    "width": (crop[2] - crop[0]) / 2,
-                    "height": (crop[3] - crop[1]) / 2,
-                }
+            near = np.vstack(
+                [
+                    s[0][(s[0][:, 0] >= left - 12) & (s[0][:, 0] <= right + 12)]
+                    for s in relevant
+                ]
             )
-
+            if not len(near):
+                continue
+            top = math.floor(near[:, 1].min()) - 16
+            bottom = math.ceil(near[:, 1].max()) + 16
+            im = Image.new("RGBA", (span * density, (bottom - top) * density))
+            draw = ImageDraw.Draw(im)
+            for pts, col, poly, width in relevant:
+                local = list(map(tuple, (pts - [left, top]) * density))
+                if poly:
+                    draw.polygon(local, fill=col)
+                else:
+                    draw.line(local, fill=col, width=width * density // 2)
+            rgba = np.array(im)
+            row, col = np.where(rgba[:, :, 3] > 0)
+            x = left + (col + 0.5) / density
+            y = top + (row + 0.5) / density
+            z = np.zeros_like(x)
+            for _ in range(3):
+                wx, wy = inverse(x, y, z)
+                _, z = project_xy(np.column_stack([wx, wy]))
+            if density == 2:
+                blocker = foreground(x, y)
+            else:
+                blocker = fine_depth((left, top, right, bottom))[row, col]
+                # South of the platform the original town/country blend owns
+                # foreground depth across the map seam.
+                town = y > 0
+                if town.any():
+                    blocker[town] = foreground(x[town], y[town])
+            blocked = blocker > z + 0.32
+            rgba[row[blocked], col[blocked], 3] = 0
+            im = Image.fromarray(rgba)
+            crop = im.getbbox()
+            if crop:
+                file = (
+                    f"track-{left}.png" if density == 2 else f"track-detail-{left}.webp"
+                )
+                options = {"optimize": True} if density == 2 else {"lossless": True}
+                im.crop(crop).save(out / file, **options)
+                decor.append(
+                    {
+                        "file": file,
+                        "density": density,
+                        "left": left + crop[0] / density,
+                        "top": top + crop[1] / density,
+                        "width": (crop[2] - crop[0]) / density,
+                        "height": (crop[3] - crop[1]) / density,
+                    }
+                )
     return decor
 
 
-def bake_formations(ways, stops, project_xy, foreground, decor, out):
+def bake_formations(fine_depth, ways, stops, project_xy, foreground, decor, out):
     # Store reusable unoccluded carriage images plus the occasional foreground
     # mask separately so a moving train never needs a full scene-sized canvas.
     frames, variants, poses, routes = {}, {}, bytearray(), []
-    guides, bounds = [], []
+    guides, bounds, platform = [], [], []
     for kind, ids, node in TRACKS:
         stop = stops[node]
         line = track_line(ways, ids, kind)
@@ -264,6 +284,35 @@ def bake_formations(ways, stops, project_xy, foreground, decor, out):
             )
         for part in ("rear", "coach", "front"):
             routes.append({"offset": len(poses) // 6, "length": len(distance)})
+            count = {"ice": 4, "arverio": 3, "bodo": 2}[kind]
+            for j in range(count):
+                if part != (
+                    "rear" if j == 0 else "front" if j == count - 1 else "coach"
+                ):
+                    continue
+                distance_at_stop = (
+                    guides[-1]["stop"] + (j - (count - 1) / 2) * PITCH[kind]
+                )
+                sample = math.floor(distance_at_stop / STEP + 0.5)
+                heading = int(
+                    (2 * angles[sample] + (128 if part == "rear" else 0)) % 256
+                )
+                # Use the same fractional ground anchor as the browser's interpolated dwell pose.
+                position = np.array(
+                    [
+                        np.interp(distance_at_stop, distance, np.rint(axis * 4) / 4)
+                        for axis in xy.T
+                    ]
+                )
+                platform.append(
+                    (
+                        routes[-1]["offset"] + sample,
+                        (kind, part != "coach", heading),
+                        position,
+                        np.interp(distance_at_stop, distance, h),
+                        f"{kind}-{j}",
+                    )
+                )
             for (sx, sy), elevation, angle in zip(xy, h, angles):
                 heading = int((2 * angle + (128 if part == "rear" else 0)) % 256)
                 key = (kind, part != "coach", heading)
@@ -294,6 +343,7 @@ def bake_formations(ways, stops, project_xy, foreground, decor, out):
     h = max(p[1].max() for p in coords) - t + 1
     sheet = Image.new("RGBA", (columns * w, math.ceil(len(frames) / columns) * h))
     for key, idx in frames.items():
+        train_art(*key)
         px, py, _, rgb = carriage(*key)
         frame = np.zeros((h, w, 4), np.uint8)
         frame[py - t, px - l, :3] = rgb
@@ -321,6 +371,8 @@ def bake_formations(ways, stops, project_xy, foreground, decor, out):
         "step": STEP,
         "cell": CELL,
         "columns": columns,
+        "platformModels": save_platform_models(fine_depth, platform, out),
+        "models": [f"{kind}-{int(cab)}-{heading}" for kind, cab, heading in frames],
         "maskBytes": [math.ceil(len(x) / 8) for x, _ in coords],
         "density": DENSITY,
         "frame": {"left": int(l), "top": int(t), "width": int(w), "height": int(h)},

@@ -1,5 +1,6 @@
 import footprint from "../data/footprint.json";
 import calibration from "../data/location.json";
+import { mapAsset, mapImage } from "./map-asset";
 import { containsPoint } from "./map-footprint";
 
 function interpolate(
@@ -23,8 +24,8 @@ function interpolate(
 
 let terrain: Promise<ImageData> | undefined;
 async function readTerrain() {
-  const image = new Image();
-  image.src = "/map/location-terrain.png";
+  const image = mapImage();
+  image.src = mapAsset("location-terrain.png");
   await image.decode();
   const canvas = document.createElement("canvas");
   canvas.width = image.naturalWidth;

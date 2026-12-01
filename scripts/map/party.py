@@ -10,7 +10,7 @@ from figures import figure, save_figure_sheet
 from PIL import Image
 from raster import draw_face, ground, project
 from shapely import Point, Polygon
-from sources import ROOT
+from sources import CACHE, OSM, ROOT
 from traffic import visible_pixels
 from walkers import MATERIALS, WARDROBES, building_clearance
 
@@ -108,8 +108,10 @@ def position(guest, angle):
     return *world_xy(x, y), math.atan2(heading[1], heading[0])
 
 
-def guest_sprite(index, role, heading, angle):
-    pixels, depth, oval = figure(heading, CELL, DENSITY, AX, AY, PAINT)
+def guest_sprite(index, role, heading, angle, scale=1):
+    pixels, depth, oval = figure(
+        heading, CELL * scale, DENSITY * scale, AX * scale, AY * scale, PAINT
+    )
     coat, legs, skin, hair = WARDROBES[(index * 5 + index // 6) % len(WARDROBES)]
     if index % 7 == 0:
         coat = BERRY
@@ -231,7 +233,7 @@ def deck_level(height):
     )
 
 
-def decorations(height, scene, scene_density, out):
+def decorations(height, scene, scene_density, path, density):
     level = deck_level(height)
     corners = []
     for x in (-8.2, 8.2):
@@ -242,7 +244,7 @@ def decorations(height, scene, scene_density, out):
     left, top = np.floor(np.min(corners, axis=0)).astype(int) - 1
     right, bottom = np.ceil(np.max(corners, axis=0)).astype(int) + 1
     w, h = int(right - left), int(bottom - top)
-    rgb = np.zeros((h * DENSITY, w * DENSITY, 3), np.uint8)
+    rgb = np.zeros((h * density, w * density, 3), np.uint8)
     relief = np.full(rgb.shape[:2], -100.0, np.float32)
 
     def face(vertices, colour):
@@ -255,7 +257,7 @@ def decorations(height, scene, scene_density, out):
             indices,
             np.array(tuple(bytes.fromhex(colour)), float),
             offset=(left, top),
-            density=DENSITY,
+            density=density,
         )
 
     def box(x0, y0, x1, y1, z0, z1, colours):
@@ -345,15 +347,15 @@ def decorations(height, scene, scene_density, out):
             ["b75648", "ddb861", "608c83", "ece1bd"][i % 4],
         )
     rows = (
-        (top + (np.arange(relief.shape[0]) + 0.5) / DENSITY) * scene_density
+        (top + (np.arange(relief.shape[0]) + 0.5) / density) * scene_density
     ).astype(int)
     cols = (
-        (left + (np.arange(relief.shape[1]) + 0.5) / DENSITY) * scene_density
+        (left + (np.arange(relief.shape[1]) + 0.5) / density) * scene_density
     ).astype(int)
     visible = (relief > -99) & (relief + 0.05 >= scene[np.ix_(rows, cols)])
     rgba = np.dstack((rgb, visible.astype(np.uint8) * 255))
     rgba[~visible] = 0
-    Image.fromarray(rgba).save(out / "party-decor.png", optimize=True)
+    Image.fromarray(rgba).save(path, optimize=True)
     return {"left": int(left), "top": int(top), "width": w, "height": h}, relief
 
 
@@ -369,19 +371,34 @@ def bake_party(features, height, scene, scene_density, models, out):
     )
     if clearance.intersects(terrace):
         raise ValueError("Check stage clearance in the palace survey")
-    decor, relief = decorations(height, scene, scene_density, out)
+    (out / "party-detail").mkdir(exist_ok=True)
+    base = bake_cast(guests, park, clearance, height, scene, scene_density, out, 1)
+    base["details"] = [
+        bake_cast(guests, park, clearance, height, scene, scene_density, out, scale)
+        for scale in (2, 4)
+    ]
+    (ROOT / "src/data/party.json").write_text(json.dumps(base, indent=2) + "\n")
+
+
+def bake_cast(guests, park, clearance, height, scene, scene_density, out, scale):
+    detail = scale > 1
+    cell, density = CELL * scale, DENSITY * scale
+    decor_file = f"party-detail/decor-{scale}.png" if detail else "party-decor.png"
+    decor, relief = decorations(height, scene, scene_density, out / decor_file, density)
     level = deck_level(height)
     anchors = []
     routes = []
     binary = bytearray()
     frames = {}
-    rows = (np.arange(CELL) + 0.5 - AY) / DENSITY
-    cols = (np.arange(CELL) + 0.5 - AX) / DENSITY
+    groups = []
+    detail_frames = []
+    rows = (np.arange(cell) + 0.5 - AY * scale) / density
+    cols = (np.arange(cell) + 0.5 - AX * scale) / density
     for i, guest in enumerate(guests):
         route = {
             "id": f"{guest.role}-{i + 1}",
             "role": guest.role,
-            "offset": len(binary) // 6,
+            "offset": i * FRAMES,
             "length": FRAMES,
             "period": round(guest.period, 3),
             "phase": round(guest.phase, 3),
@@ -400,7 +417,7 @@ def bake_party(features, height, scene, scene_density, models, out):
                 ):
                     raise ValueError(f"{route['id']} needs a position on the park lawn")
             px, py = [round(v * POSITION_SCALE) for v in project(x, y, h)]
-            pixels, z = guest_sprite(i, guest.role, facing, angle)
+            pixels, z = guest_sprite(i, guest.role, facing, angle, scale)
             r = ((py / POSITION_SCALE + rows) * scene_density).astype(int)
             c = ((px / POSITION_SCALE + cols) * scene_density).astype(int)
             anchors.append((px / POSITION_SCALE, py / POSITION_SCALE))
@@ -409,10 +426,10 @@ def bake_party(features, height, scene, scene_density, models, out):
                 # The foreground PA cabinets, rope and deck edge can hide a
                 # musician too. Sample those surfaces in the very same rays.
                 sr = np.floor(
-                    (py / POSITION_SCALE + rows - decor["top"]) * DENSITY
+                    (py / POSITION_SCALE + rows - decor["top"]) * density
                 ).astype(int)
                 sc = np.floor(
-                    (px / POSITION_SCALE + cols - decor["left"]) * DENSITY
+                    (px / POSITION_SCALE + cols - decor["left"]) * density
                 ).astype(int)
                 ri = (sr >= 0) & (sr < relief.shape[0])
                 ci = (sc >= 0) & (sc < relief.shape[1])
@@ -426,10 +443,37 @@ def bake_party(features, height, scene, scene_density, models, out):
             ):
                 raise ValueError(f"{route['id']} needs a clearer spot on the lawn")
             key = sprite.tobytes()
+            if detail:
+                detail_frames.append(key)
+                continue
             binary.extend(
                 struct.pack("<hhH", px, py, frames.setdefault(key, len(frames)))
             )
-    frame = save_figure_sheet(frames, out / "party.png", CELL, COLUMNS, PAINT)
+        # Four nearby guests share one texture. The close tier uses one frame
+        # per pose so its pages reuse the base book's coordinates and clock.
+        if detail and ((i + 1) % 4 == 0 or i == len(guests) - 1):
+            first = (i // 4) * 4
+            points = np.array(anchors[first * FRAMES :])
+            name = f"party-detail/{first}-{scale}.png"
+            frame = save_figure_sheet(detail_frames, out / name, cell, 8, PAINT)
+            groups.append(
+                {
+                    "first": first,
+                    "count": i - first + 1,
+                    "bounds": [
+                        math.floor(points[:, 0].min()) - 5,
+                        math.floor(points[:, 1].min()) - 9,
+                        math.ceil(points[:, 0].max()) + 5,
+                        math.ceil(points[:, 1].max()) + 2,
+                    ],
+                    "art": name,
+                    "frame": frame,
+                }
+            )
+            detail_frames.clear()
+    if detail:
+        return {"scale": scale, "columns": 8, "decor": decor_file, "groups": groups}
+    frame = save_figure_sheet(frames, out / "party.png", cell, COLUMNS, PAINT)
     (out / "party.bin").write_bytes(binary)
     poses = np.array(anchors)
     bounds = [
@@ -439,7 +483,7 @@ def bake_party(features, height, scene, scene_density, models, out):
         max(decor["top"] + decor["height"], math.ceil(poses[:, 1].max()) + 2),
     ]
     focus = [round((bounds[0] + bounds[2]) / 2), round((bounds[1] + bounds[3]) / 2)]
-    result = {
+    return {
         "center": focus,
         "bounds": bounds,
         "cell": CELL,
@@ -452,4 +496,28 @@ def bake_party(features, height, scene, scene_density, models, out):
         "decor": decor,
         "routes": routes,
     }
-    (ROOT / "src/data/party.json").write_text(json.dumps(result, indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    from building_supplement import models as supplementary_models
+    from landscape import buildings
+    from raster import HEIGHT, WIDTH
+
+    height = np.load(CACHE / "town-height.npy", mmap_mode="r")
+    models = buildings()
+    models.extend(
+        supplementary_models(
+            (565, 5292),
+            lambda x, y: height[int(y + 1000), int(x + 1000)],
+            (0, 0, WIDTH, HEIGHT),
+        )
+    )
+    depth = np.load(CACHE / "town-depth.npy", mmap_mode="r")
+    bake_party(
+        json.loads(OSM.read_text()),
+        height,
+        depth,
+        depth.shape[1] // WIDTH,
+        models,
+        ROOT / "public/map",
+    )

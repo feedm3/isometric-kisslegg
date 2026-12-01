@@ -8,6 +8,7 @@ import struct
 import numpy as np
 from PIL import Image
 from raster import HEIGHT, SCALE, TOWN_MARGIN, WIDTH, A, B, C, D, project, triangle
+from vehicle_art import road_art
 
 STEP = 0.32  # metres per sampled pose; below two map pixels
 DENSITY = 2
@@ -72,19 +73,20 @@ def path(graph, start, end):
     return np.array(points[::-1])
 
 
-def car(angle, body, wagon=False):
+def car(angle, body, wagon=False, density=DENSITY):
     """Render a 4.4 × 1.8 m silhouette and the world height at each pixel."""
     co, si = math.cos(angle), math.sin(angle)
-    rgb = np.zeros((CELL, CELL, 3), np.uint8)
-    depth = np.full((CELL, CELL), -100.0, np.float32)
+    cell = CELL * density // DENSITY
+    rgb = np.zeros((cell, cell, 3), np.uint8)
+    depth = np.full((cell, cell), -100.0, np.float32)
     paint = np.array(body)
     tyre, hub = [48, 47, 41], [157, 151, 129]
 
     def face(points, colour):
         lng, side, z = np.asarray(points).T
         x, y = lng * co - side * si, lng * si + side * co
-        u = CELL / 2 + DENSITY * SCALE * (A * x - B * y)
-        v = CELL / 2 - DENSITY * SCALE * (C * (B * x + A * y) + D * z)
+        u = cell / 2 + density * SCALE * (A * x - B * y)
+        v = cell / 2 - density * SCALE * (C * (B * x + A * y) + D * z)
         q = np.column_stack([u, v, z, lng])
         col = np.asarray(colour, np.float64)
         for i in range(1, len(q) - 1):
@@ -172,6 +174,29 @@ def car(angle, body, wagon=False):
         np.minimum(249, paint * 1.04 + 4),
     )
 
+    if density > DENSITY:
+        for side in (-1, 1):
+            # Flush door handles sit just below the split side glass.
+            for x in (-1.10, 0.24):
+                face(
+                    [
+                        (x, side * 0.90, 0.80),
+                        (x + 0.19, side * 0.90, 0.80),
+                        (x + 0.19, side * 0.90, 0.84),
+                        (x, side * 0.90, 0.84),
+                    ],
+                    [181, 181, 161],
+                )
+        face(
+            [
+                (2.205, -0.29, 0.35),
+                (2.205, 0.29, 0.35),
+                (2.205, 0.29, 0.44),
+                (2.205, -0.29, 0.44),
+            ],
+            [60, 65, 60],
+        )
+
     for x in (-1.34, 1.32):
         for side in (-1, 1):
             for radius, y, colour in [(0.32, 0.90, tyre), (0.14, 0.91, hub)]:
@@ -212,6 +237,7 @@ def bake(features, height, world, world_density, buildings_depth, out):
     ]
     palette = {(0, 0, 0): 0}  # transparent
     frames = {}
+    details = []
     binary = bytearray()
     meta = []
     metrics = {"visible": 0, "partial": 0, "hidden": 0}
@@ -269,9 +295,8 @@ def bake(features, height, world, world_density, buildings_depth, out):
             h = height[int(np.clip(y + 1000, 0, 1999)), int(np.clip(x + 1000, 0, 1999))]
             sx, sy = project(x, y, h)
             sx, sy = round(sx), round(sy)
-            pixels, z = sprites[
-                round(math.atan2(direction[1], direction[0]) * 48 / (2 * math.pi)) % 48
-            ]
+            heading = round(math.atan2(direction[1], direction[0]) * 48 / math.tau) % 48
+            pixels, z = sprites[heading]
             # Preserve the original 32 px route envelope at the town seam.
             left, top = sx - 16, sy - 16
             original = z > -99
@@ -338,6 +363,20 @@ def bake(features, height, world, world_density, buildings_depth, out):
                     )
             key = np.where(mask, pixels, 0).tobytes()
             frame = frames.setdefault(key, len(frames))
+            if frame == len(details):
+                # Code 0 is fully hidden. A negative code needs the original foreground mask.
+                model = 1 + ri * 48 + heading
+                details.append(
+                    0 if state == "hidden" else -model if state == "partial" else model
+                )
+                if state != "hidden":
+                    road_art(
+                        f"town-{model}",
+                        "wagon" if ri in (1, 3) else "car",
+                        heading,
+                        48,
+                        tuple(bodies[ri]),
+                    )
             binary.extend(struct.pack("<hhH", sx, sy, frame))
         if ri < 3 and not near:
             raise ValueError(f"Route {ri} missed junction")
@@ -374,6 +413,7 @@ def bake(features, height, world, world_density, buildings_depth, out):
     sheet.putpalette([int(channel) for colour in palette for channel in colour])
     sheet.save(out / "cars.png", transparency=0, optimize=True)
     (out / "traffic.bin").write_bytes(binary)
+    (out / "traffic-models.bin").write_bytes(np.array(details, dtype="<i2").tobytes())
     if not all(metrics.values()):
         raise ValueError(f"Incomplete occlusion classes: {metrics}")
     return {

@@ -5,6 +5,11 @@
     1791,
     808
   ],
+  "models": {
+    "folder": "duck-art",
+    "columns": 8,
+    "density": 24
+  },
   "cell": 64,
   "columns": 16,
   "density": 8,

@@ -16,7 +16,7 @@ test("the overview control becomes available when the map is ready to navigate",
     resume();
   }
   await overview.click();
-  const town = page.locator('img[src="/map/overview.webp"]');
+  const town = page.locator('img[src$="/map/overview.webp"]');
   await expect
     .poll(() => town.evaluate((image) => image.getBoundingClientRect().width))
     .toBeLessThan(4096);
@@ -57,7 +57,7 @@ test("a wheel notch zooms promptly in both directions and small trackpad events 
   page,
 }) => {
   await page.goto("/");
-  const image = page.locator('img[src="/map/overview.webp"]');
+  const image = page.locator('img[src$="/map/overview.webp"]');
   await expect(image).toBeVisible();
   const width = async () => await image.evaluate((node) => node.getBoundingClientRect().width);
   const initial = await width();
@@ -89,12 +89,13 @@ test("the bike park has moving riders, a pause control and a linkable guide entr
   await page.waitForLoadState("networkidle");
   await page.screenshot({ path: info.outputPath("bikepark.png") });
   await page.getByRole("button", { name: "Ganze Region zeigen" }).click();
-  await expect(page.locator(".leaflet-bike-riders-pane")).toHaveCSS("visibility", "hidden");
+  await expect(rider).toBeHidden();
+  await expect(rider).toHaveJSProperty("width", 1);
 });
 
 test("rapid camera commands survive a button zoom", async ({ page }) => {
   await page.goto("/#palace");
-  const overview = page.locator('img[src="/map/overview.webp"]');
+  const overview = page.locator('img[src$="/map/overview.webp"]');
   await expect(overview).toBeVisible();
   const width = await overview.evaluate((n) => n.getBoundingClientRect().width);
   await page.evaluate(() => {
@@ -127,7 +128,7 @@ test("trackpad momentum cannot cancel a place selection or replay an earlier ges
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Kißlegg – zur Kartenübersicht" }).click();
-  const image = page.locator('img[src="/map/overview.webp"]');
+  const image = page.locator('img[src$="/map/overview.webp"]');
   await expect(image).toBeVisible();
   const width = () => image.evaluate((img) => img.getBoundingClientRect().width);
   await expect.poll(width).toBeLessThan(4096);
@@ -156,7 +157,7 @@ test("trackpad momentum cannot cancel a place selection or replay an earlier ges
 
 test("zoom buttons apply relative to the preceding wheel or destination", async ({ page }) => {
   await page.goto("/#palace");
-  const image = page.locator('img[src="/map/overview.webp"]');
+  const image = page.locator('img[src$="/map/overview.webp"]');
   await expect(image).toBeVisible();
   const width = () => image.evaluate((img) => img.getBoundingClientRect().width);
   const initial = await width();

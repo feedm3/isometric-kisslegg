@@ -6,12 +6,13 @@ import struct
 from functools import lru_cache
 
 import numpy as np
-from figures import SHADES, figure, save_figure_sheet
+from figures import SHADES, figure, save_figure_sheet, save_model_strip
 from PIL import Image, ImageDraw, ImageFilter
 from raster import TOWN_MARGIN, WIDTH
 from region_scene import SpatialIndex, Terrain, add_survey
 from region_sources import inverse
 from regional_traffic import BLOCK, road_surface, survey_depth
+from scene_tiles import save_tile
 from school_course import (
     ORIGIN_XY,
     SCALE,
@@ -109,12 +110,12 @@ class SchoolSurface:
         return self.depth[np.ix_(iy, ix)]
 
 
-def bake_pavement(surface, features, shadows, out):
-    texture, factor = plan_texture(features)
+def bake_pavement(surface, features, shadows, out, density=DENSITY):
+    texture, factor = plan_texture(features, factor=density // 2)
     # Inverse-project every painted sample, including the eight-percent grade.
     # Row strips bound the work arrays and the depth test preserves crowns over paint.
     h, w = surface.depth.shape
-    size = (w // surface.density * DENSITY, h // surface.density * DENSITY)
+    size = (w // surface.density * density, h // surface.density * density)
     decor = Image.new("RGBA", size)
     shadow = Image.new("L", size)
     draw = ImageDraw.Draw(shadow)
@@ -122,12 +123,12 @@ def bake_pavement(surface, features, shadows, out):
         *surface.origin,
         *(surface.origin + [w // surface.density, h // surface.density]),
     ):
-        draw.polygon([tuple(p) for p in (polygon - surface.origin) * DENSITY], fill=255)
-    shade = np.asarray(shadow.filter(ImageFilter.GaussianBlur(DENSITY * 0.65)))
-    xs = surface.origin[0] + (np.arange(size[0]) + 0.5) / DENSITY
+        draw.polygon([tuple(p) for p in (polygon - surface.origin) * density], fill=255)
+    shade = np.asarray(shadow.filter(ImageFilter.GaussianBlur(density * 0.65)))
+    xs = surface.origin[0] + (np.arange(size[0]) + 0.5) / density
     for row in range(0, size[1], 48):
         ys = (
-            surface.origin[1] + (np.arange(row, min(row + 48, size[1])) + 0.5) / DENSITY
+            surface.origin[1] + (np.arange(row, min(row + 48, size[1])) + 0.5) / density
         )
         x, y = np.meshgrid(xs, ys)
         elevation = 0
@@ -160,16 +161,32 @@ def bake_pavement(surface, features, shadows, out):
         )
         decor.paste(Image.fromarray(rgba), (0, row))
     box = decor.getbbox()
-    left, top = (np.array(box[:2]) // DENSITY) * DENSITY
-    right, bottom = np.ceil(np.array(box[2:]) / DENSITY).astype(int) * DENSITY
+    left, top = (np.array(box[:2]) // density) * density
+    right, bottom = np.ceil(np.array(box[2:]) / density).astype(int) * density
+    if density > DENSITY:
+        tiles = []
+        side = 48 * density
+        for y in range(top, bottom, side):
+            for x in range(left, right, side):
+                tile = decor.crop((x, y, min(x + side, right), min(y + side, bottom)))
+                saved = save_tile(
+                    tile,
+                    out / "cycling-close",
+                    int(surface.origin[0] + x // density),
+                    int(surface.origin[1] + y // density),
+                    density,
+                )
+                if saved:
+                    tiles.append(saved)
+        return tiles
     decor.crop((left, top, right, bottom)).save(
         out / "cycling-school-markings.png", optimize=True
     )
     return {
-        "left": int(surface.origin[0] + left // DENSITY),
-        "top": int(surface.origin[1] + top // DENSITY),
-        "width": int((right - left) // DENSITY),
-        "height": int((bottom - top) // DENSITY),
+        "left": int(surface.origin[0] + left // density),
+        "top": int(surface.origin[1] + top // density),
+        "width": int((right - left) // density),
+        "height": int((bottom - top) // density),
     }
 
 
@@ -267,9 +284,11 @@ def rider_offsets(xy, heading, visible, count):
 
 
 @lru_cache(maxsize=256)
-def artwork(role, bearing, phase):
+def artwork(role, bearing, phase, scale=1):
     heading = bearing * math.tau / 32
-    pixels, depth, oval = figure(heading, CELL, DENSITY, AX, AY, PAINT)
+    pixels, depth, oval = figure(
+        heading, CELL * scale, DENSITY * scale, AX * scale, AY * scale, PAINT
+    )
 
     def stroke(a, b, radius, colour):
         a, b = np.array(a), np.array(b)
@@ -374,6 +393,8 @@ def bake_school(terrain, objects, shadows):
     lane = itinerary()
     line, incoming, right = approach("east")
     decor = bake_pavement(surface, features, shadows, out)
+    tiles = bake_pavement(surface, features, shadows, out, density=12)
+    pages, codes = {}, []
     rows = (np.arange(CELL) + 0.5 - AY) / DENSITY
     cols = (np.arange(CELL) + 0.5 - AX) / DENSITY
     frames, binary, routes = {}, bytearray(), []
@@ -381,13 +402,21 @@ def bake_school(terrain, objects, shadows):
     def pose(point, role, heading, phase=0, colour=0):
         x, y, h = point
         sx, sy = round(x * 4), round(y * 4)
-        pixels, z = artwork(role, round(heading / math.tau * 32) % 32, phase)
+        bearing = round(heading / math.tau * 32) % 32
+        pixels, z = artwork(role, bearing, phase)
         foreground = surface.foreground(sx / 4 + cols, sy / 4 + rows)
         sprite = np.where(visible_pixels(z, h, foreground), pixels, 0).astype(np.uint8)
+        clipped = not np.array_equal(pixels, sprite)
         if colour:
             first = 2 + PAINT.index(HELMETS[0]) * len(SHADES)
             sprite[sprite >= first] += colour * len(SHADES)
         frame = frames.setdefault(sprite.tobytes(), len(frames))
+        if frame == len(codes):
+            code = 0
+            if sprite.any():
+                page = pages.setdefault((role, bearing, colour), len(pages))
+                code = 1 + page * 8 + int(phase)
+            codes.append(-code if clipped else code)
         binary.extend(struct.pack("<hhH", sx, sy, frame))
 
     def actor(name, length, period=1, phase=0):
@@ -441,11 +470,34 @@ def bake_school(terrain, objects, shadows):
         for tick in range(ticks):
             pose(where, "signal", bearing, green(name, tick / SAMPLES_PER_SECOND))
 
+    folder = out / "cycling-art"
+    folder.mkdir(exist_ok=True)
+    (folder / "frames.bin").write_bytes(np.array(codes, dtype="<i2").tobytes())
+    for (role, bearing, colour), idx in pages.items():
+        phases = (
+            5
+            if role == "child"
+            else 8
+            if role == "officer"
+            else 2
+            if role == "signal"
+            else 1
+        )
+        images = []
+        for phase in range(phases):
+            pixels = artwork(role, bearing, phase, scale=3)[0].copy()
+            if colour:
+                first = 2 + PAINT.index(HELMETS[0]) * len(SHADES)
+                pixels[pixels >= first] += colour * len(SHADES)
+            images.append(pixels)
+        save_model_strip(images, 8, folder / f"{idx}.png", PAINT)
     columns = 64
     frame = save_figure_sheet(frames, out / "cycling-school.png", CELL, columns, PAINT)
     (out / "cycling-school.bin").write_bytes(binary)
     left, top = decor["left"], decor["top"]
     manifest = {
+        "decorTiles": tiles,
+        "models": {"folder": "cycling-art", "density": 18, "columns": 8},
         "bounds": [left, top - 5, left + decor["width"], top + decor["height"]],
         "density": DENSITY,
         "cell": CELL,

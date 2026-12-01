@@ -1,4 +1,186 @@
 {
+  "decorTiles": [
+    {
+      "path": "cycling-close/-125_260.webp",
+      "left": -97.33333333333333,
+      "top": 276.3333333333333,
+      "width": 20.333333333333332,
+      "height": 31.666666666666668
+    },
+    {
+      "path": "cycling-close/-77_260.webp",
+      "left": -77.0,
+      "top": 260.0,
+      "width": 48.0,
+      "height": 48.0
+    },
+    {
+      "path": "cycling-close/-29_260.webp",
+      "left": -29.0,
+      "top": 261.0833333333333,
+      "width": 35.833333333333336,
+      "height": 46.916666666666664
+    },
+    {
+      "path": "cycling-close/-125_308.webp",
+      "left": -115.08333333333333,
+      "top": 308.0,
+      "width": 38.083333333333336,
+      "height": 48.0
+    },
+    {
+      "path": "cycling-close/-77_308.webp",
+      "left": -77.0,
+      "top": 308.0,
+      "width": 48.0,
+      "height": 48.0
+    },
+    {
+      "path": "cycling-close/-29_308.webp",
+      "left": -29.0,
+      "top": 308.0,
+      "width": 48.0,
+      "height": 48.0
+    },
+    {
+      "path": "cycling-close/19_308.webp",
+      "left": 19.0,
+      "top": 317.1666666666667,
+      "width": 48.0,
+      "height": 38.833333333333336
+    },
+    {
+      "path": "cycling-close/67_308.webp",
+      "left": 67.0,
+      "top": 310.5,
+      "width": 48.0,
+      "height": 45.5
+    },
+    {
+      "path": "cycling-close/115_308.webp",
+      "left": 115.0,
+      "top": 310.3333333333333,
+      "width": 48.0,
+      "height": 45.666666666666664
+    },
+    {
+      "path": "cycling-close/163_308.webp",
+      "left": 163.0,
+      "top": 321.6666666666667,
+      "width": 45.666666666666664,
+      "height": 34.333333333333336
+    },
+    {
+      "path": "cycling-close/-125_356.webp",
+      "left": -124.83333333333333,
+      "top": 356.0,
+      "width": 47.833333333333336,
+      "height": 31.166666666666668
+    },
+    {
+      "path": "cycling-close/-77_356.webp",
+      "left": -77.0,
+      "top": 356.0,
+      "width": 48.0,
+      "height": 48.0
+    },
+    {
+      "path": "cycling-close/-29_356.webp",
+      "left": -29.0,
+      "top": 356.0,
+      "width": 48.0,
+      "height": 48.0
+    },
+    {
+      "path": "cycling-close/19_356.webp",
+      "left": 19.0,
+      "top": 356.0,
+      "width": 48.0,
+      "height": 48.0
+    },
+    {
+      "path": "cycling-close/67_356.webp",
+      "left": 67.0,
+      "top": 356.0,
+      "width": 48.0,
+      "height": 40.583333333333336
+    },
+    {
+      "path": "cycling-close/115_356.webp",
+      "left": 115.0,
+      "top": 356.0,
+      "width": 48.0,
+      "height": 48.0
+    },
+    {
+      "path": "cycling-close/163_356.webp",
+      "left": 163.0,
+      "top": 356.0,
+      "width": 48.0,
+      "height": 34.0
+    },
+    {
+      "path": "cycling-close/211_356.webp",
+      "left": 211.0,
+      "top": 357.8333333333333,
+      "width": 30.75,
+      "height": 46.166666666666664
+    },
+    {
+      "path": "cycling-close/-77_404.webp",
+      "left": -70.75,
+      "top": 404.0,
+      "width": 41.75,
+      "height": 38.166666666666664
+    },
+    {
+      "path": "cycling-close/-29_404.webp",
+      "left": -29.0,
+      "top": 404.0,
+      "width": 48.0,
+      "height": 48.0
+    },
+    {
+      "path": "cycling-close/19_404.webp",
+      "left": 19.0,
+      "top": 404.0,
+      "width": 45.416666666666664,
+      "height": 33.166666666666664
+    },
+    {
+      "path": "cycling-close/115_404.webp",
+      "left": 150.66666666666666,
+      "top": 404.0,
+      "width": 1.0,
+      "height": 1.3333333333333333
+    },
+    {
+      "path": "cycling-close/211_404.webp",
+      "left": 227.0,
+      "top": 404.0,
+      "width": 12.25,
+      "height": 10.416666666666666
+    },
+    {
+      "path": "cycling-close/-29_452.webp",
+      "left": -12.0,
+      "top": 452.0,
+      "width": 4.0,
+      "height": 2.25
+    },
+    {
+      "path": "cycling-close/115_452.webp",
+      "left": 121.33333333333333,
+      "top": 466.0,
+      "width": 2.75,
+      "height": 1.5833333333333333
+    }
+  ],
+  "models": {
+    "folder": "cycling-art",
+    "density": 18,
+    "columns": 8
+  },
   "bounds": [
     -125,
     255,

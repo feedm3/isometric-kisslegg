@@ -7,7 +7,7 @@ const homeView = { x: 1838.51, y: 1016.47, scale: 2 ** (3.75 - atlas.nativeZoom)
 // Measure the artwork under the center of the actual map pane, independently of the URL.
 async function renderedView(page: Page) {
   return page
-    .locator('img[src="/map/region-overview.webp"]')
+    .locator('img[src$="/map/region-overview.webp"]')
     .evaluate((image, [west, north, east]) => {
       const art = image.getBoundingClientRect();
       const pane = image.closest(".map-canvas")?.getBoundingClientRect();

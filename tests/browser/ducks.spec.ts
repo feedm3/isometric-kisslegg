@@ -17,7 +17,7 @@ test("mallards load at the Schlosspark pond and swim only while motion is enable
   await expect(birds).toHaveCount(5);
   const map = page.locator(".map-canvas");
   const box = await map.boundingBox();
-  const town = await page.locator('img[src="/map/overview.webp"]').boundingBox();
+  const town = await page.locator('img[src$="/map/overview.webp"]').boundingBox();
   if (!box || !town) throw Error("Map missing");
   // Centre on the photographed water, independently of the generated swim paths.
   const scale = town.width / atlas.width;
@@ -32,7 +32,8 @@ test("mallards load at the Schlosspark pond and swim only while motion is enable
   await page.mouse.up();
   const zoom = page.getByRole("button", { name: "Vergrößern", exact: true });
   for (let i = 0; i < 4; i++) await zoom.click();
-  await expect(zoom).toBeDisabled();
+  // Zoom 5 keeps the complete flock in the frame.
+  await expect(zoom).toBeEnabled();
   await page.waitForLoadState("networkidle");
   for (const duck of await birds.all()) {
     await expect(duck).toBeInViewport();

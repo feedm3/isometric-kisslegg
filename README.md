@@ -28,7 +28,19 @@ pnpm preview
 
 The second command previews the production build at
 [localhost:4186](http://localhost:4186). Deploy the contents of `out/` together
-at the root of a static site. Vercel builds enable Web Analytics with `VERCEL=1`. Set that variable for a local build intended for a prebuilt Vercel deployment.
+at the root of a static site. The checked-in Vercel configuration serves this
+directory directly. HTML revalidates. Content-versioned map assets and Next.js
+chunks have a one-year browser cache lifetime. Missing asset URLs return 404
+with `no-store`. On another CDN, apply the same rules in [vercel.json](vercel.json).
+Use a Git-connected Vercel build because the atlas exceeds the source-file
+limit for a normal CLI upload. [Vercel deployment limits](https://vercel.com/docs/limits#files).
+
+Publish the export atomically. Hosts with multi-release storage can retain old
+asset directories so an already-open atlas can continue fetching its own version
+after a release. The atlas offers to reload the current view if a request fails
+and it confirms a newer release. Vercel builds enable Web Analytics with
+`VERCEL=1`. Set that variable for a local build intended for a prebuilt Vercel
+deployment.
 
 ## Explore the map
 
@@ -40,7 +52,7 @@ links directly to that place. **Ortsnamen** controls settlement labels down to
 hamlets and farmsteads. **Sehenswürdigkeiten & Lokale** independently controls
 the guide pins. **Leben auf der Karte** pauses or resumes walkers, drivers, mallards, park guests and bike-park riders. Open **Zum Parkfest** in the Neues Schloss or Schlosspark guide to see the 50-person gathering. Reduced-motion preferences start the map paused.
 
-Open `#bahnhof` for the ICE. Select **Züge am Bahnsteig** repeatedly to find the ICE, blue Arverio FLIRT and white/yellow bodo train at their current positions. All three shuttle along mapped tracks and call at Kißlegg in both directions.
+Open `#bahnhof` for the ICE. Select **Züge am Bahnsteig** repeatedly to find the ICE, blue Arverio FLIRT and white/yellow bodo train at their current positions. The three services call at separate platforms, continue along connected railways and re-enter from another edge after clearing the atlas. The region overview shows a moving symbol for each train. Select **ICE folgen** (or the selected regional train) to keep it in view. Dragging the map releases the camera.
 
 Open **Szenen → Große Pause** or `#grundschule` for the climbing children in the primary school courtyard. **Leben auf der Karte** pauses their play.
 
@@ -90,15 +102,15 @@ pnpm test:lint
 pnpm test:types
 pnpm test
 pnpm build
-pnpm exec playwright install chromium
+pnpm exec playwright install chromium webkit
 pnpm test:e2e
 ```
 
-Browser tests serve the production export on port 4186. For an
+Browser tests use the same static preview and cache headers as the exported site. Set `ATLAS_PREVIEW_PORT` to run a preview or test suite on a port other than 4186. For an
 installed Google Chrome, set `PLAYWRIGHT_CHROME_CHANNEL=chrome`. The rendering
 tests observe vehicles behind scenery, inspect junction progress and record
 a Chromium CPU-throttled profile. On a headless Linux machine, install the
-browser with `pnpm exec playwright install --with-deps chromium`.
+browser with `pnpm exec playwright install --with-deps chromium webkit`.
 
 Code is [MIT licensed](LICENSE). Map data and artwork have their own
 [attribution and reuse terms](ATTRIBUTION.md).

@@ -115,7 +115,8 @@ def tree_sprite(height, radius, variant):
     return half, rise, rgb, depth
 
 
-def add_survey(terrain, objects, shadows, tiles):
+def visit_survey(terrain, shadows, tiles, add_building, add_tree):
+    """Use identical surveyed roofs and deterministic crowns at every density."""
     count = 0
     crowns = 0
     for k, (e, n) in enumerate(tiles):
@@ -127,9 +128,7 @@ def add_survey(terrain, objects, shadows, tiles):
                 survey_models(source, BOUNDS),
                 supplementary_models((e, n), terrain.at, BOUNDS),
             ):
-                bounds, sprite = building_sprite(model)
-                l, t = bounds[:2]
-                objects.add(bounds, (l, t, 0.0, *sprite))
+                add_building(model)
                 count += 1
                 for kind, rings in model[1]:
                     if kind != 2:
@@ -173,13 +172,13 @@ def add_survey(terrain, objects, shadows, tiles):
                 ):
                     continue
                 radius = round(np.clip(ht * 0.31, 1.7, 7.5) * 2) / 2
-                half, rise, rgb, heights = tree_sprite(
-                    round(ht), radius, int((i * 73 + j * 59) % 12)
-                )
-                left, top = round(px) - half, round(py) - rise
-                h, w = np.array(heights.shape) // 2
-                objects.add(
-                    (left, top, left + w, top + h), (left, top, elevation, rgb, heights)
+                add_tree(
+                    round(px),
+                    round(py),
+                    elevation,
+                    round(ht),
+                    radius,
+                    int((i * 73 + j * 59) % 12),
                 )
                 # Ground footprint cast by the crown in the same sunlight as the roofs.
                 dx, dy = project(ht * 0.55, ht * 0.35, 0)
@@ -199,6 +198,23 @@ def add_survey(terrain, objects, shadows, tiles):
                 flush=True,
             )
     return count, crowns
+
+
+def add_survey(terrain, objects, shadows, tiles):
+    def add_building(model):
+        bounds, sprite = building_sprite(model)
+        l, t = bounds[:2]
+        objects.add(bounds, (l, t, 0.0, *sprite))
+
+    def add_tree(px, py, elevation, height, radius, variant):
+        half, rise, rgb, heights = tree_sprite(height, radius, variant)
+        left, top = px - half, py - rise
+        h, w = np.array(heights.shape) // 2
+        objects.add(
+            (left, top, left + w, top + h), (left, top, elevation, rgb, heights)
+        )
+
+    return visit_survey(terrain, shadows, tiles, add_building, add_tree)
 
 
 def read_ground(terrain):

@@ -1,4 +1,29 @@
 import Atlas from "../components/atlas";
+import bikepark from "../data/bikepark.json";
+import cyclingSchool from "../data/cycling-school.json";
+import ducks from "../data/ducks.json";
+import parkfest from "../data/party.json";
+import schoolyard from "../data/schoolyard.json";
+import walks from "../data/walks.json";
+import type { SceneBounds } from "../lib/map-activities";
+
+// This server component is rendered during static export. Only camera and
+// culling rectangles cross into the client before a scene comes into view.
+const bikePoints = bikepark.flat();
+const sceneBounds: SceneBounds = {
+  parkfest: parkfest.bounds,
+  ducks: ducks.bounds,
+  schoolyard: { bounds: schoolyard.bounds, focus: schoolyard.focus },
+  cyclingSchool: cyclingSchool.bounds,
+  walks: walks.routes.map((route) => route.bounds),
+  bikepark: [
+    Math.min(...bikePoints.map((p) => p[0])) - 11,
+    Math.min(...bikePoints.map((p) => p[1])) - 30,
+    Math.max(...bikePoints.map((p) => p[0])) + 11,
+    Math.max(...bikePoints.map((p) => p[1])) + 8,
+  ],
+};
+
 export default function Home() {
-  return <Atlas />;
+  return <Atlas sceneBounds={sceneBounds} />;
 }

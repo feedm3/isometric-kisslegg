@@ -10,6 +10,9 @@ python3.13 -m venv .venv
 .venv/bin/python scripts/map/build.py
 .venv/bin/python scripts/map/region.py
 .venv/bin/python scripts/map/detail_zoom.py
+.venv/bin/python scripts/map/inspection_tiles.py
+.venv/bin/python scripts/map/inspection_region.py
+.venv/bin/python scripts/map/vector_region.py
 ```
 
 On first use the town generator downloads three LGL ZIP files into
@@ -109,7 +112,7 @@ detail and cloud edge in the exported atlas.
    additional zoom 2 and 3 detail from the LoD2 meshes and canopy heights.
    Hamlets and farmsteads get detail tiles around their mapped centres.
    Every regional block composites roof, wall and crown samples by their world
-   heights before downsampling. Terrain shading uses a 10 m regional grid. At the finest zoom outside a
+   heights before downsampling. Terrain shading uses a 10 m regional grid. At zooms 2 and 3 outside a
    village, the client enlarges the corresponding area of its regional tile.
    The central atlas supplies its own depth-rendered detail with a 64-pixel
    transition into the countryside. Car routes end inside that transition. Tile indices are
@@ -128,21 +131,64 @@ detail and cloud edge in the exported atlas.
 
 ## Close zoom
 
-The map opens at zoom 3.75 near the Neues Schloss. At zoom 5,
-each logical town pixel occupies four CSS pixels. The tile layer loads half a
-tile beyond each viewport edge and refreshes that margin during a drag.
-Close detail covers the town up to its outermost 128 logical pixels, where
-the native town tiles provide the transition into the countryside. The
-[close-zoom generator](../scripts/map/detail_zoom.py) rerenders the surveyed
-models, trees, ground and road artwork. It samples geometry at 10×, draws
-ground artwork at 32 pixels per metre, then exports separate zoom-4 and zoom-5
-tiles. Each WebP is 512 × 512 pixels (1 MiB decoded RGBA). The zoom-4 tiles
-span 128 logical town pixels, their zoom-5 children span 64. Each integral zoom
-displays its tile at 256 CSS pixels, enough for a device pixel ratio of 2. Bounded render blocks
-keep peak memory independent of total coverage. The [coverage rectangle](../src/data/detail-zoom.json)
-uses native town pixels and must align to the 128 px grid. Outside it, the
-client uses the existing zoom-3 town or village tile, or the zoom-1 countryside
-tile, including at negative tile indices.
+The map opens at zoom 3.75 near the Neues Schloss. At zoom 6, one native
+town pixel spans eight CSS pixels. Pinch, wheel, buttons, keyboard controls and
+shared `?view=x,y,6` links use the same camera limit. Each tile queue includes
+a half-tile margin for dragging.
+
+| View | Scenery | Display and storage |
+| --- | --- | --- |
+| Regional and town overview through zoom 3 | Pre-rendered WebP pyramid with an illustrated overview behind it | 512 samples across a 256 CSS px tile. The countryside uses the closest available regional parent. |
+| Town at zoom 4 or 5 | Survey meshes, land cover and ways from the close-zoom generator | 512 × 512 WebP for each visible 128 or 64 native px square. |
+| Town at zoom 6 | Roofs, façades, tree crowns and ground artwork from the original sources | The baker samples triangles at 20×, paints ground at 64 samples/metre and filters to 16×. A 1024 × 1024 WebP covers a 64 native px square (512 CSS px). Flat cells with low colour variation can reuse their zoom-5 tile. |
+| Railway, cycling school, bike park and town boundary at zooms 4–6 | Patches painted from the regional roads, terrain and original building and tree surfaces | Each zoom loads its own WebPs. The border interpolates regional and town survey samples over 64 native px, matching the motion masks. |
+| Rest of the illustrated region at zooms 4–6 | Camera-projected survey geometry and land-cover paths | Each 512 native px cell is an independent gzip pack, reused across zooms. The browser paints a visible 256 CSS px tile at up to two samples per CSS pixel. |
+
+[The town close-zoom generator](../scripts/map/detail_zoom.py) builds levels 4
+and 5. [Inspection tiles](../scripts/map/inspection_tiles.py) rebuilds the final
+town level from the survey. Surface colour, DEM lighting and shadows have
+separate sampling rates so pavement and water boundaries stay crisp. Run this
+before [the regional inspection bake](../scripts/map/inspection_region.py),
+which reads its unblended town-border cache and the activity geometry. Baked
+tiles keep the busiest animated views usable on a browser with WebGL disabled.
+Tile coordinates are signed. Always derive parent coordinates with floor
+division. Register coverage in native atlas pixels.
+
+[The regional packer](../scripts/map/vector_region.py) crops OSM land-cover,
+roads and shadows to each cell, stores roof and wall meshes with their material
+parameters, and records the local height and illumination grids. All forest
+instances share twelve small crown models. An instance stores its screen
+position, elevation, height, radius and model index. The packer reads the
+same survey visitor as the raster generator. Rebuild the packs whenever the
+terrain, survey or regional artwork changes. For a footprint-only change,
+`.venv/bin/python scripts/map/vector_region.py --publish` selects the visible
+cells from the complete survey cache in `.cache/regional-geometry/`.
+
+[The regional painter](../src/lib/regional-geometry.ts) draws ground with
+Canvas 2D and depth-tests buildings and trees in one reusable WebGL context.
+It copies each result into a flat tile once. Animated vehicles and camera
+movement reuse the painted tiles. At most six decoded cells are retained.
+Leaving a cell before it loads cancels the last outstanding request for it.
+Unloading a tile clears its canvas backing store. If the browser evicts the
+scratch WebGL context, the next mesh tile recreates it using the retained
+survey cells. Recovery is limited to one replacement per ten seconds. Already
+painted tiles continue to display their 2D copy. Leaving the regional detail
+view releases the buffers and scratch context. An unavailable GPU or failed
+pack resolves to the existing signed regional raster parent.
+
+For new models, prefer reusable geometry and per-instance position and scale.
+Add stationary geographic surfaces to the survey visitor or ground layers,
+then regenerate the affected scenery formats. Use a baked patch when a busy
+location combines complex scenery with animated actors. Keep source archives
+and intermediate buffers in `.cache/`. Ship only spatially addressable public
+assets. The [coverage test](../tests/map-geometry.test.ts) checks footprint
+edges. [Browser checks](../tests/browser/cartography.spec.ts) exercise physical
+sample density, cold transfer size, zoom limits and raster fallback. The
+[edge regression](../scripts/map/test_inspection_tiles.py) compares independent
+32× survey reference samples with the actual zoom-6 WebPs and an enlarged
+zoom-5 parent. To update the references after an intentional survey or material
+change, run `PYTHONPATH=scripts/map .venv/bin/python scripts/benchmark/inspection_reference.py`
+and inspect the differences before accepting the fixture.
 
 ## Carriageways, sidewalks and pedestrians
 
@@ -259,7 +305,9 @@ The regional build projects right-hand lanes onto the same terrain used to paint
 
 The dense central junction uses its own queue. The regional generator excludes its occupied corridors, merges compatible public ways and fades vehicles at the ends of those drives. A classified corridor continues through street-name changes. Each storage section carries its local OSM name and shares the corridor’s vehicle spacing, speed and phase. A vehicle reaches the first pose of the next section at full opacity. At crossing roads the lower-priority approach ends before the conflicting lane. These ambient trips illustrate road activity. Their source is the [state road network](https://mobidata-bw.de/dataset/strassennetz-netzknoten-baden-wuerttemberg) and OSM access/direction tags. No real traffic counts, schedules or company deliveries are implied. Bridges, tunnels and restricted roads without a verified route/height are skipped. The OSM geometry and SIB edition, sources and credits are recorded in [the attribution file](../ATTRIBUTION.md).
 
-The Schlosspark party reuses the walker compositor at six artwork samples per native map pixel. Each of its 50 guests has a role, a ground anchor, a gesture period and a phase. The generator checks the lawn and clips gestures against the measured scene. The illustrated stage, speakers and garland share a static image. Band members are projected from the top of the deck while the audience is projected from the lawn. The guide and `#parkfest` fit the crowd in the available viewport. See [the town-life guide](town-life.md) for adding later scenes and [the benchmark](renderer-benchmark.md) for measurements.
+The Schlosspark party shares the walker compositor. Its 50 guests use one 6× preview sheet and one six-byte pose per gesture frame. Small 12× and 24× sheets each contain up to four nearby guests. A 3× phone at zoom 6 needs 24 samples per native map pixel. Each group upgrades from the original geometry when it intersects the visible screen and the preview has insufficient resolution. Zooming out or leaving the group drops the high-resolution canvases and sheet references. The base book supplies the poses at every resolution, including while a detail image loads or fails. The stage and garland have matching tiers. To reproduce the three tiers from the verified town depth and height caches, run `.venv/bin/python scripts/map/party.py`. The [town-life guide](town-life.md) describes the cast and the [benchmark](renderer-benchmark.md) records the animation measurements.
+
+For a new compact crowd, keep the geometry, ground anchor, positions and phase fixed across densities. Group spatial neighbours and bound the downloaded and decoded size of each group. Every detail page uses consecutive frames in the order of its routes and poses. Its frame rectangle records the consistent crop in the original cell. The [looping scene renderer](../src/lib/looping-scene.ts) applies these rules and restricts detail requests to the actual viewport. Bikepark riders and ramps render their existing vector paths directly at the display density (up to 24 samples per native pixel).
 
 ## Primary school
 
@@ -294,9 +342,7 @@ The other regional formation couples two white and yellow Regio-Shuttle cars
 with raked cab windows, yellow doors and diagonal window braces. Art references
 are the [Arverio FLIRT press photograph](https://www.arverio-by.de/unternehmen/presse)
 and the [DB photograph at Kißlegg station, page 9](https://bauprojekte.deutschebahn.com/media/projects/13759/docs/PR_abs48_deutschlandtakt_kisslegg_bf_20240911.pdf#page=9).
-The three trains shuttle between the ends of separate OSM running sections, brake
-at both ends, wait eight seconds to reverse and call at the platform in both
-directions. Section endpoints, timing and shortened train lengths are illustrative.
+Each train follows one connected line through the station. The ICE approaches from the south and departs northeast. The bodo service enters from the northeast and departs west. Arverio enters from the west and departs northeast. The signed ways at the switches are explicit in `scripts/map/railway.py`. Outside the yard the baker follows unambiguous connections in the regional OSM extract, projects the vertices onto the painted railway and clips the route beyond the illustrated boundary. All coaches clear the edge before the next wave. Service assignments, speeds, formations and timing are illustrative. The regional builds also export these paths and their foreground masks. To rebuild independently, run `.venv/bin/python scripts/map/railway.py` followed by `.venv/bin/python scripts/map/rail_masks.py` after rebuilding station assets.
 
 The regional build bakes the station. To rebuild it separately after the town
 depth cache is available, run `.venv/bin/python scripts/map/station.py`.
@@ -315,3 +361,57 @@ its scheduled pose from elapsed playing time when it becomes visible. Panning,
 zooming and tab visibility control painting. The motion switch freezes time
 for the whole map, including offscreen trains. The stateful junction retains its
 crossing reservation and queue between visits.
+
+### Exterior train visibility
+
+After rebuilding the through tracks with `.venv/bin/python scripts/map/railway.py`, run `.venv/bin/python scripts/map/rail_masks.py` against the same survey. The region generator can reuse its loaded terrain and object index. Each exterior cab and carriage is compared with the height of surveyed roofs and crowns at quarter-metre intervals along the projected track. The compositor uses the original station poses within the platform section.
+
+A 128 m page holds three arrays of visibility indices followed by cropped, bit-packed cutouts. Clear and fully hidden poses take an index only. Completely clear pages need no file. The signed page number uses the station route's first pose as the distance origin. Each renderer calls `railMasks(signal, refresh).at(kind, part, distance)` on its visible coaches and repaints on a changed mask. Apply the returned function after drawing the centred coach, passing the context and both dimensions in native map pixels. The loader reuses one scratch canvas and up to eight recent pages. Call its `hide()` when leaving the scene. The source depth samples roofs and crowns at two samples per native pixel, so close-ups have finer vehicle edges than the underlying occlusion boundary. [Train mask generator](../scripts/map/rail_masks.py) · [Client lookup](../src/lib/rail-masks.ts)
+
+## Close-up vehicle and figure artwork
+
+Keep the authored train, car and concrete-mixer geometry in metres in
+`scripts/map/train_models.py`, `traffic.py` and `lorry.py`. The baker renders
+the same geometry into a small overview sheet and 16-sample close-up headings.
+Windows, roof grilles, handles and lights can use the finer sampling. Each
+lossless WebP in `vehicle-art/` has a symmetric crop about the model’s ground
+anchor. Divide its dimensions by 16 to place it at native map scale.
+
+The renderer requests a heading when a visible actor first needs more samples
+than the overview supplies. Moving between poses that use the same heading only
+changes position or its foreground mask. A shared cache retains up to 16 MiB of
+decoded reusable artwork. Visible actors keep their current heading until the next heading decodes. A shared-cache eviction must not trigger a new decode for a heading that the actor is still drawing.
+Actor canvases allocate the cropped backing dimensions at the requested display
+density and release the close-up backing when culled. During motion the original foreground samples remove blocked pixels. Their
+classification extends just outside the original silhouette so the renderer
+preserves the high-resolution exterior on the clear side of a roof. During
+station calls, affected coaches use separate 16-sample crops depth-tested
+against the LoD2 buildings and crowns at that same density.
+
+For figures with a short repeated movement, bake a cropped strip of phases
+using `save_model_strip`. Walkers share one sheet per outfit and direction.
+Mallards share eight headings per sheet. Young cyclists share pedalling poses
+per helmet colour and direction. The optional signed little-endian 16-bit
+frame index maps existing base frames onto these models. Zero means invisible,
+the magnitude minus one is the strip and column index, and a negative value
+applies the terrain mask. Register a `models` entry in a looping scene's
+manifest with the folder, column count and artwork density. A `frames.bin`
+index and numbered PNG pages in that folder are sufficient.
+
+The school courtyard and cycle-training course also have static high-detail
+scenery. Split transparent artwork into native-pixel blocks with
+`scene_tiles.save_tile` and return their path and native bounds in
+`decorTiles`. The browser retains the baseline image until every close-up tile
+in the current viewport is ready. Rerun the affected scene's generator after
+changing a model or building. Include the attribution for new sources and cover
+a clear or partially occluded pose at the highest zoom in a browser test.
+
+
+## Adding models and scenes
+
+1. Keep metre-based geometry, survey archives and baking tools on the contributor side. Ship a small camera target and bounds for discovery. A scene may have a second, cheaper representation for the regional overview.
+2. Build the ordinary-zoom representation first. Reuse headings or animation phases across actors, keep poses separate from artwork, and include deterministic depth witnesses where actors pass behind scenery. Use a cropped rectangle and a stable ground anchor so changing detail never moves an actor.
+3. At close zoom select detail from the physical size on screen (camera scale × device pixel ratio). Partition large scenery by position and model art by the heading, gait or group a visitor can see. Keep a working base image during loading. Bound decoded pixels as well as downloaded bytes, and release offscreen detail.
+4. Register the scene, its error message and bounds in `src/lib/map-activities.ts`. Use the shared map clock and motion setting. Keep high-detail art and pose data in the lazy renderer. Pass asset paths relative to `public/map` through `mapAsset`. Put related files in one top-level directory when their format or contents change together.
+5. The static export fingerprints the names and bytes in each group and rewrites its public path. Unrelated groups keep their URLs across releases. Release HTML and assets from the same build. Configure a new host to revalidate HTML and cache successful `/_atlas/` and `/_next/static/` responses as immutable for a year. Return missing assets with HTTP 404 and `Cache-Control: no-store`. A plain static file host is sufficient.
+6. In a browser test, visit an unrelated area first and verify zero requests for the new asset. At maximum zoom check a recognizable painted feature, retained detail and transfer size. Exercise pan-away, return, pause and slow/failing loads where applicable. Use the iPhone WebKit scenario to inspect the actual captured image and the existing Chromium performance cases for frame timing.

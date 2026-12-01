@@ -1,5 +1,7 @@
+import { fetchMapAsset, mapAsset, mapImage } from "./map-asset";
 import { containsPoint, tileCoverage } from "./map-footprint";
 import { maskedSprites } from "./masked-sprites";
+import { modelPainter } from "./model-art";
 import { groundOrder, type StreetScene, type View } from "./street-sprites";
 
 type Patch = [string, number, number, number, number];
@@ -23,10 +25,10 @@ type Lane = {
 };
 type Header = { origin: [number, number]; poses: number; routes: Lane[] };
 
-const directory = "/map/road-life";
+const directory = "road-life";
 
 async function file(name: string, signal: AbortSignal) {
-  const response = await fetch(`${directory}/${name}`, { signal });
+  const response = await fetchMapAsset(`${directory}/${name}`, { signal });
   if (!response.ok) throw new Error(`Missing regional traffic asset: ${name}`);
   return response;
 }
@@ -96,10 +98,27 @@ async function roadPatch(
       if (lane.ref) canvas.dataset.ref = lane.ref;
       canvas.style.width = canvas.style.height = `${index.cell / 2}px`;
       canvas.setAttribute("aria-hidden", "true");
-      const ctx = canvas.getContext("2d");
-      if (!ctx) throw new Error("Canvas unavailable");
       pane.append(canvas);
-      let lastFrame = -1;
+      const paint = modelPainter(
+        canvas,
+        index.cell,
+        2,
+        (ctx, frame) => {
+          if (frame <= templates.count) {
+            templates.draw(ctx, frame - 1, 0, 0);
+            return;
+          }
+          const { base, mask } = variants[frame - 1 - templates.count];
+          templates.draw(ctx, base, 0, 0, bytes, mask);
+        },
+        (frame) => {
+          const clipped = frame > templates.count;
+          const base = clipped ? variants[frame - 1 - templates.count].base : frame - 1;
+          return { path: `vehicle-art/road-${base}.webp`, clipped };
+        },
+        undefined,
+        (ctx, frame) => templates.draw(ctx, variants[frame - 1 - templates.count].base, 0, 0),
+      );
       return (time: number, view: View) => {
         const pose = flow.position(time, slot);
         if (pose >= lane.length - 1) {
@@ -123,18 +142,14 @@ async function roadPatch(
           y > view.bottom ||
           (atEdge && !containsPoint(x, y));
         if (canvas.hidden !== hidden) canvas.hidden = hidden;
-        if (hidden) return;
+        if (hidden) {
+          paint.release();
+          return;
+        }
         canvas.style.transform = `translate(${x - index.cell / 4}px,${y - index.cell / 4}px)`;
         canvas.style.zIndex = groundOrder(y);
         canvas.style.opacity = String(flow.opacity(pose));
-        if (frame === lastFrame) return;
-        lastFrame = frame;
-        if (frame <= templates.count) {
-          templates.draw(ctx, frame - 1, 0, 0);
-          return;
-        }
-        const { base, mask } = variants[frame - 1 - templates.count];
-        templates.draw(ctx, base, 0, 0, bytes, mask);
+        paint(frame, view.density ?? 2);
       };
     });
   });
@@ -149,8 +164,8 @@ export async function regionalTraffic(
   refresh: () => void,
   reportFailure: (failed: boolean) => void,
 ): Promise<StreetScene> {
-  const sheet = new Image();
-  sheet.src = `${directory}/vehicles.png`;
+  const sheet = mapImage();
+  sheet.src = mapAsset(`${directory}/vehicles.png`);
   const [index] = await Promise.all([
     file("index.json", signal).then((response) => response.json() as Promise<RoadIndex>),
     sheet.decode(),

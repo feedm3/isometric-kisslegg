@@ -6,6 +6,7 @@ import "@fontsource/dm-serif-text/latin-400.css";
 import "leaflet/dist/leaflet.css";
 import "./style.css";
 export const metadata: Metadata = {
+  other: process.env.ATLAS_RELEASE ? { "atlas-release": process.env.ATLAS_RELEASE } : {},
   title: "Kißlegg · Isometrischer Ortsatlas",
   description:
     "Kißlegg im Allgäu als interaktive isometrische Karte. Vom Zellersee bis in die Dörfer reisen, Lokale finden und Ortsgeschichten entdecken.",

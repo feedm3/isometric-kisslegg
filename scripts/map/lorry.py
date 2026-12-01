@@ -10,15 +10,16 @@ CELL = 76
 DENSITY = 2
 
 
-def truck(angle, body):
+def truck(angle, body, density=DENSITY):
     """Return RGB and per-pixel height for a 7 × 2.4 m truck, centred on the lane."""
-    rgb = np.zeros((CELL, CELL, 3), np.uint8)
-    depth = np.full((CELL, CELL), -100.0, np.float32)
+    cell = CELL * density // DENSITY
+    rgb = np.zeros((cell, cell, 3), np.uint8)
+    depth = np.full((cell, cell), -100.0, np.float32)
     co, si = math.cos(angle), math.sin(angle)
     paint = np.asarray(body, float)
     steel = np.array([92, 102, 98])
     cream = np.array([220, 207, 172])
-    offset = (WIDTH / 2 - CELL / (2 * DENSITY), HEIGHT / 2 - CELL / (2 * DENSITY))
+    offset = (WIDTH / 2 - cell / (2 * density), HEIGHT / 2 - cell / (2 * density))
 
     def face(vertices, colour):
         along, side, height = np.asarray(vertices).T
@@ -26,7 +27,7 @@ def truck(angle, body):
             (along * co - side * si, along * si + side * co, height)
         )
         triangles = [[0, i, i + 1] for i in range(1, len(points) - 1)]
-        draw_face(rgb, depth, points, triangles, colour, offset=offset, density=DENSITY)
+        draw_face(rgb, depth, points, triangles, colour, offset=offset, density=density)
 
     def shell(rear, front, half_width, bottom, top, colour):
         for side in (-half_width, half_width):

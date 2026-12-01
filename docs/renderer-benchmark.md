@@ -125,3 +125,56 @@ five seconds it updated 121 times, with a 16.8 ms p95 frame interval and
 sample measured 16.7 ms and 78 ms. These timings describe steady-state animation on the test Mac.
 The [browser checks](../tests/browser/station.spec.ts) also exercise pause,
 platform registration, foreground masking, overlapping trains and failed-load recovery.
+
+
+## Zoom 6 inspection detail
+
+Three 64 × 64 native-pixel areas cover the Schlosspark concert lawn, palace
+roof and Herrenstraße. For each area the original rasterizer projected the
+terrain separately at each sample, drew the survey triangles at 32× and
+Lanczos-filtered the result to 1024 × 1024. The comparison covers all pixels
+whose 3 × 3 neighbourhood has a grayscale range greater than 9. Values are mean
+absolute RGB channel differences against that reference. Lower is better.
+
+| Zoom-5 cell (x, y) | Edge pixels | Enlarged previous WebP | Zoom-6 WebP |
+| --- | ---: | ---: | ---: |
+| 29, 15 | 10,199 | 9.15 | 6.40 |
+| 30, 16 | 39,219 | 11.66 | 7.34 |
+| 35, 19 | 52,058 | 10.54 | 6.69 |
+| Combined | 101,476 | 10.83 | 6.91 |
+
+The 36% reduction measures those three static scenery cells. The [Python
+regression](../scripts/map/test_inspection_tiles.py) uses 192 evenly spaced
+edge witnesses per cell. The [browser checks](../tests/browser/cartography.spec.ts)
+measure the displayed sample density and how many compressed geometry bytes
+a cold phone-sized rural view fetches.
+
+At `?view=-4905,4740,6` the 390 × 844 phone profile at device pixel ratio 3
+painted 15 visible and overscan tiles at two samples per CSS pixel. It fetched
+22,817 bytes of geometry in two requests, one local cell and the shared crown
+models. The same browser suite held a cell response open, navigated to the
+regional overview, and verified that the pending scene never requested crown
+models. The entire clipped region uses 1,276 static geometry cells. Its files
+and the shared model pack total 8,783,407 bytes on disk.
+
+## Cold visits and repeat visits
+
+The [HTTP cache browser tests](../tests/browser/cache.spec.ts) measure the static
+export through the local preview. The phone test opens a fresh browser context
+for each view at 390 × 844 and DPR 3, with motion paused. It counts the document,
+JavaScript, fonts, map tiles, scene data and artwork after the network settles.
+At zoom 6, the Schlosspark stage used 1.76 MB across 38 requests and the blue
+train used 1.64 MB across 38 requests. Of those totals, 0.90 MB and 0.79 MB
+were versioned map assets. The test allows up to 3 MiB per cold visit.
+
+On desktop, opening a second document in the same browser context transferred
+zero bytes for the repeated map assets at home, Bahnhof and Parkfest. These
+figures measure browser traffic against the local export. Production CDN hits,
+compression and billing depend on the host.
+
+At 484 seconds into the timetable, the ICE and Arverio share the western
+approach. A two-second DPR 3 phone test at zooms 2.5 and 3 measured 13 train
+image decodes at each zoom. Before visible coaches retained their own heading,
+the same test measured 2,289 and 2,358 decodes respectively. The test samples
+the coaches’ canvas pixels to verify that both services display artwork during
+the overlap. [Two-train cache regression](../tests/browser/rural-model-cache.spec.ts)

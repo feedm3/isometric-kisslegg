@@ -78,7 +78,7 @@ class Scene:
             shadows,
         )
 
-    def paint(self, l, t, w, h, density=1):
+    def ground_surface(self, l, t, w, h, density):
         rect = (l, t, l + w, t + h)
         im = Image.new("RGB", (w * density, h * density), BACKGROUND)
         d = ImageDraw.Draw(im)
@@ -153,7 +153,11 @@ class Scene:
                 im.size, Image.Resampling.BILINEAR
             )
         )
-        for left, top, elevation, colors, heights in self.objects.query(*rect):
+        return rgb, depth
+
+    def paint(self, l, t, w, h, density=1):
+        rgb, depth = self.ground_surface(l, t, w, h, density)
+        for left, top, elevation, colors, heights in self.objects.query(l, t, l + w, t + h):
             if density == 1:
                 colors, heights = colors[1::2, 1::2], heights[1::2, 1::2]
             stamp_surface(
@@ -206,6 +210,8 @@ def village_geometry(terrain):
 
 def main():
     from cycling_school import bake_school
+    from rail_masks import bake as bake_rail_masks
+    from railway import bake as bake_railway
     from regional_traffic import bake as bake_regional_traffic
     from station import bake as bake_station
 
@@ -242,6 +248,8 @@ def main():
     buildings, crowns = add_survey(terrain, objects, shadows, tiles)
     bake_regional_traffic(terrain, objects)
     bake_station(terrain, objects)
+    bake_railway(terrain)
+    bake_rail_masks(terrain, objects)
     bake_school(terrain, objects, shadows)
     scene = Scene(terrain, ground, objects, shadows)
     if not (CACHE / "town-detail.png").exists():

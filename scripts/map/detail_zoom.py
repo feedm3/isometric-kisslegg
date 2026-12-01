@@ -27,13 +27,13 @@ OUTPUT = 512  # two source samples per CSS pixel at each integral zoom
 DENSITY = 10  # antialias geometry before exporting eight samples per logical pixel
 
 
-def geometry(models, trees):
+def geometry(models, trees, coverage=BOUNDS):
     index = SpatialIndex()
 
     def collect(_rgb, _depth, points, indices, color, *style, **_):
         x, y = project(*points.T)
         bounds = (x.min(), y.min(), x.max(), y.max())
-        l, t, r, b = BOUNDS
+        l, t, r, b = coverage
         if bounds[0] < r and bounds[2] >= l and bounds[1] < b and bounds[3] >= t:
             index.add(bounds, (points, indices, color, *style))
 

@@ -102,10 +102,9 @@ def stop_visits(lane):
     return sorted(visits)
 
 
-def plan_texture(features):
+def plan_texture(features, factor=3):
     # Three samples per reference pixel = 24 samples per metre. The export
     # contains our vector drawing only. The aerial photograph stays in cache.
-    factor = 3
     im = Image.new("RGBA", (880 * factor, 960 * factor))
     draw = ImageDraw.Draw(im)
 

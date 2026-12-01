@@ -121,7 +121,8 @@ button svg {
   background: #e8ecdf;
 }
 .map-frame:has(.loading.failed) {
-  background: #e8ecdf url("/map/overview.webp") center / cover;
+  background-position: center;
+  background-size: cover;
 }
 .map-canvas {
   position: absolute;
@@ -153,6 +154,9 @@ button svg {
   width: 22px;
   height: 22px;
 }
+.rail-symbol,
+.rural-coach,
+.scene-decor-tile,
 .station-track,
 .train-car,
 .vehicle,
@@ -181,6 +185,29 @@ button svg {
   padding: 10px 16px;
   border-radius: 6px;
   max-width: 90%;
+}
+.release-notice {
+  position: absolute;
+  z-index: 600;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  box-shadow: 0 2px 6px #24382720;
+  text-align: center;
+  font-size: 14px;
+}
+.release-notice button {
+  display: block;
+  margin: 0 auto;
+  padding: 5px 10px;
+  text-decoration: underline;
+  font-weight: 600;
 }
 .compass {
   position: absolute;
@@ -831,4 +858,32 @@ button svg {
     0 -1px 2px #fffae9,
     1px 0 2px #fffae9,
     -1px 0 2px #fffae9;
+}
+
+.rail-symbol {
+  height: 7px;
+  box-sizing: border-box;
+  border: 1px solid #394146;
+  border-radius: 2px 6px 2px 2px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 4px, #40525a 4px 7px) 2px 1px / 86% 2px no-repeat,
+    linear-gradient(#faf7e8 0 58%, var(--livery) 58%);
+  box-shadow: 0 0 0 1px #fff9;
+}
+
+.follow-train {
+  position: absolute;
+  z-index: 500;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 13px;
+  border: 1px solid #bbc6b6;
+  border-radius: 8px;
+  background: var(--paper);
+  font-weight: 600;
+}
+.follow-train[aria-pressed="true"] {
+  background: #294d3f;
+  color: white;
 }

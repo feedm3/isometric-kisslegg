@@ -141,7 +141,7 @@ for (const profile of ["desktop", "phone", "phone opening drag"]) {
         };
       }, opening);
       if (opening) {
-        const town = page.locator('img[src="/map/overview.webp"]');
+        const town = page.locator('img[src$="/map/overview.webp"]');
         const left = () => town.evaluate((image) => image.getBoundingClientRect().left);
         const start = await left();
         await session.send("Input.dispatchTouchEvent", {
@@ -190,7 +190,7 @@ test("cars stay registered to the map throughout animated zooms", async ({ page 
   await expect(cars.first()).toBeAttached();
   await page.getByRole("switch", { name: "Leben auf der Karte" }).click();
   const samples = await page.evaluate(async () => {
-    const overview = document.querySelector<HTMLImageElement>('img[src="/map/overview.webp"]');
+    const overview = document.querySelector<HTMLImageElement>('img[src$="/map/overview.webp"]');
     const car = document.querySelector<HTMLCanvasElement>("canvas.vehicle");
     const button = document.querySelector<HTMLButtonElement>('[aria-label="Verkleinern"]');
     if (!overview || !car || !button) throw Error("Map missing");
@@ -230,7 +230,7 @@ test("cars stay registered to the map throughout animated zooms", async ({ page 
     expect(Math.abs(f.y - first.y)).toBeLessThan(0.002);
   }
   await page.getByRole("button", { name: "Ganze Region zeigen" }).click();
-  await expect(page.locator(".leaflet-traffic-pane")).toHaveCSS("visibility", "hidden");
+  await expect(page.locator(".rail-symbol:visible").first()).toBeInViewport();
 });
 
 test("the three bike riders stay separated for a full lap", async ({ page }) => {

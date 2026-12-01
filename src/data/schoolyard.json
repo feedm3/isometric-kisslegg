@@ -5,6 +5,378 @@
     3224,
     952
   ],
+  "decorTiles": [
+    {
+      "path": "schoolyard-close/3040_740.webp",
+      "left": 3066.8333333333335,
+      "top": 781.3333333333334,
+      "width": 21.166666666666668,
+      "height": 6.666666666666667
+    },
+    {
+      "path": "schoolyard-close/3088_740.webp",
+      "left": 3088.0,
+      "top": 751.8888888888889,
+      "width": 48.0,
+      "height": 36.111111111111114
+    },
+    {
+      "path": "schoolyard-close/3136_740.webp",
+      "left": 3136.0,
+      "top": 747.2777777777778,
+      "width": 48.0,
+      "height": 40.72222222222222
+    },
+    {
+      "path": "schoolyard-close/3184_740.webp",
+      "left": 3184.0,
+      "top": 745.5,
+      "width": 26.72222222222222,
+      "height": 42.5
+    },
+    {
+      "path": "schoolyard-close/2944_788.webp",
+      "left": 2946.8333333333335,
+      "top": 803.0,
+      "width": 45.166666666666664,
+      "height": 33.0
+    },
+    {
+      "path": "schoolyard-close/2992_788.webp",
+      "left": 2992.0,
+      "top": 796.3333333333334,
+      "width": 48.0,
+      "height": 39.666666666666664
+    },
+    {
+      "path": "schoolyard-close/3040_788.webp",
+      "left": 3040.0,
+      "top": 788.0,
+      "width": 48.0,
+      "height": 48.0
+    },
+    {
+      "path": "schoolyard-close/3088_788.webp",
+      "left": 3088.0,
+      "top": 788.0,
+      "width": 48.0,
+      "height": 48.0
+    },
+    {
+      "path": "schoolyard-close/3136_788.webp",
+      "left": 3136.0,
+      "top": 788.0,
+      "width": 48.0,
+      "height": 48.0
+    },
+    {
+      "path": "schoolyard-close/3184_788.webp",
+      "left": 3184.0,
+      "top": 788.0,
+      "width": 26.72222222222222,
+      "height": 15.666666666666666
+    },
+    {
+      "path": "schoolyard-close/2944_836.webp",
+      "left": 2946.8333333333335,
+      "top": 836.0,
+      "width": 45.166666666666664,
+      "height": 48.0
+    },
+    {
+      "path": "schoolyard-close/2992_836.webp",
+      "left": 2992.0,
+      "top": 836.0,
+      "width": 48.0,
+      "height": 48.0
+    },
+    {
+      "path": "schoolyard-close/3040_836.webp",
+      "left": 3040.0,
+      "top": 836.0,
+      "width": 48.0,
+      "height": 48.0
+    },
+    {
+      "path": "schoolyard-close/3088_836.webp",
+      "left": 3088.0,
+      "top": 836.0,
+      "width": 48.0,
+      "height": 48.0
+    },
+    {
+      "path": "schoolyard-close/3136_836.webp",
+      "left": 3136.0,
+      "top": 836.0,
+      "width": 48.0,
+      "height": 48.0
+    },
+    {
+      "path": "schoolyard-close/3184_836.webp",
+      "left": 3184.0,
+      "top": 837.4444444444445,
+      "width": 35.611111111111114,
+      "height": 46.55555555555556
+    },
+    {
+      "path": "schoolyard-close/2944_884.webp",
+      "left": 2973.8333333333335,
+      "top": 884.0,
+      "width": 18.166666666666668,
+      "height": 22.055555555555557
+    },
+    {
+      "path": "schoolyard-close/2992_884.webp",
+      "left": 2992.0,
+      "top": 884.0,
+      "width": 48.0,
+      "height": 48.0
+    },
+    {
+      "path": "schoolyard-close/3040_884.webp",
+      "left": 3040.0,
+      "top": 884.0,
+      "width": 48.0,
+      "height": 48.0
+    },
+    {
+      "path": "schoolyard-close/3088_884.webp",
+      "left": 3088.0,
+      "top": 884.0,
+      "width": 48.0,
+      "height": 48.0
+    },
+    {
+      "path": "schoolyard-close/3136_884.webp",
+      "left": 3136.0,
+      "top": 884.0,
+      "width": 48.0,
+      "height": 47.333333333333336
+    },
+    {
+      "path": "schoolyard-close/3184_884.webp",
+      "left": 3184.0,
+      "top": 884.0,
+      "width": 35.333333333333336,
+      "height": 32.333333333333336
+    },
+    {
+      "path": "schoolyard-close/2992_932.webp",
+      "left": 3014.0,
+      "top": 932.0,
+      "width": 26.0,
+      "height": 13.833333333333334
+    },
+    {
+      "path": "schoolyard-close/3040_932.webp",
+      "left": 3040.0,
+      "top": 932.0,
+      "width": 23.444444444444443,
+      "height": 7.888888888888889
+    },
+    {
+      "path": "schoolyard-close/3088_932.webp",
+      "left": 3091.0,
+      "top": 932.0,
+      "width": 42.666666666666664,
+      "height": 3.3333333333333335
+    }
+  ],
+  "details": [
+    {
+      "scale": 4,
+      "columns": 4,
+      "groups": [
+        {
+          "first": 0,
+          "count": 1,
+          "bounds": [
+            3135.0,
+            880.0,
+            3161.0,
+            908.0
+          ],
+          "art": "schoolyard-close/actor-0.png",
+          "frame": {
+            "left": 107,
+            "top": 69,
+            "width": 58,
+            "height": 124
+          }
+        },
+        {
+          "first": 1,
+          "count": 1,
+          "bounds": [
+            3146.0,
+            876.0,
+            3172.0,
+            904.0
+          ],
+          "art": "schoolyard-close/actor-1.png",
+          "frame": {
+            "left": 90,
+            "top": 69,
+            "width": 58,
+            "height": 125
+          }
+        },
+        {
+          "first": 2,
+          "count": 1,
+          "bounds": [
+            3146.0,
+            870.0,
+            3172.0,
+            896.0
+          ],
+          "art": "schoolyard-close/actor-2.png",
+          "frame": {
+            "left": 89,
+            "top": 83,
+            "width": 57,
+            "height": 116
+          }
+        },
+        {
+          "first": 3,
+          "count": 1,
+          "bounds": [
+            3137.0,
+            867.0,
+            3163.0,
+            894.0
+          ],
+          "art": "schoolyard-close/actor-3.png",
+          "frame": {
+            "left": 110,
+            "top": 83,
+            "width": 57,
+            "height": 116
+          }
+        },
+        {
+          "first": 4,
+          "count": 1,
+          "bounds": [
+            3113.0,
+            854.0,
+            3138.0,
+            880.0
+          ],
+          "art": "schoolyard-close/actor-4.png",
+          "frame": {
+            "left": 86,
+            "top": 84,
+            "width": 115,
+            "height": 124
+          }
+        },
+        {
+          "first": 5,
+          "count": 1,
+          "bounds": [
+            3135.0,
+            859.0,
+            3160.0,
+            885.0
+          ],
+          "art": "schoolyard-close/actor-5.png",
+          "frame": {
+            "left": 86,
+            "top": 83,
+            "width": 115,
+            "height": 125
+          }
+        },
+        {
+          "first": 6,
+          "count": 1,
+          "bounds": [
+            3117.0,
+            870.0,
+            3145.0,
+            896.0
+          ],
+          "art": "schoolyard-close/actor-6.png",
+          "frame": {
+            "left": 86,
+            "top": 83,
+            "width": 115,
+            "height": 125
+          }
+        },
+        {
+          "first": 7,
+          "count": 1,
+          "bounds": [
+            3117.0,
+            850.0,
+            3145.0,
+            876.0
+          ],
+          "art": "schoolyard-close/actor-7.png",
+          "frame": {
+            "left": 86,
+            "top": 82,
+            "width": 115,
+            "height": 126
+          }
+        },
+        {
+          "first": 8,
+          "count": 1,
+          "bounds": [
+            3168.0,
+            869.0,
+            3193.0,
+            893.0
+          ],
+          "art": "schoolyard-close/actor-8.png",
+          "frame": {
+            "left": 86,
+            "top": 53,
+            "width": 115,
+            "height": 155
+          }
+        },
+        {
+          "first": 9,
+          "count": 1,
+          "bounds": [
+            3095.0,
+            875.0,
+            3119.0,
+            900.0
+          ],
+          "art": "schoolyard-close/actor-9.png",
+          "frame": {
+            "left": 86,
+            "top": 54,
+            "width": 115,
+            "height": 154
+          }
+        },
+        {
+          "first": 10,
+          "count": 1,
+          "bounds": [
+            3090.0,
+            875.0,
+            3115.0,
+            900.0
+          ],
+          "art": "schoolyard-close/actor-10.png",
+          "frame": {
+            "left": 86,
+            "top": 53,
+            "width": 115,
+            "height": 155
+          }
+        }
+      ]
+    }
+  ],
   "focus": [
     3068,
     829,

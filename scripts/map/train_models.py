@@ -97,14 +97,14 @@ def regioshuttle(face, panel, cross, end):
     )
 
 
-@lru_cache(maxsize=256)
-def carriage(kind, cab, heading):
+def render_carriage(kind, cab, heading, density=DENSITY):
     """A coach or cab car. Cab noses face the positive longitudinal axis."""
     angle = heading * math.tau / 256
     co, si = math.cos(angle), math.sin(angle)
-    rgb = np.zeros((CELL, CELL, 3), np.uint8)
-    depth = np.full((CELL, CELL), -100.0, np.float32)
-    offset = (WIDTH / 2 - CELL / (2 * DENSITY), HEIGHT / 2 - CELL / (2 * DENSITY))
+    cell = CELL * density // DENSITY
+    rgb = np.zeros((cell, cell, 3), np.uint8)
+    depth = np.full((cell, cell), -100.0, np.float32)
+    offset = (WIDTH / 2 - cell / (2 * density), HEIGHT / 2 - cell / (2 * density))
     regional = kind == "arverio"
     body = np.array([43, 140, 188] if regional else [237, 236, 222])
     stripe = [234, 236, 225] if regional else [196, 60, 53]
@@ -124,7 +124,7 @@ def carriage(kind, cab, heading):
             [[0, i, i + 1] for i in range(1, len(a) - 1)],
             colour,
             offset=offset,
-            density=DENSITY,
+            density=density,
         )
 
     def panel(a, b, halfwidth, bottom, upper, colour):
@@ -142,8 +142,22 @@ def carriage(kind, cab, heading):
     def cross(a, w, low, high, colour):
         face([(a, -w, low), (a, w, low), (a, w, high), (a, -w, high)], colour)
 
+    def roof_grilles(a, b, halfwidth, height):
+        for x in np.arange(a, b, 0.18):
+            face(
+                [
+                    (x, -halfwidth, height),
+                    (x + 0.055, -halfwidth, height),
+                    (x + 0.055, halfwidth, height),
+                    (x, halfwidth, height),
+                ],
+                [100, 115, 116],
+            )
+
     if kind == "bodo":
         regioshuttle(face, panel, cross, end)
+        if density > DENSITY:
+            roof_grilles(-1.88, 1.90, 0.65, 3.94)
         y, x = np.where(depth > -99)
         return x, y, depth[y, x], rgb[y, x]
 
@@ -165,7 +179,9 @@ def carriage(kind, cab, heading):
                 (shoulder * 0.5, 2.43, 2.02),
                 (shoulder - 0.7, 2.70, 2.70),
             ]
-            for (a, upper_a, lower_a), (b, upper_b, lower_b) in itertools.pairwise(wave):
+            for (a, upper_a, lower_a), (b, upper_b, lower_b) in itertools.pairwise(
+                wave
+            ):
                 face(
                     [
                         (a, y, upper_a),
@@ -179,6 +195,15 @@ def carriage(kind, cab, heading):
         panel(-end, shoulder, 1.46, 1.3, 1.64, stripe)
     for x in np.arange(-end + 1.3, shoulder - 1.1, 1.83):
         panel(x, min(x + 1.55, shoulder - 0.35), 1.46, 2.1, 3.04, glass)
+        if density > DENSITY:
+            panel(
+                x + 0.04,
+                min(x + 1.51, shoulder - 0.39),
+                1.465,
+                2.92,
+                3.01,
+                [97, 129, 139],
+            )
     for x in [-1.0, 0.0] if regional else [-end + 0.5]:
         panel(x, x + 0.85, 1.48, 1.05, 3.18, stripe if regional else [193, 198, 193])
         panel(x + 0.15, x + 0.70, 1.50, 2.1, 2.95, glass)
@@ -255,5 +280,14 @@ def carriage(kind, cab, heading):
             ],
             [151, 162, 162],
         )
+    if density > DENSITY:
+        if regional:
+            roof_grilles(-2.78, 1.14, 0.60, top + 0.33)
+        else:
+            roof_grilles(-end + 1.8, -end + 4.1, 0.66, top + 0.01)
+        panel(-end + 0.1, shoulder - 0.1, 1.445, 1.08, 1.13, [80, 90, 87])
     y, x = np.where(depth > -99)
     return x, y, depth[y, x], rgb[y, x]
+
+
+carriage = lru_cache(maxsize=256)(render_carriage)

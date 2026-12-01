@@ -1,22 +1,24 @@
 import type * as L from "leaflet";
 import atlas from "../data/atlas.json";
 import { atlasPane } from "./atlas-pane";
-import { activities } from "./map-activities";
+import type { RegisteredActivity } from "./map-activities";
 import type { MapClock } from "./map-clock";
+import { checkMapRelease } from "./map-release";
 import type { StreetScene, View } from "./street-sprites";
 
 export function streetLife(
   map: L.Map,
+  activities: RegisteredActivity[],
   signal: AbortSignal,
   reportFailure: (message: string, failed: boolean) => void,
   clock: MapClock,
   onReady: (activity: string) => void,
 ) {
   const pane = atlasPane(map, "traffic", 450, signal);
-  const mounted = activities.flatMap(({ layer }) =>
-    "mount" in layer ? [layer.mount(map, signal, clock)] : [],
-  );
-  const groups = activities.flatMap(({ id, layer }) => ("load" in layer ? [{ id, ...layer }] : []));
+  const groups = activities.flatMap(({ id, layer, routeLayer }) => [
+    { id, ...layer },
+    ...(routeLayer ? [{ id: `${id}-route`, ...routeLayer }] : []),
+  ]);
   const scenes = groups.map((group) => ({
     ...group,
     requested: false,
@@ -62,6 +64,9 @@ export function streetLife(
     const half = map.getSize().divideBy(2 * scale);
     const margin = 32 / scale + 16;
     return {
+      scale,
+      density: scale * window.devicePixelRatio,
+      padding: margin,
       left: at.x - half.x - margin,
       top: at.y - half.y - margin,
       right: at.x + half.x + margin,
@@ -75,6 +80,9 @@ export function streetLife(
     transition = {
       zoom: Math.max(map.getZoom(), event.zoom),
       view: {
+        scale: Math.max(from.scale ?? 1, to.scale ?? 1),
+        density: Math.max(from.density ?? 1, to.density ?? 1),
+        padding: Math.min(from.padding ?? 0, to.padding ?? 0),
         left: Math.min(from.left, to.left),
         top: Math.min(from.top, to.top),
         right: Math.max(from.right, to.right),
@@ -135,7 +143,10 @@ export function streetLife(
           sync();
         })
         .catch(() => {
-          if (!signal.aborted) failed(scene);
+          if (!signal.aborted) {
+            checkMapRelease();
+            failed(scene);
+          }
         });
     }
     pane.style.visibility = scenes.some((scene) => scene.visible) ? "visible" : "hidden";
@@ -176,7 +187,6 @@ export function streetLife(
   sync();
   return (value: boolean) => {
     clock.play(value);
-    for (const setPlaying of mounted) setPlaying(value);
     playing = value;
     sync();
   };

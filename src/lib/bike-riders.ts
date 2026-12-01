@@ -1,8 +1,5 @@
-import * as L from "leaflet";
-import atlas from "../data/atlas.json";
 import routes from "../data/bikepark.json";
-import { atlasPane } from "./atlas-pane";
-import type { MapClock } from "./map-clock";
+import type { StreetScene, View } from "./street-sprites";
 
 const styles = [
   { route: 0, offset: 0.18, jersey: "#c75b37", helmet: "#ffdb87", backflip: true },
@@ -20,7 +17,7 @@ const jumps = [
 const runUp = 2.4;
 const lipHeight = 2.5;
 
-function drawRamps(pane: HTMLElement) {
+function drawRamps(pane: HTMLElement, density: number) {
   for (const jump of jumps) {
     const route = routes[jump.route];
     const next = route.findIndex((point) => point[2] >= jump.lip);
@@ -31,7 +28,7 @@ function drawRamps(pane: HTMLElement) {
     const canvas = document.createElement("canvas");
     canvas.className = "bike-ramp";
     canvas.setAttribute("aria-hidden", "true");
-    canvas.width = canvas.height = 40;
+    canvas.width = canvas.height = 20 * density;
     canvas.style.left = `${x + dx * (jump.lip - d) - 10}px`;
     canvas.style.top = `${y + dy * (jump.lip - d) - 10}px`;
     const ctx = canvas.getContext("2d");
@@ -42,7 +39,7 @@ function drawRamps(pane: HTMLElement) {
     const wy = (dx / length) * 3;
     const bx = -dx * runUp;
     const by = -dy * runUp;
-    ctx.setTransform(2, 0, 0, 2, 20, 20);
+    ctx.setTransform(density, 0, 0, density, 10 * density, 10 * density);
     ctx.fillStyle = "#98734d";
     ctx.beginPath();
     ctx.moveTo(bx - wx, by - wy);
@@ -76,7 +73,8 @@ function drawRider(
   jersey: string,
   helmet: string,
 ) {
-  ctx.setTransform(2, 0, 0, 2, 0, 0);
+  const density = ctx.canvas.width / 22;
+  ctx.setTransform(density, 0, 0, density, 0, 0);
   ctx.clearRect(0, 0, 22, 22);
   const x = 11,
     y = 16;
@@ -124,11 +122,7 @@ function drawRider(
   ctx.fill();
 }
 
-export function bikeRiders(map: L.Map, signal: AbortSignal, clock: MapClock) {
-  const pane = atlasPane(map, "bike-riders", 445, signal);
-  const park = L.latLngBounds(
-    routes.flat().map(([x, y]) => map.unproject([x, y], atlas.nativeZoom)),
-  );
+export function bikeRiders(pane: HTMLElement): StreetScene {
   const riders = styles.map((style) => {
     const shadow = document.createElement("span");
     shadow.className = "bike-shadow";
@@ -137,7 +131,7 @@ export function bikeRiders(map: L.Map, signal: AbortSignal, clock: MapClock) {
     const canvas = document.createElement("canvas");
     canvas.className = "bike-rider";
     canvas.setAttribute("aria-hidden", "true");
-    canvas.width = canvas.height = 44;
+    canvas.width = canvas.height = 1;
     pane.append(canvas);
     const route = routes[style.route];
     return {
@@ -152,11 +146,9 @@ export function bikeRiders(map: L.Map, signal: AbortSignal, clock: MapClock) {
       lastPose: -1,
     };
   });
-  let playing = false;
-  let timer: ReturnType<typeof setTimeout>;
-  let rampsDrawn = false;
-  function draw() {
-    const elapsed = clock.seconds();
+  let lastBeat = -1;
+  let paintedDensity = 0;
+  function draw(elapsed: number) {
     for (const rider of riders) {
       const { route } = rider;
       // Fixed lap phases keep riders apart where the two circuits approach each other.
@@ -199,35 +191,30 @@ export function bikeRiders(map: L.Map, signal: AbortSignal, clock: MapClock) {
       }
     }
   }
-  function tick() {
-    draw();
-    timer = setTimeout(tick, 1000 / 16);
-  }
-  function sync() {
-    clearTimeout(timer);
-    const visible = map.getZoom() >= 1.75 && map.getBounds().intersects(park);
-    pane.style.visibility = visible ? "visible" : "hidden";
-    if (!visible || document.hidden) return;
-    if (!rampsDrawn) {
-      drawRamps(pane);
-      rampsDrawn = true;
+  function paint(elapsed: number, view: View) {
+    const density = Math.max(1, Math.min(24, Math.ceil(view.density ?? 1)));
+    if (paintedDensity !== density) {
+      for (const ramp of pane.querySelectorAll(".bike-ramp")) ramp.remove();
+      drawRamps(pane, density);
+      for (const rider of riders) {
+        rider.canvas.width = rider.canvas.height = 22 * density;
+        rider.lastPose = -1;
+      }
+      paintedDensity = density;
+      lastBeat = -1;
     }
-    if (playing) tick();
-    else draw();
+    const beat = Math.floor(elapsed * 16);
+    if (beat !== lastBeat) {
+      draw(elapsed);
+      lastBeat = beat;
+    }
   }
-  map.on("moveend zoomend", sync);
-  document.addEventListener("visibilitychange", sync, { signal });
-  signal.addEventListener(
-    "abort",
-    () => {
-      map.off("moveend zoomend", sync);
-      clearTimeout(timer);
+  return Object.assign(paint, {
+    hide() {
+      if (!paintedDensity) return;
+      for (const ramp of pane.querySelectorAll(".bike-ramp")) ramp.remove();
+      for (const rider of riders) rider.canvas.width = rider.canvas.height = 1;
+      paintedDensity = 0;
     },
-    { once: true },
-  );
-  sync();
-  return (value: boolean) => {
-    playing = value;
-    sync();
-  };
+  });
 }

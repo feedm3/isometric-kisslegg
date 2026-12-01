@@ -8,6 +8,7 @@ test("Zaisenhofen side streets and the classified road in Kißlegg have moving t
     if (response.url().endsWith(".pack")) downloaded.add(response.url());
   });
   await page.emulateMedia({ reducedMotion: "reduce" });
+  const indexResponse = page.waitForResponse("**/map/road-life/index.json");
   await page.goto("/#zaisenhofen-verkehr");
   const vehicles = page.locator(".road-vehicle");
   const onScreen = () =>
@@ -51,9 +52,7 @@ test("Zaisenhofen side streets and the classified road in Kißlegg have moving t
   await page.screenshot({ path: info.outputPath("zaisenhofen-road-traffic.png") });
   await page.getByRole("switch", { name: "Leben auf der Karte" }).click();
   await expect.poll(onScreen).not.toEqual(initial);
-  const metadata = await page.evaluate(
-    async () => (await (await fetch("/map/road-life/index.json")).json()).patches.length,
-  );
+  const metadata = (await (await indexResponse).json()).patches.length;
   expect(downloaded.size).toBeGreaterThan(0);
   expect(downloaded.size).toBeLessThan(metadata / 4);
   await page.getByRole("button", { name: "Ganze Region zeigen" }).click();
@@ -87,7 +86,8 @@ test("returning after a network interruption reloads failed street scenes and ro
   await page.unroute(pattern, block);
   await page.unroute("**/map/walkers.png", block);
   await page.getByRole("button", { name: "Ganze Region zeigen" }).click();
-  await expect(page.locator(".leaflet-traffic-pane")).toHaveCSS("visibility", "hidden");
+  await expect(page.locator(".rail-symbol:visible").first()).toBeInViewport();
+  await expect(page.locator("canvas.road-vehicle")).toHaveCount(0);
   await page.evaluate(() => {
     location.hash = "ochsen";
   });
@@ -104,7 +104,7 @@ test("the town overview animates regional traffic within the frame budget", asyn
   await session.send("Emulation.setCPUThrottlingRate", { rate: 4 });
   await page.goto("/");
   await page.getByRole("button", { name: "Kißlegg – zur Kartenübersicht" }).click();
-  const town = page.locator('img[src="/map/overview.webp"]');
+  const town = page.locator('img[src$="/map/overview.webp"]');
   await expect
     .poll(() => town.evaluate((image) => image.getBoundingClientRect().width))
     .toBeLessThan(4096);

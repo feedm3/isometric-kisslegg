@@ -4,7 +4,9 @@ test("the schoolyard shows children climbing the net and pauses their movement",
   page,
 }) => {
   await page.goto("/#grundschule");
-  await expect(page.locator(".schoolyard-decor")).toBeInViewport();
+  await expect(
+    page.locator('.schoolyard-decor:visible, .scene-decor-tile[src*="/schoolyard-close/"]').first(),
+  ).toBeInViewport();
   await expect(page.locator(".schoolyard-person")).toHaveCount(11);
   const climbers = page.locator('.schoolyard-person[data-route^="climb-"]');
   await expect(climbers).toHaveCount(4);

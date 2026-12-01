@@ -1,5 +1,6 @@
+import { fetchMapAsset, mapAsset, mapImage } from "./map-asset";
 import { maskedSprites } from "./masked-sprites";
-import { groundOrder, type StreetScene, streetSprite } from "./street-sprites";
+import { groundOrder, type StreetScene, streetSprite, type View } from "./street-sprites";
 import { trains } from "./train-routes";
 
 type Index = {
@@ -8,20 +9,29 @@ type Index = {
   density: number;
   columns: number;
   maskBytes: number[];
+  models: string[];
+  platformModels?: Record<string, string>;
   frame: { left: number; top: number; width: number; height: number };
   routes: { offset: number; length: number }[];
-  decor: { file: string; left: number; top: number; width: number; height: number }[];
+  decor: {
+    density: number;
+    file: string;
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+  }[];
 };
 
 async function asset(name: string, signal: AbortSignal) {
-  const response = await fetch(`/map/station/${name}`, { signal });
+  const response = await fetchMapAsset(`station/${name}`, { signal });
   if (!response.ok) throw new Error(`Missing station asset: ${name}`);
   return response;
 }
 
 export async function stationTrains(pane: HTMLElement, signal: AbortSignal): Promise<StreetScene> {
-  const sheet = new Image();
-  sheet.src = "/map/station/trains.png";
+  const sheet = mapImage();
+  sheet.src = mapAsset("station/trains.png");
   const [index, raw] = await Promise.all([
     asset("index.json", signal).then((r) => r.json() as Promise<Index>),
     asset("trains.pack", signal).then((r) => {
@@ -30,17 +40,6 @@ export async function stationTrains(pane: HTMLElement, signal: AbortSignal): Pro
     }),
     sheet.decode(),
   ]);
-  const tracks = await Promise.all(
-    index.decor.map(async ({ file, left, top, width, height }) => {
-      const img = new Image();
-      img.alt = "";
-      img.className = "station-track";
-      img.src = `/map/station/${file}`;
-      img.style.cssText = `left:${left}px;top:${top}px;width:${width}px;height:${height}px`;
-      await img.decode();
-      return img;
-    }),
-  );
   signal.throwIfAborted();
   const header = new DataView(raw);
   const bytes = new Uint8Array(raw);
@@ -88,13 +87,54 @@ export async function stationTrains(pane: HTMLElement, signal: AbortSignal): Pro
     ...index,
     data,
     sheet,
+    cleanFrame(ctx: CanvasRenderingContext2D, i: number) {
+      templates.draw(ctx, variants[i].base, frame.left, frame.top);
+    },
+    model(i: number, pose: number) {
+      const stopped = index.platformModels?.[pose];
+      if (stopped) return { path: `station/${stopped}` };
+      const { base, mask } = variants[i];
+      return { path: `vehicle-art/${index.models[base]}.webp`, clipped: !!mask };
+    },
     paintFrame(ctx: CanvasRenderingContext2D, i: number) {
       const { base, mask } = variants[i];
       templates.draw(ctx, base, frame.left, frame.top, mask);
     },
   };
-  pane.append(...tracks);
-  const services = trains.map(({ id, pitch, platformY, cars, position, routeIndex }) => {
+  const tracks = new Map<string, HTMLImageElement>();
+  let previous: View | undefined;
+  function showTracks(view: View) {
+    if (previous === view) return;
+    previous = view;
+    const density = (view.density ?? 2) > 2 ? 16 : 2;
+    const wanted = new Set<string>();
+    for (const { file, density: level, left, top, width, height } of index.decor) {
+      if (
+        level !== density ||
+        left > view.right ||
+        left + width < view.left ||
+        top > view.bottom ||
+        top + height < view.top
+      )
+        continue;
+      wanted.add(file);
+      if (tracks.has(file)) continue;
+      const img = mapImage();
+      img.alt = "";
+      img.className = "station-track";
+      img.decoding = "async";
+      img.src = mapAsset(`station/${file}`);
+      img.style.cssText = `left:${left}px;top:${top}px;width:${width}px;height:${height}px`;
+      tracks.set(file, img);
+      pane.prepend(img);
+    }
+    for (const [file, img] of tracks)
+      if (!wanted.has(file)) {
+        img.remove();
+        tracks.delete(file);
+      }
+  }
+  const services = trains.map(({ id, pitch, platformY, cars, position, routeIndex, length }) => {
     const spacing = (cars - 1) / 2;
     // These disjoint tracks never cross. Order the formations at the common
     // platform cross section, then sort cars within their own train by depth.
@@ -111,16 +151,35 @@ export async function stationTrains(pane: HTMLElement, signal: AbortSignal): Pro
         viewPadding: index.cell / (2 * index.density),
       }),
     }));
-    return { position, coaches };
+    return { position, coaches, length };
   });
-  return (elapsed, view) => {
-    for (const { position, coaches } of services) {
+  const paint: StreetScene = (elapsed, view) => {
+    showTracks(view);
+    for (const { position, coaches, length } of services) {
       const center = position(elapsed);
       for (const { shift, offset, draw } of coaches) {
-        const pose = (center + shift) / index.step;
+        const distance = center + shift;
+        if (distance < 0 || distance > length) {
+          draw.hide();
+          continue;
+        }
+        const pose = distance / index.step;
         const whole = Math.floor(pose);
-        draw(offset + whole, 1, view, offset + whole + 1, pose - whole);
+        draw(
+          offset + whole,
+          1,
+          view,
+          offset + Math.min(whole + 1, length / index.step),
+          pose - whole,
+        );
       }
     }
   };
+  paint.hide = () => {
+    previous = undefined;
+    for (const track of tracks.values()) track.remove();
+    tracks.clear();
+    for (const { coaches } of services) for (const coach of coaches) coach.draw.hide();
+  };
+  return paint;
 }

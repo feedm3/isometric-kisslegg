@@ -15,9 +15,16 @@
 | Primary school courtyard | The paved courtyard, safety surface, canopy edges and rooftop solar arrays follow the LGL DOP20. The entrance roof heights and a setback in the upper floors were checked against nDOM1. The cream classroom wing, ringed rope tower, painted circles, benches and small trees are illustrated from the [school’s October 2024 reopening photographs](https://www.gwrs-kisslegg.de/schoene-einweihung-des-neu-sanierten-schulhofs-an-der-grundschule-kisslegg/). Dimensions and the figures at play are illustrative. | Same LGL attribution. Original scene artwork is CC BY 4.0. Photographs stay with the school. |
 | Fonts and icons | DM Sans and DM Serif Text, served locally through Fontsource. Lucide icons. Leaflet map interactions. | [Font licences](https://openfontlicense.org/) · [Lucide licence](https://lucide.dev/license) · [Leaflet licence](https://github.com/Leaflet/Leaflet/blob/main/LICENSE) |
 
+The regional geometry packs in `public/map/regional-geometry/` combine clipped
+OSM and state road paths with projected LGL building meshes, terrain samples
+and illustrated tree models placed from canopy measurements. The inspection
+tiles in `public/map/inspection/` and `public/map/inspection-region/` render
+those sources and the detailed town survey in the atlas camera. The source
+licences and modification notices in the table above apply to these formats.
+
 The MIT licence covers this project's code. The OSM-derived settlement names and locations in `data/osm/settlements.json`, the database in
 `data/osm/centre.json` and `data/osm/region.json.gz`, the OSM-derived venue positions and driving and walking paths in `public/map/road-life/*.pack`, `public/map/traffic.bin`, `public/map/walkers.bin`, the cycling lesson in `public/map/cycling-school.bin` and the walking-way selections in `data/walks.json`
-as well as the derived station routes and platform positions in `public/map/station/` and `src/data/station.json` are available under ODbL 1.0. The terrain survey remains available under its
+as well as the derived regional train routes, station approaches and platform positions in `src/data/railway.json`, `public/map/station/` and `src/data/station.json` are available under ODbL 1.0. The terrain survey remains available under its
 source licence. For the project's original artwork in the exported tiles,
 cloud banks, thumbnails, train, car, mixer and pedestrian artwork, cycling lesson, mallards and wakes, party guests, schoolyard figures, decorations and screenshots, the contributors grant
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Retain the map-data

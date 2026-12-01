@@ -1,7 +1,17 @@
 import region from "../data/region.json";
+import { fetchMapAsset, mapAsset, mapImage } from "./map-asset";
+import { type DetailModel, modelPainter } from "./model-art";
 
 // Native map pixels throughout. The anchors in both sprite books are at ground level.
-export type View = { left: number; top: number; right: number; bottom: number };
+export type View = {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  scale?: number;
+  density?: number;
+  padding?: number;
+};
 // Elapsed playing time on the map clock, including time spent outside this view.
 export type StreetScene = ((elapsed: number, view: View) => void) & {
   hide?: () => void;
@@ -25,10 +35,10 @@ export async function loadSprites(
   artwork: string,
   signal: AbortSignal,
 ) {
-  const sheet = new Image();
-  sheet.src = artwork;
+  const sheet = mapImage();
+  sheet.src = mapAsset(artwork);
   const [buffer] = await Promise.all([
-    fetch(positions, { signal }).then((response) => {
+    fetchMapAsset(positions, { signal }).then((response) => {
       if (!response.ok) throw new Error(`Missing poses in ${positions}`);
       return response.arrayBuffer();
     }),
@@ -45,6 +55,8 @@ export async function loadSprites(
 export function streetSprite(
   book: Awaited<ReturnType<typeof loadSprites>> & {
     paintFrame?: (ctx: CanvasRenderingContext2D, frame: number) => void;
+    model?: (frame: number, pose: number) => DetailModel | undefined;
+    cleanFrame?: (ctx: CanvasRenderingContext2D, frame: number) => void;
   },
   pane: HTMLElement,
   className: string,
@@ -74,14 +86,35 @@ export function streetSprite(
   node.width = node.height = cell;
   node.style.width = node.style.height = `${size}px`;
   node.setAttribute("aria-hidden", "true");
-  const ctx = node.getContext("2d");
-  if (!ctx) throw new Error("Canvas unavailable");
+  const context = node.getContext("2d");
+  if (!context) throw new Error("Canvas unavailable");
+  const ctx = context;
   pane.append(node);
+  function paintBase(target: CanvasRenderingContext2D, frame: number) {
+    if (book.paintFrame) {
+      book.paintFrame(target, frame);
+      return;
+    }
+    target.clearRect(0, 0, cell, cell);
+    target.drawImage(
+      sheet,
+      (frame % columns) * region.width,
+      Math.floor(frame / columns) * region.height,
+      region.width,
+      region.height,
+      region.left,
+      region.top,
+      region.width,
+      region.height,
+    );
+  }
+  const detail =
+    book.model && modelPainter(node, cell, density, paintBase, book.model, glaze, book.cleanFrame);
   let lastFrame = -1;
   let lastX = Number.NaN,
     lastY = Number.NaN,
     lastAlpha = Number.NaN;
-  return (pose: number, alpha: number, view: View, next = pose, mix = 0) => {
+  function draw(pose: number, alpha: number, view: View, next = pose, mix = 0) {
     const offset = pose * 6;
     let x = data.getInt16(offset, true),
       y = data.getInt16(offset + 2, true);
@@ -97,7 +130,10 @@ export function streetSprite(
       y < view.top - viewPadding ||
       y > view.bottom + viewPadding;
     if (node.hidden !== hidden) node.hidden = hidden;
-    if (hidden) return;
+    if (hidden) {
+      detail?.release();
+      return;
+    }
     if (x !== lastX || y !== lastY) {
       node.style.transform = `translate(${x - anchorX / density}px,${y - anchorY / density}px)`;
       node.style.zIndex = groundOrder(y);
@@ -108,30 +144,26 @@ export function streetSprite(
       node.style.opacity = String(alpha);
       lastAlpha = alpha;
     }
-    const frame = data.getUint16((mix < 0.5 ? pose : next) * 6 + 4, true);
-    if (lastFrame === frame) return;
-    lastFrame = frame;
-    if (book.paintFrame) {
-      book.paintFrame(ctx, frame);
+    const sampled = mix < 0.5 ? pose : next;
+    const frame = data.getUint16(sampled * 6 + 4, true);
+    if (detail) {
+      detail(frame, view.density ?? density, sampled);
       return;
     }
-    ctx.clearRect(0, 0, cell, cell);
-    ctx.drawImage(
-      sheet,
-      (frame % columns) * region.width,
-      Math.floor(frame / columns) * region.height,
-      region.width,
-      region.height,
-      region.left,
-      region.top,
-      region.width,
-      region.height,
-    );
+    if (lastFrame === frame) return;
+    lastFrame = frame;
+    paintBase(ctx, frame);
     if (glaze) {
       ctx.globalCompositeOperation = "source-atop";
       ctx.fillStyle = glaze;
       ctx.fillRect(0, 0, cell, cell);
       ctx.globalCompositeOperation = "source-over";
     }
-  };
+  }
+  return Object.assign(draw, {
+    hide() {
+      node.hidden = true;
+      detail?.release();
+    },
+  });
 }

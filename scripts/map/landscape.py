@@ -208,20 +208,9 @@ def find_trees(canopy, height, models):
     return trees
 
 
-def shade_ground(
-    im,
-    height,
-    models,
-    trees,
-    density=1,
-    *,
-    bounds=(0, 0, WIDTH, HEIGHT),
-    window=GroundWindow(),
-):
+def ground_shadows(size, models, trees, window):
     g = window.resolution
-    left, top, right, bottom = bounds
-    width, rows = (right - left) * density, (bottom - top) * density
-    shadow = Image.new("L", im.size)
+    shadow = Image.new("L", size)
     d = ImageDraw.Draw(shadow)
     for _, faces, z0, _ in models:
         for kind, rings in faces:
@@ -240,7 +229,23 @@ def shade_ground(
         cx, cy = window.point(x + h * 0.45, y + h * 0.32)
         s = r * g
         d.ellipse((cx - s, cy - s * 0.72, cx + s, cy + s * 0.72), fill=56)
-    shadow = np.asarray(shadow.filter(ImageFilter.GaussianBlur(0.4 * g)))
+    return shadow.filter(ImageFilter.GaussianBlur(0.4 * g))
+
+
+def shade_ground(
+    im,
+    height,
+    models,
+    trees,
+    density=1,
+    *,
+    bounds=(0, 0, WIDTH, HEIGHT),
+    window=GroundWindow(),
+):
+    g = window.resolution
+    left, top, right, bottom = bounds
+    width, rows = (right - left) * density, (bottom - top) * density
+    shadow = np.asarray(ground_shadows(im.size, models, trees, window))
     tex = np.asarray(im)
     rgb = np.empty((rows, width, 3), np.uint8)
     depth = np.empty((rows, width), np.float32)

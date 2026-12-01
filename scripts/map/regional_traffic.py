@@ -23,6 +23,7 @@ from road_lanes import road_lanes
 from scipy.spatial import cKDTree
 from sources import CACHE, ROOT
 from traffic import car
+from vehicle_art import road_art
 
 HEADINGS = 32
 KINDS = ("car", "wagon", "truck")
@@ -48,6 +49,7 @@ def templates(out):
             y, x = np.where(z > -99)
             rgba = np.dstack((rgb, np.uint8(z > -99) * 255))
             frame = len(sprites)
+            road_art(f"road-{frame}", kind, heading, HEADINGS, body)
             sheet.paste(
                 Image.fromarray(rgba),
                 (frame % 16 * CELL + margin, frame // 16 * CELL + margin),
@@ -57,24 +59,27 @@ def templates(out):
     return sprites
 
 
-def survey_depth(terrain, objects):
+def survey_depth(terrain, objects, *, objects_only=False):
     @lru_cache(maxsize=32)
     def tile(bx, by):
         left, top = bx * BLOCK - PAD, by * BLOCK - PAD
         size = BLOCK + 2 * PAD
-        u, v = np.meshgrid(
-            np.linspace(left, left + size, size // 8),
-            np.linspace(top, top + size, size // 8),
-        )
-        elevation = 0
-        for _ in range(3):
-            x, y = inverse(u, v, elevation)
-            elevation = np.nan_to_num(terrain.at(x, y))
-        depth = np.array(
-            Image.fromarray(elevation.astype("float32")).resize(
-                (2 * size, 2 * size), Image.Resampling.BILINEAR
+        if objects_only:
+            depth = np.full((2 * size, 2 * size), -10000, np.float32)
+        else:
+            u, v = np.meshgrid(
+                np.linspace(left, left + size, size // 8),
+                np.linspace(top, top + size, size // 8),
             )
-        )
+            elevation = 0
+            for _ in range(3):
+                x, y = inverse(u, v, elevation)
+                elevation = np.nan_to_num(terrain.at(x, y))
+            depth = np.array(
+                Image.fromarray(elevation.astype("float32")).resize(
+                    (2 * size, 2 * size), Image.Resampling.BILINEAR
+                )
+            )
         for l, t, h, _, heights in objects.query(left, top, left + size, top + size):
             x0, y0 = (l - left) * 2, (t - top) * 2
             x, y = max(x0, 0), max(y0, 0)

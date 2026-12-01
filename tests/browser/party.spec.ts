@@ -61,7 +61,7 @@ for (const mobile of [false, true]) {
         (nodes, anchors) => {
           const view = document.querySelector(".map-canvas")?.getBoundingClientRect();
           const town = document
-            .querySelector('img[src="/map/overview.webp"]')
+            .querySelector('img[src$="/map/overview.webp"]')
             ?.getBoundingClientRect();
           if (!view || !town) throw Error("Map missing");
           const scale = town.width / anchors.townWidth;
@@ -117,8 +117,8 @@ for (const mobile of [false, true]) {
             heights.push(((bottom - top + 1) * r.height) / n.height);
             const role = n.dataset.route?.split("-")[0] ?? "";
             roles[role] = (roles[role] ?? 0) + 1;
-            const footX = r.left + (anchors.x * r.width) / n.width;
-            const footY = r.top + (anchors.y * r.height) / n.height;
+            const footX = r.left + anchors.x * r.width;
+            const footY = r.top + anchors.y * r.height;
             if (["accordion", "horn", "guitar", "drum"].includes(role)) {
               musicians++;
               sumX += (footX - town.left) / scale;
@@ -137,7 +137,7 @@ for (const mobile of [false, true]) {
             medianHeight: heights[Math.floor(heights.length / 2)],
           };
         },
-        { x: party.anchorX, y: party.anchorY, townWidth: atlas.width },
+        { x: party.anchorX / party.cell, y: party.anchorY / party.cell, townWidth: atlas.width },
       );
       expect(painted.roofInView).toBe(true);
       expect(Math.hypot(painted.stage[0] - 1915, painted.stage[1] - 1011)).toBeLessThan(9);
@@ -205,3 +205,54 @@ for (const mobile of [false, true]) {
     });
   });
 }
+
+test.describe("Retina close-up", () => {
+  const { viewport, deviceScaleFactor, isMobile, hasTouch, userAgent } = devices["iPhone 13"];
+  test.use({ viewport, deviceScaleFactor, isMobile, hasTouch, userAgent });
+
+  test("loads measured party artwork for just the visible neighbourhood and releases it on exit", async ({
+    page,
+  }, info) => {
+    const pages = new Set<string>();
+    page.on("request", (request) => {
+      const match = new URL(request.url()).pathname.match(/\/party-detail\/(\d+)-4\.png$/);
+      if (match) pages.add(match[1]);
+    });
+    await page.goto("/?view=1936,1007,6");
+    const guests = page.locator("canvas.party-guest");
+    await expect
+      .poll(async () =>
+        guests.evaluateAll((nodes) => {
+          return nodes.some((n) => {
+            if (!(n instanceof HTMLCanvasElement) || n.hidden) return false;
+            const rect = n.getBoundingClientRect();
+            return (
+              rect.left >= 0 &&
+              rect.right <= innerWidth &&
+              rect.top >= 0 &&
+              rect.bottom <= innerHeight &&
+              n.width >= rect.width * devicePixelRatio * 0.99 &&
+              n
+                .getContext("2d")
+                ?.getImageData(0, 0, n.width, n.height)
+                .data.some((v, i) => i % 4 === 3 && v === 255)
+            );
+          });
+        }),
+      )
+      .toBe(true);
+    await page.waitForLoadState("networkidle");
+    expect(pages.size).toBeGreaterThan(0);
+    expect(pages.size).toBeLessThan(party.details[1].groups.length);
+    await page.screenshot({ path: info.outputPath("parkfest-retina.png") });
+    await page.getByRole("button", { name: "Ganze Region zeigen" }).click();
+    await expect(guests.first()).toBeHidden();
+    await expect
+      .poll(() =>
+        guests.evaluateAll((nodes) =>
+          nodes.some((n) => n instanceof HTMLCanvasElement && n.width > 60),
+        ),
+      )
+      .toBe(false);
+  });
+});

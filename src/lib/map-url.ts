@@ -1,6 +1,9 @@
 import footprint from "../data/footprint.json";
+
 import region from "../data/region.json";
 import { containsPoint } from "./map-footprint";
+
+export const maximumZoom = 6;
 
 export type MapView = { x: number; y: number; zoom: number };
 
@@ -19,9 +22,11 @@ export function readMapLink(url: URL): { target: string; view: MapView | null } 
   const values = url.searchParams.get("view")?.split(",");
   if (values?.length === 3 && values.every((value) => value.trim())) {
     const [x, y, zoom] = values.map(Number);
-    if (zoom >= -5 && zoom <= 5) {
+    if (zoom >= -5 && zoom <= maximumZoom) {
       if (inBounds(x, y, footprint.bounds)) return { target, view: { x, y, zoom } };
-      if (!target && inBounds(x, y, region.bounds)) return { target: "region", view: null };
+      // The former survey atlas accepted shared views through zoom 5.
+      if (!target && zoom <= 5 && inBounds(x, y, region.bounds))
+        return { target: "region", view: null };
     }
   }
   return { target, view: null };

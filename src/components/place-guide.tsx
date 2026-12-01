@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowUpRight, ChevronRight, Eye, Landmark, Utensils } from "
 import Image from "next/image";
 import { useEffect, useRef } from "react";
 import type { MapActivity } from "../lib/map-activities";
+import { mapAsset } from "../lib/map-asset";
 import { type PlaceId, places, type Section } from "../lib/places";
 
 type GuideProps = {
@@ -58,7 +59,7 @@ export function PlaceGuide({
         </button>
         <Image
           unoptimized
-          src={`/map/${place.id}.webp`}
+          src={mapAsset(`${place.id}.webp`)}
           width={340}
           height={240}
           alt={`Kartenausschnitt mit ${place.name}`}
@@ -177,7 +178,13 @@ export function PlaceGuide({
                   onClick={() => pick(p.id)}
                 >
                   {section === "landmark" && (
-                    <Image unoptimized src={`/map/${p.id}.webp`} alt="" width={72} height={56} />
+                    <Image
+                      unoptimized
+                      src={mapAsset(`${p.id}.webp`)}
+                      alt=""
+                      width={72}
+                      height={56}
+                    />
                   )}
                   <span>
                     <strong>{p.name}</strong>

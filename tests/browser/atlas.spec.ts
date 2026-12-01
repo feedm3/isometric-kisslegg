@@ -78,14 +78,15 @@ test("the three moving approaches take turns and clear Herrenstraße in Chromium
   await page.clock.install({ time: epoch });
   await page.clock.pauseAt(new Date(epoch.getTime() + 1000));
   // Open the junction witness at its native zoom so all three approaches stay in view.
+  const routeRequest = page.waitForRequest("**/map/traffic.bin");
   await page.goto("/#ochsen");
   await expect(page.locator(".vehicle").first()).toBeAttached();
   // Read actual drawn positions and recover the lane pose from the published binary.
   // Let the camera commit its frame while simulation time is under test control.
   await page.clock.runFor(17);
   const trace = await page.evaluate(
-    async ({ traffic, junction }) => {
-      const routeData = new DataView(await (await fetch("/map/traffic.bin")).arrayBuffer());
+    async ({ traffic, junction, routeUrl }) => {
+      const routeData = new DataView(await (await fetch(routeUrl)).arrayBuffer());
       const routeIds = [0, 1, 2];
       const map = document.querySelector(".map-canvas")?.getBoundingClientRect();
       if (!map) throw Error("Map missing");
@@ -113,7 +114,7 @@ test("the three moving approaches take turns and clear Herrenstraße in Chromium
         return { pose, error: best };
       });
     },
-    { traffic: atlas.traffic, junction: atlas.points.ochsen },
+    { traffic: atlas.traffic, junction: atlas.points.ochsen, routeUrl: (await routeRequest).url() },
   );
   trace.forEach(({ pose, error }, i) => {
     expect(error).toBeLessThan(3);

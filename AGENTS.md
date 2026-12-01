@@ -9,3 +9,4 @@ and Biome for the browser application.
 - Change the generator and regenerate affected outputs together. Keep the public map usable from a fresh checkout without a geodata download.
 - Keep source provenance, modification notices and licences current in [ATTRIBUTION.md](ATTRIBUTION.md). Store original survey archives and temporary screenshots in the ignored cache.
 - Register every watchable activity with its renderer, German title, location and camera view in `src/lib/map-activities.ts`. The scene list and shareable hash links come from these registrations.
+- For new models or scenes, follow the [asset delivery and verification guide](docs/rendering.md#adding-models-and-scenes). Use viewport bounds, a base representation, versioned asset URLs and a close-zoom browser witness.

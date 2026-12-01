@@ -3,15 +3,18 @@ import { BookOpen, Info, Map as MapIcon, Minus, Plus, Scan, X } from "lucide-rea
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { AtlasMap } from "../lib/map";
-import type { MapActivity } from "../lib/map-activities";
+import type { MapActivity, SceneBounds } from "../lib/map-activities";
+import { mapAsset } from "../lib/map-asset";
+import { checkMapRelease, onMapUpdate } from "../lib/map-release";
 import { readMapLink, replaceMapTarget } from "../lib/map-url";
 import { type PlaceId, places, type Section } from "../lib/places";
+import type { Tracking } from "../lib/train-follow";
 import { AtlasInfo } from "./atlas-info";
 import { LocationControl } from "./location-control";
 import { PlaceGuide } from "./place-guide";
 import { ViewOptions } from "./view-options";
 
-export default function Atlas() {
+export default function Atlas({ sceneBounds }: { sceneBounds: SceneBounds }) {
   const host = useRef<HTMLElement>(null);
   const api = useRef<AtlasMap | null>(null);
   const info = useRef<HTMLDialogElement>(null);
@@ -32,10 +35,13 @@ export default function Atlas() {
   const [playing, setPlaying] = useState(false);
   const [sceneErrors, setSceneErrors] = useState<string[]>([]);
   const [activities, setActivities] = useState<MapActivity[] | null>(null);
+  const [tracking, setTracking] = useState<Tracking>(false);
   const [subject, setSubject] = useState<string>();
   const [watched, setWatched] = useState<string | null>(null);
   const ready = activities !== null;
   const [failed, setFailed] = useState(false);
+  const [releaseChanged, setReleaseChanged] = useState(false);
+  useEffect(() => onMapUpdate(() => setReleaseChanged(true)), []);
   const [zoom, setZoom] = useState([true, true]);
   const [village, setVillage] = useState("Kißlegg");
   const [section, setSection] = useState<Section>("landmark");
@@ -98,6 +104,7 @@ export default function Atlas() {
         if (!active) return;
         const { target, view } = readMapLink(new URL(window.location.href));
         const map = createMap(node, {
+          sceneBounds,
           initial: target,
           initialView: view,
           pick: openPlace,
@@ -116,6 +123,7 @@ export default function Atlas() {
                 ? [...previous, message]
                 : previous.filter((entry) => entry !== message);
             }),
+          trackingChanged: setTracking,
           zoomChanged: (a, b) => setZoom([a, b]),
         });
         api.current = map;
@@ -124,7 +132,10 @@ export default function Atlas() {
         if (target) syncLocation();
       })
       .catch(() => {
-        if (active) setFailed(true);
+        if (active) {
+          checkMapRelease();
+          setFailed(true);
+        }
       });
     motion.addEventListener("change", syncMotion);
     window.addEventListener("popstate", syncLocation);
@@ -135,7 +146,7 @@ export default function Atlas() {
       api.current?.destroy();
       api.current = null;
     };
-  }, [openActivity, openPlace, openRegion]);
+  }, [openActivity, openPlace, openRegion, sceneBounds]);
   useEffect(() => {
     if (ready) api.current?.showPlaces(section, selected, labels, poi);
   }, [ready, section, selected, labels, poi]);
@@ -182,7 +193,11 @@ export default function Atlas() {
         </button>
       </header>
       <div className={`workspace${sidebarHidden ? " sidebar-hidden" : ""}`}>
-        <section className="map-frame" aria-label="Isometrische Karte von Kißlegg">
+        <section
+          className="map-frame"
+          style={failed ? { backgroundImage: `url(${mapAsset("overview.webp")})` } : undefined}
+          aria-label="Isometrische Karte von Kißlegg"
+        >
           <section
             ref={host}
             className="map-canvas"
@@ -193,6 +208,14 @@ export default function Atlas() {
               {failed
                 ? "Die interaktive Karte konnte nicht geladen werden."
                 : "Karte wird geladen …"}
+            </div>
+          )}
+          {releaseChanged && (
+            <div className="release-notice" role="status">
+              Eine neue Kartenversion ist verfügbar.
+              <button type="button" onClick={() => window.location.reload()}>
+                Karte neu laden
+              </button>
             </div>
           )}
           <div className="compass" role="img" aria-label="Norden liegt links oben">
@@ -242,6 +265,16 @@ export default function Atlas() {
               }}
             />
           </div>
+          {watched === "bahnhof" && (
+            <button
+              type="button"
+              className="follow-train"
+              aria-pressed={!!tracking}
+              onClick={() => api.current?.followTrain(subject ?? "ICE")}
+            >
+              {subject ?? "ICE"} folgen{tracking === "waiting" ? " · wartet auf Einfahrt" : ""}
+            </button>
+          )}
           <div className="map-footer">
             <button type="button" onClick={() => info.current?.showModal()}>
               © OpenStreetMap-Mitwirkende · LGL-BW · Kartennachweise

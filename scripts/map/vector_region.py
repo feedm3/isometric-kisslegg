@@ -1,0 +1,305 @@
+"""Pack the regional survey into independently cacheable projected geometry cells."""
+
+import argparse
+import base64
+import gzip
+import json
+from math import ceil, floor
+from shutil import copyfile
+
+import numpy as np
+from bikepark import park_geometry
+from landscape import PALETTE, draw_buildings, draw_trees
+from raster import SCALE, A, B, C, D, project
+from region import LAND
+from region_scene import SpatialIndex, Terrain, read_ground, visit_survey
+from region_sources import BOUNDS, cells, inverse, prepare
+from roads import COLORS, ORDER
+from shapely import box, make_valid
+from shapely.geometry import LineString, Polygon
+from shapely.geometry.polygon import orient
+from shapely.prepared import prep
+from sources import ROOT
+
+OUT = ROOT / "public/map/regional-geometry"
+STORE = ROOT / ".cache/regional-geometry"
+SPAN = 512
+
+
+# World positions are quantized to 1/100 of a native map pixel. Even at zoom 6
+# on a DPR-3 screen the maximum rounding error is 0.12 physical pixels.
+def rounded(value):
+    return round(float(value), 2)
+
+
+def commands(points, close):
+    coords = [(rounded(x), rounded(y)) for x, y in points]
+    if close:
+        coords.pop()
+    return "M" + " ".join(f"{x:g},{y:g}" for x, y in coords) + ("Z" if close else "")
+
+
+def paths(shape, offset):
+    if shape.is_empty:
+        return ""
+    if shape.geom_type == "Polygon":
+        return "".join(
+            commands(np.asarray(ring.coords) - offset, True)
+            for ring in [shape.exterior, *shape.interiors]
+        )
+    if shape.geom_type == "LineString":
+        return commands(np.asarray(shape.coords) - offset, False)
+    if hasattr(shape, "geoms"):
+        return "".join(paths(part, offset) for part in shape.geoms)
+    return ""
+
+
+def index_terrain(ground):
+    shapes = SpatialIndex()
+    for bounds, (group, width, rings) in ground.items:
+        if group in LAND or group.startswith("road-"):
+            if len(rings[0]) < 3:
+                continue
+            shape = Polygon(rings[0], [r for r in rings[1:] if len(r) >= 3])
+            if not shape.is_valid:
+                shape = make_valid(shape)
+        else:
+            # Render metric stroke widths before clipping paths at a cell edge.
+            shape = LineString(rings[0])
+        shapes.add(bounds, (group, width, shape))
+    return shapes
+
+
+def surface_paths(ground, shadows, x, y):
+    # Gutter retains stroke caps beyond the viewport and antialias coverage.
+    rect = (x - 16, y - 16, x + SPAN + 16, y + SPAN + 16)
+    clip = box(*rect)
+    layer = {}
+
+    def add(rank, color, width, d):
+        if d:
+            layer.setdefault(rank, []).append([color, rounded(width), d])
+
+    order = (
+        LAND
+        + ["stream"]
+        + ["road-" + k for k in ORDER]
+        + ["bike-border", "bike-track", "rail", "shadows"]
+    )
+    for name, width, shape in ground.query(*rect):
+        cut = shape.intersection(clip)
+        d = paths(cut, [x, y])
+        if name in LAND:
+            add(name, PALETTE[name], 0, d)
+        elif name.startswith("road-"):
+            add(name, COLORS[name[5:]], 0, d)
+        elif name == "bike-track":
+            add("bike-border", "#9d805f", (width + 0.55) * SCALE * 0.83, d)
+            add(name, "#d9c6a5", width * SCALE * 0.83, d)
+        else:
+            add(
+                name,
+                PALETTE["water"] if name == "stream" else "#98947f",
+                width * SCALE * 0.83,
+                d,
+            )
+    shadow_path = []
+    for coords in shadows.query(*rect):
+        p = Polygon(coords)
+        if not p.is_valid:
+            p = make_valid(p)
+        # Nonzero fill unions overlapping projected shadows. Normalize winding.
+        if p.geom_type == "Polygon":
+            p = orient(p, sign=1)
+        shape = p.intersection(clip)
+        if shape.geom_type == "Polygon":
+            shape = orient(shape, sign=1)
+        shadow_path.append(paths(shape, [x, y]))
+    return [s for kind in order for s in layer.get(kind, [])], "".join(shadow_path)
+
+
+def building_faces(model):
+    faces = []
+
+    def capture(_im, _z, points, indices, color, kind=0, base=0, phase=0, **_):
+        x, y, z = points.T
+        sx, sy = project(x, y, z)
+        edges = np.roll(points, -1, axis=0) - points
+        direction = edges[np.argmax(np.hypot(edges[:, 0], edges[:, 1])), :2]
+        direction = direction / max(0.001, np.linalg.norm(direction))
+        u = x * direction[0] + y * direction[1]
+        if kind == 4:
+            u -= (u.min() + u.max()) / 2
+        faces.append(
+            (
+                np.column_stack([sx, sy, z, u + phase]),
+                np.asarray(indices).ravel().tolist(),
+                np.clip(color, 0, 255).astype(int).tolist(),
+                int(kind),
+                float(base),
+                float(phase),
+            )
+        )
+
+    draw_buildings(None, None, [model], emit=capture)
+    return faces
+
+
+def tree_templates():
+    result = []
+    for seed in range(12):
+        faces = []
+
+        def capture(_im, _z, points, indices, color, destination=faces, **_):
+            destination.append(
+                [
+                    np.round(points, 5).ravel().tolist(),
+                    np.asarray(indices).ravel().tolist(),
+                    np.clip(color, 0, 255).astype(int).tolist(),
+                ]
+            )
+
+        draw_trees(None, None, [(0.0, 0.0, 0.0, 1.0, 1.0)], seed=seed, emit=capture)
+        result.append(faces)
+    return result
+
+
+def tile_coords(bounds):
+    return (
+        (x, y)
+        for x in range(floor(bounds[0] / SPAN), ceil(bounds[2] / SPAN))
+        for y in range(floor(bounds[1] / SPAN), ceil(bounds[3] / SPAN))
+    )
+
+
+def publish():
+    footprint = json.loads((ROOT / "src/data/footprint.json").read_text())
+    shape = prep(Polygon(footprint["outline"]))
+    wanted = {
+        f"{x}/{y}.pack"
+        for x, y in tile_coords(footprint["bounds"])
+        if shape.intersects(box(x * SPAN, y * SPAN, (x + 1) * SPAN, (y + 1) * SPAN))
+    }
+    wanted.add("trees.pack")
+    missing = next((path for path in wanted if not (STORE / path).is_file()), None)
+    if missing:
+        raise ValueError(
+            f"Missing cached survey cell {missing}. Run vector_region.py to rebuild the regional geometry."
+        )
+    for path in sorted(wanted):
+        target = OUT / path
+        if not target.exists() or target.read_bytes() != (STORE / path).read_bytes():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            temporary = target.with_suffix(".tmp")
+            copyfile(STORE / path, temporary)
+            temporary.replace(target)
+    for public in OUT.glob("*/*.pack"):
+        relative = public.relative_to(OUT)
+        if relative.as_posix() not in wanted:
+            # Keep even a previously published version if coverage contracts.
+            archived = STORE.parent / "retired-regional-geometry" / relative
+            archived.parent.mkdir(parents=True, exist_ok=True)
+            public.replace(archived)
+    print(f"Published {len(wanted) - 1} regional geometry cells", flush=True)
+
+
+def main():
+    selected = list(tile_coords(BOUNDS))
+    (ROOT / "src/data/geometry.json").write_text(
+        json.dumps({"span": SPAN, "camera": [A, B, C, D, SCALE]}, separators=(",", ":"))
+        + "\n"
+    )
+    prepare()
+    tiles = cells()
+    terrain = Terrain(tiles)
+    for e, n in tiles:
+        terrain.add(e, n)
+    ground = read_ground(terrain)
+    park_geometry(terrain, ground)
+    ground = index_terrain(ground)
+    models, trees, shadows = SpatialIndex(), SpatialIndex(), SpatialIndex()
+
+    def building(model):
+        points = np.vstack([rings[0] for _, rings in model[1]])
+        sx, sy = project(*points.T)
+        bounds = (sx.min(), sy.min(), sx.max(), sy.max())
+        models.add(bounds, building_faces(model))
+
+    def tree(px, py, elev, height, radius, seed):
+        trees.add(
+            (px - 48, py - height * 4 - 36, px + 48, py + 4),
+            (px, py, rounded(elev), int(height), float(radius), int(seed)),
+        )
+
+    visit_survey(terrain, shadows, tiles, building, tree)
+    STORE.mkdir(parents=True, exist_ok=True)
+    (STORE / "trees.pack").write_bytes(
+        gzip.compress(
+            json.dumps(tree_templates(), separators=(",", ":")).encode(), mtime=0
+        )
+    )
+    for number, (bx, by) in enumerate(selected):
+        x, y = bx * SPAN, by * SPAN
+        rect = (x - 1, y - 1, x + SPAN + 1, y + SPAN + 1)
+        surface, shade = surface_paths(ground, shadows, x, y)
+        faces = []
+        for model in models.query(*rect):
+            for coords, indices, color, kind, base, phase in model:
+                faces.append(
+                    [
+                        np.round(coords - [x, y, 0, 0], 2).ravel().tolist(),
+                        indices,
+                        color,
+                        kind,
+                        rounded(base),
+                        phase,
+                    ]
+                )
+        crowns = [[px - x, py - y, *rest] for px, py, *rest in trees.query(*rect)]
+        u, v = np.meshgrid(np.linspace(x, x + SPAN, 33), np.linspace(y, y + SPAN, 33))
+        z = 0.0
+        for _ in range(4):
+            e, n = inverse(u, v, z)
+            z = np.nan_to_num(terrain.at(e, n))
+        illumination = np.uint8(
+            np.clip(128 + 5 * np.nan_to_num(terrain.at(e + 16, n + 10) - z), 96, 156)
+        )
+        pack = [
+            surface,
+            shade,
+            base64.b64encode(illumination.tobytes()).decode(),
+            faces,
+            crowns,
+            [
+                rounded(z.min()),
+                rounded(z.max() - z.min()),
+                base64.b64encode(
+                    np.uint8(
+                        np.round((z - z.min()) / max(0.0001, z.max() - z.min()) * 255)
+                    ).tobytes()
+                ).decode(),
+            ],
+        ]
+        folder = STORE / str(bx)
+        folder.mkdir(exist_ok=True)
+        (folder / f"{by}.pack").write_bytes(
+            gzip.compress(
+                json.dumps(pack, separators=(",", ":")).encode(),
+                compresslevel=7,
+                mtime=0,
+            )
+        )
+        if number % 200 == 0:
+            print(f"Regional geometry {number + 1}/{len(selected)}", flush=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--publish",
+        action="store_true",
+        help="Use the cached survey cells after a footprint-only change",
+    )
+    if not parser.parse_args().publish:
+        main()
+    publish()
