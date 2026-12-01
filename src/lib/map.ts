@@ -1,15 +1,20 @@
 import * as L from "leaflet";
 import atlas from "../data/atlas.json";
+import footprint from "../data/footprint.json";
 import region from "../data/region.json";
 import settlements from "../data/settlements.json";
 import { activities, type MapActivity } from "./map-activities";
 import { mapClock } from "./map-clock";
+import { containsPoint, tileCoverage } from "./map-footprint";
 import { AtlasTiles } from "./map-tiles";
 import { type MapView, replaceMapView } from "./map-url";
 import { type PlaceId, places, points, type Section } from "./places";
 import { streetLife } from "./street-life";
 
 import { enableWheelZoom } from "./wheel-zoom";
+
+const villages = region.villages.filter(({ point: [x, y] }) => containsPoint(x, y));
+const visibleSettlements = settlements.filter(({ point: [x, y] }) => containsPoint(x, y));
 
 // Leaflet clamps the target of setView before it emits zoomstart. Make room for
 // the shared center using the target scale, then tighten the bounds on zoomend.
@@ -74,7 +79,7 @@ export function createMap(node: HTMLElement, options: Options) {
   });
   const coord = (pixel: number[]) => map.unproject(L.point(pixel[0], pixel[1]), atlas.nativeZoom);
   const bounds = L.latLngBounds(coord([0, atlas.height]), coord([atlas.width, 0]));
-  const [west, north, east, south] = region.bounds;
+  const [west, north, east, south] = footprint.bounds;
   const extent = L.latLngBounds(coord([west, south]), coord([east, north]));
   function fitPanBounds(zoom: number) {
     const allowed = L.latLngBounds(extent.getSouthWest(), extent.getNorthEast());
@@ -189,10 +194,12 @@ export function createMap(node: HTMLElement, options: Options) {
       const view = activity.view;
       if ("point" in view) {
         const selected = subjects?.[subject];
-        map.setView(coord(selected?.point(clock.seconds()) ?? view.point), view.zoom, {
-          animate: false,
-        });
-        if (selected) pendingSubject = { activity: activity.id, point: selected.point };
+        const cameraPoint = (elapsed: number) => {
+          const point = selected?.point(elapsed);
+          return point && containsPoint(point[0], point[1]) ? point : view.point;
+        };
+        map.setView(coord(cameraPoint(clock.seconds())), view.zoom, { animate: false });
+        if (selected) pendingSubject = { activity: activity.id, point: cameraPoint };
       } else {
         const [l, t, r, b] = view.bounds;
         map.fitBounds(L.latLngBounds(coord([l, t]), coord([r, b])), {
@@ -218,6 +225,29 @@ export function createMap(node: HTMLElement, options: Options) {
     interactive: false,
     alt: "",
   }).addTo(map);
+  const [cloudWest, cloudNorth, cloudEast, cloudSouth] = footprint.cloudBounds;
+  const cloudPane = map.createPane("clouds");
+  cloudPane.style.zIndex = "480";
+  cloudPane.style.pointerEvents = "none";
+  const clouds = L.imageOverlay(
+    "/map/clouds.webp",
+    L.latLngBounds(coord([cloudWest, cloudSouth]), coord([cloudEast, cloudNorth])),
+    { pane: "clouds", interactive: false, alt: "" },
+  );
+  function updateClouds() {
+    // Preload the feathered bank while approaching the edge. Keep its large image
+    // out of the street-level compositor while the whole viewport is inland.
+    // Shift-minus zooms out 1.5 levels in one animation (2.83× the current width).
+    const view = map.getBounds().pad(1);
+    const nw = map.project(view.getNorthWest(), atlas.nativeZoom);
+    const se = map.project(view.getSouthEast(), atlas.nativeZoom);
+    const margin = 768;
+    if (tileCoverage(nw.x - margin, nw.y - margin, se.x + margin, se.y + margin) === "inside")
+      clouds.remove();
+    else if (!map.hasLayer(clouds)) clouds.addTo(map);
+  }
+  map.on("move resize", updateClouds);
+  updateClouds();
   const townPreview = L.imageOverlay("/map/overview.webp", bounds, {
     pane: "overview",
     interactive: false,
@@ -242,7 +272,7 @@ export function createMap(node: HTMLElement, options: Options) {
   }).addTo(map);
   const labels = L.layerGroup().addTo(map);
   const pins = L.layerGroup().addTo(map);
-  const major = new Set(region.villages.map((v) => v.name));
+  const major = new Set(villages.map((v) => v.name));
   let section: Section = "landmark",
     selected: PlaceId | null = null,
     namesEnabled = true,
@@ -262,49 +292,14 @@ export function createMap(node: HTMLElement, options: Options) {
     const zoom = map.getZoom();
     const occupied: L.Bounds[] = [];
     if (namesEnabled && zoom < 0.75) {
-      // Prefer labels nearest their true anchors, avoiding collisions in the small overview.
-      occupied.push(
-        ...region.villages.map((v) => {
-          const p = map.latLngToContainerPoint(coord(v.point));
-          return L.bounds(p.subtract([4, 4]), p.add([4, 4]));
-        }),
-      );
-      for (const village of region.villages) {
+      const anchors = villages.map((v) => map.latLngToContainerPoint(coord(v.point)));
+      occupied.push(...anchors.map((p) => L.bounds(p.subtract([4, 4]), p.add([4, 4]))));
+      const size = map.getSize();
+      for (const [i, village] of villages.entries()) {
+        const point = anchors[i];
         const anchor = coord(village.point);
-        const point = map.latLngToContainerPoint(anchor);
-        const width = Math.ceil(village.name.length * 7.7 + 12);
         const label = document.createElement("span");
         label.textContent = village.name;
-        const offsets = [
-          [8, -11],
-          [-width - 8, -11],
-          [8, -27],
-          [-width - 8, 5],
-          [8, 5],
-          [-width - 8, -27],
-          [8, 23],
-          [-width - 8, 23],
-          [-width / 2, -48],
-          [-width / 2, 28],
-        ];
-        label.hidden = true;
-        for (const [x, y] of offsets) {
-          const corner = point.add([x, y]);
-          const box = L.bounds(corner.subtract([2, 2]), corner.add([width + 2, 23]));
-          const mapWidth = map.getSize().x;
-          if (
-            point.x >= 0 &&
-            point.x <= mapWidth &&
-            (corner.x < 2 || corner.x + width > mapWidth - 2)
-          )
-            continue;
-          if (occupied.some((b) => b.intersects(box))) continue;
-          occupied.push(box);
-          label.hidden = false;
-          label.style.left = `${x + 5}px`;
-          label.style.top = `${y + 5}px`;
-          break;
-        }
         const marker = L.marker(anchor, {
           zIndexOffset: 3000,
           title: village.name,
@@ -321,11 +316,53 @@ export function createMap(node: HTMLElement, options: Options) {
           options.village(village.name);
           node.focus({ preventScroll: true });
         });
+        // The font and padding determine the actual space this label occupies.
+        const width = label.offsetWidth,
+          height = label.offsetHeight;
+        const gap = 8;
+        const offsets = [
+          [gap, -height / 2],
+          [-width - gap, -height / 2],
+          [-width / 2, -height - gap],
+          [-width / 2, gap],
+          [0, -height - gap],
+          [-width, -height - gap],
+          [0, gap],
+          [-width, gap],
+        ];
+        label.hidden = true;
+        for (const [x, y] of offsets) {
+          const left = point.x + x,
+            top = point.y + y;
+          const right = left + width,
+            bottom = top + height;
+          if (left < 2 || right > size.x - 2 || top < 2 || bottom > size.y - 2) continue;
+          const box = L.bounds([left - 2, top - 2], [right + 2, bottom + 2]);
+          if (occupied.some((b) => b.intersects(box))) continue;
+          // Even a collision-free label can appear to belong to its neighbour.
+          if (
+            anchors.some(
+              (p) =>
+                p !== point &&
+                Math.hypot(
+                  Math.max(left - p.x, p.x - right, 0),
+                  Math.max(top - p.y, p.y - bottom, 0),
+                ) <
+                  gap + 5,
+            )
+          )
+            continue;
+          occupied.push(box);
+          label.style.left = `calc(50% + ${x}px)`;
+          label.style.top = `calc(50% + ${y}px)`;
+          label.hidden = false;
+          break;
+        }
       }
     }
     if (namesEnabled && zoom >= -1.75) {
       const view = map.getBounds().pad(0.08);
-      for (const settlement of settlements) {
+      for (const settlement of visibleSettlements) {
         if (zoom < 0.75 && major.has(settlement.name)) continue;
         if (zoom < 0.25 && ["isolated_dwelling", "neighbourhood"].includes(settlement.kind))
           continue;
@@ -497,7 +534,7 @@ export function createMap(node: HTMLElement, options: Options) {
     watch,
     focusVillage: (name: string) =>
       navigate(() => {
-        const village = region.villages.find((v) => v.name === name);
+        const village = villages.find((v) => v.name === name);
         if (village) {
           map.setView(coord(village.point), 2, { animate: false });
           leaveRoomForGuide();

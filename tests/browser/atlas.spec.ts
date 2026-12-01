@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 import catalog from "../../data/places.json";
 import atlas from "../../src/data/atlas.json";
-import region from "../../src/data/region.json";
+
+const mappedVillages = ["Oberriedgarten", "Bärenweiler", "Kißlegg", "Zaisenhofen"];
 
 test("desktop atlas, place links, controls and attribution", async ({ page }, info) => {
   const failures: string[] = [];
@@ -168,7 +169,7 @@ test("food stays on its own layer and every local discovery opens on the map", a
   await page.goto("/");
   await expect(page.locator(".atlas-pin")).toHaveCount(7);
   await page.getByRole("button", { name: "Einkehren", exact: true }).click();
-  await expect(page.locator(".food-pin")).toHaveCount(26);
+  await expect(page.locator(".food-pin")).toHaveCount(23);
   await expect(page.locator(".atlas-label")).toHaveCount(0);
   await page.getByRole("button", { name: "Dolomiti Eiscafé Eisdiele" }).click();
   await expect(
@@ -176,7 +177,7 @@ test("food stays on its own layer and every local discovery opens on the map", a
   ).toHaveAttribute("href", "https://www.kisslegg.app/restaurants/dolomiti");
   await page.reload();
   await expect(page.getByRole("heading", { name: "Dolomiti Eiscafé" })).toBeVisible();
-  await expect(page.locator(".food-pin")).toHaveCount(26);
+  await expect(page.locator(".food-pin")).toHaveCount(23);
   await page.getByRole("button", { name: "Kißlegg – zur Kartenübersicht" }).click();
   for (const name of ["Kino Weiland", "Mariensäule", "Schaupunkt am Zellersee"]) {
     const row = page.getByRole("button", { name: new RegExp(name) });
@@ -219,24 +220,26 @@ test("traffic is visible after two fingers pan without changing the zoom", async
   await expect(page.locator(".leaflet-traffic-pane")).toHaveCSS("visibility", "visible");
 });
 
-test("the overview connects all seven settlements to their restaurants", async ({ page }, info) => {
+test("the overview connects the four mapped villages to their restaurants", async ({
+  page,
+}, info) => {
   const missing: string[] = [];
   page.on("response", (response) => {
     if (response.status() >= 400) missing.push(response.url());
   });
   await page.goto("/");
-  for (const village of region.villages) {
+  for (const village of mappedVillages) {
     await page.getByRole("button", { name: "Ganze Region zeigen" }).click();
-    await expect(page.locator(".village-pin")).toHaveCount(7);
-    const pin = page.locator(`.village-pin[title="${village.name}"]`);
+    await expect(page.locator(".village-pin")).toHaveCount(4);
+    const pin = page.locator(`.village-pin[title="${village}"]`);
     await expect(pin).toBeInViewport();
-    if (village === region.villages[0]) {
+    if (village === mappedVillages[0]) {
       await page.waitForLoadState("networkidle");
       await page.screenshot({ path: info.outputPath("region.png") });
     }
     await pin.click();
-    await expect(page.getByLabel("Ort", { exact: true })).toHaveValue(village.name);
-    const restaurants = catalog.filter((p) => p.group === "food" && p.village === village.name);
+    await expect(page.getByLabel("Ort", { exact: true })).toHaveValue(village);
+    const restaurants = catalog.filter((p) => p.group === "food" && p.village === village);
     const rows = page.locator("[data-place]");
     await expect(rows).toHaveCount(restaurants.length);
     for (const place of restaurants) {
@@ -246,14 +249,14 @@ test("the overview connects all seven settlements to their restaurants", async (
       await expect(
         page.getByRole("link", { name: "Öffnungszeiten in der Kißlegg App" }),
       ).toHaveAttribute("href", place.url);
-      if (village.name !== "Kißlegg") {
+      if (village !== "Kißlegg") {
         await expect(
           page.locator('.leaflet-tile-loaded img[src*="/map/region/3/"]').first(),
         ).toBeAttached();
       }
-      if (village.name === "Immenried" || village.name === "Dürren") {
+      if (village === "Oberriedgarten" || village === "Bärenweiler") {
         await page.waitForLoadState("networkidle");
-        await page.screenshot({ path: info.outputPath(`${village.name}.png`) });
+        await page.screenshot({ path: info.outputPath(`${village}.png`) });
       }
       await page.getByRole("button", { name: "Alle Lokale" }).click();
     }
@@ -265,22 +268,41 @@ test("mobile regional overview keeps the outer villages reachable", async ({ pag
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await page.getByRole("button", { name: "Ganze Region zeigen" }).click();
-  for (const name of ["Dürren", "Waltershofen", "Immenried"]) {
+  for (const name of mappedVillages) {
     await expect(page.locator(`.village-pin[title="${name}"]`)).toBeInViewport();
   }
   await page.waitForLoadState("networkidle");
-  for (const label of await page.locator(".village-pin span:visible").all()) {
-    const box = await label.boundingBox();
-    if (!box) throw new Error("Missing village label");
-    expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(390);
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    // Read the painted boxes after the responsive camera has settled.
+    await expect
+      .poll(() =>
+        page.locator(".village-pin").evaluateAll((pins) => {
+          const centres = pins.map((pin) => {
+            const rect = pin.getBoundingClientRect();
+            return [rect.x + rect.width / 2, rect.y + rect.height / 2];
+          });
+          return pins.every((pin, i) => {
+            const box = pin.querySelector("span")?.getBoundingClientRect();
+            if (!box?.width || box.left < 0 || box.right > innerWidth) return false;
+            const distances = centres.map(([x, y]) =>
+              Math.hypot(
+                Math.max(box.left - x, x - box.right, 0),
+                Math.max(box.top - y, y - box.bottom, 0),
+              ),
+            );
+            return distances[i] <= 9 && distances.every((d, j) => j === i || d >= distances[i] + 4);
+          });
+        }),
+      )
+      .toBe(true);
   }
   await page.screenshot({ path: info.outputPath("mobile-region.png") });
-  await page.locator('.village-pin[title="Immenried"]').focus();
+  await page.locator('.village-pin[title="Oberriedgarten"]').focus();
   await page.keyboard.press("Space");
   await expect(page.locator(".map-canvas")).toBeFocused();
   await page.getByRole("button", { name: "Orte entdecken", exact: true }).click();
-  await expect(page.getByLabel("Ort", { exact: true })).toHaveValue("Immenried");
+  await expect(page.getByLabel("Ort", { exact: true })).toHaveValue("Oberriedgarten");
 });
 
 test("the entire region still fits after a desktop window shrinks or a phone rotates", async ({
@@ -289,7 +311,7 @@ test("the entire region still fits after a desktop window shrinks or a phone rot
   const fetched: string[] = [];
   page.on("request", (r) => fetched.push(r.url()));
   await page.goto("/#region");
-  await expect(page.locator(".village-pin")).toHaveCount(7);
+  await expect(page.locator(".village-pin")).toHaveCount(4);
   expect(
     fetched.some(
       (url) =>
@@ -306,7 +328,7 @@ test("the entire region still fits after a desktop window shrinks or a phone rot
   ]) {
     await page.setViewportSize({ width, height });
     await page.getByRole("button", { name: "Ganze Region zeigen" }).click();
-    for (const name of ["Dürren", "Waltershofen", "Immenried"]) {
+    for (const name of mappedVillages) {
       await expect(page.locator(`.village-pin[title="${name}"]`)).toBeInViewport();
     }
   }

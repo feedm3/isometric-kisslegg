@@ -31,6 +31,20 @@ Regierungsbezirk Tübingen extract. To regenerate them, run `.venv/bin/python sc
 The importer checks the PBF against `data/osm/source.sha256`. Keep a local
 copy of the dated PBF if the upstream archive rotates. See [the data licences](../ATTRIBUTION.md).
 
+## Illustrated footprint
+
+The survey covers a wider area than the published atlas. The convex outline in
+`scripts/map/footprint.py` follows the marked area around Kißlegg in native
+town-camera pixels. It includes the farm cluster at Reute, the farms
+south of Wallmusried and the small eastern loop near Schattenhof. The browser uses that outline for land tiles, destinations and
+geolocation. The four village pins lie inside it.
+
+Run `.venv/bin/python scripts/map/footprint.py` to rebuild the cropped overview,
+the footprint manifest and the original cloud artwork from the committed regional
+tiles. The full regional build also runs this step. The cloud image uses a fixed
+noise seed and shares the land's projection, so the banks stay in place during
+pan and zoom.
+
 ## Reconciling building editions
 
 The LoD2 survey supplies detailed roof and wall geometry. The October 2026
@@ -63,11 +77,17 @@ The source of the guide is `data/places.json`. Use the public Kißlegg App
 directory for venue names, categories, addresses and links. Match coordinates
 independently to a business, address or surveyed building and record the source.
 Coordinates are longitude followed by latitude. Each restaurant belongs to a
-settlement. When adding another outer village, extend the bounds in
-`region_sources.py`, use its `--record` option to pin new survey tiles, and
-check the overview and native detail at the new edge. For historical details,
-link the municipality, the operator or the regional tourism office. Rebuild the
-atlas to update projected positions and thumbnails.
+settlement. For historical details, link the municipality, the operator or the
+regional tourism office. Rebuild the atlas to update projected positions and
+thumbnails.
+
+To include a village already covered by the regional survey, extend the
+clockwise convex `OUTLINE` in `scripts/map/footprint.py` and regenerate the
+[illustrated footprint](#illustrated-footprint). If the village lies beyond
+the survey, first extend `BOUNDS` in `scripts/map/region_sources.py`, use
+its `--record` option to pin the additional survey tiles, refresh the regional
+source extracts and rebuild the region. Check the village pin, venues, native
+detail and cloud edge in the exported atlas.
 
 ## Geometry and traffic
 
@@ -136,10 +156,13 @@ road authority](https://rpt.baden-wuerttemberg.de/presse-und-soziale-medien/pres
 The dashed white centre line identifies a two-way main road in this atlas. Both
 renderers and the traffic baker use the same local extract of the ministry’s
 classified network. `scripts/map/classified_roads.py` verifies the 1 January 2026
-archive, clips its sections to the atlas footprint and simplifies them to a 1 m
+archive, clips its sections to the survey coverage and simplifies them to a 1 m
 tolerance in local EPSG:25832 metres. Rerun this script before the OSM
-importers when updating the state edition. The edition contains 49 intersecting
-sections on 19 Landesstraßen and Kreisstraßen. At measured terrain height 18 of them enter the visible map. The K 7995 falls at least 466 native pixels beyond its southern edge. [Interactive state map](https://mobidata-bw.de/karten/strassennetz_netzknoten/) · [Dataset and licence](https://mobidata-bw.de/dataset/strassennetz-netzknoten-baden-wuerttemberg) · [Dated state download](https://mobidata-bw.de/vm/Strassennetz_Netzknoten_BW/Netzdaten_260101.zip)
+importers when updating the state edition. The regional extract contains 49
+sections on 19 Landesstraßen and Kreisstraßen. Projected at measured terrain
+height, 18 roads enter the full survey rectangle. The K 7995 falls at least 466
+native pixels beyond that rectangle’s southern edge. The current illustrated
+outline covers a smaller area within the rectangle. [Interactive state map](https://mobidata-bw.de/karten/strassennetz_netzknoten/) · [Dataset and licence](https://mobidata-bw.de/dataset/strassennetz-netzknoten-baden-wuerttemberg) · [Dated state download](https://mobidata-bw.de/vm/Strassennetz_Netzknoten_BW/Netzdaten_260101.zip)
 
 For eligible OSM carriageways, require at least 80% of the in-bounds way
 length within 15 m of a state centreline. Use the OSM reference to resolve a
@@ -209,7 +232,7 @@ The region build projects the original vector artwork through the terrain and cl
 The regional build also exports a small geographic calibration grid and a
 grayscale terrain PNG. The client interpolates unraised camera coordinates and
 local ground elevation, then checks the projected point against the illustrated
-rectangle. It loads the terrain on the first relevant location request. Browser
+footprint. It loads the terrain on the first relevant location request. Browser
 tests compare the blue dot with independently surveyed buildings and exercise
 out-of-bounds readings and permission denial.
 

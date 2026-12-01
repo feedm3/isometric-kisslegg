@@ -15,9 +15,9 @@ export function AtlasInfo({ dialogRef }: { dialogRef: RefObject<HTMLDialogElemen
         </button>
       </div>
       <p>
-        Erkunde Kißlegg aus der Vogelperspektive – von Immenried bis Dürren. Im illustrierten
-        Ortsatlas von <a href="https://www.dietenberger.me/">Fabian Dietenberger</a> kannst du beim
-        Parkfest im Schlosspark vorbeischauen oder die Züge am Bahnhof beobachten.
+        Erkunde Kißlegg, Zaisenhofen und die Weiler rund um den Ort aus der Vogelperspektive. Im
+        illustrierten Ortsatlas von <a href="https://www.dietenberger.me/">Fabian Dietenberger</a>{" "}
+        kannst du beim Parkfest im Schlosspark vorbeischauen oder die Züge am Bahnhof beobachten.
       </p>
       <p>
         In unserer <a href="https://www.kisslegg.app/">Kißlegg App</a> findest du Veranstaltungen,

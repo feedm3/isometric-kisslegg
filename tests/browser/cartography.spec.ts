@@ -67,13 +67,13 @@ test("settlement names and places can be hidden independently, including after a
   await page.goto("/#region");
   const names = page.getByRole("switch", { name: "Ortsnamen" });
   const places = page.getByRole("switch", { name: "Sehenswürdigkeiten & Lokale" });
-  await expect(page.locator(".village-pin")).toHaveCount(7);
+  await expect(page.locator(".village-pin")).toHaveCount(4);
   await places.click();
   await expect(page.locator(".atlas-pin")).toHaveCount(0);
   for (let i = 0; i < 2; i++)
     await page.getByRole("button", { name: "Vergrößern", exact: true }).click();
   await expect(
-    page.locator(".settlement-name").getByText("Rempertshofen", { exact: true }),
+    page.locator(".settlement-name").getByText("Unterhaid", { exact: true }),
   ).toBeInViewport();
   await names.click();
   await expect(page.locator(".village-pin,.settlement-name")).toHaveCount(0);
@@ -124,9 +124,14 @@ test("zoom keeps painted scenery visible while replacement tiles are delayed", a
       if (!ctx) throw Error("No 2D context");
       ctx.drawImage(bitmap, 0, 0);
       const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      const map = document.querySelector(".map-canvas");
+      if (!map) throw Error("Map missing");
+      ctx.fillStyle = getComputedStyle(map).backgroundColor;
+      ctx.fillRect(0, 0, 1, 1);
+      const [red, green, blue] = ctx.getImageData(0, 0, 1, 1).data;
       let blank = 0;
       for (let i = 0; i < pixels.length; i += 4)
-        if (pixels[i] === 232 && pixels[i + 1] === 236 && pixels[i + 2] === 223) blank++;
+        if (pixels[i] === red && pixels[i + 1] === green && pixels[i + 2] === blue) blank++;
       return blank / (canvas.width * canvas.height);
     }, shot.toString("base64"));
     console.log("Unpainted map area during zoom", empty);
@@ -195,13 +200,13 @@ test("an outer village reuses its native regional detail at the closest zoom", a
     if (response.status() >= 400 && response.url().includes("/map/")) failures.push(response.url());
   });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/#cafe-fatima");
+  await page.goto("/#burgermoos-stueble");
   const inward = page.getByRole("button", { name: "Vergrößern", exact: true });
   for (let i = 0; i < 4; i++) await inward.click();
   await expect(inward).toBeDisabled();
   await page.waitForLoadState("networkidle");
-  // The mapped venue occupies zoom-3 cell (−32, −37).
-  const tiles = page.locator('img[src="/map/region/3/-32/-37.webp"]');
+  // The mapped venue occupies zoom-3 cell (−20, 18).
+  const tiles = page.locator('img[src$="/map/region/3/-20/18.webp"]');
   await expect
     .poll(() =>
       tiles.evaluateAll((images) => {
@@ -223,4 +228,23 @@ test("an outer village reuses its native regional detail at the closest zoom", a
     )
     .toBe(true);
   expect(failures).toEqual([]);
+});
+
+test("the view over Staibshof shows clouds without loading countryside tiles", async ({ page }) => {
+  const tiles: string[] = [];
+  page.on("request", (request) => {
+    if (/\/map\/(?:region\/)?-?\d+\//.test(request.url())) tiles.push(request.url());
+  });
+  // Inside the camera rectangle, beyond the illustrated northwest boundary.
+  await page.goto("/?view=-6212,-4681,3");
+  const clouds = page.locator('img[src$="/map/clouds.webp"]');
+  await expect(clouds).toBeInViewport();
+  await clouds.evaluate((image: HTMLImageElement) => image.decode());
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByText("Staibshof", { exact: true })).toHaveCount(0);
+  expect(tiles).toEqual([]);
+
+  await page.getByRole("button", { name: "Ganze Region zeigen" }).click();
+  await expect(page.locator('.village-pin[title="Kißlegg"]')).toBeInViewport();
+  await expect(page.locator(".leaflet-tile-loaded img").first()).toBeVisible();
 });

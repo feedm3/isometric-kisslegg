@@ -1,3 +1,4 @@
+import { containsPoint, tileCoverage } from "./map-footprint";
 import { maskedSprites } from "./masked-sprites";
 import { groundOrder, type StreetScene, type View } from "./street-sprites";
 
@@ -58,6 +59,7 @@ export function laneFlow(
 async function roadPatch(
   pane: HTMLElement,
   name: string,
+  atEdge: boolean,
   index: RoadIndex,
   templates: ReturnType<typeof maskedSprites>,
   signal: AbortSignal,
@@ -113,7 +115,13 @@ async function roadPatch(
         const x = header.origin[0] + (x0 + frac * (data.getInt16(next, true) - x0)) / 4;
         const y = header.origin[1] + (y0 + frac * (data.getInt16(next + 2, true) - y0)) / 4;
         const frame = data.getUint16(frac < 0.5 ? offset + 4 : next + 4, true);
-        const hidden = !frame || x < view.left || x > view.right || y < view.top || y > view.bottom;
+        const hidden =
+          !frame ||
+          x < view.left ||
+          x > view.right ||
+          y < view.top ||
+          y > view.bottom ||
+          (atEdge && !containsPoint(x, y));
         if (canvas.hidden !== hidden) canvas.hidden = hidden;
         if (hidden) return;
         canvas.style.transform = `translate(${x - index.cell / 4}px,${y - index.cell / 4}px)`;
@@ -155,6 +163,10 @@ export async function regionalTraffic(
     index.cell,
     index.headings * index.kinds.length,
   );
+  const patches = index.patches.flatMap(([name, l, t, r, b]) => {
+    const coverage = tileCoverage(l, t, r, b);
+    return coverage === "outside" ? [] : [{ name, l, t, r, b, atEdge: coverage === "edge" }];
+  });
   const loaded = new Map<
     string,
     { node: HTMLDivElement; abort: AbortController; draw?: StreetScene }
@@ -175,13 +187,13 @@ export async function regionalTraffic(
   function paint(time: number, view: View) {
     if (previous !== view) {
       previous = view;
-      const wanted = new Set(
-        index.patches
+      const wanted = new Map(
+        patches
           .filter(
-            ([, l, t, r, b]) =>
+            ({ l, t, r, b }) =>
               l <= view.right && r >= view.left && t <= view.bottom && b >= view.top,
           )
-          .map(([name]) => name),
+          .map(({ name, atEdge }) => [name, atEdge]),
       );
       for (const name of failed) if (!wanted.has(name)) failed.delete(name);
       for (const [name, patch] of loaded) {
@@ -190,7 +202,7 @@ export async function regionalTraffic(
         patch.node.remove();
         loaded.delete(name);
       }
-      for (const name of wanted) {
+      for (const [name, atEdge] of wanted) {
         if (loaded.has(name) || failed.has(name)) continue;
         const patch = {
           node: document.createElement("div"),
@@ -199,7 +211,7 @@ export async function regionalTraffic(
         };
         loaded.set(name, patch);
         pane.append(patch.node);
-        roadPatch(patch.node, name, index, templates, patch.abort.signal)
+        roadPatch(patch.node, name, atEdge, index, templates, patch.abort.signal)
           .then((draw) => {
             if (patch.abort.signal.aborted) return;
             patch.draw = draw;

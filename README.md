@@ -1,8 +1,8 @@
 # Isometric Kißlegg
 
-Explore Kißlegg im Allgäu from Immenried in the north to Dürren in the south.
-The illustrated isometric atlas connects seven settlements through their fields,
-woods, lakes and roads. Cars, estate cars and concrete mixers travel the classified roads and selected village streets, passing behind surveyed trees and buildings. The whole site can run on a static host.
+Explore Kißlegg im Allgäu and the surrounding fields, woods and lakes. The
+illustrated atlas reaches from Rempertshofen to Wallmusried, with cloud banks
+around its edge. Cars, estate cars and concrete mixers travel the classified roads and selected village streets, passing behind surveyed trees and buildings. The whole site can run on a static host.
 
 ![Kißlegg town centre and lake in the interactive atlas](docs/atlas.webp)
 
@@ -49,8 +49,8 @@ surveyed ground. Visitors outside the atlas see a short hint. Locating keeps the
 the address shares the new map center. Browser location access requires HTTPS or localhost.
 
 **Region** fits the entire atlas on screen. Its `#region` link opens directly
-to the seven settlements. Select a settlement to visit it.
-**Einkehren** lists all 26 food and drink venues from the Kißlegg App. Choose
+to Kißlegg, Oberriedgarten, Bärenweiler and Zaisenhofen. Select a village pin to visit it.
+**Einkehren** lists the 23 food and drink venues in this part of the Kißlegg App directory. Choose
 a settlement and then a venue to zoom to its building.
 Hours and menus stay with the source. Under **Sehenswertes**, **Orte** lists landmarks and local stories. **Szenen** opens a close-up of each activity and gives it a shareable link.
 

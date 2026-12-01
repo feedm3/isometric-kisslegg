@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("Immenried has moving traffic on Hauptstraße and quieter side streets", async ({
+test("Zaisenhofen side streets and the classified road in Kißlegg have moving traffic", async ({
   page,
 }, info) => {
   const downloaded = new Set<string>();
@@ -8,7 +8,7 @@ test("Immenried has moving traffic on Hauptstraße and quieter side streets", as
     if (response.url().endsWith(".pack")) downloaded.add(response.url());
   });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/#cafe-fatima");
+  await page.goto("/#zaisenhofen-verkehr");
   const vehicles = page.locator(".road-vehicle");
   const onScreen = () =>
     vehicles.evaluateAll((elements) => {
@@ -42,16 +42,13 @@ test("Immenried has moving traffic on Hauptstraße and quieter side streets", as
       });
     });
   await expect
-    .poll(async () => (await onScreen()).some((actor) => actor.road === "Hauptstraße" && actor.ref))
-    .toBe(true);
-  await expect.poll(async () => (await onScreen()).some((actor) => !actor.ref)).toBe(true);
-  await expect
-    .poll(async () => (await onScreen()).some((actor) => actor.kind === "truck"))
-    .toBe(true);
+    .poll(async () => (await onScreen()).filter((actor) => !actor.ref).map((actor) => actor.road))
+    .toEqual(expect.arrayContaining(["Siemensstraße", "Steinbeisstraße"]));
+  await expect(page).toHaveURL(/#zaisenhofen-verkehr$/);
   const initial = await onScreen();
   await page.waitForTimeout(140);
   expect(await onScreen()).toEqual(initial);
-  await page.screenshot({ path: info.outputPath("immenried-road-traffic.png") });
+  await page.screenshot({ path: info.outputPath("zaisenhofen-road-traffic.png") });
   await page.getByRole("switch", { name: "Leben auf der Karte" }).click();
   await expect.poll(onScreen).not.toEqual(initial);
   const metadata = await page.evaluate(
@@ -62,12 +59,13 @@ test("Immenried has moving traffic on Hauptstraße and quieter side streets", as
   await page.getByRole("button", { name: "Ganze Region zeigen" }).click();
   await expect(vehicles).toHaveCount(0);
   await page.evaluate(() => {
-    location.hash = "deutsches-haus";
+    location.hash = "ochsen";
   });
   await expect
     .poll(async () =>
       (await onScreen()).some(
-        (actor) => actor.road === "Kirchstraße" || actor.road === "Merazhofer Straße",
+        (actor) =>
+          actor.road === "Emmelhofer Straße" && actor.ref === "K 7902" && actor.kind === "truck",
       ),
     )
     .toBe(true);

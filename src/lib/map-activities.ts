@@ -14,6 +14,7 @@ import {
 import atlas from "../data/atlas.json";
 import school from "../data/cycling-school.json";
 import ducks from "../data/ducks.json";
+import footprint from "../data/footprint.json";
 import party from "../data/party.json";
 import region from "../data/region.json";
 import schoolyard from "../data/schoolyard.json";
@@ -159,16 +160,16 @@ export const activities: (MapActivity & { layer: ActivityLayer; ambient?: boolea
     },
   },
   {
-    id: "immenried-verkehr",
+    id: "zaisenhofen-verkehr",
     ambient: true,
-    title: "Verkehr auf der Hauptstraße",
-    location: "Immenried",
+    title: "Verkehr in Zaisenhofen",
+    location: "Siemensstraße und Steinbeisstraße",
     icon: Truck,
-    view: { point: region.points["cafe-fatima"], zoom: 3 },
+    view: { point: region.points.salvatore, zoom: 3 },
     layer: {
       load: regionalTraffic,
       minZoom: 1.5,
-      bounds: [region.bounds],
+      bounds: [footprint.bounds],
       error: "Ein Teil des Regionalverkehrs konnte nicht geladen werden.",
     },
   },

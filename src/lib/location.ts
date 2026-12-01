@@ -1,5 +1,6 @@
+import footprint from "../data/footprint.json";
 import calibration from "../data/location.json";
-import region from "../data/region.json";
+import { containsPoint } from "./map-footprint";
 
 function interpolate(
   u: number,
@@ -43,7 +44,7 @@ export async function locationPixel(longitude: number, latitude: number): Promis
   const coordinate = (axis: number) =>
     interpolate(u, v, camera[0].length, camera.length, (x, y) => camera[y][x][axis]);
   const x = coordinate(0);
-  const [left, top, right, bottom] = region.bounds;
+  const [left, , right] = footprint.bounds;
   if (x < left || x >= right) return null;
   terrain ??= readTerrain().catch((error) => {
     terrain = undefined;
@@ -55,5 +56,5 @@ export async function locationPixel(longitude: number, latitude: number): Promis
     return value === 255 ? Number.NaN : heightOffset + heightStep * value;
   });
   const y = coordinate(1) - height * verticalScale;
-  return Number.isFinite(y) && y >= top && y < bottom ? [x, y] : null;
+  return Number.isFinite(y) && containsPoint(x, y) ? [x, y] : null;
 }

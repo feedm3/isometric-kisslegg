@@ -116,7 +116,7 @@ test("rapid camera commands survive a button zoom", async ({ page }) => {
     document.querySelector<HTMLButtonElement>('[aria-label="Vergrößern"]')?.click();
     document.querySelector<HTMLButtonElement>('[aria-label="Ganze Region zeigen"]')?.click();
   });
-  await expect(page.locator(".village-pin")).toHaveCount(7);
+  await expect(page.locator(".village-pin")).toHaveCount(4);
   await expect
     .poll(() => overview.evaluate((n) => n.getBoundingClientRect().width))
     .toBeLessThan(width * 0.18);
@@ -169,7 +169,7 @@ test("zoom buttons apply relative to the preceding wheel or destination", async 
   await expect.poll(width).toBeCloseTo(initial * 2 ** -1.5, -1);
   const region = page.getByRole("button", { name: "Ganze Region zeigen" });
   await region.click();
-  await expect(page.locator(".village-pin")).toHaveCount(7);
+  await expect(page.locator(".village-pin")).toHaveCount(4);
   const regional = await width();
   await page.goto("/#palace");
   await expect.poll(width).toBeCloseTo(initial, -1);

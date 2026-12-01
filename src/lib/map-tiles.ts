@@ -1,7 +1,11 @@
 import * as L from "leaflet";
 import atlas from "../data/atlas.json";
 import closeZoom from "../data/detail-zoom.json";
+import footprint from "../data/footprint.json";
 import region from "../data/region.json";
+import { tileCoverage } from "./map-footprint";
+
+const { outline } = footprint;
 
 type Tile = { url: string; scale: number; x: number; y: number };
 function source({ x, y, z }: L.Coords): Tile {
@@ -40,8 +44,14 @@ function source({ x, y, z }: L.Coords): Tile {
 }
 
 // Outside a village, enlarge the relevant quarter of the regional tile.
-// Every map cell requests exactly one image, including cells with negative indices.
+// Every illustrated cell requests exactly one image, including cells with negative indices.
 export class AtlasTiles extends L.GridLayer {
+  // CRS.Simple has no world boundary. Use our footprint for Leaflet's tile queue.
+  protected _isValidTile({ x, y, z }: L.Coords) {
+    const span = 256 * 2 ** (atlas.nativeZoom - z);
+    return tileCoverage(x * span, y * span, (x + 1) * span, (y + 1) * span) !== "outside";
+  }
+
   // Leaflet 1.9 uses this hook for both the initial queue and updates during a pan.
   // Its type declarations omit the hook. Delegate zoom-animation math to Leaflet.
   protected _getTiledPixelBounds(center: L.LatLng): L.Bounds {
@@ -63,12 +73,15 @@ export class AtlasTiles extends L.GridLayer {
     const size = 256 * 2 ** (atlas.nativeZoom - coords.z);
     const left = coords.x * size,
       top = coords.y * size;
-    const [west, north, east, south] = region.bounds;
-    const trim = [north - top, left + size - east, top + size - south, west - left].map((n) =>
-      Math.max(0, (n * 256) / size),
-    );
-    if (trim.some((n) => n > 0))
-      tile.style.clipPath = `inset(${trim.map((n) => `${n}px`).join(" ")})`;
+    const paintedSize = size * (1 + bleed / 256);
+    if (tileCoverage(left, top, left + paintedSize, top + paintedSize) === "edge") {
+      // Clip the tile wrapper so an enlarged parent image and its signed
+      // translation use exactly the same boundary as a native tile.
+      const polygon = outline.map(
+        ([x, y]) => `${((x - left) * 100) / size}% ${((y - top) * 100) / size}%`,
+      );
+      tile.style.clipPath = `polygon(${polygon.join(",")})`;
+    }
     image.alt = "";
     image.draggable = false;
     image.style.cssText = `display:block;max-width:none;max-height:none;width:${src.scale * 256 + bleed}px;height:${src.scale * 256 + bleed}px;transform:translate(${-src.x * 256}px,${-src.y * 256}px)`;

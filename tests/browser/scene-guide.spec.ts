@@ -9,7 +9,7 @@ test("scene rows frame their activity and keep the guide ready for the next pick
   const scenes = page.getByRole("list", { name: "Szenen" });
   await expect(
     scenes.getByRole("button", {
-      name: /Zu Fuß durchs Dorf|Autos an der Kreuzung|Verkehr auf der Hauptstraße/,
+      name: /Zu Fuß durchs Dorf|Autos an der Kreuzung|Verkehr in Zaisenhofen/,
     }),
   ).toHaveCount(0);
   for (const [title, hash, actor] of [

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { AtlasMap } from "../lib/map";
 import type { MapActivity } from "../lib/map-activities";
-import { readMapView, replaceMapTarget } from "../lib/map-url";
+import { readMapLink, replaceMapTarget } from "../lib/map-url";
 import { type PlaceId, places, type Section } from "../lib/places";
 import { AtlasInfo } from "./atlas-info";
 import { LocationControl } from "./location-control";
@@ -79,7 +79,7 @@ export default function Atlas() {
       api.current?.motion(!motion.matches);
     }
     function syncLocation() {
-      const target = window.location.hash.slice(1);
+      const { target, view } = readMapLink(new URL(window.location.href));
       const activity = api.current?.activities.find((entry) => entry.id === target);
       const id = places.find((p) => p.id === target)?.id;
       if (activity) openActivity(activity, false);
@@ -88,7 +88,6 @@ export default function Atlas() {
       else {
         select(null);
         setWatched(null);
-        const view = readMapView(new URL(window.location.href));
         setDrawer(false);
         if (view) api.current?.restore(view);
         else api.current?.home();
@@ -97,10 +96,10 @@ export default function Atlas() {
     import("../lib/map")
       .then(({ createMap }) => {
         if (!active) return;
-        const target = window.location.hash.slice(1);
+        const { target, view } = readMapLink(new URL(window.location.href));
         const map = createMap(node, {
           initial: target,
-          initialView: readMapView(new URL(window.location.href)),
+          initialView: view,
           pick: openPlace,
           village: (name) => {
             replaceMapTarget("");

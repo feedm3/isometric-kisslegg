@@ -1,16 +1,30 @@
+import footprint from "../data/footprint.json";
 import region from "../data/region.json";
+import { containsPoint } from "./map-footprint";
 
 export type MapView = { x: number; y: number; zoom: number };
 
-export function readMapView(url: URL): MapView | null {
-  const values = url.searchParams.get("view")?.split(",");
-  if (values?.length !== 3 || values.some((value) => !value.trim())) return null;
-  const [x, y, zoom] = values.map(Number);
-  const [west, north, east, south] = region.bounds;
-  if (!(x >= west && x <= east && y >= north && y <= south && zoom >= -5 && zoom <= 5)) {
-    return null;
+function inBounds(x: number, y: number, [west, north, east, south]: number[]) {
+  return x >= west && x <= east && y >= north && y <= south;
+}
+
+export function readMapLink(url: URL): { target: string; view: MapView | null } {
+  const target = url.hash.slice(1);
+  if (target === "immenried-verkehr") return { target: "region", view: null };
+  if (Object.hasOwn(region.points, target)) {
+    const [x, y] = region.points[target as keyof typeof region.points];
+    if (!containsPoint(x, y)) return { target: "region", view: null };
   }
-  return { x, y, zoom };
+
+  const values = url.searchParams.get("view")?.split(",");
+  if (values?.length === 3 && values.every((value) => value.trim())) {
+    const [x, y, zoom] = values.map(Number);
+    if (zoom >= -5 && zoom <= 5) {
+      if (inBounds(x, y, footprint.bounds)) return { target, view: { x, y, zoom } };
+      if (!target && inBounds(x, y, region.bounds)) return { target: "region", view: null };
+    }
+  }
+  return { target, view: null };
 }
 
 export function replaceMapTarget(target: string) {

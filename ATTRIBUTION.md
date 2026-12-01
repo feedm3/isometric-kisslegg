@@ -19,7 +19,7 @@ The MIT licence covers this project's code. The OSM-derived settlement names and
 `data/osm/centre.json` and `data/osm/region.json.gz`, the OSM-derived venue positions and driving and walking paths in `public/map/road-life/*.pack`, `public/map/traffic.bin`, `public/map/walkers.bin`, the cycling lesson in `public/map/cycling-school.bin` and the walking-way selections in `data/walks.json`
 as well as the derived station routes and platform positions in `public/map/station/` and `src/data/station.json` are available under ODbL 1.0. The terrain survey remains available under its
 source licence. For the project's original artwork in the exported tiles,
-thumbnails, train, car, mixer and pedestrian artwork, cycling lesson, mallards and wakes, party guests, schoolyard figures, decorations and screenshots, the contributors grant
+cloud banks, thumbnails, train, car, mixer and pedestrian artwork, cycling lesson, mallards and wakes, party guests, schoolyard figures, decorations and screenshots, the contributors grant
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Retain the map-data
 credits alongside any published copy. For a screenshot or print, credit
 “Isometric Kißlegg contributors · © OpenStreetMap contributors · Datenquelle:

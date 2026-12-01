@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("location is opt-in and aligns with surveyed buildings in town and in Immenried", async ({
+test("location is opt-in and aligns with surveyed buildings in town and in Bärenweiler", async ({
   page,
   context,
 }) => {
@@ -13,9 +13,9 @@ test("location is opt-in and aligns with surveyed buildings in town and in Immen
   expect(requests.some((url) => url.includes("location-terrain"))).toBe(false);
   for (const [name, longitude, latitude] of [
     ["Neues Schloss", 9.881945, 47.788673],
-    ["Café Fatima", 9.8755698, 47.8342191],
+    ["Café Heimat", 9.867241, 47.775249],
   ] as const) {
-    if (name === "Café Fatima")
+    if (name === "Café Heimat")
       await page.getByRole("button", { name: "Einkehren", exact: true }).click();
     await context.setGeolocation({ longitude, latitude, accuracy: 8 });
     await button.click();
@@ -41,19 +41,19 @@ test("location is opt-in and aligns with surveyed buildings in town and in Immen
   await expect(page.getByRole("status")).toHaveText("Dein Standort liegt außerhalb dieser Karte.");
   await expect(page.locator(".current-location")).toHaveCount(0);
   expect(await scene.getAttribute("style")).toBe(before);
-  expect(requests.some((url) => url.includes("47.8342191") || url.includes("48.7758"))).toBe(false);
+  expect(requests.some((url) => url.includes("47.775249") || url.includes("48.7758"))).toBe(false);
 });
 
-test("a point outside the illustrated edge leaves the regional view in place", async ({
+test("Oberreute in the cloudy corner of the atlas is outside the illustrated area", async ({
   page,
   context,
 }) => {
   await context.grantPermissions(["geolocation"]);
-  await context.setGeolocation({ longitude: 9.95, latitude: 47.83 });
+  await context.setGeolocation({ longitude: 9.8661421, latitude: 47.8198495 });
   await page.goto("/#region");
   await page.getByRole("button", { name: "Mein Standort" }).click();
   await expect(page.getByRole("status")).toHaveText("Dein Standort liegt außerhalb dieser Karte.");
-  await expect(page.locator(".village-pin")).toHaveCount(7);
+  await expect(page.locator(".village-pin")).toHaveCount(4);
   await expect(page).toHaveURL(/#region$/);
 });
 
@@ -73,5 +73,5 @@ test("denied location gives a short hint and leaves the map usable", async ({
   await button.click();
   await expect(page.getByRole("status")).toHaveText("Standortzugriff wurde nicht erlaubt.");
   await expect(button).toBeEnabled();
-  await expect(page.locator(".village-pin")).toHaveCount(7);
+  await expect(page.locator(".village-pin")).toHaveCount(4);
 });

@@ -8,6 +8,7 @@ import numpy as np
 from bikepark import park_geometry
 from build import export_tiles
 from build import main as build_town
+from footprint import export_footprint
 from geolocation import export_location
 from landscape import PALETTE
 from PIL import Image, ImageDraw, ImageFilter
@@ -324,13 +325,7 @@ def main():
             write_overview_tile(
                 im.resize((512, 512), Image.Resampling.LANCZOS), z, x, y
             )
-    # Always available behind the grid during a zoom or large camera jump.
-    l, t, r, b = BOUNDS
-    image = Image.new("RGB", ((r - l) // 32, (b - t) // 32), BACKGROUND)
-    for x, y in blocks(BOUNDS, 16384):
-        with Image.open(lossless_tile(-3, x, y)) as tile:
-            image.paste(tile, (x * 512 - l // 32, y * 512 - t // 32))
-    image.save(OUT.parent / "region-overview.webp", quality=84)
+    export_footprint()
     central = json.loads((ROOT / "src/data/atlas.json").read_text())["points"]
     for key, (x, y) in points.items():
         if key in central:
