@@ -18,6 +18,15 @@ def project(x, y, z):
     )
 
 
+def ground(height, x, y):
+    east, north = x + 999.5, y + 999.5
+    i, j = math.floor(east), math.floor(north)
+    u, v = east - i, north - j
+    return (1 - v) * ((1 - u) * height[j, i] + u * height[j, i + 1]) + v * (
+        (1 - u) * height[j + 1, i] + u * height[j + 1, i + 1]
+    )
+
+
 @njit(cache=True)
 def triangle(rgb, depth, v, color, kind=0, base=0.0, phase=0.0):
     # v columns: screen x, screen y, world height, metres along the wall or roof

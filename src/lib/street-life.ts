@@ -1,16 +1,18 @@
 import type * as L from "leaflet";
 import atlas from "../data/atlas.json";
+import ducks from "../data/ducks.json";
 import party from "../data/party.json";
 import region from "../data/region.json";
 import walks from "../data/walks.json";
 import { atlasPane } from "./atlas-pane";
+import { loopingScene } from "./looping-scene";
 import { parkParty } from "./park-party";
 import { regionalTraffic } from "./regional-traffic";
 import type { StreetScene, View } from "./street-sprites";
 import { vehicleLayer } from "./vehicle-layer";
 import { walkers } from "./walkers";
 
-export type StreetActivity = "cars" | "walkers" | "party" | "region";
+export type StreetActivity = "ducks" | "cars" | "walkers" | "party" | "region";
 
 export function streetLife(
   map: L.Map,
@@ -27,6 +29,12 @@ export function streetLife(
       bounds: walks.routes.map((route) => route.bounds),
     },
     { kind: "region", load: regionalTraffic, minZoom: 1.5, bounds: [region.bounds] },
+    {
+      kind: "ducks",
+      load: loopingScene(ducks, "ducks", undefined, "pond-duck"),
+      minZoom: 3,
+      bounds: [ducks.bounds],
+    },
     { kind: "party", load: parkParty, minZoom: 2.5, bounds: [party.bounds] },
   ] as const;
   const scenes = groups.map((group) => ({

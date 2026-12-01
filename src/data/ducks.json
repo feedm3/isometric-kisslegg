@@ -1,0 +1,57 @@
+{
+  "bounds": [
+    1589,
+    718,
+    1791,
+    808
+  ],
+  "cell": 64,
+  "columns": 16,
+  "density": 8,
+  "anchorX": 32,
+  "anchorY": 32,
+  "positionScale": 4,
+  "frame": {
+    "left": 3,
+    "top": 14,
+    "width": 58,
+    "height": 36
+  },
+  "routes": [
+    {
+      "id": "mallard-1",
+      "offset": 0,
+      "length": 220,
+      "period": 57.197,
+      "phase": 0.07
+    },
+    {
+      "id": "mallard-2",
+      "offset": 220,
+      "length": 220,
+      "period": 57.197,
+      "phase": 0.44
+    },
+    {
+      "id": "mallard-3",
+      "offset": 440,
+      "length": 274,
+      "period": 63.054,
+      "phase": 0.17
+    },
+    {
+      "id": "mallard-4",
+      "offset": 714,
+      "length": 274,
+      "period": 63.054,
+      "phase": 0.5
+    },
+    {
+      "id": "mallard-5",
+      "offset": 988,
+      "length": 274,
+      "period": 63.054,
+      "phase": 0.84
+    }
+  ]
+}

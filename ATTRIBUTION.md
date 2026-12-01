@@ -17,7 +17,7 @@ The MIT licence covers this project's code. The OSM-derived settlement names and
 `data/osm/centre.json` and `data/osm/region.json.gz`, the OSM-derived venue positions and driving and walking paths in `public/map/road-life/*.pack`, `public/map/traffic.bin`, `public/map/walkers.bin` and the walking-way selections in `data/walks.json`
 are available under ODbL 1.0. The terrain survey remains available under its
 source licence. For the project's original artwork in the exported tiles,
-thumbnails, car, mixer and pedestrian artwork, party guests, decorations and screenshots, the contributors grant
+thumbnails, car, mixer and pedestrian artwork, mallards and wakes, party guests, decorations and screenshots, the contributors grant
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Retain the map-data
 credits alongside any published copy. For a screenshot or print, credit
 “Isometric Kißlegg contributors · © OpenStreetMap contributors · Datenquelle:

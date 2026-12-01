@@ -4,6 +4,7 @@ import json
 
 import numpy as np
 from building_supplement import models as supplementary_models
+from ducks import bake_ducks
 from landscape import (
     buildings,
     draw_buildings,
@@ -69,6 +70,7 @@ def main():
     np.save(CACHE / "town-height.npy", height)
     scene.save(CACHE / "town-detail.png")
     export_tiles(scene, out)
+    bake_ducks(features, height, depth, density, out)
     bake_party(features, height, depth, density, models, out)
     bake_walks(features, height, depth, density, models, out)
     meta = bake(features, height, depth, density, buildings_depth, out)

@@ -6,9 +6,9 @@ import struct
 from dataclasses import dataclass
 
 import numpy as np
-from figures import SHADES, figure
+from figures import figure, save_figure_sheet
 from PIL import Image
-from raster import draw_face, project
+from raster import draw_face, ground, project
 from shapely import Point, Polygon
 from sources import ROOT
 from traffic import visible_pixels
@@ -94,15 +94,6 @@ def world_xy(x, y):
     # occupies the positive y side, looking back towards the palace.
     xy = np.array(STAGE) + TANGENT * x + INTO_PARK * y
     return xy[0], xy[1]
-
-
-def ground(height, x, y):
-    east, north = x + 999.5, y + 999.5
-    i, j = math.floor(east), math.floor(north)
-    u, v = east - i, north - j
-    return (1 - v) * ((1 - u) * height[j, i] + u * height[j, i + 1]) + v * (
-        (1 - u) * height[j + 1, i] + u * height[j + 1, i + 1]
-    )
 
 
 def position(guest, angle):
@@ -438,32 +429,7 @@ def bake_party(features, height, scene, scene_density, models, out):
             binary.extend(
                 struct.pack("<hhH", px, py, frames.setdefault(key, len(frames)))
             )
-    # All frames share one rectangle. The transparent padding needed by the
-    # foot anchor costs no decoded texture memory.
-    used = np.zeros((CELL, CELL), dtype=bool)
-    for raw in frames:
-        used |= np.frombuffer(raw, np.uint8).reshape(CELL, CELL) != 0
-    y, x = np.where(used)
-    crop = (int(x.min()), int(y.min()), int(x.max() + 1), int(y.max() + 1))
-    if min(crop[:2]) < 1 or max(crop[2:]) > CELL - 1:
-        raise ValueError("A gesture reaches beyond its sprite cell")
-    width, tall = crop[2] - crop[0], crop[3] - crop[1]
-    sheet = Image.new("P", (COLUMNS * width, math.ceil(len(frames) / COLUMNS) * tall))
-    for raw, frame in frames.items():
-        sheet.paste(
-            Image.frombytes("P", (CELL, CELL), raw).crop(crop),
-            ((frame % COLUMNS) * width, (frame // COLUMNS) * tall),
-        )
-    palette = [0, 0, 0, 65, 58, 48]
-    for colour in PAINT:
-        for shade in SHADES:
-            palette.extend(
-                (np.array(tuple(bytes.fromhex(colour))) * shade)
-                .clip(0, 255)
-                .astype(int)
-            )
-    sheet.putpalette(palette)
-    sheet.save(out / "party.png", transparency=bytes([0, 60]), optimize=True)
+    frame = save_figure_sheet(frames, out / "party.png", CELL, COLUMNS, PAINT)
     (out / "party.bin").write_bytes(binary)
     poses = np.array(anchors)
     bounds = [
@@ -479,7 +445,7 @@ def bake_party(features, height, scene, scene_density, models, out):
         "cell": CELL,
         "density": DENSITY,
         "columns": COLUMNS,
-        "frame": {"left": crop[0], "top": crop[1], "width": width, "height": tall},
+        "frame": frame,
         "anchorX": AX,
         "anchorY": AY,
         "positionScale": POSITION_SCALE,

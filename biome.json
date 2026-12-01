@@ -11,6 +11,7 @@
       "!src/data/settlements.json",
       "!src/data/bikepark.json",
       "!src/data/walks.json",
+      "!src/data/ducks.json",
       "!src/data/party.json"
     ]
   },

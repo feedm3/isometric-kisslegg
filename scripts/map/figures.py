@@ -3,12 +3,13 @@
 import math
 
 import numpy as np
+from PIL import Image
 from raster import SCALE, A, B, C, D
 
 SHADES = np.linspace(0.63, 1.05, 7)
 
 
-def figure(heading, cell, density, anchor_x, anchor_y, materials):
+def figure(heading, cell, density, anchor_x, anchor_y, materials, *, shadow=True):
     """Return indexed colour, world height and an oriented ellipsoid brush."""
     co, si = math.cos(heading), math.sin(heading)
     y, x = np.indices((cell, cell), dtype=float)
@@ -21,10 +22,10 @@ def figure(heading, cell, density, anchor_x, anchor_y, materials):
     db = -D / C * (-B * si + A * co)
     pixels = np.zeros((cell, cell), dtype=np.uint8)
     depth = np.full((cell, cell), -100.0)
-    shadow = ((east - 0.28) / 0.66) ** 2 + ((north - 0.19) / 0.46) ** 2
-    footprint = shadow < 1
-    pixels[footprint] = 1
-    depth[footprint] = 0.03
+    if shadow:
+        shadow_mask = ((east - 0.28) / 0.66) ** 2 + ((north - 0.19) / 0.46) ** 2
+        pixels[shadow_mask < 1] = 1
+        depth[shadow_mask < 1] = 0.03
 
     def oval(center, radius, colour, lean=0.0, sideways=0.0):
         # Shear in the forward direction so knees/elbows can swing.
@@ -53,3 +54,35 @@ def figure(heading, cell, density, anchor_x, anchor_y, materials):
         depth[mask] = t
 
     return pixels, depth, oval
+
+
+def save_figure_sheet(
+    frames, path, cell, columns, materials, underlay=(65, 58, 48, 60)
+):
+    # All frames share one rectangle. The transparent padding needed by the
+    # foot anchor costs no decoded texture memory.
+    used = np.zeros((cell, cell), dtype=bool)
+    for raw in frames:
+        used |= np.frombuffer(raw, np.uint8).reshape(cell, cell) != 0
+    y, x = np.where(used)
+    crop = (int(x.min()), int(y.min()), int(x.max() + 1), int(y.max() + 1))
+    if min(crop[:2]) < 1 or max(crop[2:]) > cell - 1:
+        raise ValueError("Artwork reaches beyond its sprite cell")
+    width, tall = crop[2] - crop[0], crop[3] - crop[1]
+    sheet = Image.new("P", (columns * width, math.ceil(len(frames) / columns) * tall))
+    for raw, frame in frames.items():
+        sheet.paste(
+            Image.frombytes("P", (cell, cell), raw).crop(crop),
+            ((frame % columns) * width, (frame // columns) * tall),
+        )
+    palette = [0, 0, 0, *underlay[:3]]
+    for colour in materials:
+        for shade in SHADES:
+            palette.extend(
+                (np.array(tuple(bytes.fromhex(colour))) * shade)
+                .clip(0, 255)
+                .astype(int)
+            )
+    sheet.putpalette(palette)
+    sheet.save(path, transparency=bytes([0, underlay[3]]), optimize=True)
+    return {"left": crop[0], "top": crop[1], "width": width, "height": tall}

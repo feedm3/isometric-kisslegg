@@ -2,6 +2,7 @@ import { Footprints, MapPin, Tags } from "lucide-react";
 import type { StreetActivity } from "../lib/street-life";
 
 const messages: Record<StreetActivity, string> = {
+  ducks: "Die Enten im Schlosspark konnten nicht geladen werden.",
   party: "Das Parkfest konnte nicht geladen werden.",
   cars: "Die Autos konnten nicht geladen werden.",
   walkers: "Die Fußgänger konnten nicht geladen werden.",
