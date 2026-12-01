@@ -32,6 +32,7 @@ export default function Atlas() {
   const [playing, setPlaying] = useState(false);
   const [sceneErrors, setSceneErrors] = useState<string[]>([]);
   const [activities, setActivities] = useState<MapActivity[] | null>(null);
+  const [subject, setSubject] = useState<string>();
   const [watched, setWatched] = useState<string | null>(null);
   const ready = activities !== null;
   const [failed, setFailed] = useState(false);
@@ -50,13 +51,13 @@ export default function Atlas() {
     setDrawer(true);
     api.current?.focus(id);
   }, []);
-  const openActivity = useCallback((activity: MapActivity) => {
+  const openActivity = useCallback((activity: MapActivity, cycle = true) => {
     replaceMapTarget(activity.id);
     select(null);
     setWatched(activity.id);
     setSection("scenes");
     setDrawer(false);
-    api.current?.watch(activity);
+    setSubject(api.current?.watch(activity, cycle));
     if (window.matchMedia("(max-width:760px)").matches) {
       host.current?.focus({ preventScroll: true });
     }
@@ -81,7 +82,7 @@ export default function Atlas() {
       const target = window.location.hash.slice(1);
       const activity = api.current?.activities.find((entry) => entry.id === target);
       const id = places.find((p) => p.id === target)?.id;
-      if (activity) openActivity(activity);
+      if (activity) openActivity(activity, false);
       else if (target === "region") openRegion();
       else if (id) openPlace(id);
       else {
@@ -293,6 +294,7 @@ export default function Atlas() {
             activities={activities ?? []}
             watch={openActivity}
             watched={watched}
+            subject={subject}
             browse={(value) => {
               setSection(value);
               list();

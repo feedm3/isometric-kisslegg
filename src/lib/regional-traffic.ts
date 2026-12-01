@@ -161,7 +161,6 @@ export async function regionalTraffic(
   >();
   const failed = new Set<string>();
   let reportedFailure = false;
-  let time = 0;
   let previous: View | undefined;
   function clear() {
     for (const patch of loaded.values()) {
@@ -173,8 +172,7 @@ export async function regionalTraffic(
     previous = undefined;
   }
   signal.addEventListener("abort", clear, { once: true });
-  function paint(dt: number, view: View) {
-    time += dt;
+  function paint(time: number, view: View) {
     if (previous !== view) {
       previous = view;
       const wanted = new Set(

@@ -40,7 +40,7 @@ links directly to that place. **Ortsnamen** controls settlement labels down to
 hamlets and farmsteads. **Sehenswürdigkeiten & Lokale** independently controls
 the guide pins. **Leben auf der Karte** pauses or resumes walkers, drivers, mallards, park guests and bike-park riders. Open **Zum Parkfest** in the Neues Schloss or Schlosspark guide to see the 50-person gathering. Reduced-motion preferences start the map paused.
 
-Open `#bahnhof` for the ICE, blue Arverio FLIRT and white/yellow regional railcars at the three station platforms.
+Open `#bahnhof` for the ICE. Select **Züge am Bahnsteig** repeatedly to find the ICE, blue Arverio FLIRT and white/yellow bodo train at their current positions. All three shuttle along mapped tracks and call at Kißlegg in both directions.
 
 Open **Szenen → Große Pause** or `#grundschule` for the climbing children in the primary school courtyard. **Leben auf der Karte** pauses their play.
 

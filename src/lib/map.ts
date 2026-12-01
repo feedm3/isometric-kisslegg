@@ -3,6 +3,7 @@ import atlas from "../data/atlas.json";
 import region from "../data/region.json";
 import settlements from "../data/settlements.json";
 import { activities, type MapActivity } from "./map-activities";
+import { mapClock } from "./map-clock";
 import { AtlasTiles } from "./map-tiles";
 import { type MapView, replaceMapView } from "./map-url";
 import { type PlaceId, places, points, type Section } from "./places";
@@ -55,6 +56,7 @@ type Options = {
 };
 export function createMap(node: HTMLElement, options: Options) {
   const abort = new AbortController();
+  const clock = mapClock();
   const map = new AtlasViewport(node, {
     crs: L.CRS.Simple,
     zoomControl: false,
@@ -86,6 +88,11 @@ export function createMap(node: HTMLElement, options: Options) {
   let interactive = false;
   const cameraActions: Array<() => void> = [];
   let cameraFrame = 0;
+  let pendingSubject: { activity: string; point: (elapsed: number) => number[] } | undefined;
+  const cancelSubject = () => {
+    pendingSubject = undefined;
+  };
+  map.on("movestart zoomstart dragstart", cancelSubject);
   function scheduleView() {
     if (!cameraActions.length || cameraFrame) return;
     cameraFrame = requestAnimationFrame(() => {
@@ -96,6 +103,7 @@ export function createMap(node: HTMLElement, options: Options) {
     });
   }
   function queueMotion(action: () => void) {
+    cancelSubject();
     cameraActions.push(action);
     scheduleView();
   }
@@ -104,6 +112,7 @@ export function createMap(node: HTMLElement, options: Options) {
   let locationView = false;
   let panStart: L.LatLng | undefined;
   function saveView() {
+    cancelSubject();
     if (locationView) return;
     const { x, y } = map.project(map.getCenter(), atlas.nativeZoom);
     replaceMapView({ x, y, zoom: map.getZoom() });
@@ -120,6 +129,7 @@ export function createMap(node: HTMLElement, options: Options) {
     }, 100);
   }
   function navigate(action: () => void, keepUrl = false) {
+    cancelSubject();
     window.clearTimeout(urlTimer);
     endWheelGesture();
     cameraActions.length = 0;
@@ -169,11 +179,20 @@ export function createMap(node: HTMLElement, options: Options) {
     overviewActive = false;
     window.clearTimeout(urlTimer);
   });
-  function watch(activity: MapActivity) {
+  const lastSubject = new Map<string, number>();
+  function watch(activity: MapActivity, cycle = false) {
+    const subjects = activity.subjects;
+    const subject =
+      subjects && cycle ? ((lastSubject.get(activity.id) ?? -1) + 1) % subjects.length : 0;
+    if (subjects) lastSubject.set(activity.id, subject);
     navigate(() => {
       const view = activity.view;
       if ("point" in view) {
-        map.setView(coord(view.point), view.zoom, { animate: false });
+        const selected = subjects?.[subject];
+        map.setView(coord(selected?.point(clock.seconds()) ?? view.point), view.zoom, {
+          animate: false,
+        });
+        if (selected) pendingSubject = { activity: activity.id, point: selected.point };
       } else {
         const [l, t, r, b] = view.bounds;
         map.fitBounds(L.latLngBounds(coord([l, t]), coord([r, b])), {
@@ -183,6 +202,7 @@ export function createMap(node: HTMLElement, options: Options) {
         });
       }
     }, true);
+    return subjects?.[subject]?.title;
   }
   const initialActivity = activities.find((activity) => activity.id === options.initial);
   const initialPlace = places.find((place) => place.id === options.initial);
@@ -395,7 +415,16 @@ export function createMap(node: HTMLElement, options: Options) {
   observer.observe(node);
   map.on("zoomend", limits).on("moveend resize", refreshNames).on("zoomend", refreshPins);
   limits();
-  const setStreetLife = streetLife(map, abort.signal, options.sceneError);
+  const setStreetLife = streetLife(map, abort.signal, options.sceneError, clock, (id) => {
+    if (pendingSubject?.activity !== id) return;
+    const target = coord(pendingSubject.point(clock.seconds()));
+    cancelSubject();
+    // A cold download may take longer than a train needs to cross a phone screen.
+    if (map.project(target).distanceTo(map.project(map.getCenter())) > 8) {
+      map.setView(target, map.getZoom(), { animate: false });
+      window.clearTimeout(urlTimer);
+    }
+  });
   function leaveRoomForGuide() {
     if (window.matchMedia("(max-width:760px)").matches) {
       map.panBy([0, Math.round(map.getSize().y * 0.26)], { animate: false });

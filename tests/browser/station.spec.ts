@@ -27,8 +27,8 @@ test("the three formations call at separate platforms and respect the map motion
   await page.clock.runFor(9500);
   const stopped = await positions();
   expect(stopped.slice(0, 4)).toEqual(initially.slice(0, 4));
-  expect(stopped.slice(4, 6)).not.toEqual(initially.slice(4, 6));
-  expect(stopped.slice(6)).not.toEqual(initially.slice(6));
+  expect(stopped.slice(4, 7)).not.toEqual(initially.slice(4, 7));
+  expect(stopped.slice(7)).not.toEqual(initially.slice(7));
   await page.clock.runFor(900);
   expect(await positions()).toEqual(stopped);
   // The mapped stop nodes projected independently with the surveyed platform height.
@@ -134,6 +134,64 @@ test("the three formations call at separate platforms and respect the map motion
   await expect(carriages.first()).toBeHidden();
 });
 
+test("the guide finds each moving train after time away and preserves a paused journey", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const epoch = new Date("2026-01-01T10:00:00Z");
+  await page.clock.install({ time: epoch });
+  await page.clock.pauseAt(new Date(epoch.getTime() + 1000));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Szenen", exact: true }).click();
+  const row = page.getByRole("button", { name: /Züge am Bahnsteig/ });
+  const motion = page.getByRole("switch", { name: "Leben auf der Karte" });
+  const overview = page.getByRole("button", { name: "Ganze Region zeigen" });
+
+  async function visit(id: string, title: string) {
+    await row.click();
+    await page.clock.runFor(32); // Apply the queued camera frame.
+    await expect(row).toContainText(title);
+    const coaches = page.locator(`.train-car[data-route="${id}"]`);
+    await expect(coaches.first()).toBeInViewport();
+    await expect
+      .poll(() =>
+        coaches.evaluateAll((nodes) => {
+          const map = document.querySelector(".map-canvas")?.getBoundingClientRect();
+          if (!map) throw new Error("Missing map canvas");
+          let x = 0,
+            y = 0;
+          for (const n of nodes) {
+            const rect = n.getBoundingClientRect();
+            x += (rect.x + rect.width / 2) / nodes.length;
+            y += (rect.y + rect.height / 2) / nodes.length;
+          }
+          return Math.hypot(x - map.x - map.width / 2, y - map.y - map.height / 2);
+        }),
+      )
+      .toBeLessThan(12);
+    return coaches.first().evaluate((n) => new DOMMatrix((n as HTMLElement).style.transform).e);
+  }
+
+  const start = await visit("ice", "ICE");
+  await motion.click();
+  await overview.click();
+  await page.clock.runFor(32);
+  await expect(page.locator(".train-car").first()).toBeHidden();
+  await page.clock.fastForward(43000);
+  await motion.click();
+  await visit("arverio", "Arverio");
+  await visit("bodo", "bodo-Regionalzug");
+  const away = await visit("ice", "ICE");
+  // After its dwell and acceleration, the ICE covers over 290 metres.
+  expect(away - start).toBeGreaterThan(900);
+  await overview.click();
+  await page.clock.runFor(32);
+  await page.clock.fastForward(60000);
+  await visit("arverio", "Arverio");
+  await visit("bodo", "bodo-Regionalzug");
+  expect(await visit("ice", "ICE")).toBe(away);
+});
+
 test("station animation stays inside the frame budget with throttled CPU", async ({ page }) => {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
@@ -189,3 +247,69 @@ test("returning to the station retries an interrupted train pack", async ({ page
   await expect(page.locator("canvas.train-car")).toHaveCount(9);
   await expect(page.getByText("Die Züge konnten nicht geladen werden.")).toHaveCount(0);
 });
+
+for (const destination of ["train", "region", "guide"]) {
+  test(`a delayed first train draw respects the current destination: ${destination}`, async ({
+    page,
+  }) => {
+    const epoch = new Date("2026-01-01T10:00:00Z");
+    await page.clock.install({ time: epoch });
+    await page.clock.pauseAt(new Date(epoch.getTime() + 1000));
+    const gate = Promise.withResolvers<void>();
+    await page.route("**/map/station/trains.pack", async (route) => {
+      await gate.promise;
+      await route.continue();
+    });
+    await page.goto("/");
+    const loading = page.waitForRequest("**/map/station/trains.pack");
+    await page.getByRole("button", { name: "Szenen", exact: true }).click();
+    await page.getByRole("button", { name: /Züge am Bahnsteig/ }).click();
+    await page.clock.runFor(32);
+    await loading;
+    if (destination === "guide")
+      await page.getByRole("button", { name: "Orte", exact: true }).click();
+    if (destination === "region") {
+      await page.getByRole("button", { name: "Ganze Region zeigen" }).click();
+      await page.clock.runFor(32);
+    }
+    const beforeLoad = page.url();
+    await page.clock.fastForward(43000);
+    gate.resolve();
+    const ice = page.locator('.train-car[data-route="ice"]');
+    await expect(ice).toHaveCount(4);
+    if (destination === "guide") {
+      expect(new URL(beforeLoad).searchParams.has("view")).toBe(true);
+      await expect(page).toHaveURL(beforeLoad);
+      await expect(ice.first()).not.toBeInViewport();
+    } else if (destination === "region") {
+      await expect(page).toHaveURL(/#region$/);
+      await expect(ice.first()).toBeHidden();
+    } else {
+      await expect(ice.first()).toBeInViewport();
+      await expect(ice.last()).toBeInViewport();
+      await expect(page).toHaveURL(/#bahnhof$/);
+    }
+  });
+}
+
+for (const incompatible of ["route", "sheet"]) {
+  test(`an incompatible train ${incompatible} leaves the other scenes running`, async ({
+    page,
+  }) => {
+    await page.route("**/map/station/index.json", async (route) => {
+      const response = await route.fetch();
+      const index = await response.json();
+      if (incompatible === "route") index.routes[0].length -= 8;
+      else index.columns += 1;
+      await route.fulfill({ json: index });
+    });
+    await page.goto("/#bahnhof");
+    await expect(page.getByText("Die Züge konnten nicht geladen werden.")).toBeVisible();
+    await page.getByRole("button", { name: /Enten auf dem Teich/ }).click();
+    const duck = page.locator(".pond-duck").first();
+    await expect(duck).toBeInViewport();
+    const position = () => duck.evaluate((n) => (n as HTMLElement).style.transform);
+    const initial = await position();
+    await expect.poll(position).not.toBe(initial);
+  });
+}

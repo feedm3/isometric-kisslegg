@@ -21,9 +21,11 @@ import station from "../data/station.json";
 import walks from "../data/walks.json";
 import { bikeRiders } from "./bike-riders";
 import { loopingScene } from "./looping-scene";
+import type { MapClock } from "./map-clock";
 import { parkParty } from "./park-party";
 import { regionalTraffic } from "./regional-traffic";
 import type { StreetScene } from "./street-sprites";
+import { trains } from "./train-routes";
 import { vehicleLayer } from "./vehicle-layer";
 import { walkers } from "./walkers";
 
@@ -32,6 +34,7 @@ export type MapActivity = {
   title: string;
   location: string;
   icon: LucideIcon;
+  subjects?: { title: string; point: (elapsed: number) => number[] }[];
   view: { bounds: number[] } | { point: number[]; zoom: number };
 };
 
@@ -49,7 +52,7 @@ type StreetLayer = {
 
 type ActivityLayer =
   | StreetLayer
-  | { mount: (map: L.Map, signal: AbortSignal) => (playing: boolean) => void };
+  | { mount: (map: L.Map, signal: AbortSignal, clock: MapClock) => (playing: boolean) => void };
 
 export const activities: (MapActivity & { layer: ActivityLayer; ambient?: boolean })[] = [
   {
@@ -70,6 +73,7 @@ export const activities: (MapActivity & { layer: ActivityLayer; ambient?: boolea
     title: "Züge am Bahnsteig",
     location: "Bahnhof Kißlegg",
     icon: TrainFront,
+    subjects: trains,
     view: { point: station.point, zoom: 4 },
     layer: {
       load: (pane, signal) =>

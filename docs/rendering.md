@@ -103,8 +103,8 @@ atlas to update projected positions and thumbnails.
    the Herrenstraße crossing. Followers keep a seven-metre centre spacing.
    Twenty-eight cars use the L 265, sixteen travel in opposing lanes on the K 8043, and one uses the residential approach and waits
    off-scene for 90 seconds between local trips. These are illustrative
-   frequencies. Open routes fade at the ends. The K 8043 cars disappear before the L 265 conflict area, with 13 m reserved for clearance. The small stream bridge on K 8043 (OSM way 215456212) currently follows the terrain under the deck. A future bridge pass should set the pavement and moving vehicles to the same deck surface. Motion targets 24 updates per second and
-   stops in background tabs and away from the town centre. Pan and zoom remain available when paused.
+   frequencies. Open routes fade at the ends. The K 8043 cars disappear before the L 265 conflict area, with 13 m reserved for clearance. The small stream bridge on K 8043 (OSM way 215456212) currently follows the terrain under the deck. A future bridge pass should set the pavement and moving vehicles to the same deck surface. Visible street scenes target 24 updates per second. Hidden tabs and
+   offscreen scenes skip painting. Scheduled journeys follow the page clock. Pan and zoom remain available when paused.
 
 ## Close zoom
 
@@ -264,14 +264,16 @@ town height/depth cache, run `.venv/bin/python scripts/map/schoolyard.py`.
 
 ## Kißlegg station
 
-Open `#bahnhof` to watch the three platform tracks. The signed OSM way lists in
+Open `#bahnhof` for the ICE. Repeated selections of the station scene frame the current ICE, Arverio and bodo positions in turn. The signed OSM way lists in
 `scripts/map/station.py` join at shared endpoints. The centre of each formation
 stops at its mapped stop position. The blue Arverio FLIRT has paired white doors and a swept white side marking.
 The other regional formation couples two white and yellow Regio-Shuttle cars
 with raked cab windows, yellow doors and diagonal window braces. Art references
 are the [Arverio FLIRT press photograph](https://www.arverio-by.de/unternehmen/presse)
 and the [DB photograph at Kißlegg station, page 9](https://bauprojekte.deutschebahn.com/media/projects/13759/docs/PR_abs48_deutschlandtakt_kisslegg_bf_20240911.pdf#page=9).
-The sequence and shortened train lengths are designed for the atlas.
+The three trains shuttle between the ends of separate OSM running sections, brake
+at both ends, wait eight seconds to reverse and call at the platform in both
+directions. Section endpoints, timing and shortened train lengths are illustrative.
 
 The regional build bakes the station. To rebuild it separately after the town
 depth cache is available, run `.venv/bin/python scripts/map/station.py`.
@@ -279,8 +281,14 @@ The baker draws two rails 1.435 m apart, sleepers and both mapped platform
 outlines. Cars in a consist follow the track at fixed distances. The timetable uses metres and seconds. Quarter-metre poses use the
 street sprite compositor and regional traffic’s packed visibility masks.
 Each formation has its own stacking context, ordered at the common platform
-cross section. Neighbouring road-traffic anchors stay at least 63 native
-pixels from the rail routes in this edition. Recheck separation when changing
+cross section. A geometry test checks road-traffic clearance along all three routes. Recheck separation when changing
 the yard or traffic lanes. Foreground roofs and trees clip individual coaches
-inside each formation. Only the matching station view loads these assets. All trains follow
-the shared motion switch and clock.
+inside each formation. Only a view intersecting the railway at detail zoom loads
+its artwork and pose pack. Lightweight camera anchors every 16 metres allow the
+guide to locate a train before loading its sprites.
+
+The map keeps one in-memory clock for the lifetime of the page. A scene reads
+its scheduled pose from elapsed playing time when it becomes visible. Panning,
+zooming and tab visibility control painting. The motion switch freezes time
+for the whole map, including offscreen trains. The stateful junction retains its
+crossing reservation and queue between visits.

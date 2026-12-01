@@ -18,30 +18,49 @@ from train_models import CELL, DENSITY, PITCH, carriage
 # Signed, connected OSM ways in travel order. Each stop is the matching
 # railway=stop node from the same extract, in the atlas's local survey metres.
 TRACKS = [
-    ("ice", [-1382377055, -119895157], 5538865683),
+    (
+        "ice",
+        [-1382377055, -119895157],
+        5538865683,
+    ),
     (
         "bodo",
-        [546128575, 972066808, 847730106, 847730113, 11252411],
+        [
+            847730112,
+            660915397,
+            546128575,
+            972066808,
+            847730106,
+            847730113,
+            11252411,
+        ],
         5538865682,
     ),
     (
         "arverio",
-        [119895130, 972066812, 972066811, 972066810, 972066809],
+        [119895130, 972066812, 972066811, 972066810, 972066809, 778326144],
         6187747980,
     ),
 ]
 YARD = box(-139, 690, 440, 765)
+# Separate running sections end before the next shared switch.
+RUNNING_LIMITS = {
+    "ice": box(-150, 500, 447, 855),
+    "bodo": box(-150, 710, 820, 975),
+    "arverio": box(-139, 715, 650, 840),
+}
 STEP = 0.25
+CAMERA_STRIDE = 64  # one projected camera anchor every 16 metres
 
 
-def track_line(ways, ids):
+def track_line(ways, ids, kind):
     coords = []
     for way in ids:
         points = ways[abs(way)][:: 1 if way > 0 else -1]
         if coords and coords[-1] != points[0]:
             raise ValueError(f"Disconnected railway at OSM way {abs(way)}")
         coords.extend(points[1:] if coords else points)
-    return LineString(coords).intersection(YARD)
+    return LineString(coords).intersection(RUNNING_LIMITS[kind])
 
 
 def samples(line, distances):
@@ -87,15 +106,20 @@ def bake(terrain, objects):
         for index, node in tags.get("rail_stops", [])
     }
     decor = track_art(features, ways, project_xy, foreground, out)
-    bake_formations(ways, stops, project_xy, foreground, decor, out)
+    services, bounds = bake_formations(ways, stops, project_xy, foreground, decor, out)
     stop_xy, _ = project_xy([stops[TRACKS[0][-1]]])
-    bounds = [
+    bounds += [
         [d["left"], d["top"] - 25, d["left"] + d["width"], d["top"] + d["height"] + 25]
         for d in decor
     ]
     (ROOT / "src/data/station.json").write_text(
         json.dumps(
-            {"point": np.rint(stop_xy[0]).astype(int).tolist(), "bounds": bounds},
+            {
+                "point": np.rint(stop_xy[0]).astype(int).tolist(),
+                "bounds": bounds,
+                "cameraStep": CAMERA_STRIDE * STEP,
+                "services": services,
+            },
             indent=2,
         )
         + "\n"
@@ -118,8 +142,13 @@ def track_art(features, ways, project_xy, foreground, out):
         ):
             shape(points, "#c9bfaa", True)
             shape(points, "#ede2c7", width=2)
-    for points in ways.values():
-        line = LineString(points).intersection(YARD)
+    limits = {
+        abs(way): RUNNING_LIMITS[kind].union(YARD)
+        for kind, ids, _ in TRACKS
+        for way in ids
+    }
+    for way, points in ways.items():
+        line = LineString(points).intersection(limits.get(way, YARD))
         if line.is_empty or line.geom_type != "LineString":
             continue
         d = np.linspace(0, line.length, max(2, math.ceil(line.length / 0.72) + 1))
@@ -198,10 +227,11 @@ def track_art(features, ways, project_xy, foreground, out):
 def bake_formations(ways, stops, project_xy, foreground, decor, out):
     # Store reusable unoccluded carriage images plus the occasional foreground
     # mask separately so a moving train never needs a full scene-sized canvas.
-    frames, variants, poses, routes, services = {}, {}, bytearray(), [], []
+    frames, variants, poses, routes = {}, {}, bytearray(), []
+    guides, bounds = [], []
     for kind, ids, node in TRACKS:
         stop = stops[node]
-        line = track_line(ways, ids)
+        line = track_line(ways, ids, kind)
         if line.distance(Point(stop)) > 0.01:
             raise ValueError(f"Missing OSM stop {node}")
         distance = np.arange(0, line.length, STEP)
@@ -210,20 +240,32 @@ def bake_formations(ways, stops, project_xy, foreground, decor, out):
             line, np.maximum(0, distance - 6)
         )
         angles = np.rint(
-            np.arctan2(tangents[:, 1], tangents[:, 0]) * 256 / math.tau
+            np.arctan2(tangents[:, 1], tangents[:, 0]) * 128 / math.tau
         ).astype(int)
-        services.append(
+        guides.append(
             {
                 "id": kind,
                 "stop": line.project(Point(stop)),
                 "platformY": round(float(project_xy([stop])[0][0, 1])),
                 "pitch": PITCH[kind],
+                "length": float(distance[-1]),
+                "points": np.rint(np.vstack([xy[::CAMERA_STRIDE], xy[-1]]))
+                .astype(int)
+                .tolist(),
             }
         )
+        for start in range(0, len(xy), 512):
+            section = xy[start : start + 513]
+            bounds.append(
+                [
+                    *(np.floor(section.min(axis=0)) - 48).astype(int).tolist(),
+                    *(np.ceil(section.max(axis=0)) + 48).astype(int).tolist(),
+                ]
+            )
         for part in ("rear", "coach", "front"):
             routes.append({"offset": len(poses) // 6, "length": len(distance)})
             for (sx, sy), elevation, angle in zip(xy, h, angles):
-                heading = int((angle + (128 if part == "rear" else 0)) % 256)
+                heading = int((2 * angle + (128 if part == "rear" else 0)) % 256)
                 key = (kind, part != "coach", heading)
                 base = frames.setdefault(key, len(frames))
                 px, py, height, _ = carriage(*key)
@@ -243,7 +285,7 @@ def bake_formations(ways, stops, project_xy, foreground, decor, out):
         f"{len(frames)} train templates, {len(variants)} visibility variants",
         flush=True,
     )
-    columns = 8
+    columns = math.ceil(math.sqrt(len(frames)))
     # Crop the shared cell to the silhouette envelope of these actual headings.
     coords = [carriage(*key)[:2] for key in frames]
     l = min(p[0].min() for p in coords)
@@ -282,11 +324,17 @@ def bake_formations(ways, stops, project_xy, foreground, decor, out):
         "maskBytes": [math.ceil(len(x) / 8) for x, _ in coords],
         "density": DENSITY,
         "frame": {"left": int(l), "top": int(t), "width": int(w), "height": int(h)},
-        "services": services,
+        # Open pages from the first station export read the service table here.
+        "services": [
+            {key: guide[key] for key in ("id", "stop", "pitch", "platformY")}
+            for guide in guides
+        ],
         "routes": routes,
         "decor": decor,
     }
     (out / "index.json").write_text(json.dumps(manifest, separators=(",", ":")) + "\n")
+
+    return guides, bounds
 
 
 if __name__ == "__main__":

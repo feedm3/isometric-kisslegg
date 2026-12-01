@@ -1,16 +1,21 @@
 import { expect, test } from "vitest";
 import { trainService } from "../src/lib/train-service";
 
-test("the entire consist brakes to rest, dwells, then accelerates and wraps at zero opacity", () => {
-  // At 10 m/s the seven-second ramp covers 35 m. Beginning 100 m
-  // before the platform leaves 6.5 seconds of cruising on the approach.
-  const at = trainService(25, 125, 225, 10, 12, -13.5);
-  expect(at(0)).toEqual({ center: 25, opacity: 0 });
-  expect(at(6.5).center).toBeCloseTo(90);
-  expect(at(12.5).center).toBeCloseTo(125 - 5 / 7);
-  expect(at(13.5).center).toBe(125);
-  expect(at(25.5).center).toBe(125);
-  expect(at(26.5).center).toBeCloseTo(125 + 5 / 7);
-  expect(at(38.99).opacity).toBeLessThan(0.01);
-  expect(at(39)).toEqual(at(0));
+test("the train brakes and dwells at each end and calls at the platform in both directions", () => {
+  // A 100 m leg at 10 m/s has two 7 s ramps and 3 s of cruising.
+  const at = trainService(25, 125, 225, 10, 12, -17);
+  expect(at(0)).toBe(25);
+  expect(at(7)).toBeCloseTo(60);
+  expect(at(16)).toBeCloseTo(125 - 5 / 7);
+  expect(at(17)).toBe(125);
+  expect(at(29)).toBe(125);
+  expect(at(30)).toBeCloseTo(125 + 5 / 7);
+  expect(at(46)).toBe(225);
+  expect(at(54)).toBe(225);
+  expect(at(55)).toBeCloseTo(225 - 5 / 7);
+  expect(at(71)).toBe(125);
+  expect(at(83)).toBe(125);
+  expect(at(100)).toBe(25);
+  expect(at(108)).toBe(25);
+  expect(at(108 * 10000 + 7)).toBeCloseTo(at(7));
 });

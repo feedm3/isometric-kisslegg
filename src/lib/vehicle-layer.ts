@@ -14,8 +14,12 @@ export async function vehicleLayer(pane: HTMLElement, signal: AbortSignal): Prom
       glaze: glazes[index % glazes.length],
     }),
   );
+  // The junction owns a stateful crossing reservation. Keep its last state
+  // offscreen and resume with a bounded step rather than replaying missed frames.
+  let previous: number | undefined;
   return (seconds, view) => {
-    model.advance(seconds);
+    model.advance(seconds - (previous ?? seconds));
+    previous = seconds;
     model.cars.forEach((car, index) => {
       const route = routes[car.route];
       const pose = Math.floor(car.pose);

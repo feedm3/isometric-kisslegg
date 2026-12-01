@@ -114,8 +114,14 @@ enabled in both configurations. Sampling began after network idle.
 
 The nine cars share the street-life clock. In a separate throttled desktop
 sample the regional train changed position in 73 display frames over 3.02 s.
-The complete station payload is 436,139 bytes on disk, including the 334,691-byte
-quarter-metre pose and mask pack. The opening Herrenstraße view requests none
-of those assets. These timings describe steady-state animation on the test Mac.
+The initial platform-only export measured 436,139 bytes on disk, including its
+334,691-byte quarter-metre pose and mask pack. The extended shuttle routes use
+613,958 bytes including a 450,445-byte pack. Their 129 reusable carriage
+headings and body variants share a 1920 × 1254 sprite sheet (9.2 MiB decoded RGBA).
+The opening Herrenstraße view requests none of those assets. A separate Pixel 7
+run at 4× CPU throttling selected the travelling ICE after 23.5 seconds. Over
+five seconds it updated 121 times, with a 16.8 ms p95 frame interval and
+199 ms of main-thread work. With station assets intercepted, the corresponding
+sample measured 16.7 ms and 78 ms. These timings describe steady-state animation on the test Mac.
 The [browser checks](../tests/browser/station.spec.ts) also exercise pause,
 platform registration, foreground masking, overlapping trains and failed-load recovery.

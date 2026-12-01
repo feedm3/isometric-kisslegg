@@ -13,16 +13,16 @@ export async function walkers(pane: HTMLElement, signal: AbortSignal): Promise<S
       route,
       pace,
       leg,
-      time: start,
+      start,
       paint: streetSprite(book, pane, "walker", route.id, walks),
     };
   });
   return (seconds, view) => {
     for (const person of people) {
       const { leg, pace, route } = person;
-      person.time = (person.time + seconds) % (2 * leg);
-      const inward = person.time >= leg;
-      const phase = inward ? person.time - leg : person.time;
+      const time = (person.start + seconds) % (2 * leg);
+      const inward = time >= leg;
+      const phase = inward ? time - leg : time;
       const pose = Math.min(route.length - 1, Math.round(phase * pace));
       person.paint((inward ? route.returnOffset : route.offset) + pose, 1, view);
     }

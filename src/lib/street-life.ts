@@ -2,22 +2,26 @@ import type * as L from "leaflet";
 import atlas from "../data/atlas.json";
 import { atlasPane } from "./atlas-pane";
 import { activities } from "./map-activities";
+import type { MapClock } from "./map-clock";
 import type { StreetScene, View } from "./street-sprites";
 
 export function streetLife(
   map: L.Map,
   signal: AbortSignal,
   reportFailure: (message: string, failed: boolean) => void,
+  clock: MapClock,
+  onReady: (activity: string) => void,
 ) {
   const pane = atlasPane(map, "traffic", 450, signal);
   const mounted = activities.flatMap(({ layer }) =>
-    "mount" in layer ? [layer.mount(map, signal)] : [],
+    "mount" in layer ? [layer.mount(map, signal, clock)] : [],
   );
-  const groups = activities.flatMap(({ layer }) => ("load" in layer ? [layer] : []));
+  const groups = activities.flatMap(({ id, layer }) => ("load" in layer ? [{ id, ...layer }] : []));
   const scenes = groups.map((group) => ({
     ...group,
     requested: false,
     failedLoad: false,
+    firstDraw: false,
     visible: false,
     paint: undefined as StreetScene | undefined,
     container: document.createElement("div"),
@@ -25,16 +29,31 @@ export function streetLife(
   for (const scene of scenes) pane.append(scene.container);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let cameraFrame = 0;
-  let previous = 0;
   let playing = false;
   let view: View;
   let transition: { view: View; zoom: number } | undefined;
 
+  type Scene = (typeof scenes)[number];
+  function failed(scene: Scene) {
+    scene.paint?.hide?.();
+    scene.paint = undefined;
+    scene.firstDraw = false;
+    scene.container.replaceChildren();
+    scene.failedLoad = true;
+    if (!scene.visible) scene.requested = false;
+    reportFailure(scene.error, true);
+  }
+  function draw(scene: Scene, elapsed: number) {
+    try {
+      scene.paint?.(elapsed, view);
+    } catch {
+      failed(scene);
+      queueMicrotask(sync);
+    }
+  }
   function tick() {
-    const now = performance.now();
-    const dt = Math.min(0.15, (now - previous) / 1000);
-    previous = now;
-    for (const scene of scenes) if (scene.visible) scene.paint?.(dt, view);
+    const elapsed = clock.seconds();
+    for (const scene of scenes) if (scene.visible) draw(scene, elapsed);
     timer = setTimeout(tick, 1000 / 24);
   }
   function viewport(center: L.LatLng, zoom: number): View {
@@ -79,6 +98,7 @@ export function streetLife(
     const zoom = map.getZoom();
     view = transition?.view ?? viewport(map.getCenter(), zoom);
     const visibleZoom = transition?.zoom ?? zoom;
+    const elapsed = clock.seconds();
     for (const scene of scenes) {
       scene.visible =
         visibleZoom >= scene.minZoom &&
@@ -92,7 +112,14 @@ export function streetLife(
         if (scene.failedLoad) scene.requested = false;
         continue;
       }
-      scene.paint?.(0, view);
+      draw(scene, elapsed);
+      if (scene.firstDraw) {
+        scene.firstDraw = false;
+        // Finish calculating the current viewport before the guide repositions it.
+        queueMicrotask(() => {
+          if (!signal.aborted) onReady(scene.id);
+        });
+      }
       if (scene.requested) continue;
       scene.requested = true;
       scene
@@ -104,14 +131,11 @@ export function streetLife(
           scene.failedLoad = false;
           reportFailure(scene.error, false);
           scene.paint = paint;
+          scene.firstDraw = true;
           sync();
         })
         .catch(() => {
-          scene.container.replaceChildren();
-          if (signal.aborted) return;
-          scene.failedLoad = true;
-          if (!scene.visible) scene.requested = false;
-          reportFailure(scene.error, true);
+          if (!signal.aborted) failed(scene);
         });
     }
     pane.style.visibility = scenes.some((scene) => scene.visible) ? "visible" : "hidden";
@@ -120,7 +144,6 @@ export function streetLife(
       scenes.some((scene) => scene.visible && scene.paint && (scene.paint.active?.() ?? true))
     ) {
       if (timer === undefined) {
-        previous = performance.now();
         timer = setTimeout(tick, 1000 / 24);
       }
     } else {
@@ -152,6 +175,7 @@ export function streetLife(
   );
   sync();
   return (value: boolean) => {
+    clock.play(value);
     for (const setPlaying of mounted) setPlaying(value);
     playing = value;
     sync();

@@ -37,9 +37,7 @@ export function loopingScene<M extends Manifest>(
       ...route,
       draw: streetSprite(book, pane, actorClass, route.id, manifest),
     }));
-    let elapsed = 0;
-    return (dt, view) => {
-      elapsed += dt;
+    return (elapsed, view) => {
       for (const actor of actors) {
         const position = ((elapsed / actor.period + actor.phase) % 1) * actor.length;
         const pose = Math.floor(position);

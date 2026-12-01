@@ -2,6 +2,7 @@ import * as L from "leaflet";
 import atlas from "../data/atlas.json";
 import routes from "../data/bikepark.json";
 import { atlasPane } from "./atlas-pane";
+import type { MapClock } from "./map-clock";
 
 const styles = [
   { route: 0, offset: 0.18, jersey: "#c75b37", helmet: "#ffdb87", backflip: true },
@@ -123,7 +124,7 @@ function drawRider(
   ctx.fill();
 }
 
-export function bikeRiders(map: L.Map, signal: AbortSignal) {
+export function bikeRiders(map: L.Map, signal: AbortSignal, clock: MapClock) {
   const pane = atlasPane(map, "bike-riders", 445, signal);
   const park = L.latLngBounds(
     routes.flat().map(([x, y]) => map.unproject([x, y], atlas.nativeZoom)),
@@ -151,12 +152,11 @@ export function bikeRiders(map: L.Map, signal: AbortSignal) {
       lastPose: -1,
     };
   });
-  let elapsed = 0,
-    previous = 0,
-    playing = false;
+  let playing = false;
   let timer: ReturnType<typeof setTimeout>;
   let rampsDrawn = false;
   function draw() {
+    const elapsed = clock.seconds();
     for (const rider of riders) {
       const { route } = rider;
       // Fixed lap phases keep riders apart where the two circuits approach each other.
@@ -200,9 +200,6 @@ export function bikeRiders(map: L.Map, signal: AbortSignal) {
     }
   }
   function tick() {
-    const now = performance.now();
-    elapsed += Math.min(0.18, (now - previous) / 1000);
-    previous = now;
     draw();
     timer = setTimeout(tick, 1000 / 16);
   }
@@ -215,7 +212,6 @@ export function bikeRiders(map: L.Map, signal: AbortSignal) {
       drawRamps(pane);
       rampsDrawn = true;
     }
-    previous = performance.now();
     if (playing) tick();
     else draw();
   }

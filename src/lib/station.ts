@@ -1,8 +1,7 @@
 import { maskedSprites } from "./masked-sprites";
 import { groundOrder, type StreetScene, streetSprite } from "./street-sprites";
-import { trainService } from "./train-service";
+import { trains } from "./train-routes";
 
-type Formation = "ice" | "bodo" | "arverio";
 type Index = {
   step: number;
   cell: number;
@@ -11,14 +10,7 @@ type Index = {
   maskBytes: number[];
   frame: { left: number; top: number; width: number; height: number };
   routes: { offset: number; length: number }[];
-  services: { id: Formation; stop: number; pitch: number; platformY: number }[];
   decor: { file: string; left: number; top: number; width: number; height: number }[];
-};
-
-const timetable = {
-  ice: { cars: 4, speed: 11, dwell: 12, phase: 1 },
-  bodo: { cars: 2, speed: 10, dwell: 10, phase: -9 },
-  arverio: { cars: 3, speed: 9, dwell: 14, phase: -8 },
 };
 
 async function asset(name: string, signal: AbortSignal) {
@@ -55,8 +47,22 @@ export async function stationTrains(pane: HTMLElement, signal: AbortSignal): Pro
   const poses = header.getUint32(0, true);
   const last = index.routes.at(-1);
   if (!last || poses !== 6 * (last.offset + last.length)) throw new Error("Incomplete train route");
+  if (
+    index.routes.length !== trains.length * 3 ||
+    trains.some(({ length, routeIndex }) =>
+      index.routes
+        .slice(routeIndex * 3, routeIndex * 3 + 3)
+        .some((route) => (route.length - 1) * index.step !== length),
+    )
+  )
+    throw new Error("Train timetable and poses belong to different exports");
   const data = new DataView(raw, 4, poses);
   const frame = index.frame;
+  if (
+    sheet.naturalWidth !== index.columns * frame.width ||
+    sheet.naturalHeight !== Math.ceil(index.maskBytes.length / index.columns) * frame.height
+  )
+    throw new Error("Train sheet and manifest belong to different exports");
   const templates = maskedSprites(
     sheet,
     index.columns,
@@ -88,8 +94,7 @@ export async function stationTrains(pane: HTMLElement, signal: AbortSignal): Pro
     },
   };
   pane.append(...tracks);
-  const services = index.services.map(({ id, stop, pitch, platformY }, i) => {
-    const { cars, speed, dwell, phase } = timetable[id];
+  const services = trains.map(({ id, pitch, platformY, cars, position, routeIndex }) => {
     const spacing = (cars - 1) / 2;
     // These disjoint tracks never cross. Order the formations at the common
     // platform cross section, then sort cars within their own train by depth.
@@ -97,12 +102,9 @@ export async function stationTrains(pane: HTMLElement, signal: AbortSignal): Pro
     formation.style.position = "absolute";
     formation.style.zIndex = groundOrder(platformY);
     pane.append(formation);
-    const length = (index.routes[3 * i].length - 1) * index.step;
-    const margin = (spacing + 0.5) * pitch;
-    const position = trainService(margin, stop, length - margin, speed, dwell, phase);
     const coaches = Array.from({ length: cars }, (_, j) => ({
       shift: (j - spacing) * pitch,
-      offset: index.routes[3 * i + (j === 0 ? 0 : j === cars - 1 ? 2 : 1)].offset,
+      offset: index.routes[3 * routeIndex + (j === 0 ? 0 : j === cars - 1 ? 2 : 1)].offset,
       draw: streetSprite(book, formation, "train-car", id, {
         density: index.density,
         positionScale: 4,
@@ -111,15 +113,13 @@ export async function stationTrains(pane: HTMLElement, signal: AbortSignal): Pro
     }));
     return { position, coaches };
   });
-  let elapsed = 0;
-  return (dt, view) => {
-    elapsed += dt;
+  return (elapsed, view) => {
     for (const { position, coaches } of services) {
-      const { center, opacity } = position(elapsed);
+      const center = position(elapsed);
       for (const { shift, offset, draw } of coaches) {
         const pose = (center + shift) / index.step;
         const whole = Math.floor(pose);
-        draw(offset + whole, opacity, view, offset + whole + 1, pose - whole);
+        draw(offset + whole, 1, view, offset + whole + 1, pose - whole);
       }
     }
   };

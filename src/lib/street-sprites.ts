@@ -2,7 +2,8 @@ import region from "../data/region.json";
 
 // Native map pixels throughout. The anchors in both sprite books are at ground level.
 export type View = { left: number; top: number; right: number; bottom: number };
-export type StreetScene = ((seconds: number, view: View) => void) & {
+// Elapsed playing time on the map clock, including time spent outside this view.
+export type StreetScene = ((elapsed: number, view: View) => void) & {
   hide?: () => void;
   active?: () => boolean;
 };

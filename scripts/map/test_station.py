@@ -20,7 +20,7 @@ class PlatformSeparation(unittest.TestCase):
             for tags, points, _ in json.loads(OSM.read_text())
             if tags.get("railway") == "rail"
         }
-        paths = [track_line(ways, ids) for _, ids, _ in TRACKS]
+        paths = [track_line(ways, ids, kind) for kind, ids, _ in TRACKS]
         for a, b in combinations(paths, 2):
             # Two carriages each occupy up to 1.5 m either side of the centre.
             self.assertGreater(a.distance(b), 3.0)
@@ -34,7 +34,9 @@ class PlatformSeparation(unittest.TestCase):
             -1, 3
         )
         paths = []
-        for i, service in enumerate(manifest["services"]):
+        for i, service in enumerate(
+            json.loads((ROOT / "src/data/station.json").read_text())["services"]
+        ):
             route = manifest["routes"][i * 3]
             start = route["offset"]
             xy = poses[start : start + route["length"], :2].astype(float) / 4
@@ -54,7 +56,7 @@ class PlatformSeparation(unittest.TestCase):
 
     def test_road_vehicles_do_not_enter_the_train_stacking_contexts(self):
         # The station can group cars by track because its drawn silhouettes are
-        # disjoint from the regional vehicles, even on the nearest approach.
+        # disjoint from the town and regional vehicles, even on the nearest approach.
         root = ROOT / "public/map"
         station = root / "station"
         index = json.loads((station / "index.json").read_text())
@@ -65,7 +67,7 @@ class PlatformSeparation(unittest.TestCase):
         roads = root / "road-life"
         road_index = json.loads((roads / "index.json").read_text())
 
-        def radius(path, cell, width, height, left=0, top=0):
+        def radius(path, cell, width, height, left=0, top=0, density=2):
             with Image.open(path) as sheet:
                 y, x = np.where(np.asarray(sheet.convert("RGBA"))[:, :, 3])
             # Include the whole outermost pixel and a quarter-pixel pose rounding margin.
@@ -73,11 +75,20 @@ class PlatformSeparation(unittest.TestCase):
                 np.hypot(
                     x % width + left + 0.5 - cell / 2, y % height + top + 0.5 - cell / 2
                 ).max()
-                / 2
+                / density
                 + 1
             )
 
         rail_radius = radius(station / "trains.png", index["cell"], **index["frame"])
+        traffic = json.loads((ROOT / "src/data/atlas.json").read_text())["traffic"]
+        town_cars = np.fromfile(root / "traffic.bin", "<i2").reshape(-1, 3)[:, :2]
+        town_clearance = rail_radius + radius(
+            root / "cars.png",
+            traffic["cell"],
+            **traffic["frame"],
+            density=traffic["density"],
+        )
+        self.assertGreater(float(anchors.query(town_cars)[0].min()), town_clearance)
         cell = road_index["cell"]
         clearance = rail_radius + radius(roads / "vehicles.png", cell, cell, cell)
         low, high = xy.min(axis=0) - clearance, xy.max(axis=0) + clearance
