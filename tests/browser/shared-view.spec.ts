@@ -112,10 +112,12 @@ test("Back restores a shared northern view after following a place link", async 
   await expect(page.getByRole("heading", { name: "Neues Schloss" })).toBeVisible();
   await page.goBack();
   await expectSameView(page, shared);
-  const oldLink = page.url();
   await page.locator(".map-canvas").focus();
   await page.keyboard.press("ArrowRight");
-  await expect.poll(() => page.url()).not.toBe(oldLink);
+  // Restoring the view can reserialize the URL before the keyboard pan settles.
+  await expect
+    .poll(() => Number(new URL(page.url()).searchParams.get("view")?.split(",")[0]))
+    .toBeGreaterThan(shared.x + 20);
   const moved = await renderedView(page);
   expect(moved.x).toBeGreaterThan(shared.x + 20);
   await page.reload();
