@@ -2,6 +2,8 @@ import { devices, expect, type Page, test } from "@playwright/test";
 import atlas from "../../src/data/atlas.json";
 import footprint from "../../src/data/footprint.json";
 
+const homeView = { x: 1838.51, y: 1016.47, scale: 2 ** (3.75 - atlas.nativeZoom) };
+
 // Measure the artwork under the center of the actual map pane, independently of the URL.
 async function renderedView(page: Page) {
   return page
@@ -92,11 +94,11 @@ test("a desktop drag and wheel zoom share the same center with a phone, and touc
   }
 });
 
-test("incomplete camera links open the default view and a named destination still works", async ({
-  page,
-}) => {
-  await page.goto("/?view=,100,4");
-  await expectSameView(page, { x: 2300, y: 1225, scale: 2 });
+test("the homepage and incomplete camera links open the default view", async ({ page }) => {
+  for (const path of ["/", "/?view=,100,4"]) {
+    await page.goto(path);
+    await expectSameView(page, homeView);
+  }
   await page.goto("/?view=2300,1225,4#palace");
   await expect(page.getByRole("heading", { name: "Neues Schloss" })).toBeVisible();
   await expectSameView(page, { x: atlas.points.palace[0], y: atlas.points.palace[1], scale: 1 });
@@ -237,7 +239,7 @@ test("locating keeps the device fix out of copied and reloaded URLs", async ({ p
   await page.waitForTimeout(500);
   const response = await page.reload();
   expect(response?.url()).toBe(new URL("/?from=friend", page.url()).href);
-  await expectSameView(page, { x: 2300, y: 1225, scale: 2 });
+  await expectSameView(page, homeView);
 });
 
 test("the overview replaces the shared camera on a throttled browser", async ({

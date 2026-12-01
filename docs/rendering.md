@@ -128,7 +128,7 @@ detail and cloud edge in the exported atlas.
 
 ## Close zoom
 
-The map opens at zoom 4 on Herrenstraße near the Ochsen. At zoom 5,
+The map opens at zoom 3.75 near the Neues Schloss. At zoom 5,
 each logical town pixel occupies four CSS pixels. The tile layer loads half a
 tile beyond each viewport edge and refreshes that margin during a drag.
 Close detail covers the town up to its outermost 128 logical pixels, where

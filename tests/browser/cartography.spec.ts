@@ -3,11 +3,11 @@ import { expect, test } from "@playwright/test";
 test.describe("touchscreen town view", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  test("opens on painted cars and pedestrians and keeps detail ahead of a held drag", async ({
+  test("shows painted cars and pedestrians on Herrenstraße and keeps detail ahead of a held drag", async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/");
+    await page.goto("/?view=2300,1225,4");
     const map = page.locator(".map-canvas");
     const box = await map.boundingBox();
     if (!box) throw Error("Map missing");

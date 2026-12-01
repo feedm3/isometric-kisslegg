@@ -157,8 +157,8 @@ export function createMap(node: HTMLElement, options: Options) {
   }
   map.on("zoomend", scheduleView);
   abort.signal.addEventListener("abort", () => cancelAnimationFrame(cameraFrame), { once: true });
-  // Herrenstraße between the Ochsen and the junction, including the pavement on narrow screens.
-  const home = () => navigate(() => map.setView(coord([2300, 1225]), 4, { animate: false }), true);
+  const home = () =>
+    navigate(() => map.setView(coord([1838.51, 1016.47]), 3.75, { animate: false }), true);
   const restore = (view: MapView) =>
     navigate(() => {
       map.sharedView = view;
