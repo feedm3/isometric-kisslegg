@@ -99,12 +99,13 @@ test("returning after a network interruption reloads failed street scenes and ro
   await expect(regionError).toHaveCount(0);
 });
 
-test("the opening town view animates local and regional traffic within the frame budget", async ({
+test("the town overview animates regional traffic within the frame budget", async ({
   page,
 }, info) => {
   const session = await page.context().newCDPSession(page);
   await session.send("Emulation.setCPUThrottlingRate", { rate: 4 });
   await page.goto("/");
+  await page.getByRole("button", { name: "Kißlegg – zur Kartenübersicht" }).click();
   await expect(page.locator("canvas.road-vehicle:not([hidden])").first()).toBeVisible();
   await page.waitForLoadState("networkidle");
   await session.send("Performance.enable");
@@ -153,8 +154,8 @@ test("the opening town view animates local and regional traffic within the frame
     };
   });
   const metrics = { ...result, mainThreadMs: (await taskMs()) - start };
-  console.log("Town opening performance", JSON.stringify(metrics));
-  await info.attach("opening performance", {
+  console.log("Town overview performance", JSON.stringify(metrics));
+  await info.attach("overview performance", {
     body: JSON.stringify(metrics),
     contentType: "application/json",
   });

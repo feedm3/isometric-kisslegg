@@ -1,5 +1,66 @@
 import { expect, test } from "@playwright/test";
 
+test.describe("touchscreen town view", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test("opens on painted cars and pedestrians and keeps detail ahead of a held drag", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    const map = page.locator(".map-canvas");
+    const box = await map.boundingBox();
+    if (!box) throw Error("Map missing");
+    for (const kind of ["vehicle", "walker"]) {
+      await expect
+        .poll(() =>
+          map.locator(`canvas.${kind}:not([hidden])`).evaluateAll(
+            (sprites: HTMLCanvasElement[], view) =>
+              sprites.some((sprite) => {
+                const rect = sprite.getBoundingClientRect();
+                return (
+                  rect.left >= view.x &&
+                  rect.right <= view.x + view.width &&
+                  rect.top >= view.y &&
+                  rect.bottom <= view.y + view.height &&
+                  sprite
+                    .getContext("2d")
+                    ?.getImageData(0, 0, sprite.width, sprite.height)
+                    .data.some((value, i) => i % 4 === 3 && value > 0)
+                );
+              }),
+            box,
+          ),
+        )
+        .toBe(true);
+    }
+
+    // Sample all four corners beyond the viewport using loaded close-detail tiles.
+    const buffered = () =>
+      map.locator('.leaflet-tile-loaded img[src^="/map/4/"]').evaluateAll((images, view) => {
+        const tiles = images.map((image) => image.getBoundingClientRect());
+        return [view.x - 100, view.x + view.width + 100].every((x) =>
+          [view.y - 100, view.y + view.height + 100].every((y) =>
+            tiles.some((r) => x >= r.left && x < r.right && y >= r.top && y < r.bottom),
+          ),
+        );
+      }, box);
+    await expect.poll(buffered).toBe(true);
+    const overview = map.locator('img[src="/map/overview.webp"]');
+    const mapTop = () => overview.evaluate((image) => image.getBoundingClientRect().top);
+    const initialTop = await mapTop();
+    await page.mouse.move(box.x + 60, box.y + 90);
+    await page.mouse.down();
+    try {
+      await page.mouse.move(box.x + 60, box.y + 610, { steps: 32 });
+      await expect.poll(mapTop).toBeGreaterThan(initialTop + 480);
+      await expect.poll(buffered).toBe(true);
+    } finally {
+      await page.mouse.up();
+    }
+  });
+});
+
 test("settlement names and places can be hidden independently, including after a camera change", async ({
   page,
 }) => {

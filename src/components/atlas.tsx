@@ -131,7 +131,7 @@ export default function Atlas() {
     setDrawer(false);
     setSection("landmark");
     setVillage("Kißlegg");
-    api.current?.home();
+    api.current?.showTownOverview();
   }
   function list() {
     history.replaceState(null, "", window.location.pathname + window.location.search);

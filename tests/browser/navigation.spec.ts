@@ -104,9 +104,11 @@ test("trackpad momentum cannot cancel a place selection or replay an earlier ges
   page,
 }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Kißlegg – zur Kartenübersicht" }).click();
   const image = page.locator('img[src="/map/overview.webp"]');
   await expect(image).toBeVisible();
   const width = () => image.evaluate((img) => img.getBoundingClientRect().width);
+  await expect.poll(width).toBeLessThan(4096);
   const initial = await width();
   await page
     .getByRole("button", { name: "Altes Schloss Schloss am See" })

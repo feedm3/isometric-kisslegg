@@ -62,7 +62,9 @@ export function createMap(node: HTMLElement, options: Options) {
   }
   map.on("zoomend", scheduleView);
   abort.signal.addEventListener("abort", () => cancelAnimationFrame(cameraFrame), { once: true });
-  const home = () => {
+  // Herrenstraße between the Ochsen and the junction, including the pavement on narrow screens.
+  const home = () => navigate(() => map.setView(coord([2300, 1225]), 4, { animate: false }));
+  const showTownOverview = () => {
     const size = map.getSize();
     const zoom = Math.max(
       map.getMinZoom(),
@@ -124,6 +126,7 @@ export function createMap(node: HTMLElement, options: Options) {
     maxNativeZoom: atlas.nativeZoom + 2,
     tileSize: 256,
     keepBuffer: 1,
+    updateWhenIdle: false,
   }).addTo(map);
   const labels = L.layerGroup().addTo(map);
   const pins = L.layerGroup().addTo(map);
@@ -322,6 +325,7 @@ export function createMap(node: HTMLElement, options: Options) {
       navigate(() => map.setView(position, Math.max(3, map.getZoom()), { animate: false }));
     },
     home,
+    showTownOverview,
     zoom: (inward: boolean) => {
       endWheelGesture();
       queueMotion(() => (inward ? map.zoomIn() : map.zoomOut()));

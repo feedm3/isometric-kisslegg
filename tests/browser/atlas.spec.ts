@@ -64,9 +64,9 @@ test("the three moving approaches take turns and clear Herrenstraße in Chromium
   const epoch = new Date("2026-01-01T10:00:00Z");
   await page.clock.install({ time: epoch });
   await page.clock.pauseAt(new Date(epoch.getTime() + 1000));
-  await page.goto("/");
-  await expect(page.locator(".vehicle").first()).toBeAttached();
+  // Open the junction witness at its native zoom so all three approaches stay in view.
   await page.goto("/#ochsen");
+  await expect(page.locator(".vehicle").first()).toBeAttached();
   // Read actual drawn positions and recover the lane pose from the published binary.
   // Let the camera commit its frame while simulation time is under test control.
   await page.clock.runFor(17);

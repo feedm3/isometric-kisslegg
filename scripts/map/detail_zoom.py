@@ -19,10 +19,10 @@ from region_scene import SpatialIndex
 from region_sources import inverse
 from sources import OSM, ROOT, rasters
 
-# The Schlosspark, Schlossstraße, Herrenstraße, the church, school and Altes Schloss.
-BOUNDS = (768, 384, 3200, 1792)
 MANIFEST = ROOT / "src/data/detail-zoom.json"
 TILE = 128  # zoom-3 logical pixels per zoom-4 tile
+# Keep the outer tile ring for the existing town-to-region blend.
+BOUNDS = (TILE, TILE, WIDTH - TILE, HEIGHT - TILE)
 OUTPUT = 512  # two source samples per CSS pixel at each integral zoom
 DENSITY = 10  # antialias geometry before exporting eight samples per logical pixel
 
@@ -53,7 +53,7 @@ def render_block(out, features, height, elevations, models, trees, faces, bounds
     ]
     west, south = np.floor(np.min(corners, axis=0)).astype(int) - 5
     east, north = np.ceil(np.max(corners, axis=0)).astype(int) + 5
-    window = GroundWindow(west, south, east, north, resolution=16)
+    window = GroundWindow(west, south, east, north, resolution=32)
     ground = ground_art(features, window)
     rgb, depth = shade_ground(
         ground, height, models, trees, DENSITY, bounds=padded, window=window

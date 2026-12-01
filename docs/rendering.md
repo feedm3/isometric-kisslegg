@@ -108,11 +108,14 @@ atlas to update projected positions and thumbnails.
 
 ## Close zoom
 
-The map reaches zoom 5, where each logical town pixel occupies four CSS pixels.
-The high-detail rectangle contains all 15 walking routes, the stage, Schlossstraße, Herrenstraße and the school. The
+The map opens at zoom 4 on Herrenstraße near the Ochsen. At zoom 5,
+each logical town pixel occupies four CSS pixels. The tile layer loads half a
+tile beyond each viewport edge and refreshes that margin during a drag.
+Close detail covers the town up to its outermost 128 logical pixels, where
+the native town tiles provide the transition into the countryside. The
 [close-zoom generator](../scripts/map/detail_zoom.py) rerenders the surveyed
 models, trees, ground and road artwork. It samples geometry at 10×, draws
-ground artwork at 16 pixels per metre, then exports separate zoom-4 and zoom-5
+ground artwork at 32 pixels per metre, then exports separate zoom-4 and zoom-5
 tiles. Each WebP is 512 × 512 pixels (1 MiB decoded RGBA). The zoom-4 tiles
 span 128 logical town pixels, their zoom-5 children span 64. Each integral zoom
 displays its tile at 256 CSS pixels, enough for a device pixel ratio of 2. Bounded render blocks
