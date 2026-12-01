@@ -198,6 +198,12 @@ The Friedhof St. Anna guide entry is anchored inside the mapped cemetery
 boundary. The main visible paths are traced from DOP20 (EPSG:25832, 565435, 5293310 to 565635, 5293520), with no individual grave locations recorded. [Cemetery boundary](https://www.openstreetmap.org/way/41708539)
 · [Municipal cemetery information](https://www.kisslegg.de/buerger/leben-wohnen/friedhof)
 
+## Cycling school
+
+The `#fahrradschule` view fits the entire Jugendverkehrsschule. The vector survey in `data/cycling-school.json` traces the variable pavement widths, islands, mini-roundabout, crossing, arrows, stop lines and school apron from the LGL DOP20. The OSM network guides the alignments under the southern tree canopy. Eight children keep right through the full training street network, including the mini-roundabout and both southern bends. The parking apron is scenery. Each signal head shares its approach geometry with the painted stop bar. Riders brake, wait with their front wheel behind the bar, and start when their direction turns green. The two axes alternate with a short all-red clearance interval. Whole signal-cycle offsets keep the eight riders synchronised and clear of each other throughout the loop. The signal timings illustrate a lesson with the police instructor. [School reference gallery](https://www.verkehrswacht-allgaeu.de/angebote-tatigkeiten/radfahrausbildung/)
+
+The region build projects the original vector artwork through the terrain and clips pavement and bicycles against the same town and regional foreground surfaces across the western map edge. With the verified central survey archives and town height/depth caches present, `.venv/bin/python scripts/map/cycling_school.py` rebuilds this scene independently. The shared clock handles pausing, visibility and reduced motion.
+
 ## Browser geolocation
 
 The regional build also exports a small geographic calibration grid and a

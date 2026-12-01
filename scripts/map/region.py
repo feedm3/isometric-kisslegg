@@ -204,6 +204,7 @@ def village_geometry(terrain):
 
 
 def main():
+    from cycling_school import bake_school
     from regional_traffic import bake as bake_regional_traffic
     from station import bake as bake_station
 
@@ -240,6 +241,7 @@ def main():
     buildings, crowns = add_survey(terrain, objects, shadows, tiles)
     bake_regional_traffic(terrain, objects)
     bake_station(terrain, objects)
+    bake_school(terrain, objects, shadows)
     scene = Scene(terrain, ground, objects, shadows)
     if not (CACHE / "town-detail.png").exists():
         build_town()

@@ -4,12 +4,14 @@ import {
   Bird,
   CarFront,
   Footprints,
+  GraduationCap,
   Guitar,
   type LucideIcon,
   TrainFront,
   Truck,
 } from "lucide-react";
 import atlas from "../data/atlas.json";
+import school from "../data/cycling-school.json";
 import ducks from "../data/ducks.json";
 import party from "../data/party.json";
 import region from "../data/region.json";
@@ -86,6 +88,19 @@ export const activities: (MapActivity & { layer: ActivityLayer; ambient?: boolea
       minZoom: 3,
       bounds: [ducks.bounds],
       error: "Die Enten im Schlosspark konnten nicht geladen werden.",
+    },
+  },
+  {
+    id: "fahrradschule",
+    title: "Radfahrstunde",
+    location: "Jugendverkehrsschule",
+    icon: GraduationCap,
+    view: { bounds: school.bounds },
+    layer: {
+      load: loopingScene(school, "cycling-school", "cycling-school-markings", "cycling-lesson"),
+      minZoom: 2.5,
+      bounds: [school.bounds],
+      error: "Die Fahrradschule konnte nicht geladen werden.",
     },
   },
   {

@@ -12,6 +12,7 @@
       "!src/data/station.json",
       "!src/data/bikepark.json",
       "!src/data/walks.json",
+      "!src/data/cycling-school.json",
       "!src/data/ducks.json",
       "!src/data/party.json"
     ]

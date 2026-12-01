@@ -16,6 +16,7 @@ test("scene rows frame their activity and keep the guide ready for the next pick
     ["Parkfest mit Livemusik", "parkfest", ".party-guest"],
     ["Züge am Bahnsteig", "bahnhof", ".train-car"],
     ["Enten auf dem Teich", "schlosspark-enten", ".pond-duck"],
+    ["Radfahrstunde", "fahrradschule", ".cycling-lesson"],
     ["Runden im Bikepark", "bikepark-runden", ".bike-rider"],
   ]) {
     const row = scenes.getByRole("button", { name: new RegExp(title) });
