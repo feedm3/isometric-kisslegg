@@ -10,7 +10,7 @@ woods, lakes and roads. Most cars follow the L 265 through the centre, passing b
 
 ## Run locally
 
-Use Node.js 24 and pnpm 12.7.0. With mise installed, `mise install` sets up both.
+Use Node.js 26 and pnpm 12.7.0. With mise installed, `mise install` sets up both.
 
 ```sh
 pnpm install --frozen-lockfile
