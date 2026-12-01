@@ -19,6 +19,10 @@ export function AtlasInfo({ dialogRef }: { dialogRef: RefObject<HTMLDialogElemen
         Ortsatlas von <a href="https://www.dietenberger.me/">Fabian Dietenberger</a> kannst du beim
         Parkfest im Schlosspark vorbeischauen oder die Züge am Bahnhof beobachten.
       </p>
+      <p>
+        In unserer <a href="https://www.kisslegg.app/">Kißlegg App</a> findest du Veranstaltungen,
+        Restaurants und Neuigkeiten aus dem Ort.
+      </p>
       <section className="map-feedback">
         <h3>Was fehlt auf der Karte?</h3>
         <p>
