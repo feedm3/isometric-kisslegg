@@ -104,8 +104,8 @@
       1182
     ]
   },
-  "buildings": 1932,
-  "trees": 2318,
+  "buildings": 1935,
+  "trees": 2317,
   "traffic": {
     "routes": [
       {
@@ -125,15 +125,27 @@
         "length": 742,
         "entry": 224,
         "exit": 285
+      },
+      {
+        "offset": 8700,
+        "length": 2535,
+        "entry": -1,
+        "exit": -1
+      },
+      {
+        "offset": 11235,
+        "length": 2531,
+        "entry": -1,
+        "exit": -1
       }
     ],
     "step": 0.32,
     "cell": 32,
     "columns": 64,
     "poses": {
-      "visible": 3542,
-      "partial": 3452,
-      "hidden": 1706
+      "visible": 7312,
+      "partial": 4295,
+      "hidden": 2159
     },
     "examples": {
       "visible": [

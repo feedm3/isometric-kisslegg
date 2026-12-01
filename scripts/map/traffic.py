@@ -14,11 +14,12 @@ CELL = 32
 JUNCTION = (150.1, 86.9)
 
 
-def street_graph(features, main=True):
+def street_graph(features, network="L 265"):
     graph = {}
     for tags, points, _ in features:
-        if main:
-            if tags.get("ref") != "L 265" or tags.get("highway") != "secondary":
+        if network != "residential":
+            road_class = "secondary" if network == "L 265" else "tertiary"
+            if tags.get("ref") != network or tags.get("highway") != road_class:
                 continue
         elif (
             tags.get("name") not in {"Schützengasse", "Jägerstraße"}
@@ -119,8 +120,17 @@ def bake(features, height, world, buildings_depth, out):
         ((-201.3, 763.5), (688.9, -313.7)),
         ((688.9, -313.7), (-201.3, 763.5)),
         ((130.1, 164.3), (263.6, -0.5)),
+        ((-749.3, -1313.5), (65.1, 79.8)),
+        ((65.1, 79.8), (-749.3, -1313.5)),
     ]
-    bodies = [[169, 65, 48], [239, 220, 168], [62, 119, 145]]
+    networks = ["L 265", "L 265", "residential", "K 8043", "K 8043"]
+    bodies = [
+        [169, 65, 48],
+        [239, 220, 168],
+        [62, 119, 145],
+        [61, 110, 97],
+        [199, 144, 77],
+    ]
     atlas = []
     lookup = {}
     binary = bytearray()
@@ -129,7 +139,7 @@ def bake(features, height, world, buildings_depth, out):
     samples = {}
     witnesses = {}
     for ri, (start, end) in enumerate(routes):
-        road = path(street_graph(features, main=ri < 2), start, end)
+        road = path(street_graph(features, networks[ri]), start, end)
         segments = []
         for a, b in itertools.pairwise(road):
             if np.linalg.norm(b - a) > 0.05:
@@ -230,14 +240,14 @@ def bake(features, height, world, buildings_depth, out):
                 lookup[key] = len(atlas)
                 atlas.append(rgba)
             binary.extend(struct.pack("<hhH", sx, sy, lookup[key]))
-        if not near:
+        if ri < 3 and not near:
             raise ValueError(f"Route {ri} missed junction")
         meta.append(
             {
                 "offset": start_frame,
                 "length": len(binary) // 6 - start_frame,
-                "entry": min(near),
-                "exit": max(near),
+                "entry": min(near, default=-1),
+                "exit": max(near, default=-1),
             }
         )
     sheet = Image.new("RGBA", (64 * CELL, math.ceil(len(atlas) / 64) * CELL))

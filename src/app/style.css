@@ -129,6 +129,13 @@ button svg {
   background: #e8ecdf;
   font-family: inherit;
 }
+.bike-rider {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 22px;
+  height: 22px;
+}
 .vehicle {
   position: absolute;
   left: 0;
@@ -221,6 +228,10 @@ button svg {
   overscroll-behavior: contain;
 }
 .guide-top {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--paper);
   display: flex;
   align-items: center;
   justify-content: space-between;

@@ -30,6 +30,32 @@ Regierungsbezirk Tübingen extract. To regenerate them, run `.venv/bin/python sc
 The importer checks the PBF against `data/osm/source.sha256`. Keep a local
 copy of the dated PBF if the upstream archive rotates. See [the data licences](../ATTRIBUTION.md).
 
+## Reconciling building editions
+
+The LoD2 survey supplies detailed roof and wall geometry. The October 2026
+ALKIS Hausumringe edition also covers newer construction. Run
+`.venv/bin/python scripts/map/cadastre.py` before rebuilding the two maps
+when either source changes. The importer downloads the pinned statewide ZIP
+(about 492 MiB) into the ignored source cache and needs about 2.4 GiB more
+to read its shapefile. The small reviewed extract in
+`data/building-supplement.json` is sufficient for ordinary map builds.
+
+Compare the cadastral object IDs against the external references in all
+41 survey tiles. Then compare geometries across tile boundaries. Skip known
+IDs, invalid polygons, areas below 12 m² and footprints within 1.5 m of a
+surveyed building. This deliberately leaves attached extensions for review.
+The supplementary models follow the real footprints, including courtyard
+holes. Their flat roofs and heights (3 m for garages and footprints under 30 m², 6 m otherwise) are
+illustrative. Existing surveyed buildings remain authoritative, including
+where a newer outline differs. Demolitions require separate evidence.
+
+For an address report, locate the point in the official ALKIS
+Hauskoordinaten edition, test containment in both sources, then check the
+exported tiles at that location. The public dataset contains geometry and
+cadastral IDs. Address lookups used for QA stay outside the repository.
+The [LGL open-data catalogue](https://opengeodata.lgl-bw.de/) lists new editions.
+Run `.venv/bin/python scripts/map/cadastre.py --check-upstream` to check for a new cadastral edition. An unchanged provider timestamp normally requires no archive download. A change to the pinned LoD2 buildings also requires regenerating the supplement before rendering.
+
 ## Updating places
 
 The source of the guide is `data/places.json`. Use the public Kißlegg App
@@ -75,7 +101,7 @@ atlas to update projected positions and thumbnails.
    Entries are 0.32 m apart. The manifest maps each lane to its entries.
 5. **Motion.** Cars travel in right-hand lanes and share a reservation through
    the Herrenstraße crossing. Followers keep a seven-metre centre spacing.
-   Ten cars use the L 265. One car uses the residential approach and waits
+   Ten cars use the L 265, six travel in opposing lanes on the K 8043, and one uses the residential approach and waits
    off-scene for 90 seconds between local trips. These are illustrative
    frequencies. Open routes fade at the ends. Motion targets 24 updates per second and
    stops in background tabs and away from the town centre. Pan and zoom remain available when paused.
@@ -89,8 +115,10 @@ state resurfacing report also documents sidewalks on Wangener Straße. [Regional
 road authority](https://rpt.baden-wuerttemberg.de/presse-und-soziale-medien/pressemitteilungen/artikel/l-265-fahrbahndeckenerneuerung-der-ortsdurchfahrt-kisslegg/)
 · [Municipal noise action plan](https://www.kisslegg.de/buerger/gemeindeinfo-wirtschaft/gemeindeentwicklung/ortsplanung)
 
-The renderer builds joined road polygons in metres. Lane markings require a
-positive source tag. A sided sidewalk tag adds a light strip on the indicated
+The renderer builds joined road polygons in metres. Mapped lane markings take precedence. On Fürst-Maximilian-Straße the
+renderer continues the dashed centre line across two-way K 8043 segments
+where the marking tag is missing. The LGL DOP20 orthophoto shows the dashes
+past the bridge and into the unnamed approach (OSM way 33736242). Explicitly unmarked sections stay clear. A sided sidewalk tag adds a light strip on the indicated
 side of the oriented way. Separate footways follow their mapped geometry.
 The illustrated offset and width are estimates. Unknown sides remain unspecified.
 Herrenstraße has sections with sidewalks on both sides. Schloßstraße includes
@@ -111,6 +139,21 @@ crossings. Check curb transitions, steps and access on a short town-centre
 walk before baking pedestrian sprites against the existing scenery depth.
 A residential road's classification alone establishes neither pedestrian-only
 access nor a safe crossing. [OSM living streets](https://wiki.openstreetmap.org/wiki/Tag:highway%3Dliving_street)
+
+## Bike park and cemetery
+
+The dirt circuits at the Bikepark Kißlegg were traced from the open LGL
+DOP20 orthophoto, in EPSG:25832. The extraction window was 565975, 5292000
+to 566145, 5292170. Source vertices live in `data/bikepark.json`. Both the
+baked track and the illustrated riders use the same rounded, terrain-projected
+lines. Rider speeds, clothes and positions are illustrative. The animation
+sleeps outside the park view and respects the motion switch and reduced-motion
+preference. [Municipal bike park](https://www.kisslegg.de/buerger/freizeit-kultur/ausflugsziele/bikepark)
+· [LGL orthophotos](https://www.lgl-bw.de/Produkte/Geodatendienste/Luftbildprodukte/)
+
+The Friedhof St. Anna guide entry is anchored inside the mapped cemetery
+boundary. The main visible paths are traced from DOP20 (EPSG:25832, 565435, 5293310 to 565635, 5293520), with no individual grave locations recorded. [Cemetery boundary](https://www.openstreetmap.org/way/41708539)
+· [Municipal cemetery information](https://www.kisslegg.de/buerger/leben-wohnen/friedhof)
 
 ## Browser geolocation
 

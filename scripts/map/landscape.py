@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFilter
 from raster import HEIGHT, SCALE, WIDTH, A, B, C, D, draw_face, project
 from roads import COLORS, ORDER, ROAD, surfaces
 from scipy.ndimage import maximum_filter
-from sources import ORIGIN, archive
+from sources import ORIGIN, archive, cemetery_paths
 
 PALETTE = {
     "water": "#70b5bf",
@@ -45,6 +45,8 @@ def material(t):
         "orchard",
     ) or t.get("leisure") in ("park", "garden"):
         return "grass"
+    if t.get("amenity") == "grave_yard":
+        return "cemetery"
     if t.get("amenity") == "parking":
         return "parking"
     if t.get("leisure") == "pitch":
@@ -55,6 +57,13 @@ def material(t):
 
 
 def ground_art(features):
+    features = [
+        *features,
+        *(
+            ({"highway": "footway"}, path.tolist(), "outer")
+            for path in cemetery_paths()
+        ),
+    ]
     im = Image.new("RGB", (2000 * G, 2000 * G), "#bdca94")
     d = ImageDraw.Draw(im)
     order = [

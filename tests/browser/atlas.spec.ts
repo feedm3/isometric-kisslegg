@@ -11,7 +11,7 @@ test("desktop atlas, place links, controls and attribution", async ({ page }, in
   });
   await page.goto("/");
   await expect(page.locator(".leaflet-tile-loaded").first()).toBeVisible();
-  await expect(page.locator("canvas.vehicle")).toHaveCount(11);
+  await expect(page.locator("canvas.vehicle")).toHaveCount(17);
   await page.screenshot({ path: info.outputPath("desktop.png") });
   await page.getByRole("button", { name: "Neues Schloss Barockschloss" }).click();
   await expect(page).toHaveURL(/#palace$/);
@@ -24,8 +24,14 @@ test("desktop atlas, place links, controls and attribution", async ({ page }, in
   await expect(page.locator(".atlas-label")).toHaveCount(0);
   await page.getByRole("button", { name: "Über die Karte" }).click();
   await expect(page.getByRole("dialog")).toContainText("OpenStreetMap");
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Gesamten Ortskern zeigen" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("link", { name: "Fabian Dietenberger" })).toHaveAttribute(
+    "href",
+    "https://www.dietenberger.me/",
+  );
+  await dialog.getByRole("button", { name: "Schließen", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole("button", { name: "Kißlegg – zur Kartenübersicht" }).click();
   await expect(page.getByRole("heading", { name: "Orte entdecken" })).toBeVisible();
   await page.getByRole("button", { name: "Vergrößern", exact: true }).click();
   await page.getByRole("button", { name: "Verkleinern", exact: true }).click();
@@ -36,10 +42,10 @@ test("mobile guide, reduced motion and keyboard access", async ({ page }, info) 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await expect(page.locator("canvas.vehicle")).toHaveCount(11);
+  await expect(page.locator("canvas.vehicle")).toHaveCount(17);
   await page.screenshot({ path: info.outputPath("mobile.png") });
   await page.getByRole("button", { name: "Orte entdecken" }).click();
-  await expect(page.getByRole("switch", { name: "Straßenverkehr" })).not.toBeChecked();
+  await expect(page.getByRole("switch", { name: "Autos & Fahrräder" })).not.toBeChecked();
   await page.getByRole("button", { name: "Altes Schloss Schloss am See" }).click();
   await expect(page.getByRole("heading", { name: "Altes Schloss" })).toBeVisible();
   await page.getByRole("button", { name: "Ortsverzeichnis schließen" }).click();
@@ -59,9 +65,11 @@ test("the three moving approaches take turns and clear Herrenstraße in Chromium
   await page.clock.install({ time: epoch });
   await page.clock.pauseAt(new Date(epoch.getTime() + 1000));
   await page.goto("/");
-  await expect(page.locator(".vehicle")).toHaveCount(11);
+  await expect(page.locator(".vehicle")).toHaveCount(17);
   await page.getByRole("button", { name: "Neues Schloss Barockschloss" }).click();
   // Read actual drawn positions and recover the lane pose from the published binary.
+  // Let the camera commit its frame while simulation time is under test control.
+  await page.clock.runFor(17);
   const trace = await page.evaluate(
     async ({ traffic, junction }) => {
       const routeData = new DataView(await (await fetch("/map/traffic.bin")).arrayBuffer());
@@ -116,7 +124,7 @@ test("the three moving approaches take turns and clear Herrenstraße in Chromium
     expect(Math.abs(samples[63][lane] - samples[0][lane])).toBeGreaterThan(35);
     expect(new Set(samples.slice(-12).map((row) => row[lane])).size).toBeGreaterThan(6);
   }
-  await page.getByRole("switch", { name: "Straßenverkehr" }).click();
+  await page.getByRole("switch", { name: "Autos & Fahrräder" }).click();
   const stopped = await page.locator(".vehicle").first().getAttribute("style");
   await page.clock.runFor(2000);
   expect(await page.locator(".vehicle").first().getAttribute("style")).toBe(stopped);
@@ -127,7 +135,8 @@ test("map and guide stay usable when traffic data is unavailable", async ({ page
     route.fulfill({ status: 503, body: "Unavailable" }),
   );
   await page.goto("/");
-  await expect(page.getByRole("switch", { name: "Verkehr nicht verfügbar" })).toBeDisabled();
+  await expect(page.getByText("Die Autos konnten nicht geladen werden.")).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Fahrräder" })).toBeEnabled();
   await expect(page.locator(".leaflet-tile-loaded").first()).toBeVisible();
   await page.getByRole("button", { name: "Altes Schloss Schloss am See" }).click();
   await expect(page.getByRole("heading", { name: "Altes Schloss" })).toBeVisible();
@@ -135,7 +144,7 @@ test("map and guide stay usable when traffic data is unavailable", async ({ page
 
 test("food stays on its own layer and every local discovery opens on the map", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator(".atlas-pin")).toHaveCount(5);
+  await expect(page.locator(".atlas-pin")).toHaveCount(7);
   await page.getByRole("button", { name: "Einkehren", exact: true }).click();
   await expect(page.locator(".food-pin")).toHaveCount(26);
   await expect(page.locator(".atlas-label")).toHaveCount(0);
@@ -146,7 +155,7 @@ test("food stays on its own layer and every local discovery opens on the map", a
   await page.reload();
   await expect(page.getByRole("heading", { name: "Dolomiti Eiscafé" })).toBeVisible();
   await expect(page.locator(".food-pin")).toHaveCount(26);
-  await page.getByRole("button", { name: "Gesamten Ortskern zeigen" }).click();
+  await page.getByRole("button", { name: "Kißlegg – zur Kartenübersicht" }).click();
   await page.getByRole("button", { name: "Ein Fundstück ziehen" }).click();
   const discoveries = new Set<string>();
   for (let i = 0; i < 3; i++) {
@@ -169,7 +178,7 @@ test("keyboard markers open a focused detail and return to the guide entry", asy
   await page.getByRole("button", { name: "Alle Orte" }).click();
   await expect(page.getByRole("button", { name: "Altes Schloss Schloss am See" })).toBeFocused();
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(page.getByRole("switch", { name: "Straßenverkehr" })).not.toBeChecked();
+  await expect(page.getByRole("switch", { name: "Autos & Fahrräder" })).not.toBeChecked();
 });
 
 test("traffic is visible after two fingers pan without changing the zoom", async ({ page }) => {
@@ -177,7 +186,7 @@ test("traffic is visible after two fingers pan without changing the zoom", async
   const session = await page.context().newCDPSession(page);
   await session.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
   await page.goto("/#church");
-  await expect(page.locator("canvas.vehicle")).toHaveCount(11);
+  await expect(page.locator("canvas.vehicle")).toHaveCount(17);
   await page.getByRole("button", { name: "Ortsverzeichnis schließen" }).click();
   const points = (dy: number) => [
     { x: 110, y: 260 + dy, id: 1 },

@@ -24,9 +24,9 @@ The hardware run uses Chrome on an Apple M2 Pro. The fallback run forces ANGLE S
 
 ## Production atlas
 
-The static export has 8,002 addressable map tile URLs and about 90 MiB of map assets including traffic and thumbnails. Only the current view and nearby tiles are requested. The detailed imagery covers the town centre, the restaurant villages and smaller settlements. Open countryside uses a coarser native zoom.
+At benchmark commit `77bfea6`, the static export had 8,002 addressable map tile URLs and about 90 MiB of map assets including traffic and thumbnails. Only the current view and nearby tiles are requested. The detailed imagery covers the town centre, the restaurant villages and smaller settlements. Open countryside uses a coarser native zoom.
 
-In the complete atlas, a five-second Chrome run with 11 simulated cars and 4× CPU throttling recorded a 16.7 ms p95 frame interval and 111 position updates for the observed car. The main thread was busy for 267 ms of the sample. The browser suite separately checked passage through the junction, concealment behind a building and partial concealment by a tree.
+In that build, a five-second Chrome run with 11 simulated cars and 4× CPU throttling recorded a 16.7 ms p95 frame interval and 111 position updates for the observed car. The main thread was busy for 267 ms of the sample. The browser suite separately checked passage through the junction, concealment behind a building and partial concealment by a tree.
 
 With replacement tile responses delayed by 850 ms, a screenshot taken during a zoom out from Neues Schloss contained 97.8% map-background pixels in the old build and 0% in the updated build. The atlas now retains a painted overview beneath the detailed tiles while the camera changes.
 

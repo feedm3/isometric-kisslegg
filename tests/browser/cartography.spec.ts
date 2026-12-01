@@ -17,7 +17,7 @@ test("settlement names and places can be hidden independently, including after a
   await names.click();
   await expect(page.locator(".village-pin,.settlement-name")).toHaveCount(0);
   await places.click();
-  await page.getByRole("button", { name: "Gesamten Ortskern zeigen" }).click();
+  await page.getByRole("button", { name: "Kißlegg – zur Kartenübersicht" }).click();
   await expect(page.locator('.atlas-pin[title="Neues Schloss"]')).toBeInViewport();
   await expect(page.locator(".village-pin,.settlement-name")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Zur Kreuzung Herrenstraße" })).toHaveCount(0);

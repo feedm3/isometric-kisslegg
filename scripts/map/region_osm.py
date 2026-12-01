@@ -88,7 +88,9 @@ def extract():
     keys = osmium.filter.KeyFilter(
         "landuse", "leisure", "amenity", "highway", "waterway", "natural", "railway"
     )
-    way_keys = sorted(ROAD_TAGS | {"highway", "waterway", "railway", "bridge"})
+    way_keys = sorted(
+        ROAD_TAGS | {"highway", "waterway", "railway", "bridge", "oneway", "junction"}
+    )
     for obj in (
         osmium.FileProcessor(str(pbf))
         .with_locations()
@@ -98,6 +100,10 @@ def extract():
     ):
         if obj.is_way():
             tags = {key: obj.tags[key] for key in way_keys if key in obj.tags}
+            if tags.get("ref") == "K 8043":
+                tags["osm_id"] = obj.id
+            if tags.get("ref") == "K 8043" and "name" in obj.tags:
+                tags["name"] = obj.tags["name"]
             if not (
                 tags.get("highway") in ROAD
                 or tags.get("waterway") in ("river", "stream", "ditch", "canal")

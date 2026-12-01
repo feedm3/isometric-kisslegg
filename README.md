@@ -6,6 +6,8 @@ woods, lakes and roads. Most cars follow the L 265 through the centre, passing b
 
 ![Kißlegg town centre and lake in the interactive atlas](docs/atlas.webp)
 
+[Explore the live atlas](https://isometric-kisslegg.vercel.app/)
+
 ## Run locally
 
 Use Node.js 24 and pnpm 12.7.0. With mise installed, `mise install` sets up both.
@@ -30,12 +32,11 @@ at the root of a static site.
 
 ## Explore the map
 
-Drag, pinch, scroll or use the keyboard and zoom controls. Select a place on
+The map opens in the town centre. Drag, pinch, scroll or use the keyboard and zoom controls. The guide can be closed and reopened with **Orte entdecken**. Select a place on
 the map or in the guide to open its details. The fragment in the address bar
 links directly to that place. **Ortsnamen** controls settlement labels down to
 hamlets and farmsteads. **Sehenswürdigkeiten & Lokale** independently controls
-the guide pins. **Straßenverkehr** pauses and resumes the
-simulation. Reduced-motion preferences start the map paused.
+the guide pins. **Autos & Fahrräder** pauses or resumes the cars and bike-park riders. Reduced-motion preferences start the map paused.
 
 **Mein Standort** asks the browser for a single position and marks it on the
 surveyed ground. Visitors outside the atlas see a short hint. The atlas handles
@@ -56,11 +57,11 @@ view and keeps the height of the nearest surface at each pixel. It then renders
 each car pose against that buffer. A roof can hide the entire car. At a tree
 edge, individual car pixels disappear.
 
-The browser loads the visible map tiles and advances small sprites along three
+The browser loads the visible map tiles and advances small sprites along five
 precomputed lanes. Every vehicle checks its following distance. A first-in,
 first-out reservation gives one car at a time access to the shared junction.
 The scene uses illustrated materials, estimated tree crowns and simulated
-traffic. Detailed tiles cover the restaurant villages and smaller mapped settlements,
+traffic. The October 2026 ALKIS footprints fill gaps in the 3D survey. Their heights and flat roofs are illustrative. Detailed tiles cover the restaurant villages and smaller mapped settlements,
 including Rempertshofen. A lighter regional layer connects them. Traffic runs in the historic centre and sleeps when the view moves away.
 
 | Directory | Purpose |

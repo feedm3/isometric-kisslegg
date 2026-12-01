@@ -2,6 +2,7 @@
 
 import json
 
+from building_supplement import models as supplementary_models
 from landscape import (
     buildings,
     draw_buildings,
@@ -40,6 +41,13 @@ def main():
     features = json.loads(OSM.read_text())
     height, canopy = rasters()
     models = buildings()
+    models.extend(
+        supplementary_models(
+            (565, 5292),
+            lambda x, y: height[int(y + 1000), int(x + 1000)],
+            (0, 0, WIDTH, HEIGHT),
+        )
+    )
     trees = find_trees(canopy, height, models)
     print(f"Drawing {len(models)} buildings and {len(trees)} crowns", flush=True)
     density = 3

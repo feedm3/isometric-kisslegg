@@ -57,12 +57,16 @@ test("a point outside the illustrated edge leaves the regional view in place", a
   await expect(page).toHaveURL(/#region$/);
 });
 
-test("denied location gives a short hint and leaves the map usable", async ({ page, context }) => {
+test("denied location gives a short hint and leaves the map usable", async ({
+  page,
+  context,
+  baseURL,
+}) => {
   const session = await context.newCDPSession(page);
   await session.send("Browser.setPermission", {
     permission: { name: "geolocation" },
     setting: "denied",
-    origin: "http://127.0.0.1:4186",
+    origin: baseURL,
   });
   await page.goto("/#region");
   const button = page.getByRole("button", { name: "Mein Standort" });

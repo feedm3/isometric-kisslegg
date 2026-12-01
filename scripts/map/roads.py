@@ -30,6 +30,7 @@ ROAD_TAGS = {
     "sidewalk:both",
     "footway",
     "lane_markings",
+    "junction",
     "motorcar",
     "vehicle",
     "foot",
@@ -97,7 +98,26 @@ def surfaces(tags, points):
         sign = 1 if side == "left" else -1
         yield "sidewalk", strip(sign * (half + 0.18), sign * (half + 1.85))
     yield surface, strip(-half, half)
-    if tags.get("lane_markings") == "yes" and surface == "arterial":
+    # For the two-way county road through the centre, continue the mapped markings
+    # across splits with no marking tag. Explicit absence always wins.
+    markings = tags.get("lane_markings")
+    county_road = tags.get("ref") == "K 8043" and kind == "tertiary"
+    if (
+        surface == "arterial"
+        and tags.get("oneway") not in {"yes", "1", "true", "-1"}
+        and tags.get("junction") != "roundabout"
+        and (
+            markings == "yes"
+            or (
+                markings is None
+                and county_road
+                and (
+                    tags.get("name") == "Fürst-Maximilian-Straße"
+                    or tags.get("osm_id") == 33736242
+                )
+            )
+        )
+    ):
         arc = np.r_[0, np.cumsum(length)]
         for start in np.arange(2, arc[-1] - 2, 9):
             distances = [start, min(start + 3, arc[-1])]

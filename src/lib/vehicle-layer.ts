@@ -1,6 +1,9 @@
 import type * as Leaflet from "leaflet";
 import atlas from "../data/atlas.json";
+import { atlasPane } from "./atlas-pane";
 import { Traffic } from "./traffic";
+
+export const minimumTrafficZoom = 0;
 
 export async function vehicleLayer(map: Leaflet.Map, signal: AbortSignal) {
   const { routes, step, columns, cell } = atlas.traffic;
@@ -18,9 +21,7 @@ export async function vehicleLayer(map: Leaflet.Map, signal: AbortSignal) {
   if (buffer.byteLength !== routes.reduce((sum, r) => sum + r.length, 0) * 6)
     throw new Error("Incomplete traffic poses");
   const model = new Traffic(routes, step);
-  const pane = map.createPane("traffic");
-  pane.style.zIndex = "450";
-  pane.style.pointerEvents = "none";
+  const pane = atlasPane(map, "traffic", 450, signal);
   const sprites = model.cars.map(() => {
     const node = document.createElement("canvas");
     node.width = node.height = cell;
@@ -35,8 +36,6 @@ export async function vehicleLayer(map: Leaflet.Map, signal: AbortSignal) {
   let previous = 0;
   let playing = false;
   function paint() {
-    const scale = 2 ** (map.getZoom() - atlas.nativeZoom);
-    const origin = map.latLngToLayerPoint([0, 0]);
     model.cars.forEach((car, index) => {
       const sprite = sprites[index];
       const route = routes[car.route];
@@ -44,7 +43,7 @@ export async function vehicleLayer(map: Leaflet.Map, signal: AbortSignal) {
       const x = data.getInt16(offset, true),
         y = data.getInt16(offset + 2, true);
       const frame = data.getUint16(offset + 4, true);
-      sprite.node.style.transform = `translate(${origin.x + scale * (x - cell / 2)}px,${origin.y + scale * (y - cell / 2)}px) scale(${scale})`;
+      sprite.node.style.transform = `translate(${x - cell / 2}px,${y - cell / 2}px)`;
       // The nearer vehicle covers the farther one on overlapping opposing lanes.
       sprite.node.style.zIndex = String(y + atlas.height);
       sprite.node.style.opacity = String(
@@ -80,7 +79,7 @@ export async function vehicleLayer(map: Leaflet.Map, signal: AbortSignal) {
     const topLeft = bounds.getTopLeft(),
       bottomRight = bounds.getBottomRight();
     return (
-      map.getZoom() >= 0.75 &&
+      map.getZoom() >= minimumTrafficZoom &&
       bottomRight.x > 0 &&
       bottomRight.y > 0 &&
       topLeft.x < atlas.width * scale &&
@@ -92,22 +91,18 @@ export async function vehicleLayer(map: Leaflet.Map, signal: AbortSignal) {
     previous = performance.now();
     if (playing && !document.hidden && townVisible()) tick();
   }
-  function hide() {
-    pane.style.visibility = "hidden";
-  }
   function show() {
-    pane.style.visibility = townVisible() ? "" : "hidden";
+    pane.style.visibility = townVisible() ? "visible" : "hidden";
     paint();
     schedule();
   }
-  map.on("viewreset zoom", paint).on("zoomstart", hide).on("zoomend moveend", show);
+  map.on("zoomend moveend", show);
   document.addEventListener("visibilitychange", schedule, { signal });
   signal.addEventListener(
     "abort",
     () => {
       clearTimeout(timer);
-      map.off("viewreset zoom", paint).off("zoomstart", hide).off("zoomend moveend", show);
-      pane.remove();
+      map.off("zoomend moveend", show);
     },
     { once: true },
   );

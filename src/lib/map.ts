@@ -2,9 +2,10 @@ import * as L from "leaflet";
 import atlas from "../data/atlas.json";
 import region from "../data/region.json";
 import settlements from "../data/settlements.json";
+import { bikeRiders } from "./bike-riders";
 import { AtlasTiles } from "./map-tiles";
 import { type PlaceId, places, points, type Section } from "./places";
-import { vehicleLayer } from "./vehicle-layer";
+import { minimumTrafficZoom, vehicleLayer } from "./vehicle-layer";
 
 import { enableWheelZoom } from "./wheel-zoom";
 
@@ -31,23 +32,51 @@ export function createMap(node: HTMLElement, options: Options) {
     maxBoundsViscosity: 1,
     keyboard: true,
   });
-  enableWheelZoom(map, abort.signal);
   const coord = (pixel: number[]) => map.unproject(L.point(pixel[0], pixel[1]), atlas.nativeZoom);
   const bounds = L.latLngBounds(coord([0, atlas.height]), coord([atlas.width, 0]));
+  // Leaflet ignores setView during its CSS zoom. Apply relative inputs in order
+  // once settled. An explicit destination supersedes previously queued motion.
+  let interactive = false;
+  const cameraActions: Array<() => void> = [];
+  let cameraFrame = 0;
+  function scheduleView() {
+    if (!cameraActions.length || cameraFrame) return;
+    cameraFrame = requestAnimationFrame(() => {
+      cameraFrame = 0;
+      if (map.getPane("mapPane")?.classList.contains("leaflet-zoom-anim")) return;
+      cameraActions.shift()?.();
+      scheduleView();
+    });
+  }
+  function queueMotion(action: () => void) {
+    cameraActions.push(action);
+    scheduleView();
+  }
+  const endWheelGesture = enableWheelZoom(map, abort.signal, queueMotion);
+  function navigate(action: () => void) {
+    endWheelGesture();
+    cameraActions.length = 0;
+    if (interactive) queueMotion(action);
+    else action();
+  }
+  map.on("zoomend", scheduleView);
+  abort.signal.addEventListener("abort", () => cancelAnimationFrame(cameraFrame), { once: true });
   const home = () => {
     const size = map.getSize();
     const zoom = Math.max(
       map.getMinZoom(),
       Math.min(3, atlas.nativeZoom + Math.log2(Math.max(size.x / 3150, size.y / 2250))),
     );
-    map.setView(coord([1920, 1470]), zoom, { animate: false });
+    navigate(() => map.setView(coord([1920, 1470]), zoom, { animate: false }));
   };
   const [west, north, east, south] = region.bounds;
   const extent = L.latLngBounds(coord([west, south]), coord([east, north]));
   let overviewActive = false;
   function showRegion() {
-    map.fitBounds(extent, { padding: [12, 12], animate: false });
-    overviewActive = true;
+    navigate(() => {
+      map.fitBounds(extent, { padding: [12, 12], animate: false });
+      overviewActive = true;
+    });
   }
   map.on("movestart", () => {
     overviewActive = false;
@@ -160,7 +189,7 @@ export function createMap(node: HTMLElement, options: Options) {
           }),
         });
         activate(labels, marker, () => {
-          map.setView(anchor, 2, { animate: false });
+          navigate(() => map.setView(anchor, 2, { animate: false }));
           options.village(village.name);
           node.focus({ preventScroll: true });
         });
@@ -254,8 +283,9 @@ export function createMap(node: HTMLElement, options: Options) {
   limits();
   let setPlaying: ((v: boolean) => void) | undefined;
   let playing = false;
+  const setRiding = bikeRiders(map, abort.signal);
   function loadTrafficWhenVisible() {
-    if (map.getZoom() < 0.75 || !map.getBounds().intersects(bounds)) return;
+    if (map.getZoom() < minimumTrafficZoom || !map.getBounds().intersects(bounds)) return;
     map.off("moveend", loadTrafficWhenVisible);
     vehicleLayer(map, abort.signal)
       .then((fn) => {
@@ -273,6 +303,7 @@ export function createMap(node: HTMLElement, options: Options) {
       map.panBy([0, Math.round(map.getSize().y * 0.26)], { animate: false });
     }
   }
+  interactive = true;
   let location: L.CircleMarker | undefined;
   return {
     locate: (point: number[] | null) => {
@@ -290,24 +321,29 @@ export function createMap(node: HTMLElement, options: Options) {
         interactive: false,
         pane: "markerPane",
       }).addTo(map);
-      map.setView(position, Math.max(3, map.getZoom()), { animate: false });
+      navigate(() => map.setView(position, Math.max(3, map.getZoom()), { animate: false }));
     },
     home,
-    zoom: (inward: boolean) => (inward ? map.zoomIn() : map.zoomOut()),
-    focus: (id: PlaceId) => {
-      map.setView(coord(points[id]), Math.min(4, Math.max(3, map.getZoom())), {
-        animate: false,
-      });
-      leaveRoomForGuide();
+    zoom: (inward: boolean) => {
+      endWheelGesture();
+      queueMotion(() => (inward ? map.zoomIn() : map.zoomOut()));
     },
-    showRegion,
-    focusVillage: (name: string) => {
-      const village = region.villages.find((v) => v.name === name);
-      if (village) {
-        map.setView(coord(village.point), 2, { animate: false });
+    focus: (id: PlaceId) =>
+      navigate(() => {
+        map.setView(coord(points[id]), Math.min(4, Math.max(3, map.getZoom())), {
+          animate: false,
+        });
         leaveRoomForGuide();
-      }
-    },
+      }),
+    showRegion,
+    focusVillage: (name: string) =>
+      navigate(() => {
+        const village = region.villages.find((v) => v.name === name);
+        if (village) {
+          map.setView(coord(village.point), 2, { animate: false });
+          leaveRoomForGuide();
+        }
+      }),
     showPlaces: (
       nextSection: Section,
       nextSelected: PlaceId | null,
@@ -324,6 +360,7 @@ export function createMap(node: HTMLElement, options: Options) {
     traffic: (enabled: boolean) => {
       playing = enabled;
       setPlaying?.(enabled);
+      setRiding(enabled);
     },
     destroy: () => {
       abort.abort();

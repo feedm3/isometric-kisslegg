@@ -2,7 +2,6 @@
 import {
   BookOpen,
   CarFront,
-  House,
   Info,
   Map as MapIcon,
   MapPin,
@@ -13,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { AtlasMap } from "../lib/map";
 import { type PlaceId, places, type Section } from "../lib/places";
 import { AtlasInfo } from "./atlas-info";
@@ -29,9 +29,11 @@ export default function Atlas() {
   const openButton = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   function toggleGuide(open: boolean) {
-    setSidebarHidden(!open);
-    setDrawer(open);
-    requestAnimationFrame(() => (open ? closeButton : openButton).current?.focus());
+    flushSync(() => {
+      setSidebarHidden(!open);
+      setDrawer(open);
+    });
+    (open ? closeButton : openButton).current?.focus({ preventScroll: true });
   }
   const [labels, setLabels] = useState(true);
   const [poi, setPoi] = useState(true);
@@ -199,16 +201,6 @@ export default function Atlas() {
                 <Minus />
               </button>
             </div>
-            <button
-              type="button"
-              className="tool"
-              disabled={!ready}
-              aria-label="Gesamten Ortskern zeigen"
-              title="Gesamten Ortskern zeigen"
-              onClick={overview}
-            >
-              <House size={18} />
-            </button>
             <LocationControl
               ready={ready}
               show={(point) => {
@@ -299,19 +291,22 @@ export default function Atlas() {
             <button
               type="button"
               role="switch"
-              aria-checked={playing && trafficAvailable}
-              disabled={!ready || !trafficAvailable}
+              aria-checked={playing}
+              disabled={!ready}
               onClick={() => {
                 api.current?.traffic(!playing);
                 setPlaying(!playing);
               }}
             >
               <CarFront size={17} />
-              <span>{trafficAvailable ? "Straßenverkehr" : "Verkehr nicht verfügbar"}</span>
+              <span>{trafficAvailable ? "Autos & Fahrräder" : "Fahrräder"}</span>
               <span className="switch">
                 <i />
               </span>
             </button>
+            {!trafficAvailable && (
+              <small role="status">Die Autos konnten nicht geladen werden.</small>
+            )}
           </section>
         </aside>
       </div>

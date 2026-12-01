@@ -60,6 +60,30 @@
     ]
   },
   {
+    "id": "friedhof-st-anna",
+    "name": "Friedhof St. Anna",
+    "kind": "Friedhof",
+    "note": "Zum Friedhof gehört die Kapelle St. Anna. Informationen zu den Grabfeldern und zur Friedhofsverwaltung gibt es bei der Gemeinde Kißlegg.",
+    "url": "https://www.kisslegg.de/buerger/leben-wohnen/friedhof",
+    "position": [
+      9.875183,
+      47.791032
+    ],
+    "group": "landmark"
+  },
+  {
+    "id": "bikepark",
+    "name": "Bikepark Kißlegg",
+    "kind": "Dirt- und Pumptrack",
+    "note": "Neben dem Schützenhaus führen rund 270 Meter Dirt-Track und 115 Meter Pumptrack über Wellen und durch Kurven. Die Strecken sind aus Naturmaterialien gebaut.",
+    "url": "https://www.kisslegg.de/buerger/freizeit-kultur/ausflugsziele/bikepark",
+    "group": "landmark",
+    "position": [
+      9.8817505,
+      47.7788391
+    ]
+  },
+  {
     "id": "burgermoos-stueble",
     "name": "Burgermoos-Stüble",
     "kind": "Regionale Küche",

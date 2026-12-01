@@ -8,7 +8,8 @@
       "!src/data/atlas.json",
       "!src/data/region.json",
       "!src/data/location.json",
-      "!src/data/settlements.json"
+      "!src/data/settlements.json",
+      "!src/data/bikepark.json"
     ]
   },
   "formatter": { "enabled": true, "indentStyle": "space", "lineWidth": 100 },

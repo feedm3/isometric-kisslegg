@@ -7,7 +7,8 @@ test("three simultaneous approaches clear the junction, including across route w
   const traffic = new Traffic(routes, step);
   // Start one car from each lane at its stop line on the same tick.
   for (const [id, car] of traffic.cars.entries()) {
-    if (id === 0 || traffic.cars[id - 1].route !== car.route) car.pose = routes[car.route].entry;
+    if (routes[car.route].entry >= 0 && (id === 0 || traffic.cars[id - 1].route !== car.route))
+      car.pose = routes[car.route].entry;
   }
   let longestWait = 0,
     minimumHeadway = Infinity,
@@ -20,7 +21,8 @@ test("three simultaneous approaches clear the junction, including across route w
     let inside = 0;
     for (const [id, car] of traffic.cars.entries()) {
       const route = routes[car.route];
-      if (car.pose > route.entry && car.pose <= route.exit + 2.5 / step) inside++;
+      if (route.entry >= 0 && car.pose > route.entry && car.pose <= route.exit + 2.5 / step)
+        inside++;
       waiting[id] =
         car.parked === 0 && Math.abs(car.pose - previous[id]) < 0.001 ? waiting[id] + dt : 0;
       longestWait = Math.max(longestWait, waiting[id]);

@@ -75,6 +75,14 @@ def rasters():
     return height, canopy
 
 
+def cemetery_paths():
+    """Main paths visible in the LGL DOP20 at St. Anna, in local metres."""
+    return [
+        np.asarray(path) - ORIGIN[:2]
+        for path in json.loads((ROOT / "data/cemetery-paths.json").read_text())
+    ]
+
+
 def prepare_osm():
     url = "https://api.openstreetmap.org/api/0.6/map?bbox=9.863,47.777,9.898,47.798"
     CACHE.mkdir(parents=True, exist_ok=True)
@@ -107,19 +115,21 @@ def prepare_osm():
     } | ROAD_TAGS
     result = []
 
-    def add(tags, rings, role="outer"):
+    def add(tags, rings, role="outer", way_id=None):
         if not (tags.keys() & keys) or not rings or any(i not in nodes for i in rings):
             return
         attrs = {k: v for k, v in tags.items() if k in keys}
         if "highway" in attrs and "name" in tags:
             attrs["name"] = tags["name"]
+        if attrs.get("ref") == "K 8043" and way_id:
+            attrs["osm_id"] = int(way_id)
         result.append([attrs, [nodes[i] for i in rings], role])
 
     def tags(el):
         return {t.get("k"): t.get("v") for t in el.findall("tag")}
 
     for w in root.findall("way"):
-        add(tags(w), ways[w.get("id")])
+        add(tags(w), ways[w.get("id")], way_id=w.get("id"))
     for rel in root.findall("relation"):
         t = tags(rel)
         if t.get("type") != "multipolygon" or not (t.keys() & keys):

@@ -5,6 +5,7 @@ import math
 from collections import defaultdict
 
 import numpy as np
+from bikepark import park_geometry
 from build import export_tiles
 from build import main as build_town
 from geolocation import export_location
@@ -115,6 +116,8 @@ class Scene:
         for surface in ORDER:
             for _, rings in layers["road-" + surface]:
                 d.polygon(rings[0], fill=COLORS[surface])
+        line("bike-track", "#9d805f", 0.55)
+        line("bike-track", "#d9c6a5")
         line("rail", "#98947f")
         # Sample the terrain on a coarse grid and interpolate just the illumination.
         u, v = np.meshgrid(
@@ -227,6 +230,10 @@ def main():
     )
     objects, shadows = SpatialIndex(), SpatialIndex()
     ground = read_ground(terrain)
+    riding_loops = park_geometry(terrain, ground)
+    (ROOT / "src/data/bikepark.json").write_text(
+        json.dumps(riding_loops, separators=(",", ":")) + "\n"
+    )
     buildings, crowns = add_survey(terrain, objects, shadows, tiles)
     scene = Scene(terrain, ground, objects, shadows)
     if not (CACHE / "town-detail.png").exists():
@@ -234,6 +241,15 @@ def main():
     with Image.open(CACHE / "town-detail.png") as original:
         town = original.convert("RGB")
     detail_bounds = [v["bounds"] for v in villages]
+    bx, by = points["bikepark"]
+    detail_bounds.append(
+        [
+            (bx - 256) // 512 * 512,
+            (by - 256) // 512 * 512,
+            math.ceil((bx + 256) / 512) * 512,
+            math.ceil((by + 256) / 512) * 512,
+        ]
+    )
     venue_villages = {v["name"] for v in villages}
     for settlement in labels:
         if settlement["name"] in venue_villages:

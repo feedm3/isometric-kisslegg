@@ -8,8 +8,10 @@ import re
 import zipfile
 from collections import defaultdict
 from functools import lru_cache
+from itertools import chain
 
 import numpy as np
+from building_supplement import models as supplementary_models
 from landscape import draw_buildings, draw_trees, material, survey_models
 from PIL import Image, ImageDraw
 from raster import HEIGHT, SCALE, WIDTH, D, project
@@ -17,7 +19,7 @@ from region_osm import OUTPUT
 from region_sources import BOUNDS, filepath
 from roads import ROAD, surfaces
 from scipy.ndimage import maximum_filter
-from sources import ORIGIN
+from sources import ORIGIN, cemetery_paths
 
 STRIDE = 10
 BLOCK = 2048
@@ -121,7 +123,10 @@ def add_survey(terrain, objects, shadows, tiles):
         md = ImageDraw.Draw(mask)
         ox, oy = e * 1000 - ORIGIN[0], n * 1000 - ORIGIN[1]
         with zipfile.ZipFile(filepath("buildings", e, n)) as source:
-            for model in survey_models(source, BOUNDS):
+            for model in chain(
+                survey_models(source, BOUNDS),
+                supplementary_models((e, n), terrain.at, BOUNDS),
+            ):
                 bounds, sprite = building_sprite(model)
                 l, t = bounds[:2]
                 objects.add(bounds, (l, t, 0.0, *sprite))
@@ -198,7 +203,9 @@ def add_survey(terrain, objects, shadows, tiles):
 
 def read_ground(terrain):
     ground = SpatialIndex()
-    for tags, rings in json.loads(gzip.decompress(OUTPUT.read_bytes())):
+    features = json.loads(gzip.decompress(OUTPUT.read_bytes()))
+    features.extend(({"highway": "footway"}, [path]) for path in cemetery_paths())
+    for tags, rings in features:
         if tags.get("highway") in ROAD:
             for surface, polygon in surfaces(tags, rings[0]):
                 x, y = polygon.T

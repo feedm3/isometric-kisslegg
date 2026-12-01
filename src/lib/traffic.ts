@@ -11,13 +11,13 @@ export class Traffic {
     private readonly step: number,
   ) {
     this.cars = routes.flatMap((route, lane) => {
-      const count = lane === 2 ? 1 : 5;
+      const count = lane === 2 ? 1 : lane < 2 ? 5 : 3;
+      const firstPose =
+        route.entry < 0 ? route.length / (2 * count) : route.entry - (lane + 1) * 7 - 48;
       return Array.from({ length: count }, (_, i) => ({
         route: lane,
         // Three approaches arrive together shortly after opening the map.
-        pose:
-          (route.entry - (lane + 1) * 7 - 48 + route.length + (i * route.length) / count) %
-          route.length,
+        pose: (firstPose + route.length + (i * route.length) / count) % route.length,
         speed: (lane === 2 ? 4.4 : 7.1) / step,
         laps: 0,
         parked: 0,
