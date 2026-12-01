@@ -8,7 +8,7 @@ from functools import lru_cache
 import numpy as np
 from figures import SHADES, figure
 from PIL import Image
-from raster import HEIGHT, TOWN_MARGIN, WIDTH, project
+from raster import HEIGHT, TOWN_MARGIN, WIDTH, ground, project
 from roads import ROAD, sidewalk_sides, surfaces
 from shapely import LineString, Point, Polygon, union_all
 from shapely.ops import substring
@@ -170,11 +170,7 @@ def ground_poses(name, line, height):
         i, j = p.x + 999.5, p.y + 999.5
         if not (0 <= i < 1999 and 0 <= j < 1999):
             raise ValueError(f"Walk {name} leaves surveyed terrain")
-        x, y = math.floor(i), math.floor(j)
-        dx, dy = i - x, j - y
-        h = (1 - dy) * ((1 - dx) * height[y, x] + dx * height[y, x + 1]) + dy * (
-            (1 - dx) * height[y + 1, x] + dx * height[y + 1, x + 1]
-        )
+        h = ground(height, p.x, p.y)
         px, py = [round(s * POSITION_SCALE) for s in project(p.x, p.y, h)]
         sx, sy = px / POSITION_SCALE, py / POSITION_SCALE
         radius = CELL / DENSITY

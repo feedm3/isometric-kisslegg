@@ -132,15 +132,16 @@ test("the three moving approaches take turns and clear Herrenstraße in Chromium
   expect(await page.locator(".vehicle").first().getAttribute("style")).toBe(stopped);
 });
 
-for (const [asset, message, surviving] of [
-  ["traffic.bin", "Die Autos konnten nicht geladen werden.", ".walker"],
-  ["walkers.png", "Die Fußgänger konnten nicht geladen werden.", ".vehicle"],
+for (const [asset, message, surviving, place] of [
+  ["traffic.bin", "Die Autos konnten nicht geladen werden.", ".walker", "ochsen"],
+  ["walkers.png", "Die Fußgänger konnten nicht geladen werden.", ".vehicle", "ochsen"],
+  ["ducks.bin", "Die Enten im Schlosspark konnten nicht geladen werden.", ".party-guest", "park"],
 ]) {
   test(`street life and guide stay usable when ${asset} is unavailable`, async ({ page }) => {
     await page.route(`**/map/${asset}`, (route) =>
       route.fulfill({ status: 503, body: "Unavailable" }),
     );
-    await page.goto("/#ochsen");
+    await page.goto(`/#${place}`);
     await expect(page.getByText(message)).toBeVisible();
     await expect(page.getByRole("switch", { name: "Leben auf der Karte" })).toBeEnabled();
     await expect(page.locator(`${surviving}:not([hidden])`).first()).toBeVisible();

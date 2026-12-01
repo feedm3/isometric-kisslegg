@@ -11,10 +11,10 @@ type Manifest = {
   routes: { id: string; offset: number; length: number; period: number; phase: number }[];
 };
 
-export function loopingScene(
-  manifest: Manifest,
+export function loopingScene<M extends Manifest>(
+  manifest: M,
   name: string,
-  decorName: string | undefined,
+  decorName: NoInfer<M> extends { decor: NonNullable<Manifest["decor"]> } ? string : undefined,
   actorClass: string,
 ) {
   return async (pane: HTMLElement, signal: AbortSignal): Promise<StreetScene> => {

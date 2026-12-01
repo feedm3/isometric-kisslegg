@@ -181,6 +181,8 @@ share a 24 Hz clock and depth order, and culled actors skip canvas updates.
 Both follow the map's motion switch and browser visibility. The research guide
 covers the art and geometry needed for [future local scenes](town-life.md).
 
+The town build runs `scripts/map/ducks.py` to export `public/map/ducks.png`, `public/map/ducks.bin` and `src/data/ducks.json`. The [mallard guide](mallards.md) describes the artwork and the two swim paths.
+
 ## Bike park and cemetery
 
 The dirt circuits at the Bikepark Kißlegg were traced from the open LGL

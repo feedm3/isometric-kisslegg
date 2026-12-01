@@ -4,6 +4,7 @@ import json
 import math
 import struct
 from functools import lru_cache
+from itertools import groupby
 
 import numpy as np
 from figures import figure, save_figure_sheet
@@ -72,15 +73,30 @@ def swim_route(cx, cy, length, width, tilt):
     return LineString([*ring, ring[0]])
 
 
+def schlosspark_pond(features):
+    water = [
+        (Polygon(p), role)
+        for tags, p, role in features
+        if tags.get("natural") == "water"
+    ]
+    # OSM way 339607517 in the local metre grid.
+    witness = Point(66, 336)
+    matches = [
+        ring for ring, role in water if role == "outer" and ring.contains(witness)
+    ]
+    if len(matches) != 1:
+        raise ValueError(
+            f"Expected one Schlosspark pond at {witness}, found {len(matches)}"
+        )
+    pond = matches[0]
+    for ring, role in water:
+        if role == "inner" and pond.covers(ring):
+            pond = pond.difference(ring)
+    return pond
+
+
 def bake_ducks(features, height, scene, scene_density, out):
-    # The long water polygon (OSM way 339607517), north of the palace fountain.
-    (pond,) = (
-        Polygon(p)
-        for t, p, role in features
-        if t.get("natural") == "water"
-        and role == "outer"
-        and Polygon(p).contains(Point(66, 336))
-    )
+    pond = schlosspark_pond(features)
     swims = [swim_route(26, 328.5, 6, 1.8, 0.36), swim_route(73, 336, 7.5, 2.2, -0.09)]
     # Members of each group share a pace and keep their spacing around the loop.
     flock = [
@@ -90,23 +106,24 @@ def bake_ducks(features, height, scene, scene_density, out):
         (1, True, 0.50),
         (1, False, 0.84),
     ]
-    frames, routes, anchors = {}, [], []
+    frames, anchors = {}, []
     binary = bytearray()
     samples = (np.arange(CELL) + 0.5 - ANCHOR) / DENSITY
-    for i, (group, drake, phase) in enumerate(flock):
+    tracks = {}
+    for group, drake in dict.fromkeys((group, drake) for group, drake, _ in flock):
         path = swims[group]
         if not pond.covers(path.buffer(1)):
-            raise ValueError(f"Swim loop {group} crosses the Schlosspark pond bank")
+            raise ValueError(
+                f"Swim loop {group} crosses the Schlosspark pond bank or an island"
+            )
         count = math.ceil(path.length / 0.12)
-        routes.append(
-            {
-                "id": f"mallard-{i + 1}",
-                "offset": len(binary) // 6,
-                "length": count,
-                "period": round(path.length / (0.46, 0.52)[group], 3),
-                "phase": phase,
-            }
-        )
+        period = path.length / (0.46, 0.52)[group]
+        tracks[group, drake] = {
+            "offset": len(binary) // 6,
+            "length": count,
+            "period": round(period, 3),
+        }
+        obscured = []
         for step in range(count):
             at = path.length * step / count
             p = path.interpolate(at)
@@ -121,10 +138,27 @@ def bake_ducks(features, height, scene, scene_density, out):
             rows = ((py / POSITION_SCALE + samples) * scene_density).astype(int)
             cols = ((px / POSITION_SCALE + samples) * scene_density).astype(int)
             mask = visible_pixels(z, level, scene[np.ix_(rows, cols)])
+            body = pixels > 1  # Exclude the translucent wake.
+            obscured.append(
+                np.count_nonzero(mask & body) < 0.3 * np.count_nonzero(body)
+            )
             key = np.where(mask, pixels, 0).astype(np.uint8).tobytes()
             binary.extend(
                 struct.pack("<hhH", px, py, frames.setdefault(key, len(frames)))
             )
+        # Include the seam of the loop when checking time behind a foreground tree.
+        longest = max(
+            (sum(1 for _ in run) for hidden, run in groupby(obscured * 2) if hidden),
+            default=0,
+        )
+        if min(longest, count) * period / count > 3:
+            raise ValueError(
+                f"Swim loop {group} hides a mallard for over three seconds"
+            )
+    routes = [
+        {"id": f"mallard-{i + 1}", **tracks[group, drake], "phase": phase}
+        for i, (group, drake, phase) in enumerate(flock)
+    ]
     frame = save_figure_sheet(
         frames, out / "ducks.png", CELL, COLUMNS, PAINT, (208, 235, 219, 112)
     )

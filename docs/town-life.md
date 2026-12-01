@@ -1,6 +1,6 @@
 # Town life in the Kißlegg atlas
 
-The atlas includes 15 pavement and park walkers, 45 town cars, and road traffic across the surrounding villages. At the park party, four musicians play on the terrace of the Neues Schloss while 46 people watch and dance on the grass. The cast, gestures, traffic volumes and speeds are fictional. The scenes below can build on those actors and the surveyed map. At the shops, a person stopping and turning towards a window can give a simple walk a destination.
+The atlas includes 15 pavement and park walkers, 45 town cars, and road traffic across the surrounding villages. Five mallards swim on the long pond in the Schlosspark. At the park party, four musicians play on the terrace of the Neues Schloss while 46 people watch and dance on the grass. The cast, gestures, traffic volumes and speeds are fictional. The scenes below can build on those actors and the surveyed map. At the shops, a person stopping and turning towards a window can give a simple walk a destination.
 
 ## Scenes tied to real places
 
