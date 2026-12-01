@@ -4,13 +4,50 @@ import region from "../data/region.json";
 import settlements from "../data/settlements.json";
 import { activities, type MapActivity } from "./map-activities";
 import { AtlasTiles } from "./map-tiles";
+import { type MapView, replaceMapView } from "./map-url";
 import { type PlaceId, places, points, type Section } from "./places";
 import { streetLife } from "./street-life";
 
 import { enableWheelZoom } from "./wheel-zoom";
 
+// Leaflet clamps the target of setView before it emits zoomstart. Make room for
+// the shared center using the target scale, then tighten the bounds on zoomend.
+class AtlasViewport extends L.Map {
+  sharedView?: MapView;
+
+  sharedFrame(zoom: number, size: L.Point) {
+    if (!this.sharedView) return;
+    const { x, y } = this.sharedView;
+    const center = L.point(x, y).multiplyBy(this.getZoomScale(zoom, atlas.nativeZoom));
+    const half = size.divideBy(2);
+    return L.latLngBounds(
+      this.unproject(center.subtract(half), zoom),
+      this.unproject(center.add(half), zoom),
+    );
+  }
+
+  allowSharedFrame(zoom: number, size: L.Point) {
+    const current = this.options.maxBounds;
+    const frame = this.sharedFrame(zoom, size);
+    if (frame && current instanceof L.LatLngBounds && !current.contains(frame)) {
+      this.setMaxBounds(
+        L.latLngBounds(current.getSouthWest(), current.getNorthEast()).extend(frame),
+      );
+    }
+  }
+
+  override setView(center: L.LatLngExpression, zoom?: number, options?: L.ZoomPanOptions) {
+    if (this.sharedView && zoom !== undefined) {
+      const target = Math.max(this.getMinZoom(), Math.min(this.getMaxZoom(), zoom));
+      this.allowSharedFrame(target, this.getSize());
+    }
+    return super.setView(center, zoom, options);
+  }
+}
+
 type Options = {
   initial: string;
+  initialView: MapView | null;
   pick: (id: PlaceId) => void;
   village: (name: string) => void;
   sceneError: (message: string, failed: boolean) => void;
@@ -18,10 +55,11 @@ type Options = {
 };
 export function createMap(node: HTMLElement, options: Options) {
   const abort = new AbortController();
-  const map = L.map(node, {
+  const map = new AtlasViewport(node, {
     crs: L.CRS.Simple,
     zoomControl: false,
     scrollWheelZoom: false,
+    trackResize: false, // The ResizeObserver also tracks changes to the guide width.
     attributionControl: false,
     minZoom: -5,
     maxZoom: 5,
@@ -34,6 +72,15 @@ export function createMap(node: HTMLElement, options: Options) {
   });
   const coord = (pixel: number[]) => map.unproject(L.point(pixel[0], pixel[1]), atlas.nativeZoom);
   const bounds = L.latLngBounds(coord([0, atlas.height]), coord([atlas.width, 0]));
+  const [west, north, east, south] = region.bounds;
+  const extent = L.latLngBounds(coord([west, south]), coord([east, north]));
+  function fitPanBounds(zoom: number) {
+    const allowed = L.latLngBounds(extent.getSouthWest(), extent.getNorthEast());
+    const frame = map.sharedFrame(zoom, map.getSize());
+    if (frame) allowed.extend(frame);
+    const current = map.options.maxBounds;
+    if (!(current instanceof L.LatLngBounds && allowed.equals(current))) map.setMaxBounds(allowed);
+  }
   // Leaflet ignores setView during its CSS zoom. Apply relative inputs in order
   // once settled. An explicit destination supersedes previously queued motion.
   let interactive = false;
@@ -53,16 +100,56 @@ export function createMap(node: HTMLElement, options: Options) {
     scheduleView();
   }
   const endWheelGesture = enableWheelZoom(map, abort.signal, queueMotion);
-  function navigate(action: () => void) {
+  let urlTimer: number | undefined;
+  let locationView = false;
+  let panStart: L.LatLng | undefined;
+  function saveView() {
+    if (locationView) return;
+    const { x, y } = map.project(map.getCenter(), atlas.nativeZoom);
+    replaceMapView({ x, y, zoom: map.getZoom() });
+  }
+  function scheduleMapUrl() {
+    if (panStart && map.project(panStart).distanceTo(map.project(map.getCenter())) > 1)
+      locationView = false;
+    panStart = undefined;
+    window.clearTimeout(urlTimer);
+    const href = window.location.href;
+    urlTimer = window.setTimeout(() => {
+      if (window.location.href !== href) return;
+      saveView();
+    }, 100);
+  }
+  function navigate(action: () => void, keepUrl = false) {
+    window.clearTimeout(urlTimer);
     endWheelGesture();
     cameraActions.length = 0;
-    if (interactive) queueMotion(action);
-    else action();
+    const apply = () => {
+      locationView = false;
+      panStart = undefined;
+      const leavingSharedView = keepUrl && map.sharedView !== undefined;
+      if (leavingSharedView) {
+        map.sharedView = undefined;
+        // setMaxBounds would start panning the old view before the destination is applied.
+        map.options.maxBounds = extent;
+      }
+      action();
+      if (leavingSharedView) limits();
+      // Named destinations own their URL. Locating keeps the device fix private.
+      if (keepUrl) window.clearTimeout(urlTimer);
+    };
+    if (interactive) queueMotion(apply);
+    else apply();
   }
   map.on("zoomend", scheduleView);
   abort.signal.addEventListener("abort", () => cancelAnimationFrame(cameraFrame), { once: true });
   // Herrenstraße between the Ochsen and the junction, including the pavement on narrow screens.
-  const home = () => navigate(() => map.setView(coord([2300, 1225]), 4, { animate: false }));
+  const home = () => navigate(() => map.setView(coord([2300, 1225]), 4, { animate: false }), true);
+  const restore = (view: MapView) =>
+    navigate(() => {
+      map.sharedView = view;
+      map.setMinZoom(Math.min(map.getMinZoom(), view.zoom));
+      map.setView(coord([view.x, view.y]), view.zoom, { animate: false });
+    });
   const showTownOverview = () => {
     const size = map.getSize();
     const zoom = Math.max(
@@ -71,17 +158,16 @@ export function createMap(node: HTMLElement, options: Options) {
     );
     navigate(() => map.setView(coord([1920, 1470]), zoom, { animate: false }));
   };
-  const [west, north, east, south] = region.bounds;
-  const extent = L.latLngBounds(coord([west, south]), coord([east, north]));
   let overviewActive = false;
   function showRegion() {
     navigate(() => {
       map.fitBounds(extent, { padding: [12, 12], animate: false });
       overviewActive = true;
-    });
+    }, true);
   }
   map.on("movestart", () => {
     overviewActive = false;
+    window.clearTimeout(urlTimer);
   });
   function watch(activity: MapActivity) {
     navigate(() => {
@@ -96,15 +182,16 @@ export function createMap(node: HTMLElement, options: Options) {
           animate: false,
         });
       }
-    });
+    }, true);
   }
   const initialActivity = activities.find((activity) => activity.id === options.initial);
   const initialPlace = places.find((place) => place.id === options.initial);
   if (initialActivity) watch(initialActivity);
   else if (options.initial === "region") showRegion();
   else if (initialPlace) map.setView(coord(points[initialPlace.id]), 3, { animate: false });
+  else if (options.initialView) restore(options.initialView);
   else home();
-  map.setMaxBounds(extent);
+  fitPanBounds(map.getZoom());
   map.createPane("overview").style.zIndex = "150";
   L.imageOverlay("/map/region-overview.webp", extent, {
     pane: "overview",
@@ -289,13 +376,19 @@ export function createMap(node: HTMLElement, options: Options) {
           Math.max(1, size.y - 24) / (south - north),
         ),
       );
-    map.setMinZoom(Math.max(-5, Math.min(1, Math.floor(fit * 4) / 4)));
+    const minimum = Math.max(-5, Math.min(1, Math.floor(fit * 4) / 4));
+    map.setMinZoom(Math.min(minimum, map.sharedView?.zoom ?? minimum));
+    fitPanBounds(map.getZoom());
     options.zoomChanged(map.getZoom() < map.getMaxZoom(), map.getZoom() > map.getMinZoom());
   }
   function resize() {
+    panStart = undefined;
     const wasOverview = overviewActive;
+    const previousSize = map.getSize();
+    map.allowSharedFrame(map.getZoom(), L.point(node.clientWidth, node.clientHeight));
     map.invalidateSize();
     limits();
+    if (!previousSize.equals(map.getSize()) && window.location.hash) window.clearTimeout(urlTimer);
     if (wasOverview) showRegion();
   }
   const observer = new ResizeObserver(resize);
@@ -308,6 +401,30 @@ export function createMap(node: HTMLElement, options: Options) {
       map.panBy([0, Math.round(map.getSize().y * 0.26)], { animate: false });
     }
   }
+  // Locating, resizing, and zooming in place keep the device fix out of URLs.
+  // An intentional pan or a new destination starts sharing the map again.
+  function startManualPan() {
+    if (locationView) panStart = map.getCenter();
+  }
+  map.on("dragstart", startManualPan);
+  map.on("zoomstart", () => {
+    panStart = undefined;
+  });
+  node.addEventListener(
+    "keydown",
+    (event) => {
+      if (
+        event.target === node &&
+        !event.altKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)
+      )
+        startManualPan();
+    },
+    { signal: abort.signal },
+  );
+  map.on("moveend", scheduleMapUrl);
   interactive = true;
   let location: L.CircleMarker | undefined;
   return {
@@ -326,9 +443,14 @@ export function createMap(node: HTMLElement, options: Options) {
         interactive: false,
         pane: "markerPane",
       }).addTo(map);
-      navigate(() => map.setView(position, Math.max(3, map.getZoom()), { animate: false }));
+      navigate(() => {
+        locationView = true;
+        map.setView(position, Math.max(3, map.getZoom()), { animate: false });
+      }, true);
     },
     home,
+    restore,
+    saveView,
     showTownOverview,
     zoom: (inward: boolean) => {
       endWheelGesture();
@@ -340,7 +462,7 @@ export function createMap(node: HTMLElement, options: Options) {
           animate: false,
         });
         leaveRoomForGuide();
-      }),
+      }, true),
     showRegion,
     activities,
     watch,
@@ -367,6 +489,8 @@ export function createMap(node: HTMLElement, options: Options) {
     },
     motion: setStreetLife,
     destroy: () => {
+      map.off("moveend", scheduleMapUrl);
+      window.clearTimeout(urlTimer);
       abort.abort();
       observer.disconnect();
       map.off("zoomend", limits);

@@ -32,7 +32,9 @@ at the root of a static site. Vercel builds enable Web Analytics with `VERCEL=1`
 
 ## Explore the map
 
-The map opens in the town centre. Drag, pinch, scroll or use the keyboard and zoom controls. The guide can be closed and reopened with **Orte entdecken**. Select a place on
+The map opens in the town centre. Drag, pinch, scroll or use the keyboard and zoom controls. After panning or zooming, copy the address to share the view. The `view=x,y,zoom` query stores the center in native atlas pixels and the zoom level, so another screen opens on the same spot.
+
+The guide can be closed and reopened with **Orte entdecken**. Select a place on
 the map or in the guide to open its details. The fragment in the address bar
 links directly to that place. **Ortsnamen** controls settlement labels down to
 hamlets and farmsteads. **Sehenswürdigkeiten & Lokale** independently controls
@@ -43,8 +45,8 @@ Open `#bahnhof` for the ICE, blue Arverio FLIRT and white/yellow regional railca
 Open **Szenen → Große Pause** or `#grundschule` for the climbing children in the primary school courtyard. **Leben auf der Karte** pauses their play.
 
 **Mein Standort** asks the browser for a single position and marks it on the
-surveyed ground. Visitors outside the atlas see a short hint. The atlas handles
-coordinates on the device. Browser location access requires HTTPS or localhost.
+surveyed ground. Visitors outside the atlas see a short hint. Locating keeps the device fix out of the URL. After you pan away,
+the address shares the new map center. Browser location access requires HTTPS or localhost.
 
 **Region** fits the entire atlas on screen. Its `#region` link opens directly
 to the seven settlements. Select a settlement to visit it.

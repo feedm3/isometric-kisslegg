@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { AtlasMap } from "../lib/map";
 import type { MapActivity } from "../lib/map-activities";
+import { readMapView, replaceMapTarget } from "../lib/map-url";
 import { type PlaceId, places, type Section } from "../lib/places";
 import { AtlasInfo } from "./atlas-info";
 import { LocationControl } from "./location-control";
@@ -40,7 +41,7 @@ export default function Atlas() {
   const openPlace = useCallback((id: PlaceId) => {
     const place = places.find((p) => p.id === id);
     if (!place) return;
-    history.replaceState(null, "", `#${id}`);
+    replaceMapTarget(id);
     select(id);
     setWatched(null);
     if (place.village) setVillage(place.village);
@@ -50,7 +51,7 @@ export default function Atlas() {
     api.current?.focus(id);
   }, []);
   const openActivity = useCallback((activity: MapActivity) => {
-    history.replaceState(null, "", `#${activity.id}`);
+    replaceMapTarget(activity.id);
     select(null);
     setWatched(activity.id);
     setSection("scenes");
@@ -61,7 +62,7 @@ export default function Atlas() {
     }
   }, []);
   const openRegion = useCallback(() => {
-    history.replaceState(null, "", "#region");
+    replaceMapTarget("region");
     select(null);
     setWatched(null);
     setDrawer(false);
@@ -76,7 +77,7 @@ export default function Atlas() {
       setPlaying(!motion.matches);
       api.current?.motion(!motion.matches);
     }
-    function syncHash() {
+    function syncLocation() {
       const target = window.location.hash.slice(1);
       const activity = api.current?.activities.find((entry) => entry.id === target);
       const id = places.find((p) => p.id === target)?.id;
@@ -86,7 +87,10 @@ export default function Atlas() {
       else {
         select(null);
         setWatched(null);
-        api.current?.home();
+        const view = readMapView(new URL(window.location.href));
+        setDrawer(false);
+        if (view) api.current?.restore(view);
+        else api.current?.home();
       }
     }
     import("../lib/map")
@@ -95,9 +99,10 @@ export default function Atlas() {
         const target = window.location.hash.slice(1);
         const map = createMap(node, {
           initial: target,
+          initialView: readMapView(new URL(window.location.href)),
           pick: openPlace,
           village: (name) => {
-            history.replaceState(null, "", window.location.pathname + window.location.search);
+            replaceMapTarget("");
             select(null);
             setWatched(null);
             setVillage(name);
@@ -116,17 +121,17 @@ export default function Atlas() {
         api.current = map;
         syncMotion();
         setActivities(map.activities.filter((activity) => !activity.ambient));
-        syncHash();
+        if (target) syncLocation();
       })
       .catch(() => {
         if (active) setFailed(true);
       });
     motion.addEventListener("change", syncMotion);
-    window.addEventListener("hashchange", syncHash);
+    window.addEventListener("popstate", syncLocation);
     return () => {
       active = false;
       motion.removeEventListener("change", syncMotion);
-      window.removeEventListener("hashchange", syncHash);
+      window.removeEventListener("popstate", syncLocation);
       api.current?.destroy();
       api.current = null;
     };
@@ -135,7 +140,7 @@ export default function Atlas() {
     if (ready) api.current?.showPlaces(section, selected, labels, poi);
   }, [ready, section, selected, labels, poi]);
   function overview() {
-    history.replaceState(null, "", window.location.pathname + window.location.search);
+    replaceMapTarget("");
     select(null);
     setWatched(null);
     setDrawer(false);
@@ -144,7 +149,7 @@ export default function Atlas() {
     api.current?.showTownOverview();
   }
   function list() {
-    history.replaceState(null, "", window.location.pathname + window.location.search);
+    api.current?.saveView();
     select(null);
     setWatched(null);
     setDrawer(true);
@@ -223,7 +228,7 @@ export default function Atlas() {
               ready={ready}
               show={(point) => {
                 if (point) {
-                  history.replaceState(null, "", window.location.pathname + window.location.search);
+                  replaceMapTarget("");
                   select(null);
                   setWatched(null);
                   setDrawer(false);
