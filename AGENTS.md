@@ -8,3 +8,4 @@ and Biome for the browser application.
 - Read [the renderer guide](docs/rendering.md) before changing map assets, coordinate systems, occlusion or traffic routes.
 - Change the generator and regenerate affected outputs together. Keep the public map usable from a fresh checkout without a geodata download.
 - Keep source provenance, modification notices and licences current in [ATTRIBUTION.md](ATTRIBUTION.md). Store original survey archives and temporary screenshots in the ignored cache.
+- Register every watchable activity with its renderer, German title, location and camera view in `src/lib/map-activities.ts`. The scene list and shareable hash links come from these registrations.

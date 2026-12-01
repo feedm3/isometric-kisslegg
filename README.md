@@ -46,8 +46,7 @@ coordinates on the device. Browser location access requires HTTPS or localhost.
 to the seven settlements. Select a settlement to visit it.
 **Einkehren** lists all 26 food and drink venues from the Kißlegg App. Choose
 a settlement and then a venue to zoom to its building.
-Hours and menus stay with the source. **Ein Fundstück ziehen** reveals a local
-story, with a different discovery on each draw through the set.
+Hours and menus stay with the source. Under **Sehenswertes**, **Orte** lists landmarks and local stories. **Szenen** opens a close-up of each activity and gives it a shareable link.
 
 ## How it works
 

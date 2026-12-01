@@ -1,0 +1,75 @@
+import { expect, test } from "@playwright/test";
+
+test("scene rows frame their activity and keep the guide ready for the next pick", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Szenen", exact: true }).click();
+  const scenes = page.getByRole("list", { name: "Szenen" });
+  for (const [title, hash, actor] of [
+    ["Parkfest mit Livemusik", "parkfest", ".party-guest"],
+    ["Enten auf dem Teich", "schlosspark-enten", ".pond-duck"],
+    ["Runden im Bikepark", "bikepark-runden", ".bike-rider"],
+    ["Zu Fuß durchs Dorf", "spaziergang", ".walker"],
+    ["Autos an der Kreuzung", "kreuzung", ".vehicle"],
+    ["Verkehr auf der Hauptstraße", "immenried-verkehr", ".road-vehicle"],
+  ]) {
+    const row = scenes.getByRole("button", { name: new RegExp(title) });
+    await row.click();
+    await expect(page).toHaveURL(new RegExp(`#${hash}$`));
+    await expect(row).toHaveAttribute("aria-current", "location");
+    await expect
+      .poll(() =>
+        page.locator(actor).evaluateAll((actors) => {
+          const map = document.querySelector(".map-canvas")?.getBoundingClientRect();
+          return (
+            map &&
+            actors.some((node) => {
+              const r = node.getBoundingClientRect();
+              return (
+                r.width > 0 &&
+                r.height > 0 &&
+                r.right > map.left &&
+                r.left < map.right &&
+                r.bottom > map.top &&
+                r.top < map.bottom &&
+                getComputedStyle(node).visibility === "visible" &&
+                Number(getComputedStyle(node).opacity) > 0 &&
+                node instanceof HTMLCanvasElement &&
+                node
+                  .getContext("2d")
+                  ?.getImageData(0, 0, node.width, node.height)
+                  .data.some((value, i) => i % 4 === 3 && value > 0)
+              );
+            })
+          );
+        }),
+      )
+      .toBe(true);
+  }
+  await expect(page.getByRole("switch", { name: "Leben auf der Karte" })).not.toBeChecked();
+  await page.reload();
+  await expect(scenes.getByRole("button", { name: /Verkehr auf der Hauptstraße/ })).toHaveAttribute(
+    "aria-current",
+    "location",
+  );
+  await page.getByRole("button", { name: "Orte", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Altes Schloss Schloss am See" })).toBeVisible();
+});
+
+test("choosing a scene on a phone reveals the map and preserves the scene list", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const open = page.getByRole("button", { name: "Orte entdecken" });
+  await open.click();
+  await page.getByRole("button", { name: "Szenen", exact: true }).click();
+  const row = page.getByRole("button", { name: /Enten auf dem Teich/ });
+  await row.click();
+  await expect(page.locator(".pond-duck").first()).toBeInViewport();
+  await expect(page.getByRole("complementary")).toBeHidden();
+  await open.click();
+  await expect(row).toHaveAttribute("aria-current", "location");
+});

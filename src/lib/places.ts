@@ -5,7 +5,7 @@ import region from "../data/region.json";
 
 export const points = { ...region.points, ...atlas.points };
 export type PlaceId = Exclude<keyof typeof points, "junction">;
-export type Section = "landmark" | "food";
+export type Section = "landmark" | "scenes" | "food";
 export type Place = {
   id: string;
   name: string;
@@ -20,4 +20,3 @@ export function isMapped(place: Place): place is Place & { id: PlaceId } {
   return place.id !== "junction" && Object.hasOwn(points, place.id);
 }
 export const places = (catalog as Place[]).filter(isMapped);
-export const stories = places.filter((p) => p.group === "story");

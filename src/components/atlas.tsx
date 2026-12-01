@@ -3,8 +3,8 @@ import { BookOpen, Info, Map as MapIcon, Minus, Plus, Scan, X } from "lucide-rea
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { AtlasMap } from "../lib/map";
+import type { MapActivity } from "../lib/map-activities";
 import { type PlaceId, places, type Section } from "../lib/places";
-import type { StreetActivity } from "../lib/street-life";
 import { AtlasInfo } from "./atlas-info";
 import { LocationControl } from "./location-control";
 import { PlaceGuide } from "./place-guide";
@@ -29,8 +29,10 @@ export default function Atlas() {
   const [labels, setLabels] = useState(true);
   const [poi, setPoi] = useState(true);
   const [playing, setPlaying] = useState(false);
-  const [sceneErrors, setSceneErrors] = useState<StreetActivity[]>([]);
-  const [ready, setReady] = useState(false);
+  const [sceneErrors, setSceneErrors] = useState<string[]>([]);
+  const [activities, setActivities] = useState<MapActivity[] | null>(null);
+  const [watched, setWatched] = useState<string | null>(null);
+  const ready = activities !== null;
   const [failed, setFailed] = useState(false);
   const [zoom, setZoom] = useState([true, true]);
   const [village, setVillage] = useState("Kißlegg");
@@ -40,23 +42,28 @@ export default function Atlas() {
     if (!place) return;
     history.replaceState(null, "", `#${id}`);
     select(id);
+    setWatched(null);
     if (place.village) setVillage(place.village);
     setSection(place.group === "food" ? "food" : "landmark");
     setSidebarHidden(false);
     setDrawer(true);
     api.current?.focus(id);
   }, []);
-  const openParty = useCallback(() => {
-    history.replaceState(null, "", "#parkfest");
-    select("park");
-    setVillage("Kißlegg");
-    setSection("landmark");
+  const openActivity = useCallback((activity: MapActivity) => {
+    history.replaceState(null, "", `#${activity.id}`);
+    select(null);
+    setWatched(activity.id);
+    setSection("scenes");
     setDrawer(false);
-    api.current?.showParty();
+    api.current?.watch(activity);
+    if (window.matchMedia("(max-width:760px)").matches) {
+      host.current?.focus({ preventScroll: true });
+    }
   }, []);
   const openRegion = useCallback(() => {
     history.replaceState(null, "", "#region");
     select(null);
+    setWatched(null);
     setDrawer(false);
     api.current?.showRegion();
   }, []);
@@ -70,43 +77,45 @@ export default function Atlas() {
       api.current?.motion(!motion.matches);
     }
     function syncHash() {
-      const id = places.find((p) => p.id === window.location.hash.slice(1))?.id;
-      if (window.location.hash === "#parkfest") openParty();
-      else if (window.location.hash === "#region") openRegion();
+      const target = window.location.hash.slice(1);
+      const activity = api.current?.activities.find((entry) => entry.id === target);
+      const id = places.find((p) => p.id === target)?.id;
+      if (activity) openActivity(activity);
+      else if (target === "region") openRegion();
       else if (id) openPlace(id);
       else {
         select(null);
+        setWatched(null);
         api.current?.home();
       }
     }
     import("../lib/map")
       .then(({ createMap }) => {
         if (!active) return;
+        const target = window.location.hash.slice(1);
         const map = createMap(node, {
-          initial:
-            window.location.hash === "#parkfest"
-              ? "parkfest"
-              : window.location.hash === "#region"
-                ? "region"
-                : places.find((p) => p.id === window.location.hash.slice(1))?.id,
+          initial: target,
           pick: openPlace,
           village: (name) => {
             history.replaceState(null, "", window.location.pathname + window.location.search);
             select(null);
+            setWatched(null);
             setVillage(name);
             setSection("food");
             setDrawer(false);
           },
-          sceneError: (kind, failed) =>
+          sceneError: (message, failed) =>
             setSceneErrors((previous) => {
-              if (previous.includes(kind) === failed) return previous;
-              return failed ? [...previous, kind] : previous.filter((entry) => entry !== kind);
+              if (previous.includes(message) === failed) return previous;
+              return failed
+                ? [...previous, message]
+                : previous.filter((entry) => entry !== message);
             }),
           zoomChanged: (a, b) => setZoom([a, b]),
         });
         api.current = map;
         syncMotion();
-        setReady(true);
+        setActivities(map.activities);
         syncHash();
       })
       .catch(() => {
@@ -121,13 +130,14 @@ export default function Atlas() {
       api.current?.destroy();
       api.current = null;
     };
-  }, [openParty, openPlace, openRegion]);
+  }, [openActivity, openPlace, openRegion]);
   useEffect(() => {
     if (ready) api.current?.showPlaces(section, selected, labels, poi);
   }, [ready, section, selected, labels, poi]);
   function overview() {
     history.replaceState(null, "", window.location.pathname + window.location.search);
     select(null);
+    setWatched(null);
     setDrawer(false);
     setSection("landmark");
     setVillage("Kißlegg");
@@ -136,6 +146,7 @@ export default function Atlas() {
   function list() {
     history.replaceState(null, "", window.location.pathname + window.location.search);
     select(null);
+    setWatched(null);
     setDrawer(true);
   }
   return (
@@ -214,6 +225,7 @@ export default function Atlas() {
                 if (point) {
                   history.replaceState(null, "", window.location.pathname + window.location.search);
                   select(null);
+                  setWatched(null);
                   setDrawer(false);
                 }
                 api.current?.locate(point);
@@ -268,7 +280,9 @@ export default function Atlas() {
             section={section}
             selected={selected}
             pick={openPlace}
-            showParty={openParty}
+            activities={activities ?? []}
+            watch={openActivity}
+            watched={watched}
             browse={(value) => {
               setSection(value);
               list();

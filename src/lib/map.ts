@@ -1,20 +1,19 @@
 import * as L from "leaflet";
 import atlas from "../data/atlas.json";
-import party from "../data/party.json";
 import region from "../data/region.json";
 import settlements from "../data/settlements.json";
-import { bikeRiders } from "./bike-riders";
+import { activities, type MapActivity } from "./map-activities";
 import { AtlasTiles } from "./map-tiles";
 import { type PlaceId, places, points, type Section } from "./places";
-import { type StreetActivity, streetLife } from "./street-life";
+import { streetLife } from "./street-life";
 
 import { enableWheelZoom } from "./wheel-zoom";
 
 type Options = {
-  initial?: PlaceId | "region" | "parkfest";
+  initial: string;
   pick: (id: PlaceId) => void;
   village: (name: string) => void;
-  sceneError: (kind: StreetActivity, failed: boolean) => void;
+  sceneError: (message: string, failed: boolean) => void;
   zoomChanged: (canIn: boolean, canOut: boolean) => void;
 };
 export function createMap(node: HTMLElement, options: Options) {
@@ -84,20 +83,26 @@ export function createMap(node: HTMLElement, options: Options) {
   map.on("movestart", () => {
     overviewActive = false;
   });
-  function showParty() {
+  function watch(activity: MapActivity) {
     navigate(() => {
-      const [l, t, r, b] = party.bounds;
-      map.fitBounds(L.latLngBounds(coord([l, t]), coord([r, b])), {
-        padding: [30, 45],
-        maxZoom: map.getMaxZoom(),
-        animate: false,
-      });
-      if (interactive) node.focus({ preventScroll: true });
+      const view = activity.view;
+      if ("point" in view) {
+        map.setView(coord(view.point), view.zoom, { animate: false });
+      } else {
+        const [l, t, r, b] = view.bounds;
+        map.fitBounds(L.latLngBounds(coord([l, t]), coord([r, b])), {
+          padding: [30, 45],
+          maxZoom: map.getMaxZoom(),
+          animate: false,
+        });
+      }
     });
   }
-  if (options.initial === "parkfest") showParty();
+  const initialActivity = activities.find((activity) => activity.id === options.initial);
+  const initialPlace = places.find((place) => place.id === options.initial);
+  if (initialActivity) watch(initialActivity);
   else if (options.initial === "region") showRegion();
-  else if (options.initial) map.setView(coord(points[options.initial]), 3, { animate: false });
+  else if (initialPlace) map.setView(coord(points[initialPlace.id]), 3, { animate: false });
   else home();
   map.setMaxBounds(extent);
   map.createPane("overview").style.zIndex = "150";
@@ -297,7 +302,6 @@ export function createMap(node: HTMLElement, options: Options) {
   observer.observe(node);
   map.on("zoomend", limits).on("moveend resize", refreshNames).on("zoomend", refreshPins);
   limits();
-  const setRiding = bikeRiders(map, abort.signal);
   const setStreetLife = streetLife(map, abort.signal, options.sceneError);
   function leaveRoomForGuide() {
     if (window.matchMedia("(max-width:760px)").matches) {
@@ -338,7 +342,8 @@ export function createMap(node: HTMLElement, options: Options) {
         leaveRoomForGuide();
       }),
     showRegion,
-    showParty,
+    activities,
+    watch,
     focusVillage: (name: string) =>
       navigate(() => {
         const village = region.villages.find((v) => v.name === name);
@@ -360,10 +365,7 @@ export function createMap(node: HTMLElement, options: Options) {
       refreshNames();
       refreshPins();
     },
-    motion: (enabled: boolean) => {
-      setStreetLife(enabled);
-      setRiding(enabled);
-    },
+    motion: setStreetLife,
     destroy: () => {
       abort.abort();
       observer.disconnect();

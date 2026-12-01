@@ -1,12 +1,15 @@
-import { ArrowLeft, ArrowUpRight, ChevronRight, Dices, Landmark, Utensils } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, ChevronRight, Eye, Landmark, Utensils } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useRef } from "react";
-import { type PlaceId, places, type Section, stories } from "../lib/places";
+import type { MapActivity } from "../lib/map-activities";
+import { type PlaceId, places, type Section } from "../lib/places";
 
 type GuideProps = {
   mapLoading: boolean;
   village: string;
-  showParty: () => void;
+  activities: MapActivity[];
+  watched: string | null;
+  watch: (activity: MapActivity) => void;
   changeVillage: (name: string) => void;
   section: Section;
   selected: PlaceId | null;
@@ -21,9 +24,10 @@ export function PlaceGuide({
   browse,
   village,
   changeVillage,
-  showParty,
+  activities,
+  watched,
+  watch,
 }: GuideProps) {
-  const deck = useRef<PlaceId[]>([]);
   const heading = useRef<HTMLHeadingElement>(null);
   const index = useRef<HTMLElement>(null);
   const returnTo = useRef<string | null>(null);
@@ -34,20 +38,8 @@ export function PlaceGuide({
       returnTo.current = null;
     }
   }, [selected]);
-  function draw() {
-    if (!deck.current.length) {
-      const ids = stories.map((p) => p.id);
-      for (let i = ids.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [ids[i], ids[j]] = [ids[j], ids[i]];
-      }
-      if (ids.at(-1) === selected) ids.reverse();
-      deck.current = ids;
-    }
-    const next = deck.current.pop();
-    if (next) pick(next);
-  }
   const place = places.find((p) => p.id === selected);
+  const party = activities.find((activity) => activity.id === "parkfest");
   if (place)
     return (
       <section className="place-detail" key={place.id}>
@@ -55,7 +47,7 @@ export function PlaceGuide({
           type="button"
           className="back"
           onClick={() => {
-            returnTo.current = place.group === "story" ? ".surprise" : `[data-place="${place.id}"]`;
+            returnTo.current = `[data-place="${place.id}"]`;
             browse(section);
           }}
         >
@@ -82,15 +74,10 @@ export function PlaceGuide({
               : "Zur Geschichte des Ortes"}
           <ArrowUpRight size={15} />
         </a>
-        {(place.id === "palace" || place.id === "park") && (
-          <button type="button" className="surprise" onClick={showParty}>
+        {party && (place.id === "palace" || place.id === "park") && (
+          <button type="button" className="related-scene" onClick={() => watch(party)}>
             <span>Zum Parkfest</span>
             <ChevronRight size={16} />
-          </button>
-        )}
-        {place.group === "story" && (
-          <button type="button" className="surprise" onClick={draw}>
-            <Dices size={17} /> Nächstes Fundstück
           </button>
         )}
       </section>
@@ -99,23 +86,31 @@ export function PlaceGuide({
     <section className="place-index" ref={index}>
       <h1>Orte entdecken</h1>
       <fieldset className="sections" aria-label="Orte auswählen">
-        <button
-          type="button"
-          aria-pressed={section === "landmark"}
-          onClick={() => browse("landmark")}
-        >
+        <button type="button" aria-pressed={section !== "food"} onClick={() => browse("landmark")}>
           <Landmark size={15} /> Sehenswertes
         </button>
         <button type="button" aria-pressed={section === "food"} onClick={() => browse("food")}>
           <Utensils size={15} /> Einkehren
         </button>
       </fieldset>
-      {section === "landmark" && (
-        <button type="button" className="surprise" onClick={draw}>
-          <Dices size={18} />
-          <span>Ein Fundstück ziehen</span>
-          <ChevronRight size={15} />
-        </button>
+      {section !== "food" && (
+        <fieldset className="discovery-filter" aria-label="Sehenswertes durchstöbern">
+          <button
+            type="button"
+            aria-pressed={section === "landmark"}
+            onClick={() => browse("landmark")}
+          >
+            Orte
+          </button>
+          <button
+            type="button"
+            disabled={!activities.length}
+            aria-pressed={section === "scenes"}
+            onClick={() => browse("scenes")}
+          >
+            Szenen
+          </button>
+        </fieldset>
       )}
       {section === "food" && (
         <div className="village-choice">
@@ -134,29 +129,61 @@ export function PlaceGuide({
           </select>
         </div>
       )}
-      <ul>
-        {places
-          .filter((p) => p.group === section && (section !== "food" || p.village === village))
-          .map((p) => (
-            <li key={p.id}>
+      {section === "scenes" ? (
+        <ul aria-label="Szenen">
+          {activities.map((activity) => (
+            <li key={activity.id}>
               <button
                 type="button"
-                className="place-row"
-                data-place={p.id}
-                onClick={() => pick(p.id)}
+                className="place-row scene-row"
+                aria-current={watched === activity.id ? "location" : undefined}
+                onClick={() => watch(activity)}
               >
-                {section === "landmark" && (
-                  <Image unoptimized src={`/map/${p.id}.webp`} alt="" width={72} height={56} />
-                )}
-                <span>
-                  <strong>{p.name}</strong>
-                  <small>{p.kind}</small>
+                <span className="scene-symbol">
+                  <activity.icon size={21} strokeWidth={1.6} />
                 </span>
-                <ChevronRight size={16} />
+                <span>
+                  <strong>{activity.title}</strong>
+                  <small>{activity.location}</small>
+                </span>
+                {watched === activity.id ? (
+                  <Eye size={16} aria-label="Ausgewählte Szene" />
+                ) : (
+                  <ChevronRight size={16} />
+                )}
               </button>
             </li>
           ))}
-      </ul>
+        </ul>
+      ) : (
+        <ul>
+          {places
+            .filter((p) =>
+              section === "food"
+                ? p.group === "food" && p.village === village
+                : p.group === "landmark" || p.group === "story",
+            )
+            .map((p) => (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  className="place-row"
+                  data-place={p.id}
+                  onClick={() => pick(p.id)}
+                >
+                  {section === "landmark" && (
+                    <Image unoptimized src={`/map/${p.id}.webp`} alt="" width={72} height={56} />
+                  )}
+                  <span>
+                    <strong>{p.name}</strong>
+                    <small>{p.kind}</small>
+                  </span>
+                  <ChevronRight size={16} />
+                </button>
+              </li>
+            ))}
+        </ul>
+      )}
     </section>
   );
 }

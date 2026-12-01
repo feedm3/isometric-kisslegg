@@ -1,20 +1,11 @@
 import { Footprints, MapPin, Tags } from "lucide-react";
-import type { StreetActivity } from "../lib/street-life";
-
-const messages: Record<StreetActivity, string> = {
-  ducks: "Die Enten im Schlosspark konnten nicht geladen werden.",
-  party: "Das Parkfest konnte nicht geladen werden.",
-  cars: "Die Autos konnten nicht geladen werden.",
-  walkers: "Die Fußgänger konnten nicht geladen werden.",
-  region: "Ein Teil des Regionalverkehrs konnte nicht geladen werden.",
-};
 
 type Props = {
   labels: boolean;
   poi: boolean;
   playing: boolean;
   ready: boolean;
-  errors: StreetActivity[];
+  errors: string[];
   toggleLabels: () => void;
   togglePoi: () => void;
   togglePlaying: () => void;
@@ -60,9 +51,9 @@ export function ViewOptions({
           </span>
         </button>
       ))}
-      {errors.map((kind) => (
-        <small role="status" key={kind}>
-          {messages[kind]}
+      {errors.map((message) => (
+        <small role="status" key={message}>
+          {message}
         </small>
       ))}
     </section>

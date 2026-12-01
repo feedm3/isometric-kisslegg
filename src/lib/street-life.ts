@@ -1,42 +1,19 @@
 import type * as L from "leaflet";
 import atlas from "../data/atlas.json";
-import ducks from "../data/ducks.json";
-import party from "../data/party.json";
-import region from "../data/region.json";
-import walks from "../data/walks.json";
 import { atlasPane } from "./atlas-pane";
-import { loopingScene } from "./looping-scene";
-import { parkParty } from "./park-party";
-import { regionalTraffic } from "./regional-traffic";
+import { activities } from "./map-activities";
 import type { StreetScene, View } from "./street-sprites";
-import { vehicleLayer } from "./vehicle-layer";
-import { walkers } from "./walkers";
-
-export type StreetActivity = "ducks" | "cars" | "walkers" | "party" | "region";
 
 export function streetLife(
   map: L.Map,
   signal: AbortSignal,
-  reportFailure: (kind: StreetActivity, failed: boolean) => void,
+  reportFailure: (message: string, failed: boolean) => void,
 ) {
   const pane = atlasPane(map, "traffic", 450, signal);
-  const groups = [
-    { kind: "cars", load: vehicleLayer, minZoom: 0, bounds: atlas.traffic.bounds },
-    {
-      kind: "walkers",
-      load: walkers,
-      minZoom: 1,
-      bounds: walks.routes.map((route) => route.bounds),
-    },
-    { kind: "region", load: regionalTraffic, minZoom: 1.5, bounds: [region.bounds] },
-    {
-      kind: "ducks",
-      load: loopingScene(ducks, "ducks", undefined, "pond-duck"),
-      minZoom: 3,
-      bounds: [ducks.bounds],
-    },
-    { kind: "party", load: parkParty, minZoom: 2.5, bounds: [party.bounds] },
-  ] as const;
+  const mounted = activities.flatMap(({ layer }) =>
+    "mount" in layer ? [layer.mount(map, signal)] : [],
+  );
+  const groups = activities.flatMap(({ layer }) => ("load" in layer ? [layer] : []));
   const scenes = groups.map((group) => ({
     ...group,
     requested: false,
@@ -119,11 +96,13 @@ export function streetLife(
       if (scene.requested) continue;
       scene.requested = true;
       scene
-        .load(scene.container, signal, sync, (failed: boolean) => reportFailure(scene.kind, failed))
+        .load(scene.container, signal, sync, (failed: boolean) =>
+          reportFailure(scene.error, failed),
+        )
         .then((paint) => {
           if (signal.aborted) return;
           scene.failedLoad = false;
-          reportFailure(scene.kind, false);
+          reportFailure(scene.error, false);
           scene.paint = paint;
           sync();
         })
@@ -132,7 +111,7 @@ export function streetLife(
           if (signal.aborted) return;
           scene.failedLoad = true;
           if (!scene.visible) scene.requested = false;
-          reportFailure(scene.kind, true);
+          reportFailure(scene.error, true);
         });
     }
     pane.style.visibility = scenes.some((scene) => scene.visible) ? "visible" : "hidden";
@@ -173,6 +152,7 @@ export function streetLife(
   );
   sync();
   return (value: boolean) => {
+    for (const setPlaying of mounted) setPlaying(value);
     playing = value;
     sync();
   };

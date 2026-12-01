@@ -1,0 +1,114 @@
+import type * as L from "leaflet";
+import { Bike, Bird, CarFront, Footprints, Guitar, type LucideIcon, Truck } from "lucide-react";
+import atlas from "../data/atlas.json";
+import ducks from "../data/ducks.json";
+import party from "../data/party.json";
+import region from "../data/region.json";
+import walks from "../data/walks.json";
+import { bikeRiders } from "./bike-riders";
+import { loopingScene } from "./looping-scene";
+import { parkParty } from "./park-party";
+import { regionalTraffic } from "./regional-traffic";
+import type { StreetScene } from "./street-sprites";
+import { vehicleLayer } from "./vehicle-layer";
+import { walkers } from "./walkers";
+
+export type MapActivity = {
+  id: string;
+  title: string;
+  location: string;
+  icon: LucideIcon;
+  view: { bounds: number[] } | { point: number[]; zoom: number };
+};
+
+type StreetLayer = {
+  load: (
+    pane: HTMLElement,
+    signal: AbortSignal,
+    refresh: () => void,
+    report: (failed: boolean) => void,
+  ) => Promise<StreetScene>;
+  minZoom: number;
+  bounds: number[][];
+  error: string;
+};
+
+type ActivityLayer =
+  | StreetLayer
+  | { mount: (map: L.Map, signal: AbortSignal) => (playing: boolean) => void };
+
+export const activities: (MapActivity & { layer: ActivityLayer })[] = [
+  {
+    id: "parkfest",
+    title: "Parkfest mit Livemusik",
+    location: "Schlosspark · Schlossterrasse",
+    icon: Guitar,
+    view: { bounds: party.bounds },
+    layer: {
+      load: parkParty,
+      minZoom: 2.5,
+      bounds: [party.bounds],
+      error: "Das Parkfest konnte nicht geladen werden.",
+    },
+  },
+  {
+    id: "schlosspark-enten",
+    title: "Enten auf dem Teich",
+    location: "Schlosspark",
+    icon: Bird,
+    view: { bounds: ducks.bounds },
+    layer: {
+      load: loopingScene(ducks, "ducks", undefined, "pond-duck"),
+      minZoom: 3,
+      bounds: [ducks.bounds],
+      error: "Die Enten im Schlosspark konnten nicht geladen werden.",
+    },
+  },
+  {
+    id: "bikepark-runden",
+    title: "Runden im Bikepark",
+    location: "Bikepark Kißlegg",
+    icon: Bike,
+    view: { point: region.points.bikepark, zoom: 4 },
+    layer: { mount: bikeRiders },
+  },
+  {
+    id: "spaziergang",
+    title: "Zu Fuß durchs Dorf",
+    location: "Herrenstraße",
+    icon: Footprints,
+    view: { point: atlas.points.ochsen, zoom: 4 },
+    layer: {
+      load: walkers,
+      minZoom: 1,
+      bounds: walks.routes.map((route) => route.bounds),
+      error: "Die Fußgänger konnten nicht geladen werden.",
+    },
+  },
+  {
+    id: "kreuzung",
+    title: "Autos an der Kreuzung",
+    location: "Herrenstraße",
+    icon: CarFront,
+    view: { point: atlas.points.junction, zoom: 4 },
+    layer: {
+      load: vehicleLayer,
+      minZoom: 0,
+      bounds: atlas.traffic.bounds,
+      error: "Die Autos konnten nicht geladen werden.",
+    },
+  },
+  {
+    id: "immenried-verkehr",
+    title: "Verkehr auf der Hauptstraße",
+    location: "Immenried",
+    icon: Truck,
+    view: { point: region.points["cafe-fatima"], zoom: 3 },
+    layer: {
+      load: regionalTraffic,
+      minZoom: 1.5,
+      bounds: [region.bounds],
+      error: "Ein Teil des Regionalverkehrs konnte nicht geladen werden.",
+    },
+  },
+];

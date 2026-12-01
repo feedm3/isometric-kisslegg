@@ -165,17 +165,13 @@ test("food stays on its own layer and every local discovery opens on the map", a
   await expect(page.getByRole("heading", { name: "Dolomiti Eiscafé" })).toBeVisible();
   await expect(page.locator(".food-pin")).toHaveCount(26);
   await page.getByRole("button", { name: "Kißlegg – zur Kartenübersicht" }).click();
-  await page.getByRole("button", { name: "Ein Fundstück ziehen" }).click();
-  const discoveries = new Set<string>();
-  for (let i = 0; i < 3; i++) {
-    if (i > 0) await page.getByRole("button", { name: "Nächstes Fundstück" }).click();
-    discoveries.add((await page.getByRole("heading", { level: 1 }).textContent()) ?? "");
+  for (const name of ["Kino Weiland", "Mariensäule", "Schaupunkt am Zellersee"]) {
+    const row = page.getByRole("button", { name: new RegExp(name) });
+    await row.click();
+    await expect(page.getByRole("heading", { name })).toBeVisible();
+    await page.getByRole("button", { name: "Alle Orte" }).click();
+    await expect(row).toBeFocused();
   }
-  expect([...discoveries].sort()).toEqual([
-    "Kino Weiland",
-    "Mariensäule",
-    "Schaupunkt am Zellersee",
-  ]);
 });
 
 test("keyboard markers open a focused detail and return to the guide entry", async ({ page }) => {
