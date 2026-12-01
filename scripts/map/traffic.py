@@ -7,10 +7,12 @@ import struct
 
 import numpy as np
 from PIL import Image
-from raster import SCALE, TOWN_MARGIN, A, B, C, D, project, triangle
+from raster import HEIGHT, SCALE, TOWN_MARGIN, WIDTH, A, B, C, D, project, triangle
 
 STEP = 0.32  # metres per sampled pose; below two map pixels
-CELL = 32
+DENSITY = 2
+CELL = 36
+WITNESS_AREA = (2400, 1040, 3400, 1200)  # building/tree checks east of Herrenstraße
 JUNCTION = (150.1, 86.9)
 
 
@@ -70,43 +72,120 @@ def path(graph, start, end):
     return np.array(points[::-1])
 
 
-def car(angle, body):
-    """Sprite colour and relative world height from a little 3D car in metres."""
-    cos, sin = np.cos(angle), np.sin(angle)
+def car(angle, body, wagon=False):
+    """Render a 4.4 × 1.8 m silhouette and the world height at each pixel."""
+    co, si = math.cos(angle), math.sin(angle)
     rgb = np.zeros((CELL, CELL, 3), np.uint8)
     depth = np.full((CELL, CELL), -100.0, np.float32)
+    paint = np.array(body)
+    tyre, hub = [48, 47, 41], [157, 151, 129]
 
-    def face(points, col):
-        lng, side, z = np.array(points).T
-        x, y = lng * cos - side * sin, lng * sin + side * cos
-        u = CELL // 2 + SCALE * (A * x - B * y)
-        v = CELL // 2 - SCALE * (C * (B * x + A * y) + D * z)
+    def face(points, colour):
+        lng, side, z = np.asarray(points).T
+        x, y = lng * co - side * si, lng * si + side * co
+        u = CELL / 2 + DENSITY * SCALE * (A * x - B * y)
+        v = CELL / 2 - DENSITY * SCALE * (C * (B * x + A * y) + D * z)
         q = np.column_stack([u, v, z, lng])
-        cl = np.array(col, np.float64)
+        col = np.asarray(colour, np.float64)
         for i in range(1, len(q) - 1):
-            triangle(rgb, depth, q[[0, i, i + 1]], cl)
+            triangle(rgb, depth, q[[0, i, i + 1]], col)
 
-    def box(a, b, w, z, Z, col):
-        for flank in [-1, 1]:
+    # Narrower bumpers and a dropped bonnet give the lower body its silhouette.
+    stations = [
+        (-2.2, 0.65, 0.72),
+        (-1.88, 0.87, 0.88),
+        (1.05, 0.89, 0.88),
+        (1.87, 0.83, 0.73),
+        (2.2, 0.64, 0.68),
+    ]
+    for (a, wa, za), (b, wb, zb) in itertools.pairwise(stations):
+        face([(a, -wa, za), (a, wa, za), (b, wb, zb), (b, -wb, zb)], paint)
+        for side in (-1, 1):
             face(
                 [
-                    (a, flank * w, z),
-                    (b, flank * w, z),
-                    (b, flank * w, Z),
-                    (a, flank * w, Z),
+                    (a, side * wa, za),
+                    (a, side * wa, 0.27),
+                    (b, side * wb, 0.27),
+                    (b, side * wb, zb),
                 ],
-                np.array(col) * (0.77 if flank < 0 else 0.87),
+                paint * (0.72 if side * (0.6 * si - 0.45 * co) < 0 else 0.88),
             )
-        for end in [a, b]:
+    for end, width, belt in (stations[0], stations[-1]):
+        face(
+            [
+                (end, -width, 0.28),
+                (end, width, 0.28),
+                (end, width, belt),
+                (end, -width, belt),
+            ],
+            paint * 0.8,
+        )
+        for side in (-1, 1):
+            x = end + math.copysign(0.01, end)
             face(
-                [(end, -w, z), (end, w, z), (end, w, Z), (end, -w, Z)],
-                np.array(col) * 0.81,
+                [
+                    (x, side * 0.28, 0.49),
+                    (x, side * 0.61, 0.50),
+                    (x, side * 0.61, 0.66),
+                    (x, side * 0.28, 0.64),
+                ],
+                [244, 220, 167] if end > 0 else [157, 53, 40],
             )
-        face([(a, -w, Z), (a, w, Z), (b, w, Z), (b, -w, Z)], col)
 
-    box(-2.2, 2.2, 0.89, 0.23, 0.91, body)
-    box(-1.32, 0.82, 0.77, 0.91, 1.42, [64, 85, 87])
-    box(-1.04, 0.45, 0.73, 1.42, 1.47, body)
+    base_rear = -1.82 if wagon else -1.55
+    roof_rear = -1.39 if wagon else -0.91
+    roof_z = 1.54 if wagon else 1.45
+    base_front, roof_front = 1.03, 0.34
+    wb, wt, zb = 0.79, 0.65, 0.88
+    # Sloped windshields, split side glass and a painted roof.
+    for end, top, glass in [
+        (base_front, roof_front, [119, 151, 154]),
+        (base_rear, roof_rear, [79, 107, 111]),
+    ]:
+        face(
+            [(end, -wb, zb), (end, wb, zb), (top, wt, roof_z), (top, -wt, roof_z)],
+            glass,
+        )
+
+    def window_edge(side, fraction):
+        return [
+            (base_rear + fraction * (base_front - base_rear), side * wb, zb),
+            (roof_rear + fraction * (roof_front - roof_rear), side * wt, roof_z),
+        ]
+
+    for side in (-1, 1):
+        for start, end, colour in [
+            (0, 0.49, [63, 84, 86]),
+            (0.49, 0.55, paint * 0.79),
+            (0.55, 1, [75, 98, 101]),
+        ]:
+            low_a, high_a = window_edge(side, start)
+            low_b, high_b = window_edge(side, end)
+            face([low_a, low_b, high_b, high_a], colour)
+    face(
+        [
+            (roof_rear, -wt, roof_z),
+            (roof_rear, wt, roof_z),
+            (roof_front, wt, roof_z),
+            (roof_front, -wt, roof_z),
+        ],
+        np.minimum(249, paint * 1.04 + 4),
+    )
+
+    for x in (-1.34, 1.32):
+        for side in (-1, 1):
+            for radius, y, colour in [(0.32, 0.90, tyre), (0.14, 0.91, hub)]:
+                face(
+                    [
+                        (
+                            x + radius * math.cos(t),
+                            side * y,
+                            0.34 + radius * math.sin(t),
+                        )
+                        for t in (i * math.tau / 10 for i in range(10))
+                    ],
+                    colour,
+                )
     return rgb, depth
 
 
@@ -115,7 +194,7 @@ def visible_pixels(car_z, road_z, scene_z):
     return (car_z > -99) & (car_z + road_z + 0.06 >= scene_z)
 
 
-def bake(features, height, world, buildings_depth, out):
+def bake(features, height, world, world_density, buildings_depth, out):
     routes = [
         ((-201.3, 763.5), (688.9, -313.7)),
         ((688.9, -313.7), (-201.3, 763.5)),
@@ -131,13 +210,17 @@ def bake(features, height, world, buildings_depth, out):
         [61, 110, 97],
         [199, 144, 77],
     ]
-    atlas = []
-    lookup = {}
+    palette = {(0, 0, 0): 0}  # transparent
+    frames = {}
     binary = bytearray()
     meta = []
     metrics = {"visible": 0, "partial": 0, "hidden": 0}
     samples = {}
     witnesses = {}
+    bounds = []
+    offsets = np.floor(
+        ((np.arange(CELL) + 0.5 - CELL / 2) / DENSITY) * world_density
+    ).astype(int)
     for ri, (start, end) in enumerate(routes):
         road = path(street_graph(features, networks[ri]), start, end)
         segments = []
@@ -147,7 +230,19 @@ def bake(features, height, world, buildings_depth, out):
         ds = np.array([np.linalg.norm(b - a) for a, b in segments])
         tangents = np.array([(b - a) / length for (a, b), length in zip(segments, ds)])
         lengths = np.r_[0, np.cumsum(ds)]
-        sprites = [car(i * 2 * math.pi / 48, bodies[ri]) for i in range(48)]
+        sprites = []
+        for i in range(48):
+            rgb, z = car(i * math.tau / 48, bodies[ri], ri in (1, 3))
+            colours, indices = np.unique(
+                rgb.reshape(-1, 3), axis=0, return_inverse=True
+            )
+            codes = [
+                palette.setdefault(tuple(colour), len(palette)) for colour in colours
+            ]
+            if len(palette) > 256:
+                raise ValueError("Car materials exceed the indexed PNG palette")
+            sprites.append((np.asarray(codes, np.uint8)[indices].reshape(z.shape), z))
+        centres = []
         start_frame = len(binary) // 6
         near = []
         ended = False
@@ -174,17 +269,18 @@ def bake(features, height, world, buildings_depth, out):
             h = height[int(np.clip(y + 1000, 0, 1999)), int(np.clip(x + 1000, 0, 1999))]
             sx, sy = project(x, y, h)
             sx, sy = round(sx), round(sy)
-            rgb, z = sprites[
+            pixels, z = sprites[
                 round(math.atan2(direction[1], direction[0]) * 48 / (2 * math.pi)) % 48
             ]
-            left, top = sx - CELL // 2, sy - CELL // 2
+            # Preserve the original 32 px route envelope at the town seam.
+            left, top = sx - 16, sy - 16
             original = z > -99
             index = len(binary) // 6 - start_frame
             if (
                 left < TOWN_MARGIN
                 or top < TOWN_MARGIN
-                or left + CELL > world.shape[1] - TOWN_MARGIN
-                or top + CELL > world.shape[0] - TOWN_MARGIN
+                or left + 32 > WIDTH - TOWN_MARGIN
+                or top + 32 > HEIGHT - TOWN_MARGIN
             ):
                 ended = index > 0
                 continue
@@ -194,7 +290,9 @@ def bake(features, height, world, buildings_depth, out):
                 )
             if math.dist(p, JUNCTION) < 10:
                 near.append(index)
-            foreground = world[top : top + CELL, left : left + CELL]
+            centres.append((sx, sy))
+            cols, rows = sx * world_density + offsets, sy * world_density + offsets
+            foreground = world[np.ix_(rows, cols)]
             mask = visible_pixels(z, h, foreground)
             state = (
                 "hidden"
@@ -217,7 +315,12 @@ def bake(features, height, world, buildings_depth, out):
                 ]
             # Record real poses for an independent browser compositing check.
             if ri == 0 and 2640 < index < 3400 and state != "visible":
-                stone = buildings_depth[top : top + CELL, left : left + CELL]
+                stone = buildings_depth[
+                    np.ix_(
+                        rows - WITNESS_AREA[1] * world_density,
+                        cols - WITNESS_AREA[0] * world_density,
+                    )
+                ]
                 blocked = original & ~mask
                 vegetation = foreground > stone + 0.08
                 if np.all(vegetation[blocked]):
@@ -233,15 +336,19 @@ def bake(features, height, world, buildings_depth, out):
                         occluder + "-" + state,
                         [ri, index, sx, sy, int(mask.sum()), int(original.sum())],
                     )
-            rgba = np.dstack([rgb, mask.astype(np.uint8) * 255])
-            rgba[~mask] = 0
-            key = rgba.tobytes()
-            if key not in lookup:
-                lookup[key] = len(atlas)
-                atlas.append(rgba)
-            binary.extend(struct.pack("<hhH", sx, sy, lookup[key]))
+            key = np.where(mask, pixels, 0).tobytes()
+            frame = frames.setdefault(key, len(frames))
+            binary.extend(struct.pack("<hhH", sx, sy, frame))
         if ri < 3 and not near:
             raise ValueError(f"Route {ri} missed junction")
+        # Visibility bounds for ~80 m lane sections, padded for the entire sprite.
+        for first in range(0, len(centres), 250):
+            block = np.array(centres[first : first + 250])
+            margin = math.ceil(CELL / DENSITY / 2)
+            bounds.append(
+                (block.min(axis=0) - margin).tolist()
+                + (block.max(axis=0) + margin).tolist()
+            )
         meta.append(
             {
                 "offset": start_frame,
@@ -250,18 +357,33 @@ def bake(features, height, world, buildings_depth, out):
                 "exit": max(near, default=-1),
             }
         )
-    sheet = Image.new("RGBA", (64 * CELL, math.ceil(len(atlas) / 64) * CELL))
-    for i, arr in enumerate(atlas):
-        sheet.paste(Image.fromarray(arr), ((i % 64) * CELL, (i // 64) * CELL))
-    sheet.save(out / "cars.png", optimize=True)
+    # Remove the common empty borders before packing. Keep the centre of the
+    # original logical cell as the ground anchor when copying into the canvas.
+    occupied = np.zeros((CELL, CELL), bool)
+    for raw in frames:
+        occupied |= np.frombuffer(raw, np.uint8).reshape(CELL, CELL) != 0
+    left, top, right, bottom = Image.fromarray(occupied).getbbox()
+    width, height_px = right - left, bottom - top
+    columns = 64
+    sheet = Image.new(
+        "P", (columns * width, math.ceil(len(frames) / columns) * height_px)
+    )
+    for raw, index in frames.items():
+        tile = Image.frombytes("P", (CELL, CELL), raw).crop((left, top, right, bottom))
+        sheet.paste(tile, ((index % columns) * width, (index // columns) * height_px))
+    sheet.putpalette([int(channel) for colour in palette for channel in colour])
+    sheet.save(out / "cars.png", transparency=0, optimize=True)
     (out / "traffic.bin").write_bytes(binary)
     if not all(metrics.values()):
         raise ValueError(f"Incomplete occlusion classes: {metrics}")
     return {
         "routes": meta,
+        "bounds": bounds,
+        "density": DENSITY,
         "step": STEP,
         "cell": CELL,
-        "columns": 64,
+        "columns": columns,
+        "frame": {"left": left, "top": top, "width": width, "height": height_px},
         "poses": metrics,
         "examples": {**samples, **witnesses},
     }

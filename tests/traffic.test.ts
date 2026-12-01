@@ -1,6 +1,40 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import atlas from "../src/data/atlas.json";
-import { Traffic } from "../src/lib/traffic";
+import { Traffic, vehicleOpacity } from "../src/lib/traffic";
+
+test("the county road fades while the complete car still clears both L 265 lanes", () => {
+  const { routes, step } = atlas.traffic;
+  const binary = readFileSync(new URL("../public/map/traffic.bin", import.meta.url));
+  function centre(lane: number, pose: number) {
+    const offset = (routes[lane].offset + pose) * 6;
+    return { x: binary.readInt16LE(offset), y: binary.readInt16LE(offset + 2) };
+  }
+  const throughCars = [0, 1].flatMap((lane) =>
+    Array.from({ length: routes[lane].length }, (_, pose) => centre(lane, pose)),
+  );
+  // All opaque pixel corners in cars.png fit within 10 native pixels of the pose.
+  // Include two extra pixels per car to allow for image resampling.
+  const clearanceSquared = 24 ** 2;
+  for (const lane of [3, 4]) {
+    const length = routes[lane].length;
+    let closestSquared = Infinity;
+    let clearFade = false;
+    // Sample every pose within 50 metres of the junction, including the full fade.
+    for (let distance = 0; distance * step <= 50; distance++) {
+      const pose = lane === 3 ? length - 1 - distance : distance;
+      const opacity = vehicleOpacity(lane, pose, length, step);
+      if (opacity <= 0) continue;
+      if (opacity < 1) clearFade = true;
+      const { x, y } = centre(lane, pose);
+      for (const through of throughCars) {
+        closestSquared = Math.min(closestSquared, (x - through.x) ** 2 + (y - through.y) ** 2);
+      }
+    }
+    expect(clearFade).toBe(true);
+    expect(closestSquared).toBeGreaterThan(clearanceSquared);
+  }
+});
 
 test("three simultaneous approaches clear the junction, including across route wraps", () => {
   const { routes, step } = atlas.traffic;

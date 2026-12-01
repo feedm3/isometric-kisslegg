@@ -2,7 +2,7 @@
 
 Explore Kißlegg im Allgäu from Immenried in the north to Dürren in the south.
 The illustrated isometric atlas connects seven settlements through their fields,
-woods, lakes and roads. Most cars follow the L 265 through the centre, passing behind trees and buildings. The whole site can run on a static host.
+woods, lakes and roads. Cars, estate cars and concrete mixers travel the classified roads and selected village streets, passing behind surveyed trees and buildings. The whole site can run on a static host.
 
 ![Kißlegg town centre and lake in the interactive atlas](docs/atlas.webp)
 
@@ -28,7 +28,7 @@ pnpm preview
 
 The second command previews the production build at
 [localhost:4186](http://localhost:4186). Deploy the contents of `out/` together
-at the root of a static site.
+at the root of a static site. Vercel builds enable Web Analytics with `VERCEL=1`. Set that variable for a local build intended for a prebuilt Vercel deployment.
 
 ## Explore the map
 
@@ -36,7 +36,7 @@ The map opens in the town centre. Drag, pinch, scroll or use the keyboard and zo
 the map or in the guide to open its details. The fragment in the address bar
 links directly to that place. **Ortsnamen** controls settlement labels down to
 hamlets and farmsteads. **Sehenswürdigkeiten & Lokale** independently controls
-the guide pins. **Autos & Fahrräder** pauses or resumes the cars and bike-park riders. Reduced-motion preferences start the map paused.
+the guide pins. **Leben auf der Karte** pauses or resumes walkers, drivers, park guests and bike-park riders. Open **Zum Parkfest** in the Neues Schloss or Schlosspark guide to see the 50-person gathering. Reduced-motion preferences start the map paused.
 
 **Mein Standort** asks the browser for a single position and marks it on the
 surveyed ground. Visitors outside the atlas see a short hint. The atlas handles
@@ -57,12 +57,11 @@ view and keeps the height of the nearest surface at each pixel. It then renders
 each car pose against that buffer. A roof can hide the entire car. At a tree
 edge, individual car pixels disappear.
 
-The browser loads the visible map tiles and advances small sprites along five
-precomputed lanes. Every vehicle checks its following distance. A first-in,
+Fifteen pedestrians walk mapped pavements and footpaths around the town centre and Schlosspark. They pause at the ends of their routes and turn back. The central junction simulation advances 45 cars along five lanes and checks their following distances. Elsewhere, vehicles follow right-hand lanes from the regional extract. The browser only loads nearby routes. A first-in,
 first-out reservation gives one car at a time access to the shared junction.
 The scene uses illustrated materials, estimated tree crowns and simulated
 traffic. The October 2026 ALKIS footprints fill gaps in the 3D survey. Their heights and flat roofs are illustrative. Detailed tiles cover the restaurant villages and smaller mapped settlements,
-including Rempertshofen. A lighter regional layer connects them. Traffic runs in the historic centre and sleeps when the view moves away.
+including Rempertshofen. A lighter regional layer connects them. Street activity runs in the current view and sleeps when the atlas is hidden.
 
 | Directory | Purpose |
 | --- | --- |
@@ -72,7 +71,7 @@ including Rempertshofen. A lighter regional layer connects them. Traffic runs in
 | `data/osm`, `public/map`, `src/data` | Source extract, published assets and matching manifest |
 | `tests` | Simulation invariants and production-browser tests |
 
-[Renderer comparison and browser benchmarks](docs/renderer-benchmark.md) · [Rebuild the map](docs/rendering.md) · [Source credits and reuse](ATTRIBUTION.md)
+[Town life, scene ideas and building detail](docs/town-life.md) · [Renderer comparison and browser benchmarks](docs/renderer-benchmark.md) · [Rebuild the map](docs/rendering.md) · [Source credits and reuse](ATTRIBUTION.md)
 
 ## Contribute
 

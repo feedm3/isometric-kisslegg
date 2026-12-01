@@ -204,6 +204,8 @@ def village_geometry(terrain):
 
 
 def main():
+    from regional_traffic import bake as bake_regional_traffic
+
     prepare()
     tiles = cells()
     terrain = Terrain(tiles)
@@ -235,6 +237,7 @@ def main():
         json.dumps(riding_loops, separators=(",", ":")) + "\n"
     )
     buildings, crowns = add_survey(terrain, objects, shadows, tiles)
+    bake_regional_traffic(terrain, objects)
     scene = Scene(terrain, ground, objects, shadows)
     if not (CACHE / "town-detail.png").exists():
         build_town()

@@ -100,10 +100,6 @@ def extract():
     ):
         if obj.is_way():
             tags = {key: obj.tags[key] for key in way_keys if key in obj.tags}
-            if tags.get("ref") == "K 8043":
-                tags["osm_id"] = obj.id
-            if tags.get("ref") == "K 8043" and "name" in obj.tags:
-                tags["name"] = obj.tags["name"]
             if not (
                 tags.get("highway") in ROAD
                 or tags.get("waterway") in ("river", "stream", "ditch", "canal")
@@ -114,6 +110,25 @@ def extract():
                 continue
             pts = coords(obj.nodes)
             if pts:
+                if "highway" in tags:
+                    tags["osm_id"] = obj.id
+                    for tag in obj.tags:
+                        if tag.k in {"name", "area", "ford"} or tag.k.split(":")[0] in {
+                            "access",
+                            "vehicle",
+                            "motor_vehicle",
+                            "motorcar",
+                            "hgv",
+                            "oneway",
+                            "bridge",
+                            "tunnel",
+                            "maxheight",
+                            "maxweight",
+                            "maxwidth",
+                            "maxlength",
+                            "maxaxleload",
+                        }:
+                            tags[tag.k] = tag.v
                 result.append([tags, [pts]])
         elif obj.is_area():
             tags = {

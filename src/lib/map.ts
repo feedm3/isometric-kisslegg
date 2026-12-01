@@ -1,19 +1,20 @@
 import * as L from "leaflet";
 import atlas from "../data/atlas.json";
+import party from "../data/party.json";
 import region from "../data/region.json";
 import settlements from "../data/settlements.json";
 import { bikeRiders } from "./bike-riders";
 import { AtlasTiles } from "./map-tiles";
 import { type PlaceId, places, points, type Section } from "./places";
-import { minimumTrafficZoom, vehicleLayer } from "./vehicle-layer";
+import { type StreetActivity, streetLife } from "./street-life";
 
 import { enableWheelZoom } from "./wheel-zoom";
 
 type Options = {
-  initial?: PlaceId | "region";
+  initial?: PlaceId | "region" | "parkfest";
   pick: (id: PlaceId) => void;
   village: (name: string) => void;
-  trafficError: () => void;
+  sceneError: (kind: StreetActivity, failed: boolean) => void;
   zoomChanged: (canIn: boolean, canOut: boolean) => void;
 };
 export function createMap(node: HTMLElement, options: Options) {
@@ -24,7 +25,7 @@ export function createMap(node: HTMLElement, options: Options) {
     scrollWheelZoom: false,
     attributionControl: false,
     minZoom: -5,
-    maxZoom: 4,
+    maxZoom: 5,
     zoomSnap: 0.25,
     zoomDelta: 0.5,
     zoomAnimation: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -81,7 +82,19 @@ export function createMap(node: HTMLElement, options: Options) {
   map.on("movestart", () => {
     overviewActive = false;
   });
-  if (options.initial === "region") showRegion();
+  function showParty() {
+    navigate(() => {
+      const [l, t, r, b] = party.bounds;
+      map.fitBounds(L.latLngBounds(coord([l, t]), coord([r, b])), {
+        padding: [30, 45],
+        maxZoom: map.getMaxZoom(),
+        animate: false,
+      });
+      if (interactive) node.focus({ preventScroll: true });
+    });
+  }
+  if (options.initial === "parkfest") showParty();
+  else if (options.initial === "region") showRegion();
   else if (options.initial) map.setView(coord(points[options.initial]), 3, { animate: false });
   else home();
   map.setMaxBounds(extent);
@@ -107,8 +120,8 @@ export function createMap(node: HTMLElement, options: Options) {
     bounds: extent,
     noWrap: true,
     minZoom: -5,
-    maxZoom: 4,
-    maxNativeZoom: 3,
+    maxZoom: 5,
+    maxNativeZoom: atlas.nativeZoom + 2,
     tileSize: 256,
     keepBuffer: 1,
   }).addTo(map);
@@ -281,23 +294,8 @@ export function createMap(node: HTMLElement, options: Options) {
   observer.observe(node);
   map.on("zoomend", limits).on("moveend resize", refreshNames).on("zoomend", refreshPins);
   limits();
-  let setPlaying: ((v: boolean) => void) | undefined;
-  let playing = false;
   const setRiding = bikeRiders(map, abort.signal);
-  function loadTrafficWhenVisible() {
-    if (map.getZoom() < minimumTrafficZoom || !map.getBounds().intersects(bounds)) return;
-    map.off("moveend", loadTrafficWhenVisible);
-    vehicleLayer(map, abort.signal)
-      .then((fn) => {
-        setPlaying = fn;
-        fn(playing);
-      })
-      .catch(() => {
-        if (!abort.signal.aborted) options.trafficError();
-      });
-  }
-  map.on("moveend", loadTrafficWhenVisible);
-  loadTrafficWhenVisible();
+  const setStreetLife = streetLife(map, abort.signal, options.sceneError);
   function leaveRoomForGuide() {
     if (window.matchMedia("(max-width:760px)").matches) {
       map.panBy([0, Math.round(map.getSize().y * 0.26)], { animate: false });
@@ -330,12 +328,13 @@ export function createMap(node: HTMLElement, options: Options) {
     },
     focus: (id: PlaceId) =>
       navigate(() => {
-        map.setView(coord(points[id]), Math.min(4, Math.max(3, map.getZoom())), {
+        map.setView(coord(points[id]), Math.max(3, map.getZoom()), {
           animate: false,
         });
         leaveRoomForGuide();
       }),
     showRegion,
+    showParty,
     focusVillage: (name: string) =>
       navigate(() => {
         const village = region.villages.find((v) => v.name === name);
@@ -357,9 +356,8 @@ export function createMap(node: HTMLElement, options: Options) {
       refreshNames();
       refreshPins();
     },
-    traffic: (enabled: boolean) => {
-      playing = enabled;
-      setPlaying?.(enabled);
+    motion: (enabled: boolean) => {
+      setStreetLife(enabled);
       setRiding(enabled);
     },
     destroy: () => {

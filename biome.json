@@ -9,7 +9,9 @@
       "!src/data/region.json",
       "!src/data/location.json",
       "!src/data/settlements.json",
-      "!src/data/bikepark.json"
+      "!src/data/bikepark.json",
+      "!src/data/walks.json",
+      "!src/data/party.json"
     ]
   },
   "formatter": { "enabled": true, "indentStyle": "space", "lineWidth": 100 },

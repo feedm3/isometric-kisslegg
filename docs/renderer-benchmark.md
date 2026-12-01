@@ -1,6 +1,6 @@
 # Choosing a renderer for Kißlegg
 
-Keep the fixed-camera scenery in pre-rendered 2× tiles and animate traffic with depth-tested sprites. At the atlas’s closest zoom, 2× tiles cut measured roof and canopy edge error by 52% relative to the original 1× imagery. Live WebGL2 drew the cleanest edges. Its advantage would matter more for free rotation, adjustable pitch or lighting, where a single pre-rendered view cannot supply the additional views.
+Keep the fixed-camera scenery in pre-rendered 2× tiles and animate traffic with depth-tested sprites. In the original close-view fixture, 2× tiles cut measured roof and canopy edge error by 52% relative to the original 1× imagery. Live WebGL2 drew the cleanest edges. Its advantage would matter more for free rotation, adjustable pitch or lighting, where a single pre-rendered view cannot supply the additional views.
 
 ![The same Kißlegg roofs shown with 1× imagery, supersampled 2× imagery and live WebGL2, from left to right](renderer-edges.png)
 
@@ -29,6 +29,62 @@ At benchmark commit `77bfea6`, the static export had 8,002 addressable map tile 
 In that build, a five-second Chrome run with 11 simulated cars and 4× CPU throttling recorded a 16.7 ms p95 frame interval and 111 position updates for the observed car. The main thread was busy for 267 ms of the sample. The browser suite separately checked passage through the junction, concealment behind a building and partial concealment by a tree.
 
 With replacement tile responses delayed by 850 ms, a screenshot taken during a zoom out from Neues Schloss contained 97.8% map-background pixels in the old build and 0% in the updated build. The atlas now retains a painted overview beneath the detailed tiles while the camera changes.
+
+## Street life at Schlossgarten Ochsen
+
+The production export on 1 December 2026 simulates 45 cars and 15 walkers. The two PNG sheets and two pose files total 375,524 bytes on disk. At four bytes per decoded pixel the car sheet occupies 12.45 MiB and the pedestrian sheet 6.68 MiB. The previous car sheet occupied 14.00 MiB. Both sheets are loaded only when their routes enter a relevant view.
+
+Playwright sampled five seconds at `#schlossgarten-ochsen` in installed Chrome with 4× CPU throttling after tiles and sprites had loaded. The count of movement updates is the number of display frames on which at least one nearby actor of that kind changed position. Display cadence and the sprite clock (24 updates per second) measure different things.
+
+| View | Device pixel ratio | Display interval, p95 | Main-thread time | Car updates | Walker updates |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Desktop, 1440 × 900 | 1 | 16.8 ms | 532 ms | 120 | 110 |
+| Pixel 7 emulation, 412 × 839 | 2.625 | 16.7 ms | 677 ms | 119 | 99 |
+
+In a separate eight-second run on the same throttled phone profile, four touch drags moved the camera by up to 288 CSS pixels. The 95th-percentile display interval during the gestures was 16.7 ms across 482 frames.
+
+A separate WebKit 27.2 check with an iPhone 14 viewport verified paused startup, manual resume and hiding the animation in the regional view. Both engines ran on the Mac. Battery use and thermal behaviour on a physical phone remain unmeasured.
+
+## Opening town view with regional traffic
+
+A five-second Chrome run at 1440 × 900 with 4× CPU throttling loaded 3 of the 136 road patches (29,258 bytes). The padded viewport initially contained 9 regional vehicles. Movement appeared in 120 sampled display frames. The 95th-percentile frame interval was 16.8 ms and the main thread spent 498 ms on tasks. The complete set of compressed route patches totals 1,034,749 bytes. The view also included the ordinary town cars, pedestrians and map artwork. [Opening-view profile](../tests/browser/regional-traffic.spec.ts)
+
+## Fifty people at the palace terrace concert
+
+On 1 December 2026, Playwright opened `#parkfest` in the static export. It
+verified that the palace roof was inside the viewport, all four performers
+stood around the marked terrace and all 46 audience members stood on green
+lawn pixels. Every guest canvas contained opaque artwork and fit inside the map
+on all three profiles. The audience comprises 12 swaying guests, 12 stepping
+from foot to foot, 15 clapping and seven cheering. Musicians and audience
+carry 116,391 bytes of sprite, pose and stage artwork. The 792 × 1650 guest
+sheet occupies 4.99 MiB as decoded RGBA. [Scene generator](../scripts/map/party.py)
+· [Concert and camera checks](../tests/browser/party.spec.ts)
+
+| Browser profile | Viewport, DPR | CPU throttle | Guest height | Display median | Display p95 | Painted frames / 5 s | Main thread / 5 s |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Desktop Chrome 158 | 1440 × 900, 1 | 1× | 26.0 px | 16.7 ms | 16.7 ms | 118 | 202 ms |
+| Pixel 7 Chrome 158 | 412 × 839, 2.625 | 4× | 17.9 px | 16.7 ms | 16.8 ms | 120 | 356 ms |
+| iPhone 13 WebKit 27.2 | 390 × 664, 3 | 1× | 15.5 px | 17.0 ms | 18.0 ms | 114 | — |
+
+Each cell reports the median of three five-second trials after the map and
+characters loaded. Guest height measures the opaque artwork in CSS pixels
+for the median guest in the starting pose. Display intervals come from
+successive `requestAnimationFrame` callbacks. A painted frame records at least
+one guest sprite redrawn since the preceding display frame. This includes
+clapping, playing and shifting weight in place. Chrome DevTools supplies main-thread task time and CPU throttling.
+Both phone profiles ran on the Mac and use the actual responsive map.
+Physical-device GPU, memory and thermal behaviour remain unmeasured.
+
+At zoom 3.5 near the palace, the 42 loaded close-up tiles in the desktop
+viewport corresponded to 42 MiB of decoded RGBA. The Pixel 7 loaded 15 MiB.
+The original 1024 px parents occupied 168 and 60 MiB for those same tile
+counts. The revised 512 px parents and four 512 px children per parent keep
+two samples per CSS pixel at zooms 4 and 5. These figures describe tile pixel
+storage. Browser caches, retained levels and GPU copies can add memory use.
+[Tile coverage and sampling](rendering.md#close-zoom) · [Browser check](../tests/browser/cartography.spec.ts)
+
+Run the two Chrome profiles with `PLAYWRIGHT_CHROME_CHANNEL=chrome pnpm exec playwright test tests/browser/party.spec.ts --grep fifty --repeat-each=3` after building the site. Each test attaches its native timing sample as JSON and writes a screenshot. For the WebKit check, run the desktop-labelled test under a Playwright project using the `iPhone 13` device preset and `browserName: "webkit"`. A separate guide interaction check verifies the pause and resume controls and the transition to the regional view.
 
 ## Reproduce
 

@@ -1,18 +1,33 @@
 import * as L from "leaflet";
 import atlas from "../data/atlas.json";
+import closeZoom from "../data/detail-zoom.json";
 import region from "../data/region.json";
 
 type Tile = { url: string; scale: number; x: number; y: number };
 function source({ x, y, z }: L.Coords): Tile {
-  const size = 256 * 2 ** (atlas.nativeZoom - z);
-  const left = x * size,
-    top = y * size;
+  // The regional manifest describes existing parents at zoom 3. Resolve that
+  // parent before selecting a close tile so signed village-edge cells stay valid.
+  const baseZoom = Math.min(z, atlas.nativeZoom);
+  const divisor = 2 ** (z - baseZoom);
+  const size = 256 * 2 ** (atlas.nativeZoom - baseZoom);
+  const left = Math.floor(x / divisor) * size,
+    top = Math.floor(y / divisor) * size;
   const core =
-    z >= 1 && left >= 0 && top >= 0 && left + size <= atlas.width && top + size <= atlas.height;
+    baseZoom >= 1 &&
+    left >= 0 &&
+    top >= 0 &&
+    left + size <= atlas.width &&
+    top + size <= atlas.height;
   const detailed =
-    z <= 1 ||
+    baseZoom <= 1 ||
     region.detailBounds.some(([l, t, r, b]) => left >= l && top >= t && left < r && top < b);
-  const level = core || detailed ? z : 1;
+  let level = core || detailed ? baseZoom : 1;
+  if (z > baseZoom && core) {
+    const [west, north, east, south] = closeZoom.bounds;
+    const span = size / divisor;
+    if (x * span >= west && y * span >= north && (x + 1) * span <= east && (y + 1) * span <= south)
+      level = z;
+  }
   const scale = 2 ** (z - level);
   const tx = Math.floor(x / scale),
     ty = Math.floor(y / scale);

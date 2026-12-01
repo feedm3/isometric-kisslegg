@@ -1,0 +1,432 @@
+{
+  "center": [
+    1890,
+    993
+  ],
+  "bounds": [
+    1831,
+    955,
+    1948,
+    1031
+  ],
+  "cell": 60,
+  "density": 6,
+  "columns": 24,
+  "frame": {
+    "left": 13,
+    "top": 2,
+    "width": 33,
+    "height": 50
+  },
+  "anchorX": 28,
+  "anchorY": 47,
+  "positionScale": 4,
+  "decor": {
+    "left": 1880,
+    "top": 977,
+    "width": 68,
+    "height": 54
+  },
+  "routes": [
+    {
+      "id": "accordion-1",
+      "role": "accordion",
+      "offset": 0,
+      "length": 16,
+      "period": 2.4,
+      "phase": 0.0
+    },
+    {
+      "id": "horn-2",
+      "role": "horn",
+      "offset": 16,
+      "length": 16,
+      "period": 2.4,
+      "phase": 0.21
+    },
+    {
+      "id": "guitar-3",
+      "role": "guitar",
+      "offset": 32,
+      "length": 16,
+      "period": 2.4,
+      "phase": 0.42
+    },
+    {
+      "id": "drum-4",
+      "role": "drum",
+      "offset": 48,
+      "length": 16,
+      "period": 2.4,
+      "phase": 0.63
+    },
+    {
+      "id": "step-5",
+      "role": "step",
+      "offset": 64,
+      "length": 16,
+      "period": 3.62,
+      "phase": 0.48
+    },
+    {
+      "id": "clap-6",
+      "role": "clap",
+      "offset": 80,
+      "length": 16,
+      "period": 3.85,
+      "phase": 0.85
+    },
+    {
+      "id": "sway-7",
+      "role": "sway",
+      "offset": 96,
+      "length": 16,
+      "period": 2.7,
+      "phase": 0.22
+    },
+    {
+      "id": "sway-8",
+      "role": "sway",
+      "offset": 112,
+      "length": 16,
+      "period": 2.93,
+      "phase": 0.59
+    },
+    {
+      "id": "clap-9",
+      "role": "clap",
+      "offset": 128,
+      "length": 16,
+      "period": 3.39,
+      "phase": 0.09
+    },
+    {
+      "id": "cheer-10",
+      "role": "cheer",
+      "offset": 144,
+      "length": 16,
+      "period": 3.62,
+      "phase": 0.46
+    },
+    {
+      "id": "step-11",
+      "role": "step",
+      "offset": 160,
+      "length": 16,
+      "period": 3.85,
+      "phase": 0.83
+    },
+    {
+      "id": "clap-12",
+      "role": "clap",
+      "offset": 176,
+      "length": 16,
+      "period": 2.7,
+      "phase": 0.2
+    },
+    {
+      "id": "sway-13",
+      "role": "sway",
+      "offset": 192,
+      "length": 16,
+      "period": 3.16,
+      "phase": 0.7
+    },
+    {
+      "id": "step-14",
+      "role": "step",
+      "offset": 208,
+      "length": 16,
+      "period": 3.39,
+      "phase": 0.07
+    },
+    {
+      "id": "clap-15",
+      "role": "clap",
+      "offset": 224,
+      "length": 16,
+      "period": 3.62,
+      "phase": 0.44
+    },
+    {
+      "id": "cheer-16",
+      "role": "cheer",
+      "offset": 240,
+      "length": 16,
+      "period": 3.85,
+      "phase": 0.81
+    },
+    {
+      "id": "clap-17",
+      "role": "clap",
+      "offset": 256,
+      "length": 16,
+      "period": 2.93,
+      "phase": 0.31
+    },
+    {
+      "id": "sway-18",
+      "role": "sway",
+      "offset": 272,
+      "length": 16,
+      "period": 3.16,
+      "phase": 0.68
+    },
+    {
+      "id": "sway-19",
+      "role": "sway",
+      "offset": 288,
+      "length": 16,
+      "period": 3.39,
+      "phase": 0.05
+    },
+    {
+      "id": "step-20",
+      "role": "step",
+      "offset": 304,
+      "length": 16,
+      "period": 3.62,
+      "phase": 0.42
+    },
+    {
+      "id": "clap-21",
+      "role": "clap",
+      "offset": 320,
+      "length": 16,
+      "period": 3.85,
+      "phase": 0.79
+    },
+    {
+      "id": "step-22",
+      "role": "step",
+      "offset": 336,
+      "length": 16,
+      "period": 2.93,
+      "phase": 0.29
+    },
+    {
+      "id": "clap-23",
+      "role": "clap",
+      "offset": 352,
+      "length": 16,
+      "period": 3.16,
+      "phase": 0.66
+    },
+    {
+      "id": "sway-24",
+      "role": "sway",
+      "offset": 368,
+      "length": 16,
+      "period": 3.39,
+      "phase": 0.03
+    },
+    {
+      "id": "sway-25",
+      "role": "sway",
+      "offset": 384,
+      "length": 16,
+      "period": 3.62,
+      "phase": 0.4
+    },
+    {
+      "id": "step-26",
+      "role": "step",
+      "offset": 400,
+      "length": 16,
+      "period": 3.85,
+      "phase": 0.77
+    },
+    {
+      "id": "cheer-27",
+      "role": "cheer",
+      "offset": 416,
+      "length": 16,
+      "period": 2.93,
+      "phase": 0.27
+    },
+    {
+      "id": "step-28",
+      "role": "step",
+      "offset": 432,
+      "length": 16,
+      "period": 3.16,
+      "phase": 0.64
+    },
+    {
+      "id": "clap-29",
+      "role": "clap",
+      "offset": 448,
+      "length": 16,
+      "period": 3.39,
+      "phase": 0.01
+    },
+    {
+      "id": "sway-30",
+      "role": "sway",
+      "offset": 464,
+      "length": 16,
+      "period": 3.62,
+      "phase": 0.38
+    },
+    {
+      "id": "step-31",
+      "role": "step",
+      "offset": 480,
+      "length": 16,
+      "period": 2.7,
+      "phase": 0.88
+    },
+    {
+      "id": "clap-32",
+      "role": "clap",
+      "offset": 496,
+      "length": 16,
+      "period": 2.93,
+      "phase": 0.25
+    },
+    {
+      "id": "cheer-33",
+      "role": "cheer",
+      "offset": 512,
+      "length": 16,
+      "period": 3.16,
+      "phase": 0.62
+    },
+    {
+      "id": "step-34",
+      "role": "step",
+      "offset": 528,
+      "length": 16,
+      "period": 3.39,
+      "phase": 0.99
+    },
+    {
+      "id": "clap-35",
+      "role": "clap",
+      "offset": 544,
+      "length": 16,
+      "period": 3.62,
+      "phase": 0.36
+    },
+    {
+      "id": "sway-36",
+      "role": "sway",
+      "offset": 560,
+      "length": 16,
+      "period": 2.7,
+      "phase": 0.86
+    },
+    {
+      "id": "step-37",
+      "role": "step",
+      "offset": 576,
+      "length": 16,
+      "period": 2.93,
+      "phase": 0.23
+    },
+    {
+      "id": "clap-38",
+      "role": "clap",
+      "offset": 592,
+      "length": 16,
+      "period": 3.16,
+      "phase": 0.6
+    },
+    {
+      "id": "cheer-39",
+      "role": "cheer",
+      "offset": 608,
+      "length": 16,
+      "period": 3.39,
+      "phase": 0.97
+    },
+    {
+      "id": "clap-40",
+      "role": "clap",
+      "offset": 624,
+      "length": 16,
+      "period": 3.85,
+      "phase": 0.47
+    },
+    {
+      "id": "sway-41",
+      "role": "sway",
+      "offset": 640,
+      "length": 16,
+      "period": 2.7,
+      "phase": 0.84
+    },
+    {
+      "id": "sway-42",
+      "role": "sway",
+      "offset": 656,
+      "length": 16,
+      "period": 2.93,
+      "phase": 0.21
+    },
+    {
+      "id": "clap-43",
+      "role": "clap",
+      "offset": 672,
+      "length": 16,
+      "period": 3.39,
+      "phase": 0.71
+    },
+    {
+      "id": "cheer-44",
+      "role": "cheer",
+      "offset": 688,
+      "length": 16,
+      "period": 3.62,
+      "phase": 0.08
+    },
+    {
+      "id": "step-45",
+      "role": "step",
+      "offset": 704,
+      "length": 16,
+      "period": 3.85,
+      "phase": 0.45
+    },
+    {
+      "id": "clap-46",
+      "role": "clap",
+      "offset": 720,
+      "length": 16,
+      "period": 2.7,
+      "phase": 0.82
+    },
+    {
+      "id": "sway-47",
+      "role": "sway",
+      "offset": 736,
+      "length": 16,
+      "period": 3.16,
+      "phase": 0.32
+    },
+    {
+      "id": "step-48",
+      "role": "step",
+      "offset": 752,
+      "length": 16,
+      "period": 3.39,
+      "phase": 0.69
+    },
+    {
+      "id": "clap-49",
+      "role": "clap",
+      "offset": 768,
+      "length": 16,
+      "period": 3.62,
+      "phase": 0.06
+    },
+    {
+      "id": "cheer-50",
+      "role": "cheer",
+      "offset": 784,
+      "length": 16,
+      "period": 3.85,
+      "phase": 0.43
+    }
+  ]
+}

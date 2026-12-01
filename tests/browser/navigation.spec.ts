@@ -59,7 +59,7 @@ test("the bike park has moving riders, a pause control and a linkable guide entr
   const pose = () => rider.evaluate((node) => node.style.transform);
   const initial = await pose();
   await expect.poll(pose).not.toBe(initial);
-  await page.getByRole("switch", { name: "Autos & Fahrräder" }).click();
+  await page.getByRole("switch", { name: "Leben auf der Karte" }).click();
   const paused = await pose();
   await page.waitForTimeout(240);
   expect(await pose()).toBe(paused);

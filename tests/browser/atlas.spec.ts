@@ -11,7 +11,7 @@ test("desktop atlas, place links, controls and attribution", async ({ page }, in
   });
   await page.goto("/");
   await expect(page.locator(".leaflet-tile-loaded").first()).toBeVisible();
-  await expect(page.locator("canvas.vehicle")).toHaveCount(17);
+  await expect(page.locator("canvas.vehicle").first()).toBeAttached();
   await page.screenshot({ path: info.outputPath("desktop.png") });
   await page.getByRole("button", { name: "Neues Schloss Barockschloss" }).click();
   await expect(page).toHaveURL(/#palace$/);
@@ -42,10 +42,10 @@ test("mobile guide, reduced motion and keyboard access", async ({ page }, info) 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await expect(page.locator("canvas.vehicle")).toHaveCount(17);
+  await expect(page.locator("canvas.vehicle").first()).toBeAttached();
   await page.screenshot({ path: info.outputPath("mobile.png") });
   await page.getByRole("button", { name: "Orte entdecken" }).click();
-  await expect(page.getByRole("switch", { name: "Autos & Fahrräder" })).not.toBeChecked();
+  await expect(page.getByRole("switch", { name: "Leben auf der Karte" })).not.toBeChecked();
   await page.getByRole("button", { name: "Altes Schloss Schloss am See" }).click();
   await expect(page.getByRole("heading", { name: "Altes Schloss" })).toBeVisible();
   await page.getByRole("button", { name: "Ortsverzeichnis schließen" }).click();
@@ -65,22 +65,22 @@ test("the three moving approaches take turns and clear Herrenstraße in Chromium
   await page.clock.install({ time: epoch });
   await page.clock.pauseAt(new Date(epoch.getTime() + 1000));
   await page.goto("/");
-  await expect(page.locator(".vehicle")).toHaveCount(17);
-  await page.getByRole("button", { name: "Neues Schloss Barockschloss" }).click();
+  await expect(page.locator(".vehicle").first()).toBeAttached();
+  await page.goto("/#ochsen");
   // Read actual drawn positions and recover the lane pose from the published binary.
   // Let the camera commit its frame while simulation time is under test control.
   await page.clock.runFor(17);
   const trace = await page.evaluate(
     async ({ traffic, junction }) => {
       const routeData = new DataView(await (await fetch("/map/traffic.bin")).arrayBuffer());
-      const routeIds = [0, 1, 2],
-        vehicleIds = [0, 5, 10];
+      const routeIds = [0, 1, 2];
       const map = document.querySelector(".map-canvas")?.getBoundingClientRect();
       if (!map) throw Error("Map missing");
       return routeIds.map((id) => {
         const car = document
-          .querySelectorAll("canvas.vehicle")
-          [vehicleIds[id]].getBoundingClientRect();
+          .querySelector(`canvas.vehicle[data-route="${id}"]`)
+          ?.getBoundingClientRect();
+        if (!car) throw Error(`Missing lane ${id}`);
         const x = car.x + car.width / 2 - map.x - map.width / 2 + junction[0];
         const y = car.y + car.height / 2 - map.y - map.height / 2 + junction[1];
         const route = traffic.routes[id];
@@ -100,7 +100,7 @@ test("the three moving approaches take turns and clear Herrenstraße in Chromium
         return { pose, error: best };
       });
     },
-    { traffic: atlas.traffic, junction: atlas.points.palace },
+    { traffic: atlas.traffic, junction: atlas.points.ochsen },
   );
   trace.forEach(({ pose, error }, i) => {
     expect(error).toBeLessThan(3);
@@ -111,8 +111,10 @@ test("the three moving approaches take turns and clear Herrenstraße in Chromium
     await page.clock.runFor(250);
     samples.push(
       await page.locator("canvas.vehicle").evaluateAll((nodes) =>
-        [0, 5, 10].map((i) => {
-          const r = nodes[i].getBoundingClientRect();
+        ["0", "1", "2"].map((lane) => {
+          const car = nodes.find((node) => node.getAttribute("data-route") === lane);
+          if (!car) throw Error(`Missing lane ${lane}`);
+          const r = car.getBoundingClientRect();
           return Math.round(r.x + r.y);
         }),
       ),
@@ -124,23 +126,30 @@ test("the three moving approaches take turns and clear Herrenstraße in Chromium
     expect(Math.abs(samples[63][lane] - samples[0][lane])).toBeGreaterThan(35);
     expect(new Set(samples.slice(-12).map((row) => row[lane])).size).toBeGreaterThan(6);
   }
-  await page.getByRole("switch", { name: "Autos & Fahrräder" }).click();
+  await page.getByRole("switch", { name: "Leben auf der Karte" }).click();
   const stopped = await page.locator(".vehicle").first().getAttribute("style");
   await page.clock.runFor(2000);
   expect(await page.locator(".vehicle").first().getAttribute("style")).toBe(stopped);
 });
 
-test("map and guide stay usable when traffic data is unavailable", async ({ page }) => {
-  await page.route("**/map/traffic.bin", (route) =>
-    route.fulfill({ status: 503, body: "Unavailable" }),
-  );
-  await page.goto("/");
-  await expect(page.getByText("Die Autos konnten nicht geladen werden.")).toBeVisible();
-  await expect(page.getByRole("switch", { name: "Fahrräder" })).toBeEnabled();
-  await expect(page.locator(".leaflet-tile-loaded").first()).toBeVisible();
-  await page.getByRole("button", { name: "Altes Schloss Schloss am See" }).click();
-  await expect(page.getByRole("heading", { name: "Altes Schloss" })).toBeVisible();
-});
+for (const [asset, message, surviving] of [
+  ["traffic.bin", "Die Autos konnten nicht geladen werden.", ".walker"],
+  ["walkers.png", "Die Fußgänger konnten nicht geladen werden.", ".vehicle"],
+]) {
+  test(`street life and guide stay usable when ${asset} is unavailable`, async ({ page }) => {
+    await page.route(`**/map/${asset}`, (route) =>
+      route.fulfill({ status: 503, body: "Unavailable" }),
+    );
+    await page.goto("/#ochsen");
+    await expect(page.getByText(message)).toBeVisible();
+    await expect(page.getByRole("switch", { name: "Leben auf der Karte" })).toBeEnabled();
+    await expect(page.locator(`${surviving}:not([hidden])`).first()).toBeVisible();
+    await expect(page.locator(".leaflet-tile-loaded").first()).toBeVisible();
+    await page.getByRole("button", { name: "Kißlegg – zur Kartenübersicht" }).click();
+    await page.getByRole("button", { name: "Altes Schloss Schloss am See" }).click();
+    await expect(page.getByRole("heading", { name: "Altes Schloss" })).toBeVisible();
+  });
+}
 
 test("food stays on its own layer and every local discovery opens on the map", async ({ page }) => {
   await page.goto("/");
@@ -178,7 +187,7 @@ test("keyboard markers open a focused detail and return to the guide entry", asy
   await page.getByRole("button", { name: "Alle Orte" }).click();
   await expect(page.getByRole("button", { name: "Altes Schloss Schloss am See" })).toBeFocused();
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(page.getByRole("switch", { name: "Autos & Fahrräder" })).not.toBeChecked();
+  await expect(page.getByRole("switch", { name: "Leben auf der Karte" })).not.toBeChecked();
 });
 
 test("traffic is visible after two fingers pan without changing the zoom", async ({ page }) => {
@@ -186,7 +195,7 @@ test("traffic is visible after two fingers pan without changing the zoom", async
   const session = await page.context().newCDPSession(page);
   await session.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
   await page.goto("/#church");
-  await expect(page.locator("canvas.vehicle")).toHaveCount(17);
+  await expect(page.locator("canvas.vehicle").first()).toBeAttached();
   await page.getByRole("button", { name: "Ortsverzeichnis schließen" }).click();
   const points = (dy: number) => [
     { x: 110, y: 260 + dy, id: 1 },
@@ -275,7 +284,7 @@ test("the entire region still fits after a desktop window shrinks or a phone rot
   expect(
     fetched.some(
       (url) =>
-        url.endsWith("/traffic.bin") ||
+        /\/(?:traffic\.bin|cars\.png|walkers\.(bin|png))$/.test(url) ||
         url.endsWith("/overview.webp") ||
         /\/map\/[123]\//.test(url),
     ),

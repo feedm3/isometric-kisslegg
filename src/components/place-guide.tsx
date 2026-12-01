@@ -5,6 +5,7 @@ import { type PlaceId, places, type Section, stories } from "../lib/places";
 
 type GuideProps = {
   village: string;
+  showParty: () => void;
   changeVillage: (name: string) => void;
   section: Section;
   selected: PlaceId | null;
@@ -18,6 +19,7 @@ export function PlaceGuide({
   browse,
   village,
   changeVillage,
+  showParty,
 }: GuideProps) {
   const deck = useRef<PlaceId[]>([]);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -78,6 +80,12 @@ export function PlaceGuide({
               : "Zur Geschichte des Ortes"}
           <ArrowUpRight size={15} />
         </a>
+        {(place.id === "palace" || place.id === "park") && (
+          <button type="button" className="surprise" onClick={showParty}>
+            <span>Zum Parkfest</span>
+            <ChevronRight size={16} />
+          </button>
+        )}
         {place.group === "story" && (
           <button type="button" className="surprise" onClick={draw}>
             <Dices size={17} /> Nächstes Fundstück

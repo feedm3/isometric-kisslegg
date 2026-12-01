@@ -1,114 +1,26 @@
-import type * as Leaflet from "leaflet";
 import atlas from "../data/atlas.json";
-import { atlasPane } from "./atlas-pane";
-import { Traffic } from "./traffic";
+import { loadSprites, type StreetScene, streetSprite } from "./street-sprites";
+import { Traffic, vehicleOpacity } from "./traffic";
 
-export const minimumTrafficZoom = 0;
+const glazes = [undefined, "#36566350", "#e8ddbe60", "#283f444a", undefined, "#ce87504a"];
 
-export async function vehicleLayer(map: Leaflet.Map, signal: AbortSignal) {
-  const { routes, step, columns, cell } = atlas.traffic;
-  const sheet = new Image();
-  sheet.src = "/map/cars.png";
-  const [buffer] = await Promise.all([
-    fetch("/map/traffic.bin", { signal }).then((response) => {
-      if (!response.ok) throw new Error("Missing traffic poses");
-      return response.arrayBuffer();
-    }),
-    sheet.decode(),
-  ]);
-  signal.throwIfAborted();
-  const data = new DataView(buffer);
-  if (buffer.byteLength !== routes.reduce((sum, r) => sum + r.length, 0) * 6)
-    throw new Error("Incomplete traffic poses");
+export async function vehicleLayer(pane: HTMLElement, signal: AbortSignal): Promise<StreetScene> {
+  const { routes, step } = atlas.traffic;
+  const book = await loadSprites(atlas.traffic, "/map/traffic.bin", "/map/cars.png", signal);
   const model = new Traffic(routes, step);
-  const pane = atlasPane(map, "traffic", 450, signal);
-  const sprites = model.cars.map(() => {
-    const node = document.createElement("canvas");
-    node.width = node.height = cell;
-    node.className = "vehicle";
-    node.setAttribute("aria-hidden", "true");
-    pane.append(node);
-    const ctx = node.getContext("2d");
-    if (!ctx) throw new Error("Canvas unavailable");
-    return { node, ctx, last: -1 };
-  });
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let previous = 0;
-  let playing = false;
-  function paint() {
-    model.cars.forEach((car, index) => {
-      const sprite = sprites[index];
-      const route = routes[car.route];
-      const offset = (route.offset + Math.floor(car.pose)) * 6;
-      const x = data.getInt16(offset, true),
-        y = data.getInt16(offset + 2, true);
-      const frame = data.getUint16(offset + 4, true);
-      sprite.node.style.transform = `translate(${x - cell / 2}px,${y - cell / 2}px)`;
-      // The nearer vehicle covers the farther one on overlapping opposing lanes.
-      sprite.node.style.zIndex = String(y + atlas.height);
-      sprite.node.style.opacity = String(
-        Math.min(1, car.pose / 22, (route.length - car.pose) / 22),
-      );
-      if (sprite.last !== frame) {
-        sprite.ctx.clearRect(0, 0, cell, cell);
-        sprite.ctx.drawImage(
-          sheet,
-          (frame % columns) * cell,
-          Math.floor(frame / columns) * cell,
-          cell,
-          cell,
-          0,
-          0,
-          cell,
-          cell,
-        );
-        sprite.last = frame;
-      }
-    });
-  }
-  function tick() {
-    const now = performance.now();
-    model.advance((now - previous) / 1000);
-    previous = now;
-    paint();
-    timer = setTimeout(tick, 1000 / 24);
-  }
-  function townVisible() {
-    const bounds = map.getPixelBounds();
-    const scale = 2 ** (map.getZoom() - atlas.nativeZoom);
-    const topLeft = bounds.getTopLeft(),
-      bottomRight = bounds.getBottomRight();
-    return (
-      map.getZoom() >= minimumTrafficZoom &&
-      bottomRight.x > 0 &&
-      bottomRight.y > 0 &&
-      topLeft.x < atlas.width * scale &&
-      topLeft.y < atlas.height * scale
-    );
-  }
-  function schedule() {
-    clearTimeout(timer);
-    previous = performance.now();
-    if (playing && !document.hidden && townVisible()) tick();
-  }
-  function show() {
-    pane.style.visibility = townVisible() ? "visible" : "hidden";
-    paint();
-    schedule();
-  }
-  map.on("zoomend moveend", show);
-  document.addEventListener("visibilitychange", schedule, { signal });
-  signal.addEventListener(
-    "abort",
-    () => {
-      clearTimeout(timer);
-      map.off("zoomend moveend", show);
-    },
-    { once: true },
+  const sprites = model.cars.map((car, index) =>
+    streetSprite(book, pane, "vehicle", String(car.route), {
+      density: atlas.traffic.density,
+      glaze: glazes[index % glazes.length],
+    }),
   );
-  show();
-  return (value: boolean) => {
-    playing = value;
-    schedule();
+  return (seconds, view) => {
+    model.advance(seconds);
+    model.cars.forEach((car, index) => {
+      const route = routes[car.route];
+      const pose = Math.floor(car.pose);
+      const alpha = vehicleOpacity(car.route, pose, route.length, step);
+      sprites[index](route.offset + pose, alpha, view);
+    });
   };
 }

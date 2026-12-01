@@ -1,0 +1,270 @@
+"""Bake foot-anchored walking poses on individual mapped pavements and paths."""
+
+import json
+import math
+import struct
+from functools import lru_cache
+
+import numpy as np
+from figures import SHADES, figure
+from PIL import Image
+from raster import HEIGHT, TOWN_MARGIN, WIDTH, project
+from roads import ROAD, sidewalk_sides, surfaces
+from shapely import LineString, Point, Polygon, union_all
+from shapely.ops import substring
+from sources import ROOT
+from traffic import visible_pixels
+
+STEP = 0.14  # metres per pose; ten poses make a full left/right stride
+DENSITY, CELL, COLUMNS, POSITION_SCALE = 3, 23, 48, 4
+ANCHOR_X, ANCHOR_Y = 10, 19
+# Jacket, trousers, complexion, hair/hat. Colours are mixed for the town palette.
+WARDROBES = [
+    ("bc6044", "575749", "dca883", "654631"),
+    ("527986", "4d5356", "ba805a", "523f35"),
+    ("c69747", "51575d", "edc19b", "8b6445"),
+    ("7f626b", "4c5d5a", "996747", "3e3732"),
+    ("4d8174", "555665", "e4b491", "c88e54"),
+    ("c6b6a0", "59586a", "b87d5b", "70524b"),
+]
+
+
+MATERIALS = tuple(
+    dict.fromkeys([c for look in WARDROBES for c in look] + ["443e38", "a77b51"])
+)
+
+
+def public_walk(tags):
+    access = tags.get("foot", tags.get("access", "yes"))
+    return (
+        access in {"yes", "permissive", "designated", "official"}
+        and not any(k in tags for k in ("access:conditional", "foot:conditional"))
+        and all(
+            tags.get(k, "no") == "no" for k in ("bridge", "indoor", "tunnel", "area")
+        )
+    )
+
+
+def walking_line(tags, points, side):
+    if not public_walk(tags):
+        raise ValueError(f"Check foot access or ground level on way {tags['osm_id']}")
+    if side == "path":
+        if tags.get("highway") != "footway" or tags.get("footway") == "crossing":
+            raise ValueError(f"Expected a mapped footpath on {tags['osm_id']}")
+        return LineString(points)
+    sides = sidewalk_sides(tags)
+    if side not in sides:
+        raise ValueError(f"Missing {side} sidewalk on {tags['osm_id']}")
+    # Reuse the mitered inner and outer edges actually painted on the map.
+    strips = [poly for layer, poly in surfaces(tags, points) if layer == "sidewalk"]
+    polygon = strips[sides.index(side)]
+    inner, outer = np.split(polygon, 2)
+    return LineString((inner + outer[::-1]) * 0.5)
+
+
+def longest_clear_section(line, obstacles):
+    # Break the walk at driveways, junctions and mapped barriers. The first
+    # release stays on a single side, even where an actual crossing exists.
+    clear = line.difference(obstacles)
+    sections = clear.geoms if hasattr(clear, "geoms") else (clear,)
+    segment = max(sections, key=lambda section: section.length)
+    if segment.length < 15:
+        raise ValueError("No continuous 15 m walking segment")
+    if line.project(Point(segment.coords[0])) > line.project(Point(segment.coords[-1])):
+        segment = LineString(segment.coords[::-1])
+    return substring(segment, 1.5, segment.length - 1.5)
+
+
+def building_clearance(models):
+    # LoD2 roof faces cover the walls and overhanging eaves. Supplementary
+    # models use the same roof representation, including holes in courtyards.
+    roofs = [
+        Polygon(rings[0][:, :2], [r[:, :2] for r in rings[1:]]).buffer(0)
+        for _, faces, _, _ in models
+        for kind, rings in faces
+        if kind == 2
+    ]
+    return union_all(roofs).buffer(0.4)
+
+
+def walking_obstacles(features, buildings):
+    carriageways = []
+    for tags, points, _ in features:
+        kind = tags.get("highway")
+        if kind in ROAD and kind not in {
+            "footway",
+            "cycleway",
+            "path",
+            "pedestrian",
+            "steps",
+        }:
+            carriageways.append(LineString(points).buffer(ROAD[kind] / 2 + 0.4))
+        elif tags.get("railway") == "rail":
+            carriageways.append(LineString(points).buffer(2.0))
+    return union_all([*carriageways, buildings])
+
+
+def walking_routes(features, definitions, buildings=None):
+    obstacles = walking_obstacles(features, buildings)
+    ways = {t["osm_id"]: (t, p) for t, p, _ in features if "osm_id" in t}
+    for route in definitions:
+        tags, points = ways[route["way"]]
+        line = walking_line(tags, points, route["side"])
+        stops = [
+            line.interpolate(line.project(Point(points[index]))).buffer(2)
+            for index, _ in tags.get("walk_stops", [])
+        ]
+        section = longest_clear_section(
+            line, union_all([obstacles, *stops]) if stops else obstacles
+        )
+        yield route["id"], (section.reverse() if route.get("reverse") else section)
+
+
+@lru_cache(maxsize=384)
+def person(wardrobe, heading, stride):
+    """Ray-cast small shaded ellipsoids. Every painted sample carries world Z."""
+    pixels, depth, oval = figure(
+        heading * math.tau / 16, CELL, DENSITY, ANCHOR_X, ANCHOR_Y, MATERIALS
+    )
+    jacket, legs, skin, hair = WARDROBES[wardrobe]
+    phase = stride * math.tau / 10
+    sway = math.sin(phase) if stride >= 0 else 0
+    swing = math.cos(phase) if stride >= 0 else 0
+    bob = 0.035 * abs(swing)
+    for sign in (-1, 1):
+        reach = sign * sway
+        lift = 0.10 * max(0, sign * swing)
+        oval(
+            (0.15 * reach, sign * 0.13, 0.52 + lift / 2),
+            (0.13, 0.125, 0.45),
+            legs,
+            -0.65 * reach,
+        )
+        oval(
+            (0.32 * reach + 0.045, sign * 0.13, 0.12 + lift),
+            (0.20, 0.115, 0.11),
+            "443e38",
+        )
+        oval(
+            (-0.15 * reach, sign * 0.30, 1.20 + bob),
+            (0.115, 0.115, 0.30),
+            jacket,
+            0.56 * reach,
+        )
+        oval((-0.28 * reach, sign * 0.30, 0.96 + bob), (0.10, 0.10, 0.125), skin)
+    oval((0, 0, 1.17 + bob), (0.24, 0.32, 0.42), jacket, 0.06)
+    oval((0.03, 0, 1.64 + bob), (0.185, 0.185, 0.235), skin)
+    oval((-0.014, 0, 1.75 + bob), (0.194, 0.193, 0.15), hair)
+    if wardrobe in (1, 4):
+        oval((-0.21, 0, 1.19 + bob), (0.135, 0.21, 0.235), "a77b51")
+    return pixels, depth
+
+
+def ground_poses(name, line, height):
+    for distance in np.arange(0, line.length, STEP):
+        p = line.interpolate(distance)
+        prev = line.interpolate(max(0, distance - 0.4))
+        nxt = line.interpolate(min(line.length, distance + 0.4))
+        direction = round(math.atan2(nxt.y - prev.y, nxt.x - prev.x) * 16 / math.tau)
+        # Interpolate DGM cell centres, as the ground shader does.
+        i, j = p.x + 999.5, p.y + 999.5
+        if not (0 <= i < 1999 and 0 <= j < 1999):
+            raise ValueError(f"Walk {name} leaves surveyed terrain")
+        x, y = math.floor(i), math.floor(j)
+        dx, dy = i - x, j - y
+        h = (1 - dy) * ((1 - dx) * height[y, x] + dx * height[y, x + 1]) + dy * (
+            (1 - dx) * height[y + 1, x] + dx * height[y + 1, x + 1]
+        )
+        px, py = [round(s * POSITION_SCALE) for s in project(p.x, p.y, h)]
+        sx, sy = px / POSITION_SCALE, py / POSITION_SCALE
+        radius = CELL / DENSITY
+        if not (
+            TOWN_MARGIN + radius < sx < WIDTH - TOWN_MARGIN - radius
+            and TOWN_MARGIN + radius < sy < HEIGHT - TOWN_MARGIN - radius
+        ):
+            raise ValueError(f"Walk {name} leaves the detailed town")
+        yield px, py, h, direction
+
+
+def bake_walks(features, height, world, world_density, models, out):
+    definitions = json.loads((ROOT / "data/walks.json").read_text())
+    frames = {}
+    binary = bytearray()
+    routes = []
+    paths = []
+    col_centres = (np.arange(CELL) + 0.5 - ANCHOR_X) / DENSITY
+    row_centres = (np.arange(CELL) + 0.5 - ANCHOR_Y) / DENSITY
+    for name, line in walking_routes(features, definitions, building_clearance(models)):
+        poses = list(ground_poses(name, line, height))
+        paths.append(poses)
+        routes.append({"id": name, "length": len(poses)})
+    for returning in (False, True):
+        for route_index, (poses, route) in enumerate(zip(paths, routes, strict=True)):
+            count = len(poses)
+            route["returnOffset" if returning else "offset"] = len(binary) // 6
+            # A clearly visible starting point is also a good first view for
+            # readers who leave motion paused.
+            target_start = (0.18 + (route_index * 0.39) % 0.65) * (count - 1)
+            best_distance = math.inf
+            for index in range(count):
+                physical = count - 1 - index if returning else index
+                px, py, h, direction = poses[physical]
+                sx, sy = px / POSITION_SCALE, py / POSITION_SCALE
+                heading = (direction + (8 if returning else 0)) % 16
+                stride = -1 if index in (0, count - 1) else index % 10
+                pixels, z = person(route_index % len(WARDROBES), heading, stride)
+                cols = ((sx + col_centres) * world_density).astype(int)
+                rows = ((sy + row_centres) * world_density).astype(int)
+                mask = visible_pixels(z, h, world[np.ix_(rows, cols)])
+                sprite = pixels.copy()
+                sprite[~mask] = 0
+                candidate_distance = abs(physical - target_start)
+                if (
+                    not returning
+                    and candidate_distance < best_distance
+                    and np.count_nonzero(sprite > 1)
+                    >= 0.98 * np.count_nonzero(pixels > 1)
+                ):
+                    route["startPose"] = physical
+                    best_distance = candidate_distance
+                key = sprite.tobytes()
+                frame = frames.setdefault(key, len(frames))
+                binary.extend(struct.pack("<hhH", px, py, frame))
+            if not returning:
+                if "startPose" not in route:
+                    raise ValueError(f"Walk {route['id']} needs a visible start")
+                x, y = np.array(poses)[:, :2].T / POSITION_SCALE
+                radius = CELL / DENSITY
+                route["bounds"] = [
+                    math.floor(min(x) - radius),
+                    math.floor(min(y) - radius),
+                    math.ceil(max(x) + radius),
+                    math.ceil(max(y) + radius),
+                ]
+    sheet = Image.new("P", (COLUMNS * CELL, math.ceil(len(frames) / COLUMNS) * CELL))
+    for raw, index in frames.items():
+        sheet.paste(
+            Image.frombytes("P", (CELL, CELL), raw),
+            ((index % COLUMNS) * CELL, (index // COLUMNS) * CELL),
+        )
+    # Indexed PNG preserves the exact mask and contact-shadow opacity. Using the
+    # same finite lighting ramp for every model also keeps the sheet compact.
+    palette = [0, 0, 0, 65, 58, 48]
+    for colour in MATERIALS:
+        base = np.array(tuple(bytes.fromhex(colour)))
+        for shade in SHADES:
+            palette.extend((base * shade).clip(0, 255).astype(int))
+    sheet.putpalette(palette)
+    sheet.save(out / "walkers.png", transparency=bytes([0, 60]), optimize=True)
+    (out / "walkers.bin").write_bytes(binary)
+    manifest = {
+        "step": STEP,
+        "cell": CELL,
+        "columns": COLUMNS,
+        "density": DENSITY,
+        "positionScale": POSITION_SCALE,
+        "anchorX": ANCHOR_X,
+        "anchorY": ANCHOR_Y,
+        "routes": routes,
+    }
+    (ROOT / "src/data/walks.json").write_text(json.dumps(manifest, indent=2) + "\n")

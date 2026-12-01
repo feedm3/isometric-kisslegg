@@ -1,6 +1,13 @@
 """OSM road ribbons in metres, with pavements on the tagged side of each way."""
 
+import json
+from collections import defaultdict
+from functools import lru_cache
+from pathlib import Path
+
 import numpy as np
+from shapely import union_all
+from shapely.geometry import LineString, Polygon
 
 ROAD = {
     "motorway": 10,
@@ -30,6 +37,7 @@ ROAD_TAGS = {
     "sidewalk:both",
     "footway",
     "lane_markings",
+    "lanes",
     "junction",
     "motorcar",
     "vehicle",
@@ -45,6 +53,38 @@ COLORS = {
     "mark": "#eeeae0",
 }
 ORDER = list(COLORS)
+
+
+@lru_cache(maxsize=1)
+def official_corridors():
+    source = Path(__file__).resolve().parents[2] / "data/classified-roads.json"
+    catalogue = json.loads(source.read_text())
+    lines = defaultdict(list)
+    for section in catalogue["sections"]:
+        lines[section["ref"]].append(LineString(section["points"]))
+    return Polygon(catalogue["outline"]), {
+        ref: union_all(segments).buffer(15) for ref, segments in lines.items()
+    }
+
+
+def main_road_ref(tags, points):
+    """Match an OSM carriageway against the SIB-BW network within the atlas."""
+    if tags.get("highway") not in {"primary", "secondary", "tertiary", "trunk"}:
+        return None
+    outline, corridors = official_corridors()
+    road = LineString(points).intersection(outline)
+    length = road.length
+    if length < 1:
+        return None
+    matches = [
+        ref
+        for ref, corridor in corridors.items()
+        if road.intersection(corridor).length >= 0.8 * length
+    ]
+    for ref in tags.get("ref", "").split(";"):
+        if ref.strip() in matches:
+            return ref.strip()
+    return matches[0] if len(matches) == 1 else None
 
 
 def sidewalk_sides(tags):
@@ -98,25 +138,14 @@ def surfaces(tags, points):
         sign = 1 if side == "left" else -1
         yield "sidewalk", strip(sign * (half + 0.18), sign * (half + 1.85))
     yield surface, strip(-half, half)
-    # For the two-way county road through the centre, continue the mapped markings
-    # across splits with no marking tag. Explicit absence always wins.
-    markings = tags.get("lane_markings")
-    county_road = tags.get("ref") == "K 8043" and kind == "tertiary"
+    # Dashes identify classified two-way carriageways, including sections where
+    # the OSM extract records missing paint. The official network excludes motorways.
     if (
         surface == "arterial"
-        and tags.get("oneway") not in {"yes", "1", "true", "-1"}
-        and tags.get("junction") != "roundabout"
-        and (
-            markings == "yes"
-            or (
-                markings is None
-                and county_road
-                and (
-                    tags.get("name") == "Fürst-Maximilian-Straße"
-                    or tags.get("osm_id") == 33736242
-                )
-            )
-        )
+        and tags.get("oneway", "no") in {"no", "0", "false"}
+        and tags.get("junction") not in {"roundabout", "circular"}
+        and tags.get("lanes") != "1"
+        and main_road_ref(tags, p)
     ):
         arc = np.r_[0, np.cumsum(length)]
         for start in np.arange(2, arc[-1] - 2, 9):

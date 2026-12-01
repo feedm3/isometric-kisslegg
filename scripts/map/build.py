@@ -2,6 +2,7 @@
 
 import json
 
+import numpy as np
 from building_supplement import models as supplementary_models
 from landscape import (
     buildings,
@@ -11,10 +12,12 @@ from landscape import (
     ground_art,
     shade_ground,
 )
+from party import bake_party
 from PIL import Image
 from raster import HEIGHT, WIDTH, project
 from sources import CACHE, ORIGIN, OSM, ROOT, TRANSFORM, rasters
-from traffic import JUNCTION, bake
+from traffic import JUNCTION, WITNESS_AREA, bake
+from walkers import bake_walks
 
 
 def export_tiles(scene, out):
@@ -53,15 +56,22 @@ def main():
     density = 3
     rgb, depth = shade_ground(ground_art(features), height, models, trees, density)
     draw_buildings(rgb, depth, models, density=density)
-    buildings_depth = depth[1::density, 1::density].copy()
+    x0, y0, x1, y1 = WITNESS_AREA
+    buildings_depth = depth[
+        y0 * density : y1 * density, x0 * density : x1 * density
+    ].copy()
     draw_trees(rgb, depth, trees, density=density)
     scene = Image.fromarray(rgb).resize(
         (WIDTH * 2, HEIGHT * 2), Image.Resampling.LANCZOS
     )
     del rgb
+    np.save(CACHE / "town-depth.npy", depth)
+    np.save(CACHE / "town-height.npy", height)
     scene.save(CACHE / "town-detail.png")
     export_tiles(scene, out)
-    meta = bake(features, height, depth[1::density, 1::density], buildings_depth, out)
+    bake_party(features, height, depth, density, models, out)
+    bake_walks(features, height, depth, density, models, out)
+    meta = bake(features, height, depth, density, buildings_depth, out)
     points = {}
     for place in json.loads((ROOT / "data/places.json").read_text()):
         if "position" not in place:

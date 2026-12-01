@@ -1,0 +1,17 @@
+[
+  {"id":"herrenstrasse-east","way":9702165,"side":"left"},
+  {"id":"herrenstrasse-west","way":222122543,"side":"left","reverse":true},
+  {"id":"schlossstrasse-centre","way":1352903881,"side":"right"},
+  {"id":"schlossstrasse-palace","way":1264411028,"side":"left","reverse":true},
+  {"id":"schlossstrasse-north","way":435958740,"side":"left"},
+  {"id":"kirchplatz-path","way":36959354,"side":"path"},
+  {"id":"palace-path","way":35172595,"side":"path","reverse":true},
+  {"id":"schlosspark-west","way":43118772,"side":"path"},
+  {"id":"schlosspark-central","way":43118773,"side":"path","reverse":true},
+  {"id":"schlosspark-east","way":1353122042,"side":"path"},
+  {"id":"fuerst-maximilian","way":33384772,"side":"left","reverse":true},
+  {"id":"fuerst-eberhard","way":42378360,"side":"left"},
+  {"id":"wangener-strasse","way":1136273992,"side":"right","reverse":true},
+  {"id":"schuetzengasse","way":1537715152,"side":"left"},
+  {"id":"herrenstrasse-bend","way":1353100946,"side":"left","reverse":true}
+]

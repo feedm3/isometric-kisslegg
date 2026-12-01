@@ -1,0 +1,206 @@
+{
+  "step": 0.14,
+  "cell": 23,
+  "columns": 48,
+  "density": 3,
+  "positionScale": 4,
+  "anchorX": 10,
+  "anchorY": 19,
+  "routes": [
+    {
+      "id": "herrenstrasse-east",
+      "length": 326,
+      "offset": 0,
+      "startPose": 52,
+      "bounds": [
+        2215,
+        1182,
+        2380,
+        1254
+      ],
+      "returnOffset": 7765
+    },
+    {
+      "id": "herrenstrasse-west",
+      "length": 250,
+      "offset": 326,
+      "startPose": 121,
+      "bounds": [
+        1994,
+        1277,
+        2121,
+        1339
+      ],
+      "returnOffset": 8091
+    },
+    {
+      "id": "schlossstrasse-centre",
+      "length": 190,
+      "offset": 576,
+      "startPose": 57,
+      "bounds": [
+        1799,
+        1086,
+        1886,
+        1147
+      ],
+      "returnOffset": 8341
+    },
+    {
+      "id": "schlossstrasse-palace",
+      "length": 425,
+      "offset": 766,
+      "startPose": 297,
+      "bounds": [
+        1903,
+        1119,
+        2086,
+        1231
+      ],
+      "returnOffset": 8531
+    },
+    {
+      "id": "schlossstrasse-north",
+      "length": 885,
+      "offset": 1191,
+      "startPose": 389,
+      "bounds": [
+        1252,
+        667,
+        1556,
+        915
+      ],
+      "returnOffset": 8956
+    },
+    {
+      "id": "kirchplatz-path",
+      "length": 333,
+      "offset": 2076,
+      "startPose": 60,
+      "bounds": [
+        1727,
+        1137,
+        1830,
+        1231
+      ],
+      "returnOffset": 9841
+    },
+    {
+      "id": "palace-path",
+      "length": 493,
+      "offset": 2409,
+      "startPose": 280,
+      "bounds": [
+        1903,
+        1010,
+        2100,
+        1133
+      ],
+      "returnOffset": 10174
+    },
+    {
+      "id": "schlosspark-west",
+      "length": 974,
+      "offset": 2902,
+      "startPose": 302,
+      "bounds": [
+        1468,
+        829,
+        1854,
+        1065
+      ],
+      "returnOffset": 10667
+    },
+    {
+      "id": "schlosspark-central",
+      "length": 1140,
+      "offset": 3876,
+      "startPose": 850,
+      "bounds": [
+        1558,
+        747,
+        2024,
+        887
+      ],
+      "returnOffset": 11641
+    },
+    {
+      "id": "schlosspark-east",
+      "length": 1086,
+      "offset": 5016,
+      "startPose": 477,
+      "bounds": [
+        2120,
+        618,
+        2234,
+        975
+      ],
+      "returnOffset": 12781
+    },
+    {
+      "id": "fuerst-maximilian",
+      "length": 298,
+      "offset": 6102,
+      "startPose": 57,
+      "bounds": [
+        2008,
+        1409,
+        2083,
+        1519
+      ],
+      "returnOffset": 13867
+    },
+    {
+      "id": "fuerst-eberhard",
+      "length": 330,
+      "offset": 6400,
+      "startPose": 188,
+      "bounds": [
+        1451,
+        1152,
+        1583,
+        1253
+      ],
+      "returnOffset": 14165
+    },
+    {
+      "id": "wangener-strasse",
+      "length": 426,
+      "offset": 6730,
+      "startPose": 132,
+      "bounds": [
+        2699,
+        1079,
+        2942,
+        1104
+      ],
+      "returnOffset": 14495
+    },
+    {
+      "id": "schuetzengasse",
+      "length": 302,
+      "offset": 7156,
+      "startPose": 211,
+      "bounds": [
+        2326,
+        1075,
+        2432,
+        1174
+      ],
+      "returnOffset": 14921
+    },
+    {
+      "id": "herrenstrasse-bend",
+      "length": 307,
+      "offset": 7458,
+      "startPose": 135,
+      "bounds": [
+        2421,
+        1098,
+        2569,
+        1174
+      ],
+      "returnOffset": 15223
+    }
+  ]
+}

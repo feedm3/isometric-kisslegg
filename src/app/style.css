@@ -136,7 +136,11 @@ button svg {
   width: 22px;
   height: 22px;
 }
-.vehicle {
+.vehicle,
+.walker,
+.party-decor,
+.party-guest,
+.road-vehicle {
   position: absolute;
   left: 0;
   top: 0;

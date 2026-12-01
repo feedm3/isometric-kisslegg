@@ -1,23 +1,14 @@
 "use client";
-import {
-  BookOpen,
-  CarFront,
-  Info,
-  Map as MapIcon,
-  MapPin,
-  Minus,
-  Plus,
-  Scan,
-  Tags,
-  X,
-} from "lucide-react";
+import { BookOpen, Info, Map as MapIcon, Minus, Plus, Scan, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { AtlasMap } from "../lib/map";
 import { type PlaceId, places, type Section } from "../lib/places";
+import type { StreetActivity } from "../lib/street-life";
 import { AtlasInfo } from "./atlas-info";
 import { LocationControl } from "./location-control";
 import { PlaceGuide } from "./place-guide";
+import { ViewOptions } from "./view-options";
 
 export default function Atlas() {
   const host = useRef<HTMLElement>(null);
@@ -38,7 +29,7 @@ export default function Atlas() {
   const [labels, setLabels] = useState(true);
   const [poi, setPoi] = useState(true);
   const [playing, setPlaying] = useState(false);
-  const [trafficAvailable, setTrafficAvailable] = useState(true);
+  const [sceneErrors, setSceneErrors] = useState<StreetActivity[]>([]);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [zoom, setZoom] = useState([true, true]);
@@ -55,6 +46,14 @@ export default function Atlas() {
     setDrawer(true);
     api.current?.focus(id);
   }, []);
+  const openParty = useCallback(() => {
+    history.replaceState(null, "", "#parkfest");
+    select("park");
+    setVillage("Kißlegg");
+    setSection("landmark");
+    setDrawer(false);
+    api.current?.showParty();
+  }, []);
   const openRegion = useCallback(() => {
     history.replaceState(null, "", "#region");
     select(null);
@@ -68,11 +67,12 @@ export default function Atlas() {
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     function syncMotion() {
       setPlaying(!motion.matches);
-      api.current?.traffic(!motion.matches);
+      api.current?.motion(!motion.matches);
     }
     function syncHash() {
       const id = places.find((p) => p.id === window.location.hash.slice(1))?.id;
-      if (window.location.hash === "#region") openRegion();
+      if (window.location.hash === "#parkfest") openParty();
+      else if (window.location.hash === "#region") openRegion();
       else if (id) openPlace(id);
       else {
         select(null);
@@ -84,9 +84,11 @@ export default function Atlas() {
         if (!active) return;
         const map = createMap(node, {
           initial:
-            window.location.hash === "#region"
-              ? "region"
-              : places.find((p) => p.id === window.location.hash.slice(1))?.id,
+            window.location.hash === "#parkfest"
+              ? "parkfest"
+              : window.location.hash === "#region"
+                ? "region"
+                : places.find((p) => p.id === window.location.hash.slice(1))?.id,
           pick: openPlace,
           village: (name) => {
             history.replaceState(null, "", window.location.pathname + window.location.search);
@@ -95,7 +97,11 @@ export default function Atlas() {
             setSection("food");
             setDrawer(false);
           },
-          trafficError: () => setTrafficAvailable(false),
+          sceneError: (kind, failed) =>
+            setSceneErrors((previous) => {
+              if (previous.includes(kind) === failed) return previous;
+              return failed ? [...previous, kind] : previous.filter((entry) => entry !== kind);
+            }),
           zoomChanged: (a, b) => setZoom([a, b]),
         });
         api.current = map;
@@ -115,7 +121,7 @@ export default function Atlas() {
       api.current?.destroy();
       api.current = null;
     };
-  }, [openPlace, openRegion]);
+  }, [openParty, openPlace, openRegion]);
   useEffect(() => {
     if (ready) api.current?.showPlaces(section, selected, labels, poi);
   }, [ready, section, selected, labels, poi]);
@@ -260,54 +266,25 @@ export default function Atlas() {
             section={section}
             selected={selected}
             pick={openPlace}
+            showParty={openParty}
             browse={(value) => {
               setSection(value);
               list();
             }}
           />
-          <section className="view-options" aria-label="Kartenansicht">
-            <h2>Kartenansicht</h2>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={labels}
-              onClick={() => {
-                setLabels(!labels);
-              }}
-            >
-              <Tags size={17} />
-              <span>Ortsnamen</span>
-              <span className="switch">
-                <i />
-              </span>
-            </button>
-            <button type="button" role="switch" aria-checked={poi} onClick={() => setPoi(!poi)}>
-              <MapPin size={17} />
-              <span>Sehenswürdigkeiten &amp; Lokale</span>
-              <span className="switch">
-                <i />
-              </span>
-            </button>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={playing}
-              disabled={!ready}
-              onClick={() => {
-                api.current?.traffic(!playing);
-                setPlaying(!playing);
-              }}
-            >
-              <CarFront size={17} />
-              <span>{trafficAvailable ? "Autos & Fahrräder" : "Fahrräder"}</span>
-              <span className="switch">
-                <i />
-              </span>
-            </button>
-            {!trafficAvailable && (
-              <small role="status">Die Autos konnten nicht geladen werden.</small>
-            )}
-          </section>
+          <ViewOptions
+            labels={labels}
+            poi={poi}
+            playing={playing}
+            ready={ready}
+            errors={sceneErrors}
+            toggleLabels={() => setLabels(!labels)}
+            togglePoi={() => setPoi(!poi)}
+            togglePlaying={() => {
+              api.current?.motion(!playing);
+              setPlaying(!playing);
+            }}
+          />
         </aside>
       </div>
       <AtlasInfo dialogRef={info} />

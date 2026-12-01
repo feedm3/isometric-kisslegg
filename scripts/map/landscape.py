@@ -5,6 +5,7 @@ import itertools
 import math
 import xml.etree.ElementTree as ET
 import zlib
+from dataclasses import dataclass
 
 import mapbox_earcut
 import numpy as np
@@ -26,11 +27,20 @@ PALETTE = {
     "pitch": "#99bb83",
     "parking": "#ccc7b7",
 }
-G = 4  # ground artwork pixels per metre
 
 
-def ground_point(x, y):
-    return (round((x + 1000) * G), round((1000 - y) * G))
+@dataclass(frozen=True)
+class GroundWindow:
+    west: int = -1000
+    south: int = -1000
+    east: int = 1000
+    north: int = 1000
+    resolution: int = 4  # ground artwork pixels per metre
+
+    def point(self, x, y):
+        return round((x - self.west) * self.resolution), round(
+            (self.north - y) * self.resolution
+        )
 
 
 def material(t):
@@ -56,7 +66,7 @@ def material(t):
     return t.get("landuse") if t.get("landuse") in PALETTE else None
 
 
-def ground_art(features):
+def ground_art(features, window=GroundWindow()):
     features = [
         *features,
         *(
@@ -64,7 +74,12 @@ def ground_art(features):
             for path in cemetery_paths()
         ),
     ]
-    im = Image.new("RGB", (2000 * G, 2000 * G), "#bdca94")
+    g = window.resolution
+    im = Image.new(
+        "RGB",
+        ((window.east - window.west) * g, (window.north - window.south) * g),
+        "#bdca94",
+    )
     d = ImageDraw.Draw(im)
     order = [
         "residential",
@@ -82,16 +97,16 @@ def ground_art(features):
         for t, pts, role in features:
             if material(t) != k or pts[0] != pts[-1]:
                 continue
-            p = [ground_point(*v) for v in pts]
+            p = [window.point(*v) for v in pts]
             d.polygon(p, fill=PALETTE[k] if role == "outer" else "#bdca94")
             if k == "water":
-                d.line(p, fill="#85bdb6", width=4)
+                d.line(p, fill="#85bdb6", width=g)
     for t, pts, _ in features:
         if t.get("waterway") in ("river", "stream", "ditch", "canal"):
             d.line(
-                [ground_point(*p) for p in pts],
+                [window.point(*p) for p in pts],
                 fill=PALETTE["water"],
-                width=(5 if t["waterway"] == "river" else 2) * G,
+                width=(5 if t["waterway"] == "river" else 2) * g,
             )
     by_material = {k: [] for k in ORDER}
     for tags, points, _ in features:
@@ -100,10 +115,10 @@ def ground_art(features):
                 by_material[k].append(polygon)
     for k in ORDER:
         for polygon in by_material[k]:
-            d.polygon([ground_point(x, y) for x, y in polygon], fill=COLORS[k])
+            d.polygon([window.point(x, y) for x, y in polygon], fill=COLORS[k])
     for t, pts, _ in features:
         if t.get("railway") == "rail":
-            d.line([ground_point(*p) for p in pts], fill="#8d8c7c", width=4)
+            d.line([window.point(*p) for p in pts], fill="#8d8c7c", width=g)
     return im
 
 
@@ -193,7 +208,19 @@ def find_trees(canopy, height, models):
     return trees
 
 
-def shade_ground(im, height, models, trees, density=1):
+def shade_ground(
+    im,
+    height,
+    models,
+    trees,
+    density=1,
+    *,
+    bounds=(0, 0, WIDTH, HEIGHT),
+    window=GroundWindow(),
+):
+    g = window.resolution
+    left, top, right, bottom = bounds
+    width, rows = (right - left) * density, (bottom - top) * density
     shadow = Image.new("L", im.size)
     d = ImageDraw.Draw(shadow)
     for _, faces, z0, _ in models:
@@ -202,25 +229,25 @@ def shade_ground(im, height, models, trees, density=1):
                 continue
             p = rings[0]
             # Project both the eaves and their displaced shadows onto the ground.
-            a = [ground_point(x, y) for x, y, z in p]
+            a = [window.point(x, y) for x, y, z in p]
             b = [
-                ground_point(x + (z - z0) * 0.55, y + (z - z0) * 0.35) for x, y, z in p
+                window.point(x + (z - z0) * 0.55, y + (z - z0) * 0.35) for x, y, z in p
             ]
             d.polygon(b, fill=67)
             for i in range(len(p)):
                 d.polygon([a[i - 1], a[i], b[i], b[i - 1]], fill=67)
     for x, y, z, h, r in trees:
-        cx, cy = ground_point(x + h * 0.45, y + h * 0.32)
-        s = r * G
+        cx, cy = window.point(x + h * 0.45, y + h * 0.32)
+        s = r * g
         d.ellipse((cx - s, cy - s * 0.72, cx + s, cy + s * 0.72), fill=56)
-    shadow = np.asarray(shadow.filter(ImageFilter.GaussianBlur(1.6)))
+    shadow = np.asarray(shadow.filter(ImageFilter.GaussianBlur(0.4 * g)))
     tex = np.asarray(im)
-    rgb = np.empty((HEIGHT * density, WIDTH * density, 3), np.uint8)
-    depth = np.empty((HEIGHT * density, WIDTH * density), np.float32)
-    sx = ((np.arange(WIDTH * density) + 0.5) / density - WIDTH / 2) / SCALE
+    rgb = np.empty((rows, width, 3), np.uint8)
+    depth = np.empty((rows, width), np.float32)
+    sx = (left + (np.arange(width) + 0.5) / density - WIDTH / 2) / SCALE
     rng = np.random.default_rng(42)
-    for row in range(HEIGHT * density):
-        sy = (HEIGHT / 2 - (row + 0.5) / density) / SCALE
+    for row in range(rows):
+        sy = (HEIGHT / 2 - top - (row + 0.5) / density) / SCALE
         z = 8.0
         for _ in range(4):
             far = (sy - D * z) / C
@@ -233,8 +260,8 @@ def shade_ground(im, height, models, trees, density=1):
             z = (height[j, i] * (1 - dx) + height[j, i + 1] * dx) * (1 - dy) + (
                 height[j + 1, i] * (1 - dx) + height[j + 1, i + 1] * dx
             ) * dy
-        fu = np.clip((e + 1000) * G, 0, tex.shape[1] - 1.001)
-        fv = np.clip((1000 - n) * G, 0, tex.shape[0] - 1.001)
+        fu = np.clip((e - window.west) * g, 0, tex.shape[1] - 1.001)
+        fv = np.clip((window.north - n) * g, 0, tex.shape[0] - 1.001)
         u, v = fu.astype(int), fv.astype(int)
         du, dv = (fu - u)[:, None], (fv - v)[:, None]
         base = (tex[v, u] * (1 - du) + tex[v, u + 1] * du) * (1 - dv) + (
@@ -243,7 +270,7 @@ def shade_ground(im, height, models, trees, density=1):
         light = (1 - shadow[v, u] / 255.0) * (
             1 + np.clip((height[j, np.minimum(i + 3, 1999)] - z) * 0.04, -0.055, 0.055)
         )
-        grain = rng.normal(0, 1.1, WIDTH * density)
+        grain = rng.normal(0, 1.1, width)
         water = base[:, 2] > base[:, 0] + 20
         grain += water * (
             np.sin(n * 1.6 + np.sin(e * 0.19)) * 2.2 + np.sin(e * 0.09 + n * 0.64) * 2.5

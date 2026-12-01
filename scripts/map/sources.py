@@ -90,9 +90,23 @@ def prepare_osm():
     if not file.exists():
         file.write_bytes(urllib.request.urlopen(url, timeout=90).read())
     root = ET.parse(file).getroot()
+    walking_ways = {
+        str(route["way"])
+        for route in json.loads((ROOT / "data/walks.json").read_text())
+    }
+    walking_stops = set()
     nodes = {}
     for node in root.findall("node"):
         x, y = TRANSFORM.transform(float(node.get("lon")), float(node.get("lat")))
+        node_tags = {t.get("k"): t.get("v") for t in node.findall("tag")}
+        if (
+            "barrier" in node_tags
+            or node_tags.get("highway") == "crossing"
+            or node_tags.get("railway") in {"crossing", "level_crossing"}
+            or node_tags.get("foot", node_tags.get("access", "yes"))
+            in {"no", "private"}
+        ):
+            walking_stops.add(node.get("id"))
         nodes[node.get("id")] = [round(x - ORIGIN[0], 1), round(y - ORIGIN[1], 1)]
     ways = {
         w.get("id"): [n.get("ref") for n in w.findall("nd")]
@@ -121,7 +135,18 @@ def prepare_osm():
         attrs = {k: v for k, v in tags.items() if k in keys}
         if "highway" in attrs and "name" in tags:
             attrs["name"] = tags["name"]
-        if attrs.get("ref") == "K 8043" and way_id:
+        if way_id in walking_ways:
+            for key in ("access:conditional", "foot:conditional", "indoor", "tunnel"):
+                if key in tags:
+                    attrs[key] = tags[key]
+            stops = [
+                [index, int(node)]
+                for index, node in enumerate(rings)
+                if node in walking_stops
+            ]
+            if stops:
+                attrs["walk_stops"] = stops
+        if way_id and (attrs.get("ref") == "K 8043" or way_id in walking_ways):
             attrs["osm_id"] = int(way_id)
         result.append([attrs, [nodes[i] for i in rings], role])
 

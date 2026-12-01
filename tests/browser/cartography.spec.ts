@@ -74,3 +74,92 @@ test("zoom keeps painted scenery visible while replacement tiles are delayed", a
     release();
   }
 });
+
+test("the closest town view doubles the old maximum and retains two image samples per CSS pixel", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/#palace");
+  if ((page.viewportSize()?.width ?? 1440) < 760)
+    await page.getByRole("button", { name: "Ortsverzeichnis schließen" }).click();
+  const centreTile = (level: number) =>
+    page.locator(`.leaflet-tile-loaded img[src^="/map/${level}/"]`).evaluateAll((nodes) => {
+      const view = document.querySelector(".map-canvas")?.getBoundingClientRect();
+      if (!view) throw Error("Map missing");
+      const x = view.left + view.width / 2,
+        y = view.top + view.height / 2;
+      for (const n of nodes) {
+        if (!(n instanceof HTMLImageElement)) continue;
+        const r = n.getBoundingClientRect();
+        if (x >= r.left && x < r.right && y >= r.top && y < r.bottom)
+          return {
+            width: n.naturalWidth,
+            height: n.naturalHeight,
+            samples: n.naturalWidth / r.width,
+          };
+      }
+    });
+  const overview = page.locator('img[src="/map/overview.webp"]');
+  await expect(overview).toBeVisible();
+  const initial = await overview.evaluate((node) => node.getBoundingClientRect().width);
+  const inward = page.getByRole("button", { name: "Vergrößern", exact: true });
+  await inward.click();
+  await expect.poll(() => centreTile(4)).toMatchObject({ width: 512, height: 512 });
+  await expect(page.locator('img[src^="/map/5/"]')).toHaveCount(0);
+  await page.waitForLoadState("networkidle");
+  const decoded = await page
+    .locator('.leaflet-tile-loaded img[src^="/map/4/"]')
+    .evaluateAll((nodes) =>
+      nodes.reduce(
+        (bytes, n) =>
+          bytes + (n instanceof HTMLImageElement ? n.naturalWidth * n.naturalHeight * 4 : 0),
+        0,
+      ),
+    );
+  console.log("Mid-zoom close imagery", {
+    viewport: page.viewportSize(),
+    decodedMiB: decoded / 2 ** 20,
+  });
+  for (let i = 0; i < 3; i++) await inward.click();
+  await expect(inward).toBeDisabled();
+  await expect
+    .poll(() => overview.evaluate((n) => n.getBoundingClientRect().width))
+    .toBeCloseTo(initial * 4, -1);
+  await expect.poll(() => centreTile(5)).toMatchObject({ width: 512, height: 512, samples: 2 });
+});
+
+test("an outer village reuses its native regional detail at the closest zoom", async ({ page }) => {
+  const failures: string[] = [];
+  page.on("response", (response) => {
+    if (response.status() >= 400 && response.url().includes("/map/")) failures.push(response.url());
+  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/#cafe-fatima");
+  const inward = page.getByRole("button", { name: "Vergrößern", exact: true });
+  for (let i = 0; i < 4; i++) await inward.click();
+  await expect(inward).toBeDisabled();
+  await page.waitForLoadState("networkidle");
+  // The mapped venue occupies zoom-3 cell (−32, −37).
+  const tiles = page.locator('img[src="/map/region/3/-32/-37.webp"]');
+  await expect
+    .poll(() =>
+      tiles.evaluateAll((images) => {
+        const view = document.querySelector(".map-canvas")?.getBoundingClientRect();
+        return images.some((node) => {
+          const tile = node.parentElement?.getBoundingClientRect();
+          return (
+            node instanceof HTMLImageElement &&
+            node.naturalWidth === 512 &&
+            view &&
+            tile &&
+            tile.left < view.right &&
+            tile.right > view.left &&
+            tile.top < view.bottom &&
+            tile.bottom > view.top
+          );
+        });
+      }),
+    )
+    .toBe(true);
+  expect(failures).toEqual([]);
+});
