@@ -145,6 +145,7 @@ export default function Atlas() {
           type="button"
           className="brand"
           onClick={overview}
+          disabled={!ready}
           aria-label="Kißlegg – zur Kartenübersicht"
         >
           <span className="emblem">
@@ -258,6 +259,7 @@ export default function Atlas() {
             </button>
           </div>
           <PlaceGuide
+            mapLoading={!ready && !failed}
             village={village}
             changeVillage={(name) => {
               setVillage(name);

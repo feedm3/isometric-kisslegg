@@ -67,15 +67,18 @@ test("a moving car disappears behind a building and emerges underneath a tree cr
   expect([...found].sort()).toEqual([...cases].sort());
 });
 
-for (const mobile of [false, true]) {
-  test.describe(mobile ? "phone" : "desktop", () => {
+for (const profile of ["desktop", "phone", "phone opening drag"]) {
+  const mobile = profile !== "desktop";
+  const opening = profile === "phone opening drag";
+  test.describe(profile, () => {
     const { viewport, deviceScaleFactor, isMobile, hasTouch, userAgent } = devices["Pixel 7"];
     test.use(mobile ? { viewport, deviceScaleFactor, isMobile, hasTouch, userAgent } : {});
     test("profile cars and pedestrians under fourfold CPU throttling", async ({ page }, info) => {
       const session = await page.context().newCDPSession(page);
       await session.send("Emulation.setCPUThrottlingRate", { rate: 4 });
-      await page.goto("/#schlossgarten-ochsen");
-      if (mobile) await page.getByRole("button", { name: "Ortsverzeichnis schließen" }).click();
+      await page.goto(opening ? "/" : "/#schlossgarten-ochsen");
+      if (mobile && !opening)
+        await page.getByRole("button", { name: "Ortsverzeichnis schließen" }).click();
       await expect(page.locator("canvas.walker")).toHaveCount(15);
       await expect(page.locator("canvas.vehicle")).toHaveCount(45);
       await page.waitForLoadState("networkidle");
@@ -85,12 +88,25 @@ for (const mobile of [false, true]) {
           (await session.send("Performance.getMetrics")).metrics.map((m) => [m.name, m.value]),
         );
       const before = await metric();
-      const measurement = await page.evaluate(async () => {
+      const measuring = page.evaluate(async (dragging) => {
         const deltas: number[] = [];
         const nodes = [...document.querySelectorAll<HTMLCanvasElement>(".vehicle,.walker")];
         const positions = nodes.map((node) => node.style.transform);
         let carUpdates = 0,
           walkerUpdates = 0;
+        let released = false;
+        if (dragging) {
+          await new Promise<Event>((resolve) =>
+            window.addEventListener("touchstart", resolve, { once: true, capture: true }),
+          );
+          window.addEventListener(
+            "touchend",
+            () => {
+              released = true;
+            },
+            { once: true, capture: true },
+          );
+        }
         const start = performance.now();
         let last = start;
         await new Promise<void>((resolve) => {
@@ -107,7 +123,7 @@ for (const mobile of [false, true]) {
             carUpdates += Number(carMoved);
             walkerUpdates += Number(walkerMoved);
             last = t;
-            if (t - start >= 5000) resolve();
+            if (dragging ? released : t - start >= 5000) resolve();
             else requestAnimationFrame(frame);
           }
           requestAnimationFrame(frame);
@@ -123,7 +139,29 @@ for (const mobile of [false, true]) {
           height: innerHeight,
           dpr: devicePixelRatio,
         };
-      });
+      }, opening);
+      if (opening) {
+        const town = page.locator('img[src="/map/overview.webp"]');
+        const left = () => town.evaluate((image) => image.getBoundingClientRect().left);
+        const start = await left();
+        await session.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [{ x: 70, y: 380 }],
+        });
+        try {
+          for (let x = 76; x <= 340; x += 6) {
+            await session.send("Input.dispatchTouchEvent", {
+              type: "touchMove",
+              touchPoints: [{ x, y: 380 }],
+            });
+            await page.evaluate(() => new Promise(requestAnimationFrame));
+          }
+          await expect.poll(left).toBeGreaterThan(start + 240);
+        } finally {
+          await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        }
+      }
+      const measurement = await measuring;
       const after = await metric();
       const result = {
         ...measurement,
@@ -137,8 +175,9 @@ for (const mobile of [false, true]) {
         contentType: "application/json",
       });
       console.log("Street life performance", JSON.stringify(result));
-      expect(result.carUpdates).toBeGreaterThan(75);
-      expect(result.walkerUpdates).toBeGreaterThan(30);
+      const seconds = result.durationMs / 1000;
+      expect(result.carUpdates / seconds).toBeGreaterThan(15);
+      expect(result.walkerUpdates / seconds).toBeGreaterThan(6);
       expect(result.p95FrameMs).toBeLessThan(42);
       expect(result.mainThreadMs / result.durationMs).toBeLessThan(0.45);
     });

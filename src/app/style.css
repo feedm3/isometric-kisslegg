@@ -74,6 +74,9 @@ button svg {
   gap: 11px;
   padding: 0;
 }
+.brand:disabled {
+  opacity: 1;
+}
 .brand-name {
   font: normal 35px / 1 var(--serif);
   letter-spacing: -1.9px;

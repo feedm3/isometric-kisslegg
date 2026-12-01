@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { type PlaceId, places, type Section, stories } from "../lib/places";
 
 type GuideProps = {
+  mapLoading: boolean;
   village: string;
   showParty: () => void;
   changeVillage: (name: string) => void;
@@ -13,6 +14,7 @@ type GuideProps = {
   browse: (section: Section) => void;
 };
 export function PlaceGuide({
+  mapLoading,
   section,
   selected,
   pick,
@@ -118,7 +120,12 @@ export function PlaceGuide({
       {section === "food" && (
         <div className="village-choice">
           <label htmlFor="food-village">Ort</label>
-          <select id="food-village" value={village} onChange={(e) => changeVillage(e.target.value)}>
+          <select
+            id="food-village"
+            disabled={mapLoading}
+            value={village}
+            onChange={(e) => changeVillage(e.target.value)}
+          >
             {Array.from(new Set(places.filter((p) => p.group === "food").map((p) => p.village)))
               .sort((a, b) => (a ?? "").localeCompare(b ?? "", "de"))
               .map((name) => (

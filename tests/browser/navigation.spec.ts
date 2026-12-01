@@ -1,5 +1,27 @@
 import { expect, test } from "@playwright/test";
 
+test("the overview control becomes available when the map is ready to navigate", async ({
+  page,
+}) => {
+  const { promise: scripts, resolve: resume } = Promise.withResolvers<void>();
+  await page.route(/\/_next\/static\/.*\.js$/, async (route) => {
+    await scripts;
+    await route.continue();
+  });
+  const overview = page.getByRole("button", { name: "Kißlegg – zur Kartenübersicht" });
+  try {
+    await page.goto("/", { waitUntil: "commit" });
+    await expect(overview).toBeDisabled();
+  } finally {
+    resume();
+  }
+  await overview.click();
+  const town = page.locator('img[src="/map/overview.webp"]');
+  await expect
+    .poll(() => town.evaluate((image) => image.getBoundingClientRect().width))
+    .toBeLessThan(4096);
+});
+
 test("the guide releases the map width and retains its state on reopening", async ({ page }) => {
   await page.setViewportSize({ width: 850, height: 750 });
   await page.goto("/");

@@ -106,6 +106,10 @@ test("the town overview animates regional traffic within the frame budget", asyn
   await session.send("Emulation.setCPUThrottlingRate", { rate: 4 });
   await page.goto("/");
   await page.getByRole("button", { name: "Kißlegg – zur Kartenübersicht" }).click();
+  const town = page.locator('img[src="/map/overview.webp"]');
+  await expect
+    .poll(() => town.evaluate((image) => image.getBoundingClientRect().width))
+    .toBeLessThan(4096);
   await expect(page.locator("canvas.road-vehicle:not([hidden])").first()).toBeVisible();
   await page.waitForLoadState("networkidle");
   await session.send("Performance.enable");
