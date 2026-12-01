@@ -44,6 +44,18 @@ test("mobile guide, reduced motion and keyboard access", async ({ page }, info) 
   await page.goto("/");
   await expect(page.locator("canvas.vehicle").first()).toBeAttached();
   await page.screenshot({ path: info.outputPath("mobile.png") });
+  await page.getByRole("button", { name: "Über die Karte" }).click();
+  const dialog = page.getByRole("dialog", { name: "Über die Karte" });
+  const email = dialog.getByRole("link", { name: "fabian@dietenberger.me" });
+  await expect(email).toBeInViewport({ ratio: 1 });
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath("mobile-info.png") });
+  const draft = new URL((await email.getAttribute("href")) ?? "");
+  expect(draft.protocol).toBe("mailto:");
+  expect(draft.pathname).toBe("fabian@dietenberger.me");
+  expect(draft.searchParams.get("subject")).toContain("Ortsatlas Kißlegg");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
   await page.getByRole("button", { name: "Orte entdecken" }).click();
   await expect(page.getByRole("switch", { name: "Leben auf der Karte" })).not.toBeChecked();
   await page.getByRole("button", { name: "Altes Schloss Schloss am See" }).click();

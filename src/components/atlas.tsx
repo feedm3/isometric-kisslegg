@@ -171,7 +171,12 @@ export default function Atlas() {
         </button>
         <span className="mast-divider" />
         <span className="atlas-title">Isometrischer Ortsatlas</span>
-        <button type="button" className="info-button" onClick={() => info.current?.showModal()}>
+        <button
+          type="button"
+          className="info-button"
+          aria-label="Über die Karte"
+          onClick={() => info.current?.showModal()}
+        >
           <Info size={17} />
           <span>Über die Karte</span>
         </button>

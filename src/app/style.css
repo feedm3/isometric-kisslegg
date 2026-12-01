@@ -369,8 +369,7 @@ button svg {
   border-top: 1px solid var(--line);
   background: #f2f5eb;
 }
-.view-options h2,
-.info-dialog h3 {
+.view-options h2 {
   font-size: 13px;
   font-weight: 600;
 }
@@ -457,7 +456,8 @@ button svg {
   display: none;
 }
 .info-dialog {
-  max-width: min(440px, 90vw);
+  width: min(480px, 92vw);
+  overflow-wrap: anywhere;
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 24px;
@@ -478,6 +478,45 @@ button svg {
   place-items: center;
   width: 38px;
   height: 38px;
+}
+.info-dialog h3 {
+  font-size: 16px;
+}
+.map-feedback {
+  background: #f2f5eb;
+  padding: 14px 16px;
+  margin-bottom: 20px;
+  border-radius: 8px;
+}
+.map-feedback p {
+  margin: 4px 0 0;
+}
+.info-dialog .credits-heading {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.map-credits {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 20px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.map-credits > * + * {
+  margin-top: 8px;
+}
+.map-credits strong {
+  display: block;
+  font-weight: 600;
+}
+.map-credits a {
+  color: inherit;
+}
+.map-credits li > a {
+  display: inline-block;
+  padding-block: 3px;
 }
 .done {
   display: flex;
