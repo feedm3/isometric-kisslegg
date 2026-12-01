@@ -25,6 +25,14 @@ export default function Atlas() {
   const info = useRef<HTMLDialogElement>(null);
   const [selected, select] = useState<PlaceId | null>(null);
   const [drawer, setDrawer] = useState(false);
+  const [sidebarHidden, setSidebarHidden] = useState(false);
+  const openButton = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  function toggleGuide(open: boolean) {
+    setSidebarHidden(!open);
+    setDrawer(open);
+    requestAnimationFrame(() => (open ? closeButton : openButton).current?.focus());
+  }
   const [labels, setLabels] = useState(true);
   const [poi, setPoi] = useState(true);
   const [playing, setPlaying] = useState(false);
@@ -41,6 +49,7 @@ export default function Atlas() {
     select(id);
     if (place.village) setVillage(place.village);
     setSection(place.group === "food" ? "food" : "landmark");
+    setSidebarHidden(false);
     setDrawer(true);
     api.current?.focus(id);
   }, []);
@@ -142,7 +151,7 @@ export default function Atlas() {
           <span>Über die Karte</span>
         </button>
       </header>
-      <div className="workspace">
+      <div className={`workspace${sidebarHidden ? " sidebar-hidden" : ""}`}>
         <section className="map-frame" aria-label="Isometrische Karte von Kißlegg">
           <section
             ref={host}
@@ -217,12 +226,23 @@ export default function Atlas() {
               © OpenStreetMap-Mitwirkende · LGL-BW · Kartennachweise
             </button>
           </div>
-          <button type="button" className="mobile-guide" onClick={list}>
+          <button
+            type="button"
+            className="open-guide"
+            ref={openButton}
+            aria-controls="place-guide"
+            aria-expanded={false}
+            onClick={() => toggleGuide(true)}
+          >
             <BookOpen size={17} />
             Orte entdecken
           </button>
         </section>
-        <aside className={`guide ${drawer ? "open" : ""}`} aria-label="Ortsverzeichnis">
+        <aside
+          id="place-guide"
+          className={`guide ${drawer ? "open" : ""}`}
+          aria-label="Ortsverzeichnis"
+        >
           <div className="guide-top">
             <span>
               <BookOpen size={16} /> Ortsverzeichnis
@@ -230,8 +250,11 @@ export default function Atlas() {
             <button
               type="button"
               className="close-guide"
+              ref={closeButton}
+              aria-controls="place-guide"
+              aria-expanded={true}
               aria-label="Ortsverzeichnis schließen"
-              onClick={() => setDrawer(false)}
+              onClick={() => toggleGuide(false)}
             >
               <X size={20} />
             </button>
@@ -261,13 +284,14 @@ export default function Atlas() {
               }}
             >
               <Tags size={17} />
-              Ortsnamen
+              <span>Ortsnamen</span>
               <span className="switch">
                 <i />
               </span>
             </button>
             <button type="button" role="switch" aria-checked={poi} onClick={() => setPoi(!poi)}>
-              <MapPin size={17} /> Sehenswürdigkeiten &amp; Lokale{" "}
+              <MapPin size={17} />
+              <span>Sehenswürdigkeiten &amp; Lokale</span>
               <span className="switch">
                 <i />
               </span>
@@ -283,7 +307,7 @@ export default function Atlas() {
               }}
             >
               <CarFront size={17} />
-              {trafficAvailable ? "Straßenverkehr" : "Verkehr nicht verfügbar"}
+              <span>{trafficAvailable ? "Straßenverkehr" : "Verkehr nicht verfügbar"}</span>
               <span className="switch">
                 <i />
               </span>

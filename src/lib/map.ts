@@ -6,6 +6,8 @@ import { AtlasTiles } from "./map-tiles";
 import { type PlaceId, places, points, type Section } from "./places";
 import { vehicleLayer } from "./vehicle-layer";
 
+import { enableWheelZoom } from "./wheel-zoom";
+
 type Options = {
   initial?: PlaceId | "region";
   pick: (id: PlaceId) => void;
@@ -18,6 +20,7 @@ export function createMap(node: HTMLElement, options: Options) {
   const map = L.map(node, {
     crs: L.CRS.Simple,
     zoomControl: false,
+    scrollWheelZoom: false,
     attributionControl: false,
     minZoom: -5,
     maxZoom: 4,
@@ -28,6 +31,7 @@ export function createMap(node: HTMLElement, options: Options) {
     maxBoundsViscosity: 1,
     keyboard: true,
   });
+  enableWheelZoom(map, abort.signal);
   const coord = (pixel: number[]) => map.unproject(L.point(pixel[0], pixel[1]), atlas.nativeZoom);
   const bounds = L.latLngBounds(coord([0, atlas.height]), coord([atlas.width, 0]));
   const home = () => {

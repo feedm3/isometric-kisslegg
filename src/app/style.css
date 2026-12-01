@@ -233,9 +233,33 @@ button svg {
   font-size: 12px;
   color: var(--muted);
 }
-.close-guide,
-.mobile-guide {
+.close-guide {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+}
+.open-guide {
+  position: absolute;
+  z-index: 500;
+  bottom: 35px;
+  right: 12px;
   display: none;
+  align-items: center;
+  gap: 8px;
+  background: var(--ink);
+  color: white;
+  border-radius: 8px;
+  height: 42px;
+  padding: 0 13px;
+  font-size: 13px;
+}
+
+.sidebar-hidden .guide {
+  display: none;
+}
+.sidebar-hidden .open-guide {
+  display: flex;
 }
 .place-index,
 .place-detail {
@@ -312,7 +336,9 @@ button svg {
   font-weight: 600;
 }
 .view-options button {
-  display: flex;
+  display: grid;
+  grid-template-columns: 17px minmax(0, 1fr) 29px;
+  text-align: start;
   align-items: center;
   gap: 10px;
   width: 100%;
@@ -493,20 +519,11 @@ button svg {
     width: 115px;
     margin: 0 0 10px 12px;
   }
-  .mobile-guide {
-    position: absolute;
-    z-index: 500;
-    bottom: 35px;
-    right: 12px;
+  .open-guide {
     display: flex;
-    align-items: center;
-    gap: 8px;
-    background: var(--ink);
-    color: white;
-    border-radius: 8px;
-    height: 42px;
-    padding: 0 13px;
-    font-size: 13px;
+  }
+  .workspace:has(.guide.open) .open-guide {
+    display: none;
   }
   .map-tools {
     bottom: 35px;
