@@ -40,6 +40,8 @@ the guide pins. **Leben auf der Karte** pauses or resumes walkers, drivers, mall
 
 Open `#bahnhof` for the ICE, blue Arverio FLIRT and white/yellow regional railcars at the three station platforms.
 
+Open **Szenen → Große Pause** or `#grundschule` for the climbing children in the primary school courtyard. **Leben auf der Karte** pauses their play.
+
 **Mein Standort** asks the browser for a single position and marks it on the
 surveyed ground. Visitors outside the atlas see a short hint. The atlas handles
 coordinates on the device. Browser location access requires HTTPS or localhost.

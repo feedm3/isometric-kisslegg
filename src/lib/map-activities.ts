@@ -7,6 +7,7 @@ import {
   GraduationCap,
   Guitar,
   type LucideIcon,
+  School,
   TrainFront,
   Truck,
 } from "lucide-react";
@@ -15,6 +16,7 @@ import school from "../data/cycling-school.json";
 import ducks from "../data/ducks.json";
 import party from "../data/party.json";
 import region from "../data/region.json";
+import schoolyard from "../data/schoolyard.json";
 import station from "../data/station.json";
 import walks from "../data/walks.json";
 import { bikeRiders } from "./bike-riders";
@@ -88,6 +90,19 @@ export const activities: (MapActivity & { layer: ActivityLayer; ambient?: boolea
       minZoom: 3,
       bounds: [ducks.bounds],
       error: "Die Enten im Schlosspark konnten nicht geladen werden.",
+    },
+  },
+  {
+    id: "grundschule",
+    title: "Große Pause",
+    location: "Grundschule · Schulhof",
+    icon: School,
+    view: { bounds: schoolyard.focus },
+    layer: {
+      load: loopingScene(schoolyard, "schoolyard", "schoolyard-decor", "schoolyard-person"),
+      minZoom: 2,
+      bounds: [schoolyard.bounds],
+      error: "Der Pausenhof konnte nicht geladen werden.",
     },
   },
   {

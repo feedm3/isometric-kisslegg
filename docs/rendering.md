@@ -238,6 +238,30 @@ The dense central junction uses its own queue. The regional generator excludes i
 
 The Schlosspark party reuses the walker compositor at six artwork samples per native map pixel. Each of its 50 guests has a role, a ground anchor, a gesture period and a phase. The generator checks the lawn and clips gestures against the measured scene. The illustrated stage, speakers and garland share a static image. Band members are projected from the top of the deck while the audience is projected from the lawn. The guide and `#parkfest` fit the crowd in the available viewport. See [the town-life guide](town-life.md) for adding later scenes and [the benchmark](renderer-benchmark.md) for measurements.
 
+## Primary school
+
+The schoolyard at Franz-Speth-Straße 1 opens at `#grundschule`. Its footprint,
+fall surface and panel rows are registered to the DOP20 orthophoto (EPSG:25832,
+566325/5293085 to 566415/5293175). The tower, planting and classroom details
+use the school's reopening photos linked in [the credits](../ATTRIBUTION.md).
+The red glazing in the reopening photos faces east into the yard and is
+hidden from the atlas camera. The west wing also hides most of the annex roof,
+while the longer canopy remains in view. DOP20 and nDOM1 separate the short enclosed
+extension from a roughly 3.6 m high, open-sided covered walk towards the hall.
+In the original LoD2 west wing, the upper floors project over the low roof.
+At zoom 2 and above the school scene sets them back to the observed return,
+replaces their cached depth samples and draws the roofs, supports and the
+small exposed lawn. The distant overview uses the original survey silhouette.
+Window divisions, post spacing and roof finishes are illustrative.
+[Municipal nursery listing](https://www.kisslegg.de/buerger/leben-wohnen/kinderbetreuung/kommunale-kinderkrippe-kindernest).
+
+The four climbers share the tower's metre coordinates and each pose is clipped
+against the cables, courtyard objects and town depth buffer. The ground players
+and standing teachers are original figures. The atlas motion switch pauses play.
+
+The town build exports the scene. To rebuild just this location with an existing
+town height/depth cache, run `.venv/bin/python scripts/map/schoolyard.py`.
+
 ## Kißlegg station
 
 Open `#bahnhof` to watch the three platform tracks. The signed OSM way lists in

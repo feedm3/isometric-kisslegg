@@ -1,0 +1,111 @@
+{
+  "bounds": [
+    2944,
+    740,
+    3224,
+    952
+  ],
+  "focus": [
+    3068,
+    829,
+    3208,
+    931
+  ],
+  "decor": {
+    "left": 2944,
+    "top": 740,
+    "width": 280,
+    "height": 212
+  },
+  "cell": 66,
+  "density": 6,
+  "columns": 16,
+  "frame": {
+    "left": 22,
+    "top": 13,
+    "width": 28,
+    "height": 39
+  },
+  "anchorX": 32,
+  "anchorY": 49,
+  "positionScale": 4,
+  "routes": [
+    {
+      "id": "climb-1",
+      "offset": 0,
+      "length": 20,
+      "period": 4.8,
+      "phase": 0.0
+    },
+    {
+      "id": "climb-2",
+      "offset": 20,
+      "length": 20,
+      "period": 4.99,
+      "phase": 0.31
+    },
+    {
+      "id": "climb-3",
+      "offset": 40,
+      "length": 20,
+      "period": 5.18,
+      "phase": 0.62
+    },
+    {
+      "id": "climb-4",
+      "offset": 60,
+      "length": 20,
+      "period": 5.37,
+      "phase": 0.93
+    },
+    {
+      "id": "hop-5",
+      "offset": 80,
+      "length": 20,
+      "period": 2.1,
+      "phase": 0.24
+    },
+    {
+      "id": "hop-6",
+      "offset": 100,
+      "length": 20,
+      "period": 2.29,
+      "phase": 0.55
+    },
+    {
+      "id": "play-7",
+      "offset": 120,
+      "length": 20,
+      "period": 2.48,
+      "phase": 0.86
+    },
+    {
+      "id": "play-8",
+      "offset": 140,
+      "length": 20,
+      "period": 2.67,
+      "phase": 0.17
+    },
+    {
+      "id": "teacher-9",
+      "offset": 160,
+      "length": 1,
+      "period": 2.1,
+      "phase": 0.48
+    },
+    {
+      "id": "teacher-10",
+      "offset": 161,
+      "length": 1,
+      "period": 2.29,
+      "phase": 0.79
+    },
+    {
+      "id": "teacher-11",
+      "offset": 162,
+      "length": 1,
+      "period": 2.48,
+      "phase": 0.1
+    }
+  ]
+}

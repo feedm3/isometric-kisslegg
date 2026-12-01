@@ -16,6 +16,7 @@ test("scene rows frame their activity and keep the guide ready for the next pick
     ["Parkfest mit Livemusik", "parkfest", ".party-guest"],
     ["Züge am Bahnsteig", "bahnhof", ".train-car"],
     ["Enten auf dem Teich", "schlosspark-enten", ".pond-duck"],
+    ["Große Pause", "grundschule", ".schoolyard-person"],
     ["Radfahrstunde", "fahrradschule", ".cycling-lesson"],
     ["Runden im Bikepark", "bikepark-runden", ".bike-rider"],
   ]) {

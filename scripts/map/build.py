@@ -16,6 +16,7 @@ from landscape import (
 from party import bake_party
 from PIL import Image
 from raster import HEIGHT, WIDTH, project
+from schoolyard import bake_schoolyard
 from sources import CACHE, ORIGIN, OSM, ROOT, TRANSFORM, rasters
 from traffic import JUNCTION, WITNESS_AREA, bake
 from walkers import bake_walks
@@ -71,6 +72,7 @@ def main():
     scene.save(CACHE / "town-detail.png")
     export_tiles(scene, out)
     bake_ducks(features, height, depth, density, out)
+    bake_schoolyard(height, depth, models, out)
     bake_party(features, height, depth, density, models, out)
     bake_walks(features, height, depth, density, models, out)
     meta = bake(features, height, depth, density, buildings_depth, out)

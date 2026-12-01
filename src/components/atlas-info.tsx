@@ -19,9 +19,9 @@ export function AtlasInfo({ dialogRef }: { dialogRef: RefObject<HTMLDialogElemen
         Der Ortsatlas reicht von Immenried bis Dürren. Mit „Region“ erreichst du die Dörfer und ihre
         Lokale. Gebäude und Gelände stammen aus der Landesvermessung. Farben, Fassaden und
         Baumkronen sind illustriert. Die Menschen und Fahrzeuge auf den kartierten Wegen sind
-        erfunden. Das Parkfest ist eine erfundene Szene. Die Gehwegbreiten sind geschätzt. Anzahl
-        und Tempo der Figuren sind frei gewählt. Neuere Gebäude ergänzen wir aus amtlichen
-        Grundrissen mit geschätzter Höhe und vereinfachter Dachform.
+        erfunden. Das Parkfest und die spielenden Kinder auf dem Schulhof sind frei gestaltet. Die
+        Gehwegbreiten sind geschätzt. Anzahl und Tempo der Figuren sind frei gewählt. Neuere Gebäude
+        ergänzen wir aus amtlichen Grundrissen mit geschätzter Höhe und vereinfachter Dachform.
       </p>
       <p>
         Entwickelt von <a href="https://www.dietenberger.me/">Fabian Dietenberger</a>.
