@@ -7,13 +7,15 @@ test("scene rows frame their activity and keep the guide ready for the next pick
   await page.goto("/");
   await page.getByRole("button", { name: "Szenen", exact: true }).click();
   const scenes = page.getByRole("list", { name: "Szenen" });
+  await expect(
+    scenes.getByRole("button", {
+      name: /Zu Fuß durchs Dorf|Autos an der Kreuzung|Verkehr auf der Hauptstraße/,
+    }),
+  ).toHaveCount(0);
   for (const [title, hash, actor] of [
     ["Parkfest mit Livemusik", "parkfest", ".party-guest"],
     ["Enten auf dem Teich", "schlosspark-enten", ".pond-duck"],
     ["Runden im Bikepark", "bikepark-runden", ".bike-rider"],
-    ["Zu Fuß durchs Dorf", "spaziergang", ".walker"],
-    ["Autos an der Kreuzung", "kreuzung", ".vehicle"],
-    ["Verkehr auf der Hauptstraße", "immenried-verkehr", ".road-vehicle"],
   ]) {
     const row = scenes.getByRole("button", { name: new RegExp(title) });
     await row.click();
@@ -50,7 +52,7 @@ test("scene rows frame their activity and keep the guide ready for the next pick
   }
   await expect(page.getByRole("switch", { name: "Leben auf der Karte" })).not.toBeChecked();
   await page.reload();
-  await expect(scenes.getByRole("button", { name: /Verkehr auf der Hauptstraße/ })).toHaveAttribute(
+  await expect(scenes.getByRole("button", { name: /Runden im Bikepark/ })).toHaveAttribute(
     "aria-current",
     "location",
   );

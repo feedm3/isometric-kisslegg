@@ -37,7 +37,7 @@ type ActivityLayer =
   | StreetLayer
   | { mount: (map: L.Map, signal: AbortSignal) => (playing: boolean) => void };
 
-export const activities: (MapActivity & { layer: ActivityLayer })[] = [
+export const activities: (MapActivity & { layer: ActivityLayer; ambient?: boolean })[] = [
   {
     id: "parkfest",
     title: "Parkfest mit Livemusik",
@@ -74,6 +74,7 @@ export const activities: (MapActivity & { layer: ActivityLayer })[] = [
   },
   {
     id: "spaziergang",
+    ambient: true,
     title: "Zu Fuß durchs Dorf",
     location: "Herrenstraße",
     icon: Footprints,
@@ -87,6 +88,7 @@ export const activities: (MapActivity & { layer: ActivityLayer })[] = [
   },
   {
     id: "kreuzung",
+    ambient: true,
     title: "Autos an der Kreuzung",
     location: "Herrenstraße",
     icon: CarFront,
@@ -100,6 +102,7 @@ export const activities: (MapActivity & { layer: ActivityLayer })[] = [
   },
   {
     id: "immenried-verkehr",
+    ambient: true,
     title: "Verkehr auf der Hauptstraße",
     location: "Immenried",
     icon: Truck,

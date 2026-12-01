@@ -115,7 +115,7 @@ export default function Atlas() {
         });
         api.current = map;
         syncMotion();
-        setActivities(map.activities);
+        setActivities(map.activities.filter((activity) => !activity.ambient));
         syncHash();
       })
       .catch(() => {
