@@ -15,9 +15,9 @@
 
 The MIT licence covers this project's code. The OSM-derived settlement names and locations in `data/osm/settlements.json`, the database in
 `data/osm/centre.json` and `data/osm/region.json.gz`, the OSM-derived venue positions and driving and walking paths in `public/map/road-life/*.pack`, `public/map/traffic.bin`, `public/map/walkers.bin` and the walking-way selections in `data/walks.json`
-are available under ODbL 1.0. The terrain survey remains available under its
+as well as the derived station routes and platform positions in `public/map/station/` and `src/data/station.json` are available under ODbL 1.0. The terrain survey remains available under its
 source licence. For the project's original artwork in the exported tiles,
-thumbnails, car, mixer and pedestrian artwork, mallards and wakes, party guests, decorations and screenshots, the contributors grant
+thumbnails, train, car, mixer and pedestrian artwork, mallards and wakes, party guests, decorations and screenshots, the contributors grant
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Retain the map-data
 credits alongside any published copy. For a screenshot or print, credit
 “Isometric Kißlegg contributors · © OpenStreetMap contributors · Datenquelle:
@@ -27,3 +27,5 @@ Isometric Kißlegg is an independent project inspired by
 [Isometric World](https://github.com/krasun/isometricworld) and its Stuttgart
 map. The renderer and web application in this repository were written for
 Kißlegg.
+
+The train illustrations use the [Arverio Bayern FLIRT press photograph](https://www.arverio-by.de/unternehmen/presse) and [DB InfraGO’s Kißlegg station photograph on page 9](https://bauprojekte.deutschebahn.com/media/projects/13759/docs/PR_abs48_deutschlandtakt_kisslegg_bf_20240911.pdf#page=9) as visual references. The three illustrated station stops use the OSM stop positions for [track 1](https://www.openstreetmap.org/node/5538865683), [track 2](https://www.openstreetmap.org/node/5538865682) and [track 3](https://www.openstreetmap.org/node/6187747980).

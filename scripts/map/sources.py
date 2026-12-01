@@ -95,10 +95,13 @@ def prepare_osm():
         for route in json.loads((ROOT / "data/walks.json").read_text())
     }
     walking_stops = set()
+    rail_stops = set()
     nodes = {}
     for node in root.findall("node"):
         x, y = TRANSFORM.transform(float(node.get("lon")), float(node.get("lat")))
         node_tags = {t.get("k"): t.get("v") for t in node.findall("tag")}
+        if node_tags.get("railway") == "stop" and node_tags.get("train") == "yes":
+            rail_stops.add(node.get("id"))
         if (
             "barrier" in node_tags
             or node_tags.get("highway") == "crossing"
@@ -146,6 +149,15 @@ def prepare_osm():
             ]
             if stops:
                 attrs["walk_stops"] = stops
+        if way_id and attrs.get("railway") in {"rail", "platform"}:
+            attrs["osm_id"] = int(way_id)
+            stops = [
+                [index, int(node)]
+                for index, node in enumerate(rings)
+                if node in rail_stops
+            ]
+            if stops:
+                attrs["rail_stops"] = stops
         if way_id and (attrs.get("ref") == "K 8043" or way_id in walking_ways):
             attrs["osm_id"] = int(way_id)
         result.append([attrs, [nodes[i] for i in rings], role])

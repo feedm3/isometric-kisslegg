@@ -14,6 +14,7 @@ test("scene rows frame their activity and keep the guide ready for the next pick
   ).toHaveCount(0);
   for (const [title, hash, actor] of [
     ["Parkfest mit Livemusik", "parkfest", ".party-guest"],
+    ["Züge am Bahnsteig", "bahnhof", ".train-car"],
     ["Enten auf dem Teich", "schlosspark-enten", ".pond-duck"],
     ["Runden im Bikepark", "bikepark-runden", ".bike-rider"],
   ]) {

@@ -98,3 +98,24 @@ BENCH_SOFTWARE=1 PLAYWRIGHT_CHROME_CHANNEL=chrome node scripts/benchmark/render.
 ```
 
 The raw JSON timings, browser version, graphics backend and images are written to `.cache/renderer-benchmark/`. To exercise the production atlas, run `pnpm build` and `PLAYWRIGHT_CHROME_CHANNEL=chrome pnpm test:e2e`.
+
+## Trains at Kißlegg station
+
+Two five-second samples per configuration used the same static export at
+`#bahnhof` on 1 December 2026. Chrome emulated a Pixel 7 with 4× CPU
+throttling. The runs alternated in baseline, station, station, baseline order.
+The baseline intercepted the station asset requests. Other map activities were
+enabled in both configurations. Sampling began after network idle.
+
+| Station assets | Display interval, p95 | Main-thread tasks per 5 s |
+| --- | ---: | ---: |
+| Baseline | 16.7–16.8 ms | 58–73 ms |
+| Three trains and track detail | 16.7–16.8 ms | 232–256 ms |
+
+The nine cars share the street-life clock. In a separate throttled desktop
+sample the regional train changed position in 73 display frames over 3.02 s.
+The complete station payload is 436,139 bytes on disk, including the 334,691-byte
+quarter-metre pose and mask pack. The opening Herrenstraße view requests none
+of those assets. These timings describe steady-state animation on the test Mac.
+The [browser checks](../tests/browser/station.spec.ts) also exercise pause,
+platform registration, foreground masking, overlapping trains and failed-load recovery.

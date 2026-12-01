@@ -38,6 +38,8 @@ links directly to that place. **Ortsnamen** controls settlement labels down to
 hamlets and farmsteads. **Sehenswürdigkeiten & Lokale** independently controls
 the guide pins. **Leben auf der Karte** pauses or resumes walkers, drivers, mallards, park guests and bike-park riders. Open **Zum Parkfest** in the Neues Schloss or Schlosspark guide to see the 50-person gathering. Reduced-motion preferences start the map paused.
 
+Open `#bahnhof` for the ICE, blue Arverio FLIRT and white/yellow regional railcars at the three station platforms.
+
 **Mein Standort** asks the browser for a single position and marks it on the
 surveyed ground. Visitors outside the atlas see a short hint. The atlas handles
 coordinates on the device. Browser location access requires HTTPS or localhost.

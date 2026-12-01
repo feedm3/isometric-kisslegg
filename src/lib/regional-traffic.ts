@@ -1,3 +1,4 @@
+import { maskedSprites } from "./masked-sprites";
 import { groundOrder, type StreetScene, type View } from "./street-sprites";
 
 type Patch = [string, number, number, number, number];
@@ -20,7 +21,6 @@ type Lane = {
   name: string;
 };
 type Header = { origin: [number, number]; poses: number; routes: Lane[] };
-type Template = { image: ImageData; pixels: Uint16Array };
 
 const directory = "/map/road-life";
 
@@ -28,21 +28,6 @@ async function file(name: string, signal: AbortSignal) {
   const response = await fetch(`${directory}/${name}`, { signal });
   if (!response.ok) throw new Error(`Missing regional traffic asset: ${name}`);
   return response;
-}
-
-function readTemplates(sheet: HTMLImageElement, index: RoadIndex) {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = index.cell;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) throw new Error("Canvas unavailable");
-  return Array.from({ length: index.headings * index.kinds.length }, (_, i) => {
-    ctx.clearRect(0, 0, index.cell, index.cell);
-    ctx.drawImage(sheet, -(i % 16) * index.cell, -Math.floor(i / 16) * index.cell);
-    const image = ctx.getImageData(0, 0, index.cell, index.cell);
-    const pixels: number[] = [];
-    for (let a = 3; a < image.data.length; a += 4) if (image.data[a]) pixels.push(a);
-    return { image, pixels: Uint16Array.from(pixels) };
-  });
 }
 
 // A corridor has one stream of vehicles across every spatial pack. A local
@@ -74,8 +59,7 @@ async function roadPatch(
   pane: HTMLElement,
   name: string,
   index: RoadIndex,
-  templates: Template[],
-  scratch: ImageData,
+  templates: ReturnType<typeof maskedSprites>,
   signal: AbortSignal,
 ) {
   const stream = (await file(`${name}.pack`, signal)).body;
@@ -94,7 +78,7 @@ async function roadPatch(
   while (cursor < bytes.length) {
     const base = bytes[cursor++];
     variants.push({ base, mask: cursor });
-    cursor += Math.ceil(templates[base].pixels.length / 8);
+    cursor += templates.maskSize(base);
   }
   if (cursor !== bytes.length) throw new Error("Incomplete vehicle clipping mask");
 
@@ -137,17 +121,12 @@ async function roadPatch(
         canvas.style.opacity = String(flow.opacity(pose));
         if (frame === lastFrame) return;
         lastFrame = frame;
-        if (frame <= templates.length) {
-          ctx.putImageData(templates[frame - 1].image, 0, 0);
+        if (frame <= templates.count) {
+          templates.draw(ctx, frame - 1, 0, 0);
           return;
         }
-        const { base, mask } = variants[frame - 1 - templates.length];
-        const template = templates[base];
-        scratch.data.set(template.image.data);
-        for (let j = 0; j < template.pixels.length; j++) {
-          if (!(bytes[mask + (j >> 3)] & (1 << (j & 7)))) scratch.data[template.pixels[j]] = 0;
-        }
-        ctx.putImageData(scratch, 0, 0);
+        const { base, mask } = variants[frame - 1 - templates.count];
+        templates.draw(ctx, base, 0, 0, bytes, mask);
       };
     });
   });
@@ -169,9 +148,13 @@ export async function regionalTraffic(
     sheet.decode(),
   ]);
   signal.throwIfAborted();
-  const templates = readTemplates(sheet, index);
-  // putImageData copies synchronously, so all clipped poses can use a single buffer.
-  const scratch = new ImageData(index.cell, index.cell);
+  const templates = maskedSprites(
+    sheet,
+    16,
+    index.cell,
+    index.cell,
+    index.headings * index.kinds.length,
+  );
   const loaded = new Map<
     string,
     { node: HTMLDivElement; abort: AbortController; draw?: StreetScene }
@@ -218,7 +201,7 @@ export async function regionalTraffic(
         };
         loaded.set(name, patch);
         pane.append(patch.node);
-        roadPatch(patch.node, name, index, templates, scratch, patch.abort.signal)
+        roadPatch(patch.node, name, index, templates, patch.abort.signal)
           .then((draw) => {
             if (patch.abort.signal.aborted) return;
             patch.draw = draw;

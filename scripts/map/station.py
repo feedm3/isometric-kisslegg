@@ -1,0 +1,297 @@
+"""Bake the Kißlegg platform tracks and miniature trains from the town OSM extract."""
+
+import gzip
+import json
+import math
+import struct
+
+import numpy as np
+from PIL import Image, ImageDraw
+from raster import HEIGHT, TOWN_MARGIN, WIDTH
+from region_scene import SpatialIndex, Terrain, add_survey
+from region_sources import inverse
+from regional_traffic import BLOCK, road_surface, survey_depth
+from shapely import LineString, Point, box, get_coordinates, line_interpolate_point
+from sources import CACHE, OSM, ROOT
+from train_models import CELL, DENSITY, PITCH, carriage
+
+# Signed, connected OSM ways in travel order. Each stop is the matching
+# railway=stop node from the same extract, in the atlas's local survey metres.
+TRACKS = [
+    ("ice", [-1382377055, -119895157], 5538865683),
+    (
+        "bodo",
+        [546128575, 972066808, 847730106, 847730113, 11252411],
+        5538865682,
+    ),
+    (
+        "arverio",
+        [119895130, 972066812, 972066811, 972066810, 972066809],
+        6187747980,
+    ),
+]
+YARD = box(-139, 690, 440, 765)
+STEP = 0.25
+
+
+def track_line(ways, ids):
+    coords = []
+    for way in ids:
+        points = ways[abs(way)][:: 1 if way > 0 else -1]
+        if coords and coords[-1] != points[0]:
+            raise ValueError(f"Disconnected railway at OSM way {abs(way)}")
+        coords.extend(points[1:] if coords else points)
+    return LineString(coords).intersection(YARD)
+
+
+def samples(line, distances):
+    return get_coordinates(line_interpolate_point(line, distances))
+
+
+def bake(terrain, objects):
+    out = ROOT / "public/map/station"
+    out.mkdir(exist_ok=True)
+    town_height = np.load(CACHE / "town-height.npy", mmap_mode="r")
+    town_depth = np.load(CACHE / "town-depth.npy", mmap_mode="r")
+    tile = survey_depth(terrain, objects)
+    features = json.loads(OSM.read_text())
+
+    # Match the regional/town blend used by the road baker. All foreground
+    # queries use the same height buffer for the track and rolling stock.
+    def foreground(x, y):
+        bx = np.floor_divide(x, BLOCK).astype(int)
+        by = np.floor_divide(y, BLOCK).astype(int)
+        z = np.empty(x.shape, np.float32)
+        for i, j in set(zip(bx.flat, by.flat)):
+            mask = (bx == i) & (by == j)
+            data, left, top = tile(int(i), int(j))
+            z[mask] = data[
+                ((y[mask] - top) * 2).astype(int), ((x[mask] - left) * 2).astype(int)
+            ]
+        edge = np.minimum.reduce([x, y, WIDTH - 1 - x, HEIGHT - 1 - y])
+        inside = edge > 0
+        if inside.any():
+            d = town_depth.shape[1] // WIDTH
+            fine = town_depth[(y[inside] * d).astype(int), (x[inside] * d).astype(int)]
+            z[inside] += np.clip(edge[inside] / TOWN_MARGIN, 0, 1) * (fine - z[inside])
+        return z
+
+    def project_xy(points):
+        x, y, h, _ = road_surface(terrain, town_height, np.asarray(points))
+        return np.column_stack([x, y]), h
+
+    ways = {t["osm_id"]: p for t, p, _ in features if t.get("railway") == "rail"}
+    stops = {
+        node: points[index]
+        for tags, points, _ in features
+        for index, node in tags.get("rail_stops", [])
+    }
+    decor = track_art(features, ways, project_xy, foreground, out)
+    bake_formations(ways, stops, project_xy, foreground, decor, out)
+    stop_xy, _ = project_xy([stops[TRACKS[0][-1]]])
+    bounds = [
+        [d["left"], d["top"] - 25, d["left"] + d["width"], d["top"] + d["height"] + 25]
+        for d in decor
+    ]
+    (ROOT / "src/data/station.json").write_text(
+        json.dumps(
+            {"point": np.rint(stop_xy[0]).astype(int).tolist(), "bounds": bounds},
+            indent=2,
+        )
+        + "\n"
+    )
+
+
+def track_art(features, ways, project_xy, foreground, out):
+    # Render static detail into cropped strips. Only the painted pixels enter
+    # the depth test, keeping both the PNGs and their decoded textures small.
+    shapes = []
+
+    def shape(points, colour, polygon=False, width=1):
+        xy, _ = project_xy(points)
+        shapes.append((xy, colour, polygon, width))
+
+    for tags, points, _ in features:
+        if tags.get("railway") == "platform" and tags.get("osm_id") in (
+            120328707,
+            215656724,
+        ):
+            shape(points, "#c9bfaa", True)
+            shape(points, "#ede2c7", width=2)
+    for points in ways.values():
+        line = LineString(points).intersection(YARD)
+        if line.is_empty or line.geom_type != "LineString":
+            continue
+        d = np.linspace(0, line.length, max(2, math.ceil(line.length / 0.72) + 1))
+        xy = samples(line, d)
+        tangent = np.gradient(xy, axis=0)
+        normal = tangent[:, ::-1] * [-1, 1] / np.linalg.norm(tangent, axis=1)[:, None]
+        shape(
+            np.vstack([xy + normal * 1.54, (xy - normal * 1.54)[::-1]]), "#a6a18e", True
+        )
+        for p, n in zip(xy, normal):
+            shape([p - 1.23 * n, p + 1.23 * n], "#726f62", width=2)
+        for sign in (-1, 1):
+            rail = xy + sign * 0.7175 * normal
+            shape(rail, "#5f625e", width=3)
+            shape(rail, "#d1d1bc", width=1)
+    decor = []
+    # Composite each rail feature at its sampled height. Terrain tolerance
+    # allows for the regional grid's ground interpolation between OSM vertices.
+    allxy = np.vstack([s[0] for s in shapes])
+    for left in range(
+        math.floor(allxy[:, 0].min() / 256) * 256,
+        math.ceil(allxy[:, 0].max() / 256) * 256,
+        256,
+    ):
+        right = left + 256
+        relevant = [
+            s
+            for s in shapes
+            if s[0][:, 0].min() <= right + 2 and s[0][:, 0].max() >= left - 2
+        ]
+        near = np.vstack(
+            [
+                s[0][(s[0][:, 0] >= left - 12) & (s[0][:, 0] <= right + 12)]
+                for s in relevant
+            ]
+        )
+        if not len(near):
+            continue
+        top = math.floor(near[:, 1].min()) - 16
+        bottom = math.ceil(near[:, 1].max()) + 16
+        im = Image.new("RGBA", (512, (bottom - top) * 2))
+        draw = ImageDraw.Draw(im)
+        for pts, col, poly, width in relevant:
+            local = list(map(tuple, (pts - [left, top]) * 2))
+            if poly:
+                draw.polygon(local, fill=col)
+            else:
+                draw.line(local, fill=col, width=width)
+        rgba = np.array(im)
+        row, col = np.where(rgba[:, :, 3] > 0)
+        x = left + (col + 0.5) / 2
+        y = top + (row + 0.5) / 2
+        z = np.zeros_like(x)
+        for _ in range(3):
+            wx, wy = inverse(x, y, z)
+            _, z = project_xy(np.column_stack([wx, wy]))
+        blocked = foreground(x, y) > z + 0.32
+        rgba[row[blocked], col[blocked], 3] = 0
+        im = Image.fromarray(rgba)
+        crop = im.getbbox()
+        if crop:
+            im.crop(crop).save(out / f"track-{left}.png", optimize=True)
+            decor.append(
+                {
+                    "file": f"track-{left}.png",
+                    "left": left + crop[0] / 2,
+                    "top": top + crop[1] / 2,
+                    "width": (crop[2] - crop[0]) / 2,
+                    "height": (crop[3] - crop[1]) / 2,
+                }
+            )
+
+    return decor
+
+
+def bake_formations(ways, stops, project_xy, foreground, decor, out):
+    # Store reusable unoccluded carriage images plus the occasional foreground
+    # mask separately so a moving train never needs a full scene-sized canvas.
+    frames, variants, poses, routes, services = {}, {}, bytearray(), [], []
+    for kind, ids, node in TRACKS:
+        stop = stops[node]
+        line = track_line(ways, ids)
+        if line.distance(Point(stop)) > 0.01:
+            raise ValueError(f"Missing OSM stop {node}")
+        distance = np.arange(0, line.length, STEP)
+        xy, h = project_xy(samples(line, distance))
+        tangents = samples(line, np.minimum(line.length, distance + 6)) - samples(
+            line, np.maximum(0, distance - 6)
+        )
+        angles = np.rint(
+            np.arctan2(tangents[:, 1], tangents[:, 0]) * 256 / math.tau
+        ).astype(int)
+        services.append(
+            {
+                "id": kind,
+                "stop": line.project(Point(stop)),
+                "platformY": round(float(project_xy([stop])[0][0, 1])),
+                "pitch": PITCH[kind],
+            }
+        )
+        for part in ("rear", "coach", "front"):
+            routes.append({"offset": len(poses) // 6, "length": len(distance)})
+            for (sx, sy), elevation, angle in zip(xy, h, angles):
+                heading = int((angle + (128 if part == "rear" else 0)) % 256)
+                key = (kind, part != "coach", heading)
+                base = frames.setdefault(key, len(frames))
+                px, py, height, _ = carriage(*key)
+                sx, sy = round(sx * 4), round(sy * 4)
+                cx = sx / 4 + (px + 0.5 - CELL / 2) / DENSITY
+                cy = sy / 4 + (py + 0.5 - CELL / 2) / DENSITY
+                front = foreground(cx, cy)
+                visible = elevation + height + 0.07 >= front
+                mask = (
+                    b""
+                    if visible.all()
+                    else np.packbits(visible, bitorder="little").tobytes()
+                )
+                variant = variants.setdefault((base, mask), len(variants))
+                poses.extend(struct.pack("<hhH", sx, sy, variant))
+    print(
+        f"{len(frames)} train templates, {len(variants)} visibility variants",
+        flush=True,
+    )
+    columns = 8
+    # Crop the shared cell to the silhouette envelope of these actual headings.
+    coords = [carriage(*key)[:2] for key in frames]
+    l = min(p[0].min() for p in coords)
+    t = min(p[1].min() for p in coords)
+    w = max(p[0].max() for p in coords) - l + 1
+    h = max(p[1].max() for p in coords) - t + 1
+    sheet = Image.new("RGBA", (columns * w, math.ceil(len(frames) / columns) * h))
+    for key, idx in frames.items():
+        px, py, _, rgb = carriage(*key)
+        frame = np.zeros((h, w, 4), np.uint8)
+        frame[py - t, px - l, :3] = rgb
+        frame[py - t, px - l, 3] = 255
+        sheet.paste(Image.fromarray(frame), ((idx % columns) * w, (idx // columns) * h))
+    # The models use flat materials. Keep every RGBA value exactly while
+    # encoding one palette index per pixel, like the town vehicle book.
+    pixels = np.asarray(sheet)
+    colours, indices = np.unique(pixels.reshape(-1, 4).view("<u4"), return_inverse=True)
+    if len(colours) > 256:
+        raise ValueError("Train materials exceed the PNG palette")
+    palette = colours.view(np.uint8).reshape(-1, 4)
+    indexed = Image.frombytes("P", sheet.size, indices.astype(np.uint8).tobytes())
+    indexed.putpalette(palette[:, :3].tobytes())
+    indexed.save(
+        out / "trains.png", transparency=palette[:, 3].tobytes(), optimize=True
+    )
+    records = bytearray(struct.pack("<I", len(poses)))
+    records.extend(poses)
+    for base, mask in variants:
+        records.extend(struct.pack("<HH", base, len(mask)))
+        records.extend(mask)
+    (out / "trains.pack").write_bytes(gzip.compress(records, mtime=0))
+    manifest = {
+        "step": STEP,
+        "cell": CELL,
+        "columns": columns,
+        "maskBytes": [math.ceil(len(x) / 8) for x, _ in coords],
+        "density": DENSITY,
+        "frame": {"left": int(l), "top": int(t), "width": int(w), "height": int(h)},
+        "services": services,
+        "routes": routes,
+        "decor": decor,
+    }
+    (out / "index.json").write_text(json.dumps(manifest, separators=(",", ":")) + "\n")
+
+
+if __name__ == "__main__":
+    terrain = Terrain([(565, 5292)])
+    terrain.add(565, 5292)
+    objects = SpatialIndex()
+    add_survey(terrain, objects, SpatialIndex(), [(565, 5292)])
+    bake(terrain, objects)

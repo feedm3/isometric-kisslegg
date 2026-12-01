@@ -1,9 +1,19 @@
 import type * as L from "leaflet";
-import { Bike, Bird, CarFront, Footprints, Guitar, type LucideIcon, Truck } from "lucide-react";
+import {
+  Bike,
+  Bird,
+  CarFront,
+  Footprints,
+  Guitar,
+  type LucideIcon,
+  TrainFront,
+  Truck,
+} from "lucide-react";
 import atlas from "../data/atlas.json";
 import ducks from "../data/ducks.json";
 import party from "../data/party.json";
 import region from "../data/region.json";
+import station from "../data/station.json";
 import walks from "../data/walks.json";
 import { bikeRiders } from "./bike-riders";
 import { loopingScene } from "./looping-scene";
@@ -49,6 +59,20 @@ export const activities: (MapActivity & { layer: ActivityLayer; ambient?: boolea
       minZoom: 2.5,
       bounds: [party.bounds],
       error: "Das Parkfest konnte nicht geladen werden.",
+    },
+  },
+  {
+    id: "bahnhof",
+    title: "Züge am Bahnsteig",
+    location: "Bahnhof Kißlegg",
+    icon: TrainFront,
+    view: { point: station.point, zoom: 4 },
+    layer: {
+      load: (pane, signal) =>
+        import("./station").then(({ stationTrains }) => stationTrains(pane, signal)),
+      minZoom: 2,
+      bounds: station.bounds,
+      error: "Die Züge konnten nicht geladen werden.",
     },
   },
   {

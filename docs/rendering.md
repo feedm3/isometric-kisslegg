@@ -231,3 +231,26 @@ The regional build projects right-hand lanes onto the same terrain used to paint
 The dense central junction uses its own queue. The regional generator excludes its occupied corridors, merges compatible public ways and fades vehicles at the ends of those drives. A classified corridor continues through street-name changes. Each storage section carries its local OSM name and shares the corridor’s vehicle spacing, speed and phase. A vehicle reaches the first pose of the next section at full opacity. At crossing roads the lower-priority approach ends before the conflicting lane. These ambient trips illustrate road activity. Their source is the [state road network](https://mobidata-bw.de/dataset/strassennetz-netzknoten-baden-wuerttemberg) and OSM access/direction tags. No real traffic counts, schedules or company deliveries are implied. Bridges, tunnels and restricted roads without a verified route/height are skipped. The OSM geometry and SIB edition, sources and credits are recorded in [the attribution file](../ATTRIBUTION.md).
 
 The Schlosspark party reuses the walker compositor at six artwork samples per native map pixel. Each of its 50 guests has a role, a ground anchor, a gesture period and a phase. The generator checks the lawn and clips gestures against the measured scene. The illustrated stage, speakers and garland share a static image. Band members are projected from the top of the deck while the audience is projected from the lawn. The guide and `#parkfest` fit the crowd in the available viewport. See [the town-life guide](town-life.md) for adding later scenes and [the benchmark](renderer-benchmark.md) for measurements.
+
+## Kißlegg station
+
+Open `#bahnhof` to watch the three platform tracks. The signed OSM way lists in
+`scripts/map/station.py` join at shared endpoints. The centre of each formation
+stops at its mapped stop position. The blue Arverio FLIRT has paired white doors and a swept white side marking.
+The other regional formation couples two white and yellow Regio-Shuttle cars
+with raked cab windows, yellow doors and diagonal window braces. Art references
+are the [Arverio FLIRT press photograph](https://www.arverio-by.de/unternehmen/presse)
+and the [DB photograph at Kißlegg station, page 9](https://bauprojekte.deutschebahn.com/media/projects/13759/docs/PR_abs48_deutschlandtakt_kisslegg_bf_20240911.pdf#page=9).
+The sequence and shortened train lengths are designed for the atlas.
+
+The regional build bakes the station. To rebuild it separately after the town
+depth cache is available, run `.venv/bin/python scripts/map/station.py`.
+The baker draws two rails 1.435 m apart, sleepers and both mapped platform
+outlines. Cars in a consist follow the track at fixed distances. The timetable uses metres and seconds. Quarter-metre poses use the
+street sprite compositor and regional traffic’s packed visibility masks.
+Each formation has its own stacking context, ordered at the common platform
+cross section. Neighbouring road-traffic anchors stay at least 63 native
+pixels from the rail routes in this edition. Recheck separation when changing
+the yard or traffic lanes. Foreground roofs and trees clip individual coaches
+inside each formation. Only the matching station view loads these assets. All trains follow
+the shared motion switch and clock.

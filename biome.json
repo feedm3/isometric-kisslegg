@@ -9,6 +9,7 @@
       "!src/data/region.json",
       "!src/data/location.json",
       "!src/data/settlements.json",
+      "!src/data/station.json",
       "!src/data/bikepark.json",
       "!src/data/walks.json",
       "!src/data/ducks.json",

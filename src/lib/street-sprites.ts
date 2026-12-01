@@ -42,7 +42,9 @@ export async function loadSprites(
 }
 
 export function streetSprite(
-  book: Awaited<ReturnType<typeof loadSprites>>,
+  book: Awaited<ReturnType<typeof loadSprites>> & {
+    paintFrame?: (ctx: CanvasRenderingContext2D, frame: number) => void;
+  },
   pane: HTMLElement,
   className: string,
   route: string,
@@ -52,12 +54,14 @@ export function streetSprite(
     anchorX = book.cell / 2,
     anchorY = book.cell / 2,
     glaze,
+    viewPadding = 0,
   }: {
     density?: number;
     positionScale?: number;
     anchorX?: number;
     anchorY?: number;
     glaze?: string;
+    viewPadding?: number;
   } = {},
 ) {
   const { data, sheet, cell, columns } = book;
@@ -86,7 +90,11 @@ export function streetSprite(
     }
     x /= positionScale;
     y /= positionScale;
-    const hidden = x < view.left || x > view.right || y < view.top || y > view.bottom;
+    const hidden =
+      x < view.left - viewPadding ||
+      x > view.right + viewPadding ||
+      y < view.top - viewPadding ||
+      y > view.bottom + viewPadding;
     if (node.hidden !== hidden) node.hidden = hidden;
     if (hidden) return;
     if (x !== lastX || y !== lastY) {
@@ -101,6 +109,11 @@ export function streetSprite(
     }
     const frame = data.getUint16((mix < 0.5 ? pose : next) * 6 + 4, true);
     if (lastFrame === frame) return;
+    lastFrame = frame;
+    if (book.paintFrame) {
+      book.paintFrame(ctx, frame);
+      return;
+    }
     ctx.clearRect(0, 0, cell, cell);
     ctx.drawImage(
       sheet,
@@ -119,6 +132,5 @@ export function streetSprite(
       ctx.fillRect(0, 0, cell, cell);
       ctx.globalCompositeOperation = "source-over";
     }
-    lastFrame = frame;
   };
 }
