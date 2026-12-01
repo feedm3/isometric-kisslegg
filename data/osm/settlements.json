@@ -1,0 +1,3017 @@
+[
+  {
+    "name": "Gaishaus",
+    "kind": "village",
+    "id": 66879381,
+    "position": [
+      9.79413,
+      47.8519104
+    ]
+  },
+  {
+    "name": "Waltershofen",
+    "kind": "village",
+    "id": 148484746,
+    "position": [
+      9.9179553,
+      47.757667
+    ]
+  },
+  {
+    "name": "Engerazhofen",
+    "kind": "hamlet",
+    "id": 148485707,
+    "position": [
+      9.9768701,
+      47.7774452
+    ]
+  },
+  {
+    "name": "Christazhofen",
+    "kind": "village",
+    "id": 183676035,
+    "position": [
+      9.9650844,
+      47.7224615
+    ]
+  },
+  {
+    "name": "Wolferazhofen",
+    "kind": "village",
+    "id": 183706364,
+    "position": [
+      9.9613465,
+      47.777068
+    ]
+  },
+  {
+    "name": "Nannenbach",
+    "kind": "hamlet",
+    "id": 183706934,
+    "position": [
+      9.971292,
+      47.7882169
+    ]
+  },
+  {
+    "name": "Engelboldshofen",
+    "kind": "hamlet",
+    "id": 183708285,
+    "position": [
+      9.9676979,
+      47.7659923
+    ]
+  },
+  {
+    "name": "Ratzenried",
+    "kind": "village",
+    "id": 183765995,
+    "position": [
+      9.9017326,
+      47.7212695
+    ]
+  },
+  {
+    "name": "Leupolz",
+    "kind": "village",
+    "id": 183792759,
+    "position": [
+      9.8239521,
+      47.7496295
+    ]
+  },
+  {
+    "name": "Diepoldshofen",
+    "kind": "village",
+    "id": 208151239,
+    "position": [
+      9.9463832,
+      47.8462314
+    ]
+  },
+  {
+    "name": "Reichenhofen",
+    "kind": "village",
+    "id": 208151241,
+    "position": [
+      9.9687837,
+      47.8466902
+    ]
+  },
+  {
+    "name": "Rötenbach",
+    "kind": "village",
+    "id": 208180857,
+    "position": [
+      9.8061098,
+      47.7960297
+    ]
+  },
+  {
+    "name": "Mittelhub",
+    "kind": "isolated_dwelling",
+    "id": 248017285,
+    "position": [
+      9.8097385,
+      47.7633713
+    ]
+  },
+  {
+    "name": "Oberau",
+    "kind": "hamlet",
+    "id": 249147573,
+    "position": [
+      9.8453149,
+      47.7157848
+    ]
+  },
+  {
+    "name": "Immenried",
+    "kind": "village",
+    "id": 256752311,
+    "position": [
+      9.8752707,
+      47.8346872
+    ]
+  },
+  {
+    "name": "Reischmann",
+    "kind": "hamlet",
+    "id": 258374609,
+    "position": [
+      9.8559117,
+      47.7307594
+    ]
+  },
+  {
+    "name": "Gutermann",
+    "kind": "isolated_dwelling",
+    "id": 258374612,
+    "position": [
+      9.8525699,
+      47.7313386
+    ]
+  },
+  {
+    "name": "Unterriedgarten",
+    "kind": "hamlet",
+    "id": 266288466,
+    "position": [
+      9.8420361,
+      47.7797572
+    ]
+  },
+  {
+    "name": "Oberriedgarten",
+    "kind": "hamlet",
+    "id": 266288470,
+    "position": [
+      9.849559,
+      47.7829949
+    ]
+  },
+  {
+    "name": "Übendorf",
+    "kind": "hamlet",
+    "id": 274787434,
+    "position": [
+      9.9150621,
+      47.835306
+    ]
+  },
+  {
+    "name": "Willerazhofen",
+    "kind": "village",
+    "id": 274787805,
+    "position": [
+      9.953676,
+      47.8267093
+    ]
+  },
+  {
+    "name": "Weitprechts",
+    "kind": "hamlet",
+    "id": 274789129,
+    "position": [
+      9.8284181,
+      47.8457903
+    ]
+  },
+  {
+    "name": "Brunnen",
+    "kind": "hamlet",
+    "id": 274790094,
+    "position": [
+      9.8511373,
+      47.8286666
+    ]
+  },
+  {
+    "name": "Rötsee",
+    "kind": "hamlet",
+    "id": 274790458,
+    "position": [
+      9.9194812,
+      47.8235255
+    ]
+  },
+  {
+    "name": "Reipertshofen",
+    "kind": "hamlet",
+    "id": 274790954,
+    "position": [
+      9.9103359,
+      47.806514
+    ]
+  },
+  {
+    "name": "Weitershofen",
+    "kind": "hamlet",
+    "id": 274791115,
+    "position": [
+      9.9187719,
+      47.8158728
+    ]
+  },
+  {
+    "name": "Emmelhofen",
+    "kind": "hamlet",
+    "id": 274791136,
+    "position": [
+      9.8954437,
+      47.7941853
+    ]
+  },
+  {
+    "name": "Neurötsee",
+    "kind": "hamlet",
+    "id": 282203533,
+    "position": [
+      9.9142114,
+      47.8254444
+    ]
+  },
+  {
+    "name": "Rempertshofen",
+    "kind": "hamlet",
+    "id": 283585266,
+    "position": [
+      9.8766296,
+      47.8085027
+    ]
+  },
+  {
+    "name": "Oberreute",
+    "kind": "hamlet",
+    "id": 283585457,
+    "position": [
+      9.8661421,
+      47.8198495
+    ]
+  },
+  {
+    "name": "Rahmhaus",
+    "kind": "hamlet",
+    "id": 283586007,
+    "position": [
+      9.8987836,
+      47.8348226
+    ]
+  },
+  {
+    "name": "Brenters",
+    "kind": "hamlet",
+    "id": 283586043,
+    "position": [
+      9.9003909,
+      47.838564
+    ]
+  },
+  {
+    "name": "Metzisweiler",
+    "kind": "hamlet",
+    "id": 286147693,
+    "position": [
+      9.8224339,
+      47.8410516
+    ]
+  },
+  {
+    "name": "Stegrot",
+    "kind": "hamlet",
+    "id": 286357901,
+    "position": [
+      9.9319461,
+      47.8303634
+    ]
+  },
+  {
+    "name": "Sonthofen",
+    "kind": "hamlet",
+    "id": 286357902,
+    "position": [
+      9.9358959,
+      47.8249414
+    ]
+  },
+  {
+    "name": "Vorderstriemen",
+    "kind": "hamlet",
+    "id": 286486529,
+    "position": [
+      9.9780845,
+      47.8397144
+    ]
+  },
+  {
+    "name": "Sailers",
+    "kind": "isolated_dwelling",
+    "id": 286823926,
+    "position": [
+      9.8268375,
+      47.8296596
+    ]
+  },
+  {
+    "name": "Veesers",
+    "kind": "isolated_dwelling",
+    "id": 286823935,
+    "position": [
+      9.8269748,
+      47.8266003
+    ]
+  },
+  {
+    "name": "Neuhaus",
+    "kind": "isolated_dwelling",
+    "id": 286823938,
+    "position": [
+      9.8306605,
+      47.8203001
+    ]
+  },
+  {
+    "name": "Gemeindehäusle",
+    "kind": "isolated_dwelling",
+    "id": 286825972,
+    "position": [
+      9.8669435,
+      47.8399443
+    ]
+  },
+  {
+    "name": "Ellerazhofen",
+    "kind": "hamlet",
+    "id": 287735506,
+    "position": [
+      9.9456173,
+      47.816156
+    ]
+  },
+  {
+    "name": "Menzlings",
+    "kind": "isolated_dwelling",
+    "id": 289190005,
+    "position": [
+      9.9304764,
+      47.8036216
+    ]
+  },
+  {
+    "name": "Herrot",
+    "kind": "hamlet",
+    "id": 289190013,
+    "position": [
+      9.9527328,
+      47.8059937
+    ]
+  },
+  {
+    "name": "Höhmühle",
+    "kind": "isolated_dwelling",
+    "id": 289190023,
+    "position": [
+      9.9453841,
+      47.8003362
+    ]
+  },
+  {
+    "name": "Lanzenhofen",
+    "kind": "hamlet",
+    "id": 289190048,
+    "position": [
+      9.9603967,
+      47.8120471
+    ]
+  },
+  {
+    "name": "Weipoldshofen",
+    "kind": "hamlet",
+    "id": 289190061,
+    "position": [
+      9.9758599,
+      47.8128997
+    ]
+  },
+  {
+    "name": "Unger",
+    "kind": "isolated_dwelling",
+    "id": 289190068,
+    "position": [
+      9.9708081,
+      47.8143063
+    ]
+  },
+  {
+    "name": "Grünenberg",
+    "kind": "hamlet",
+    "id": 291070169,
+    "position": [
+      9.8178585,
+      47.8192837
+    ]
+  },
+  {
+    "name": "Rotenbach",
+    "kind": "isolated_dwelling",
+    "id": 291070177,
+    "position": [
+      9.8261526,
+      47.8189505
+    ]
+  },
+  {
+    "name": "Stadels",
+    "kind": "hamlet",
+    "id": 291220052,
+    "position": [
+      9.8730188,
+      47.8432916
+    ]
+  },
+  {
+    "name": "Röhrenmoos",
+    "kind": "isolated_dwelling",
+    "id": 294762871,
+    "position": [
+      9.8281198,
+      47.7221872
+    ]
+  },
+  {
+    "name": "Steinhaus",
+    "kind": "isolated_dwelling",
+    "id": 356256463,
+    "position": [
+      9.7935817,
+      47.7096908
+    ]
+  },
+  {
+    "name": "Schuppis",
+    "kind": "isolated_dwelling",
+    "id": 356256901,
+    "position": [
+      9.7997785,
+      47.7090297
+    ]
+  },
+  {
+    "name": "Wollmadingen",
+    "kind": "isolated_dwelling",
+    "id": 356257643,
+    "position": [
+      9.7933723,
+      47.7161828
+    ]
+  },
+  {
+    "name": "Krottental",
+    "kind": "hamlet",
+    "id": 356257853,
+    "position": [
+      9.7983644,
+      47.7179749
+    ]
+  },
+  {
+    "name": "Burkhardtshaus",
+    "kind": "hamlet",
+    "id": 356260169,
+    "position": [
+      9.7935037,
+      47.7195861
+    ]
+  },
+  {
+    "name": "Albishaus",
+    "kind": "isolated_dwelling",
+    "id": 356260745,
+    "position": [
+      9.7961745,
+      47.7326722
+    ]
+  },
+  {
+    "name": "Steissen",
+    "kind": "isolated_dwelling",
+    "id": 356260774,
+    "position": [
+      9.7964111,
+      47.7347777
+    ]
+  },
+  {
+    "name": "Oberhof",
+    "kind": "isolated_dwelling",
+    "id": 356260908,
+    "position": [
+      9.8010643,
+      47.7363816
+    ]
+  },
+  {
+    "name": "Missen",
+    "kind": "hamlet",
+    "id": 356261115,
+    "position": [
+      9.8165095,
+      47.7292534
+    ]
+  },
+  {
+    "name": "Ruzenweiler",
+    "kind": "isolated_dwelling",
+    "id": 356261131,
+    "position": [
+      9.8064372,
+      47.7345747
+    ]
+  },
+  {
+    "name": "Göttlishofen",
+    "kind": "village",
+    "id": 360474549,
+    "position": [
+      9.9468958,
+      47.7277847
+    ]
+  },
+  {
+    "name": "Hundhöfe",
+    "kind": "hamlet",
+    "id": 366711722,
+    "position": [
+      9.971791,
+      47.7987347
+    ]
+  },
+  {
+    "name": "Unterrot",
+    "kind": "hamlet",
+    "id": 366711730,
+    "position": [
+      9.9324678,
+      47.7926358
+    ]
+  },
+  {
+    "name": "Oberrot",
+    "kind": "hamlet",
+    "id": 366711733,
+    "position": [
+      9.9321321,
+      47.7892901
+    ]
+  },
+  {
+    "name": "Bremberg",
+    "kind": "hamlet",
+    "id": 366711735,
+    "position": [
+      9.9144246,
+      47.7859039
+    ]
+  },
+  {
+    "name": "Uttenhofen",
+    "kind": "hamlet",
+    "id": 366717796,
+    "position": [
+      9.9581274,
+      47.7525687
+    ]
+  },
+  {
+    "name": "Au",
+    "kind": "hamlet",
+    "id": 366717865,
+    "position": [
+      9.9458267,
+      47.7485158
+    ]
+  },
+  {
+    "name": "Sigrazhofen",
+    "kind": "hamlet",
+    "id": 366899004,
+    "position": [
+      9.9319855,
+      47.7678304
+    ]
+  },
+  {
+    "name": "Goppertshofen",
+    "kind": "hamlet",
+    "id": 366903253,
+    "position": [
+      9.9103109,
+      47.7706924
+    ]
+  },
+  {
+    "name": "Dürren",
+    "kind": "hamlet",
+    "id": 366937959,
+    "position": [
+      9.8795107,
+      47.7297411
+    ]
+  },
+  {
+    "name": "Artisberg",
+    "kind": "hamlet",
+    "id": 366937969,
+    "position": [
+      9.8782257,
+      47.7204423
+    ]
+  },
+  {
+    "name": "Kohlhauser",
+    "kind": "hamlet",
+    "id": 366937986,
+    "position": [
+      9.857664,
+      47.7336971
+    ]
+  },
+  {
+    "name": "Käferhofen",
+    "kind": "hamlet",
+    "id": 366940077,
+    "position": [
+      9.8670509,
+      47.7156303
+    ]
+  },
+  {
+    "name": "Hagwies",
+    "kind": "isolated_dwelling",
+    "id": 370912728,
+    "position": [
+      9.9044853,
+      47.8013054
+    ]
+  },
+  {
+    "name": "Unterburkhardshofen",
+    "kind": "isolated_dwelling",
+    "id": 380982695,
+    "position": [
+      9.9331367,
+      47.8392531
+    ]
+  },
+  {
+    "name": "Oberburkhardshofen",
+    "kind": "isolated_dwelling",
+    "id": 380982719,
+    "position": [
+      9.9371439,
+      47.8323125
+    ]
+  },
+  {
+    "name": "Schachen",
+    "kind": "isolated_dwelling",
+    "id": 380983091,
+    "position": [
+      9.8908509,
+      47.8282721
+    ]
+  },
+  {
+    "name": "Eberharz",
+    "kind": "hamlet",
+    "id": 380983097,
+    "position": [
+      9.8844552,
+      47.8280546
+    ]
+  },
+  {
+    "name": "Staibshof",
+    "kind": "hamlet",
+    "id": 380983108,
+    "position": [
+      9.8698563,
+      47.8163059
+    ]
+  },
+  {
+    "name": "Wiggenreute",
+    "kind": "village",
+    "id": 380983121,
+    "position": [
+      9.858346,
+      47.809077
+    ]
+  },
+  {
+    "name": "Holzmühle",
+    "kind": "isolated_dwelling",
+    "id": 380983124,
+    "position": [
+      9.8648818,
+      47.837656
+    ]
+  },
+  {
+    "name": "Töbele",
+    "kind": "isolated_dwelling",
+    "id": 380983163,
+    "position": [
+      9.8941274,
+      47.8395908
+    ]
+  },
+  {
+    "name": "Staighaus",
+    "kind": "isolated_dwelling",
+    "id": 380983273,
+    "position": [
+      9.9282757,
+      47.8530433
+    ]
+  },
+  {
+    "name": "Unterhorgen",
+    "kind": "hamlet",
+    "id": 385127593,
+    "position": [
+      9.8889178,
+      47.7594464
+    ]
+  },
+  {
+    "name": "Waffenried",
+    "kind": "hamlet",
+    "id": 385127594,
+    "position": [
+      9.8803661,
+      47.7584556
+    ]
+  },
+  {
+    "name": "Windhag",
+    "kind": "hamlet",
+    "id": 385837729,
+    "position": [
+      9.8743158,
+      47.825091
+    ]
+  },
+  {
+    "name": "Furtmühle",
+    "kind": "hamlet",
+    "id": 385837791,
+    "position": [
+      9.8268891,
+      47.7692771
+    ]
+  },
+  {
+    "name": "Müllern",
+    "kind": "isolated_dwelling",
+    "id": 385837926,
+    "position": [
+      9.819684,
+      47.711968
+    ]
+  },
+  {
+    "name": "Zehhof",
+    "kind": "isolated_dwelling",
+    "id": 406358198,
+    "position": [
+      9.9750573,
+      47.852089
+    ]
+  },
+  {
+    "name": "St. Wolfgang",
+    "kind": "isolated_dwelling",
+    "id": 406359175,
+    "position": [
+      9.9724393,
+      47.8397747
+    ]
+  },
+  {
+    "name": "Merazhofen",
+    "kind": "village",
+    "id": 427781337,
+    "position": [
+      9.94888,
+      47.756283
+    ]
+  },
+  {
+    "name": "Liezenhofen",
+    "kind": "hamlet",
+    "id": 431883641,
+    "position": [
+      9.9491588,
+      47.7686381
+    ]
+  },
+  {
+    "name": "Winterazhofen",
+    "kind": "hamlet",
+    "id": 431883642,
+    "position": [
+      9.9735778,
+      47.7668243
+    ]
+  },
+  {
+    "name": "Liebenried",
+    "kind": "hamlet",
+    "id": 442238736,
+    "position": [
+      9.9001582,
+      47.7658368
+    ]
+  },
+  {
+    "name": "Matzen",
+    "kind": "hamlet",
+    "id": 473569365,
+    "position": [
+      9.9600485,
+      47.7074561
+    ]
+  },
+  {
+    "name": "Aufreute",
+    "kind": "hamlet",
+    "id": 473569372,
+    "position": [
+      9.931335,
+      47.7085542
+    ]
+  },
+  {
+    "name": "Dietrichsholz",
+    "kind": "hamlet",
+    "id": 797776294,
+    "position": [
+      9.8152,
+      47.8322487
+    ]
+  },
+  {
+    "name": "Trifts",
+    "kind": "hamlet",
+    "id": 811030904,
+    "position": [
+      9.8237792,
+      47.7095828
+    ]
+  },
+  {
+    "name": "Pfaffenweiler",
+    "kind": "hamlet",
+    "id": 889347150,
+    "position": [
+      9.8742653,
+      47.7838823
+    ]
+  },
+  {
+    "name": "Straßburg",
+    "kind": "isolated_dwelling",
+    "id": 889347218,
+    "position": [
+      9.8783254,
+      47.775956
+    ]
+  },
+  {
+    "name": "Karsee",
+    "kind": "village",
+    "id": 902671379,
+    "position": [
+      9.8057383,
+      47.7502097
+    ]
+  },
+  {
+    "name": "Schweinberg",
+    "kind": "hamlet",
+    "id": 903372960,
+    "position": [
+      9.8149899,
+      47.7466696
+    ]
+  },
+  {
+    "name": "Leupolzbauhof",
+    "kind": "hamlet",
+    "id": 903413970,
+    "position": [
+      9.8221554,
+      47.741289
+    ]
+  },
+  {
+    "name": "Leupolzmühle",
+    "kind": "hamlet",
+    "id": 903727697,
+    "position": [
+      9.8184314,
+      47.7410979
+    ]
+  },
+  {
+    "name": "Englisweiler",
+    "kind": "hamlet",
+    "id": 903727698,
+    "position": [
+      9.8030971,
+      47.7409458
+    ]
+  },
+  {
+    "name": "Oberweiler",
+    "kind": "hamlet",
+    "id": 903729674,
+    "position": [
+      9.8307169,
+      47.753935
+    ]
+  },
+  {
+    "name": "Bayums",
+    "kind": "hamlet",
+    "id": 903729675,
+    "position": [
+      9.8417758,
+      47.7616219
+    ]
+  },
+  {
+    "name": "Bachmühle",
+    "kind": "hamlet",
+    "id": 903729677,
+    "position": [
+      9.8586703,
+      47.7593977
+    ]
+  },
+  {
+    "name": "Wuhrmühle",
+    "kind": "isolated_dwelling",
+    "id": 903729678,
+    "position": [
+      9.910858,
+      47.7657765
+    ]
+  },
+  {
+    "name": "Aich",
+    "kind": "hamlet",
+    "id": 903769143,
+    "position": [
+      9.8027261,
+      47.7666646
+    ]
+  },
+  {
+    "name": "Dinglers",
+    "kind": "isolated_dwelling",
+    "id": 903769147,
+    "position": [
+      9.7994985,
+      47.7734694
+    ]
+  },
+  {
+    "name": "Forst",
+    "kind": "hamlet",
+    "id": 903769153,
+    "position": [
+      9.7961792,
+      47.7800035
+    ]
+  },
+  {
+    "name": "Killishaus",
+    "kind": "isolated_dwelling",
+    "id": 903769168,
+    "position": [
+      9.8142412,
+      47.7552702
+    ]
+  },
+  {
+    "name": "Rohrweiher",
+    "kind": "isolated_dwelling",
+    "id": 903769170,
+    "position": [
+      9.8099913,
+      47.758857
+    ]
+  },
+  {
+    "name": "Kehlismoos",
+    "kind": "isolated_dwelling",
+    "id": 903769189,
+    "position": [
+      9.8083856,
+      47.7702925
+    ]
+  },
+  {
+    "name": "Untersteig",
+    "kind": "isolated_dwelling",
+    "id": 903769192,
+    "position": [
+      9.8022035,
+      47.7717568
+    ]
+  },
+  {
+    "name": "Sommersried",
+    "kind": "hamlet",
+    "id": 903930999,
+    "position": [
+      9.8505784,
+      47.7470613
+    ]
+  },
+  {
+    "name": "Wolfgelts",
+    "kind": "hamlet",
+    "id": 903931008,
+    "position": [
+      9.8946523,
+      47.7540621
+    ]
+  },
+  {
+    "name": "Oberhorgen",
+    "kind": "hamlet",
+    "id": 903931011,
+    "position": [
+      9.896074,
+      47.7613974
+    ]
+  },
+  {
+    "name": "Gottrazhofen",
+    "kind": "hamlet",
+    "id": 903940111,
+    "position": [
+      9.976681,
+      47.7328711
+    ]
+  },
+  {
+    "name": "Knöpfler",
+    "kind": "isolated_dwelling",
+    "id": 903972346,
+    "position": [
+      9.8341479,
+      47.7272291
+    ]
+  },
+  {
+    "name": "Merken",
+    "kind": "isolated_dwelling",
+    "id": 906904351,
+    "position": [
+      9.8245931,
+      47.7441019
+    ]
+  },
+  {
+    "name": "Weihers",
+    "kind": "hamlet",
+    "id": 907837031,
+    "position": [
+      9.8385399,
+      47.7412173
+    ]
+  },
+  {
+    "name": "Steinberg",
+    "kind": "isolated_dwelling",
+    "id": 907838955,
+    "position": [
+      9.8339694,
+      47.7444784
+    ]
+  },
+  {
+    "name": "Allewinden",
+    "kind": "hamlet",
+    "id": 907840493,
+    "position": [
+      9.8437292,
+      47.7368046
+    ]
+  },
+  {
+    "name": "Strass",
+    "kind": "hamlet",
+    "id": 907840494,
+    "position": [
+      9.8455361,
+      47.7406692
+    ]
+  },
+  {
+    "name": "Niederweiler",
+    "kind": "isolated_dwelling",
+    "id": 909263753,
+    "position": [
+      9.828194,
+      47.7515755
+    ]
+  },
+  {
+    "name": "Niederlehen",
+    "kind": "hamlet",
+    "id": 911022935,
+    "position": [
+      9.8072601,
+      47.7664588
+    ]
+  },
+  {
+    "name": "Edengut",
+    "kind": "isolated_dwelling",
+    "id": 911022937,
+    "position": [
+      9.8077625,
+      47.7632595
+    ]
+  },
+  {
+    "name": "King",
+    "kind": "isolated_dwelling",
+    "id": 912476416,
+    "position": [
+      9.7936587,
+      47.7466228
+    ]
+  },
+  {
+    "name": "Berg",
+    "kind": "hamlet",
+    "id": 912476477,
+    "position": [
+      9.7978806,
+      47.7476528
+    ]
+  },
+  {
+    "name": "Riefen",
+    "kind": "hamlet",
+    "id": 912476480,
+    "position": [
+      9.7946457,
+      47.7475315
+    ]
+  },
+  {
+    "name": "Baumann",
+    "kind": "isolated_dwelling",
+    "id": 912499739,
+    "position": [
+      9.7984973,
+      47.7587698
+    ]
+  },
+  {
+    "name": "Unteregg",
+    "kind": "isolated_dwelling",
+    "id": 912499758,
+    "position": [
+      9.8041282,
+      47.757126
+    ]
+  },
+  {
+    "name": "Oberhalden",
+    "kind": "isolated_dwelling",
+    "id": 912499765,
+    "position": [
+      9.7942621,
+      47.7393016
+    ]
+  },
+  {
+    "name": "Oberwies",
+    "kind": "isolated_dwelling",
+    "id": 912499770,
+    "position": [
+      9.7956918,
+      47.744491
+    ]
+  },
+  {
+    "name": "Hochberg",
+    "kind": "isolated_dwelling",
+    "id": 912499776,
+    "position": [
+      9.7952132,
+      47.7423617
+    ]
+  },
+  {
+    "name": "Weingarten",
+    "kind": "hamlet",
+    "id": 913058826,
+    "position": [
+      9.8739352,
+      47.7327845
+    ]
+  },
+  {
+    "name": "Argenmühle",
+    "kind": "hamlet",
+    "id": 913058832,
+    "position": [
+      9.8885652,
+      47.7332075
+    ]
+  },
+  {
+    "name": "Buchen",
+    "kind": "hamlet",
+    "id": 913058837,
+    "position": [
+      9.9043258,
+      47.7325329
+    ]
+  },
+  {
+    "name": "Neumühle",
+    "kind": "hamlet",
+    "id": 913058840,
+    "position": [
+      9.8955282,
+      47.7381034
+    ]
+  },
+  {
+    "name": "Kaibach",
+    "kind": "isolated_dwelling",
+    "id": 913058855,
+    "position": [
+      9.8653158,
+      47.7398639
+    ]
+  },
+  {
+    "name": "Riehlings",
+    "kind": "hamlet",
+    "id": 913058878,
+    "position": [
+      9.8768439,
+      47.734961
+    ]
+  },
+  {
+    "name": "Wolfshaus",
+    "kind": "isolated_dwelling",
+    "id": 913058893,
+    "position": [
+      9.8449609,
+      47.7323805
+    ]
+  },
+  {
+    "name": "Sommershalden",
+    "kind": "hamlet",
+    "id": 913058901,
+    "position": [
+      9.8521408,
+      47.7390702
+    ]
+  },
+  {
+    "name": "Häusern",
+    "kind": "isolated_dwelling",
+    "id": 913058904,
+    "position": [
+      9.8573953,
+      47.7394653
+    ]
+  },
+  {
+    "name": "Butzmann",
+    "kind": "isolated_dwelling",
+    "id": 913058941,
+    "position": [
+      9.8466475,
+      47.7374973
+    ]
+  },
+  {
+    "name": "Schmidberg",
+    "kind": "isolated_dwelling",
+    "id": 913058945,
+    "position": [
+      9.851565,
+      47.734703
+    ]
+  },
+  {
+    "name": "Edenhaus",
+    "kind": "isolated_dwelling",
+    "id": 913237020,
+    "position": [
+      9.8043945,
+      47.7301593
+    ]
+  },
+  {
+    "name": "Pfaffenweiler",
+    "kind": "hamlet",
+    "id": 918004099,
+    "position": [
+      9.797975,
+      47.7245011
+    ]
+  },
+  {
+    "name": "Leupolzwiddum",
+    "kind": "isolated_dwelling",
+    "id": 918519706,
+    "position": [
+      9.8242323,
+      47.7460345
+    ]
+  },
+  {
+    "name": "Grimmelshofen",
+    "kind": "hamlet",
+    "id": 921119385,
+    "position": [
+      9.97552,
+      47.7945115
+    ]
+  },
+  {
+    "name": "Rempen",
+    "kind": "isolated_dwelling",
+    "id": 923881323,
+    "position": [
+      9.847351,
+      47.7244485
+    ]
+  },
+  {
+    "name": "Nussbaum",
+    "kind": "hamlet",
+    "id": 923881325,
+    "position": [
+      9.8250773,
+      47.7287147
+    ]
+  },
+  {
+    "name": "Ehrlach",
+    "kind": "hamlet",
+    "id": 923881326,
+    "position": [
+      9.8265552,
+      47.7314073
+    ]
+  },
+  {
+    "name": "Holzmaier",
+    "kind": "isolated_dwelling",
+    "id": 923881327,
+    "position": [
+      9.833478,
+      47.7186753
+    ]
+  },
+  {
+    "name": "Mischen",
+    "kind": "isolated_dwelling",
+    "id": 923881330,
+    "position": [
+      9.8426417,
+      47.7277415
+    ]
+  },
+  {
+    "name": "Gierensberg",
+    "kind": "isolated_dwelling",
+    "id": 923881331,
+    "position": [
+      9.8363319,
+      47.7314677
+    ]
+  },
+  {
+    "name": "Höfen",
+    "kind": "isolated_dwelling",
+    "id": 923881332,
+    "position": [
+      9.8321046,
+      47.7287002
+    ]
+  },
+  {
+    "name": "Fünfers",
+    "kind": "isolated_dwelling",
+    "id": 923881333,
+    "position": [
+      9.8338749,
+      47.7243736
+    ]
+  },
+  {
+    "name": "Saamen",
+    "kind": "isolated_dwelling",
+    "id": 923881334,
+    "position": [
+      9.8375019,
+      47.7237976
+    ]
+  },
+  {
+    "name": "Buchen",
+    "kind": "hamlet",
+    "id": 925001984,
+    "position": [
+      9.8357801,
+      47.7556253
+    ]
+  },
+  {
+    "name": "Au",
+    "kind": "hamlet",
+    "id": 925127942,
+    "position": [
+      9.8551565,
+      47.7631815
+    ]
+  },
+  {
+    "name": "Premen",
+    "kind": "isolated_dwelling",
+    "id": 925368238,
+    "position": [
+      9.8159736,
+      47.7930379
+    ]
+  },
+  {
+    "name": "Oppenreute",
+    "kind": "hamlet",
+    "id": 925368307,
+    "position": [
+      9.7969736,
+      47.8093165
+    ]
+  },
+  {
+    "name": "Katzental",
+    "kind": "isolated_dwelling",
+    "id": 925368433,
+    "position": [
+      9.8045088,
+      47.7999789
+    ]
+  },
+  {
+    "name": "Wuchermoos",
+    "kind": "isolated_dwelling",
+    "id": 926248698,
+    "position": [
+      9.8469337,
+      47.7459706
+    ]
+  },
+  {
+    "name": "Wallmusried",
+    "kind": "hamlet",
+    "id": 926263998,
+    "position": [
+      9.8675143,
+      47.7510096
+    ]
+  },
+  {
+    "name": "Reutstock",
+    "kind": "isolated_dwelling",
+    "id": 926510745,
+    "position": [
+      9.8147703,
+      47.715283
+    ]
+  },
+  {
+    "name": "Grünenberg",
+    "kind": "isolated_dwelling",
+    "id": 926510752,
+    "position": [
+      9.8142156,
+      47.7138357
+    ]
+  },
+  {
+    "name": "Reute (bei Kißlegg)",
+    "kind": "hamlet",
+    "id": 992946562,
+    "position": [
+      9.8508982,
+      47.794751
+    ]
+  },
+  {
+    "name": "Speck",
+    "kind": "hamlet",
+    "id": 993595123,
+    "position": [
+      9.8169739,
+      47.7874596
+    ]
+  },
+  {
+    "name": "Tannen",
+    "kind": "hamlet",
+    "id": 993595134,
+    "position": [
+      9.8096887,
+      47.7882972
+    ]
+  },
+  {
+    "name": "Reute (bei Leupolz)",
+    "kind": "hamlet",
+    "id": 993599764,
+    "position": [
+      9.8216283,
+      47.7744534
+    ]
+  },
+  {
+    "name": "Becken",
+    "kind": "isolated_dwelling",
+    "id": 993600496,
+    "position": [
+      9.8177139,
+      47.7724525
+    ]
+  },
+  {
+    "name": "Krähenberg",
+    "kind": "isolated_dwelling",
+    "id": 1198443666,
+    "position": [
+      9.8622502,
+      47.7276104
+    ]
+  },
+  {
+    "name": "Stämpfle",
+    "kind": "hamlet",
+    "id": 1198443675,
+    "position": [
+      9.8609559,
+      47.7303048
+    ]
+  },
+  {
+    "name": "Berg",
+    "kind": "hamlet",
+    "id": 1294233863,
+    "position": [
+      9.8946181,
+      47.7278681
+    ]
+  },
+  {
+    "name": "Berfallen",
+    "kind": "hamlet",
+    "id": 1305882621,
+    "position": [
+      9.9133316,
+      47.7333064
+    ]
+  },
+  {
+    "name": "Wolfegg",
+    "kind": "village",
+    "id": 1358202541,
+    "position": [
+      9.7945596,
+      47.8205362
+    ]
+  },
+  {
+    "name": "Freibolz",
+    "kind": "hamlet",
+    "id": 1450916642,
+    "position": [
+      9.929488,
+      47.8094453
+    ]
+  },
+  {
+    "name": "Meggen",
+    "kind": "hamlet",
+    "id": 1453971508,
+    "position": [
+      9.9375067,
+      47.7430811
+    ]
+  },
+  {
+    "name": "Schwenden",
+    "kind": "hamlet",
+    "id": 1453971874,
+    "position": [
+      9.9244944,
+      47.7390234
+    ]
+  },
+  {
+    "name": "Dettishofen",
+    "kind": "hamlet",
+    "id": 1576228891,
+    "position": [
+      9.9082942,
+      47.7506422
+    ]
+  },
+  {
+    "name": "Knittelsbach",
+    "kind": "hamlet",
+    "id": 1576228892,
+    "position": [
+      9.913045,
+      47.7500783
+    ]
+  },
+  {
+    "name": "Büchelsbrunn",
+    "kind": "isolated_dwelling",
+    "id": 1579919545,
+    "position": [
+      9.9136412,
+      47.7456738
+    ]
+  },
+  {
+    "name": "Wengen",
+    "kind": "hamlet",
+    "id": 1580015000,
+    "position": [
+      9.9189329,
+      47.7462255
+    ]
+  },
+  {
+    "name": "Schornreute",
+    "kind": "isolated_dwelling",
+    "id": 1590174215,
+    "position": [
+      9.909029,
+      47.7752682
+    ]
+  },
+  {
+    "name": "Tal",
+    "kind": "hamlet",
+    "id": 1610929901,
+    "position": [
+      9.9047776,
+      47.7343983
+    ]
+  },
+  {
+    "name": "Berghof",
+    "kind": "isolated_dwelling",
+    "id": 1618320784,
+    "position": [
+      9.9001018,
+      47.7725434
+    ]
+  },
+  {
+    "name": "Mittelried",
+    "kind": "hamlet",
+    "id": 1669035005,
+    "position": [
+      9.9094294,
+      47.7141498
+    ]
+  },
+  {
+    "name": "Vallerey",
+    "kind": "isolated_dwelling",
+    "id": 1674639021,
+    "position": [
+      9.8787388,
+      47.7149781
+    ]
+  },
+  {
+    "name": "Bliderazhofen",
+    "kind": "hamlet",
+    "id": 1677504476,
+    "position": [
+      9.9557174,
+      47.7321996
+    ]
+  },
+  {
+    "name": "Weihers",
+    "kind": "hamlet",
+    "id": 1689130261,
+    "position": [
+      9.8921645,
+      47.7087211
+    ]
+  },
+  {
+    "name": "Oberwies",
+    "kind": "isolated_dwelling",
+    "id": 1724236946,
+    "position": [
+      9.9014229,
+      47.7493297
+    ]
+  },
+  {
+    "name": "Unterwies",
+    "kind": "isolated_dwelling",
+    "id": 1724237052,
+    "position": [
+      9.8989594,
+      47.7502237
+    ]
+  },
+  {
+    "name": "Ungerhaus",
+    "kind": "hamlet",
+    "id": 1746541577,
+    "position": [
+      9.8199189,
+      47.7262275
+    ]
+  },
+  {
+    "name": "Weiler",
+    "kind": "hamlet",
+    "id": 1746541580,
+    "position": [
+      9.8231576,
+      47.7187316
+    ]
+  },
+  {
+    "name": "Eggen",
+    "kind": "isolated_dwelling",
+    "id": 1764505044,
+    "position": [
+      9.8970753,
+      47.7558796
+    ]
+  },
+  {
+    "name": "Loch",
+    "kind": "isolated_dwelling",
+    "id": 1822067718,
+    "position": [
+      9.8657222,
+      47.7269935
+    ]
+  },
+  {
+    "name": "Siggen",
+    "kind": "village",
+    "id": 1856130629,
+    "position": [
+      9.9469392,
+      47.7123376
+    ]
+  },
+  {
+    "name": "Langenacker",
+    "kind": "hamlet",
+    "id": 1866344666,
+    "position": [
+      9.8459503,
+      47.7719434
+    ]
+  },
+  {
+    "name": "Holzhäusle",
+    "kind": "isolated_dwelling",
+    "id": 1999223376,
+    "position": [
+      9.8260599,
+      47.7135108
+    ]
+  },
+  {
+    "name": "Hintersaamen",
+    "kind": "isolated_dwelling",
+    "id": 1999358820,
+    "position": [
+      9.8436867,
+      47.723183
+    ]
+  },
+  {
+    "name": "Eintürnenberg",
+    "kind": "hamlet",
+    "id": 2057329386,
+    "position": [
+      9.8372144,
+      47.8480051
+    ]
+  },
+  {
+    "name": "Bach-Leupolz",
+    "kind": "isolated_dwelling",
+    "id": 2144256814,
+    "position": [
+      9.8189344,
+      47.7574311
+    ]
+  },
+  {
+    "name": "Rehmen",
+    "kind": "isolated_dwelling",
+    "id": 2144256864,
+    "position": [
+      9.8223159,
+      47.7567505
+    ]
+  },
+  {
+    "name": "Grub",
+    "kind": "hamlet",
+    "id": 2144301143,
+    "position": [
+      9.7935308,
+      47.7529377
+    ]
+  },
+  {
+    "name": "Krumbach",
+    "kind": "hamlet",
+    "id": 2286991719,
+    "position": [
+      9.8439053,
+      47.7940688
+    ]
+  },
+  {
+    "name": "Stützenberg",
+    "kind": "hamlet",
+    "id": 2309764064,
+    "position": [
+      9.8317352,
+      47.7387482
+    ]
+  },
+  {
+    "name": "Sommers",
+    "kind": "hamlet",
+    "id": 2312858862,
+    "position": [
+      9.8007741,
+      47.7620732
+    ]
+  },
+  {
+    "name": "Hechelhäusle",
+    "kind": "isolated_dwelling",
+    "id": 2313145652,
+    "position": [
+      9.7953835,
+      47.71103
+    ]
+  },
+  {
+    "name": "Langhalden",
+    "kind": "isolated_dwelling",
+    "id": 2315248359,
+    "position": [
+      9.8266267,
+      47.7581099
+    ]
+  },
+  {
+    "name": "Lautersee",
+    "kind": "hamlet",
+    "id": 2315806778,
+    "position": [
+      9.8666634,
+      47.771017
+    ]
+  },
+  {
+    "name": "Weilers",
+    "kind": "hamlet",
+    "id": 2315807101,
+    "position": [
+      9.8341418,
+      47.7702799
+    ]
+  },
+  {
+    "name": "Kauterhof",
+    "kind": "isolated_dwelling",
+    "id": 2366200457,
+    "position": [
+      9.9525853,
+      47.8102129
+    ]
+  },
+  {
+    "name": "Gebrazhofen-Bahnhof",
+    "kind": "hamlet",
+    "id": 2366200493,
+    "position": [
+      9.9496977,
+      47.8102902
+    ]
+  },
+  {
+    "name": "Hilpertshofen",
+    "kind": "hamlet",
+    "id": 2456772846,
+    "position": [
+      9.8926977,
+      47.7428568
+    ]
+  },
+  {
+    "name": "Schlegelsberg",
+    "kind": "isolated_dwelling",
+    "id": 2544990514,
+    "position": [
+      9.8092646,
+      47.8103604
+    ]
+  },
+  {
+    "name": "Reute",
+    "kind": "isolated_dwelling",
+    "id": 2544991746,
+    "position": [
+      9.8196143,
+      47.808696
+    ]
+  },
+  {
+    "name": "Brenden",
+    "kind": "hamlet",
+    "id": 2544991747,
+    "position": [
+      9.8234444,
+      47.8111036
+    ]
+  },
+  {
+    "name": "Boschers",
+    "kind": "hamlet",
+    "id": 2544991748,
+    "position": [
+      9.8225164,
+      47.8021223
+    ]
+  },
+  {
+    "name": "Zürnen",
+    "kind": "isolated_dwelling",
+    "id": 2544992229,
+    "position": [
+      9.7996886,
+      47.8038205
+    ]
+  },
+  {
+    "name": "Ganszürnen",
+    "kind": "isolated_dwelling",
+    "id": 2544993204,
+    "position": [
+      9.8223233,
+      47.7866311
+    ]
+  },
+  {
+    "name": "Frohnhof",
+    "kind": "isolated_dwelling",
+    "id": 2544993695,
+    "position": [
+      9.7979452,
+      47.7856652
+    ]
+  },
+  {
+    "name": "Staig",
+    "kind": "hamlet",
+    "id": 2544993832,
+    "position": [
+      9.8007601,
+      47.7899369
+    ]
+  },
+  {
+    "name": "Hochstetten",
+    "kind": "hamlet",
+    "id": 2548306394,
+    "position": [
+      9.8895602,
+      47.7221917
+    ]
+  },
+  {
+    "name": "Zaun",
+    "kind": "hamlet",
+    "id": 2559513054,
+    "position": [
+      9.9245522,
+      47.7463997
+    ]
+  },
+  {
+    "name": "Schäferhaus",
+    "kind": "isolated_dwelling",
+    "id": 2559513059,
+    "position": [
+      9.9352439,
+      47.750024
+    ]
+  },
+  {
+    "name": "Fuchsloch",
+    "kind": "hamlet",
+    "id": 2559522155,
+    "position": [
+      9.9735456,
+      47.7210053
+    ]
+  },
+  {
+    "name": "Schachen",
+    "kind": "hamlet",
+    "id": 2559522162,
+    "position": [
+      9.9569534,
+      47.724534
+    ]
+  },
+  {
+    "name": "Halden",
+    "kind": "hamlet",
+    "id": 2559522175,
+    "position": [
+      9.9723332,
+      47.7178403
+    ]
+  },
+  {
+    "name": "Schwarzen",
+    "kind": "isolated_dwelling",
+    "id": 2564105805,
+    "position": [
+      9.9661434,
+      47.7096527
+    ]
+  },
+  {
+    "name": "Reuschen",
+    "kind": "isolated_dwelling",
+    "id": 2564116924,
+    "position": [
+      9.9682452,
+      47.7301544
+    ]
+  },
+  {
+    "name": "Lutzeney",
+    "kind": "hamlet",
+    "id": 2564118201,
+    "position": [
+      9.95051,
+      47.7426909
+    ]
+  },
+  {
+    "name": "Jakobs",
+    "kind": "isolated_dwelling",
+    "id": 2564122440,
+    "position": [
+      9.9356773,
+      47.7203687
+    ]
+  },
+  {
+    "name": "Reute",
+    "kind": "hamlet",
+    "id": 2564122444,
+    "position": [
+      9.9202701,
+      47.7269617
+    ]
+  },
+  {
+    "name": "Sägenweiher",
+    "kind": "hamlet",
+    "id": 2564122445,
+    "position": [
+      9.9324903,
+      47.7271757
+    ]
+  },
+  {
+    "name": "Schlatt",
+    "kind": "hamlet",
+    "id": 2564122447,
+    "position": [
+      9.9341371,
+      47.722591
+    ]
+  },
+  {
+    "name": "Unterhalden",
+    "kind": "isolated_dwelling",
+    "id": 2564122448,
+    "position": [
+      9.9212143,
+      47.7080102
+    ]
+  },
+  {
+    "name": "Untertiefental",
+    "kind": "hamlet",
+    "id": 2565979218,
+    "position": [
+      9.8202362,
+      47.7972366
+    ]
+  },
+  {
+    "name": "Scheiben",
+    "kind": "isolated_dwelling",
+    "id": 2565986751,
+    "position": [
+      9.8295923,
+      47.7994975
+    ]
+  },
+  {
+    "name": "Finken",
+    "kind": "isolated_dwelling",
+    "id": 2565986759,
+    "position": [
+      9.8389693,
+      47.7960802
+    ]
+  },
+  {
+    "name": "Schönenberg",
+    "kind": "hamlet",
+    "id": 2565994473,
+    "position": [
+      9.8440011,
+      47.7640227
+    ]
+  },
+  {
+    "name": "Gronholz",
+    "kind": "isolated_dwelling",
+    "id": 2569437098,
+    "position": [
+      9.9477403,
+      47.7966314
+    ]
+  },
+  {
+    "name": "Haslach",
+    "kind": "hamlet",
+    "id": 2569437100,
+    "position": [
+      9.926192,
+      47.8007458
+    ]
+  },
+  {
+    "name": "Vorderköhr",
+    "kind": "hamlet",
+    "id": 2569437102,
+    "position": [
+      9.941,
+      47.7941573
+    ]
+  },
+  {
+    "name": "Kebach",
+    "kind": "isolated_dwelling",
+    "id": 2569437103,
+    "position": [
+      9.9369391,
+      47.8001189
+    ]
+  },
+  {
+    "name": "Hinterköhr",
+    "kind": "isolated_dwelling",
+    "id": 2569437104,
+    "position": [
+      9.9467604,
+      47.7952437
+    ]
+  },
+  {
+    "name": "Am Grünenberg",
+    "kind": "isolated_dwelling",
+    "id": 2571166545,
+    "position": [
+      9.9567688,
+      47.7611884
+    ]
+  },
+  {
+    "name": "Grünenberg",
+    "kind": "isolated_dwelling",
+    "id": 2571166546,
+    "position": [
+      9.9563065,
+      47.7653079
+    ]
+  },
+  {
+    "name": "Höllenbach",
+    "kind": "hamlet",
+    "id": 2571172982,
+    "position": [
+      9.8604234,
+      47.8039884
+    ]
+  },
+  {
+    "name": "Biggels",
+    "kind": "isolated_dwelling",
+    "id": 2571174510,
+    "position": [
+      9.8654874,
+      47.8149123
+    ]
+  },
+  {
+    "name": "Schindbühl",
+    "kind": "hamlet",
+    "id": 2571177913,
+    "position": [
+      9.8955087,
+      47.8029523
+    ]
+  },
+  {
+    "name": "Städlers",
+    "kind": "isolated_dwelling",
+    "id": 2571185179,
+    "position": [
+      9.8732528,
+      47.7554947
+    ]
+  },
+  {
+    "name": "Berg",
+    "kind": "isolated_dwelling",
+    "id": 2572757300,
+    "position": [
+      9.9708219,
+      47.8032606
+    ]
+  },
+  {
+    "name": "Tautenhofer Berg",
+    "kind": "hamlet",
+    "id": 2572757310,
+    "position": [
+      9.9745624,
+      47.8054549
+    ]
+  },
+  {
+    "name": "Sontheim",
+    "kind": "isolated_dwelling",
+    "id": 2574067151,
+    "position": [
+      9.8596467,
+      47.8524283
+    ]
+  },
+  {
+    "name": "Schapfen",
+    "kind": "isolated_dwelling",
+    "id": 2574080687,
+    "position": [
+      9.910761,
+      47.8415915
+    ]
+  },
+  {
+    "name": "Balthases",
+    "kind": "hamlet",
+    "id": 2574936357,
+    "position": [
+      9.9293698,
+      47.7143686
+    ]
+  },
+  {
+    "name": "Siggenmühle",
+    "kind": "neighbourhood",
+    "id": 2574936360,
+    "position": [
+      9.9475396,
+      47.7088221
+    ]
+  },
+  {
+    "name": "Ammanshanses",
+    "kind": "isolated_dwelling",
+    "id": 2574936372,
+    "position": [
+      9.9346543,
+      47.7130218
+    ]
+  },
+  {
+    "name": "Pfeiffenmacher",
+    "kind": "isolated_dwelling",
+    "id": 2574936377,
+    "position": [
+      9.9323261,
+      47.7144974
+    ]
+  },
+  {
+    "name": "Schönenbühl",
+    "kind": "hamlet",
+    "id": 2574966954,
+    "position": [
+      9.9643028,
+      47.7461693
+    ]
+  },
+  {
+    "name": "Baldenhofen",
+    "kind": "hamlet",
+    "id": 2574966956,
+    "position": [
+      9.9584836,
+      47.7425243
+    ]
+  },
+  {
+    "name": "Baldenhofener Berg",
+    "kind": "hamlet",
+    "id": 2574966958,
+    "position": [
+      9.9641005,
+      47.7426716
+    ]
+  },
+  {
+    "name": "St. Roman",
+    "kind": "isolated_dwelling",
+    "id": 2575450665,
+    "position": [
+      9.8854112,
+      47.8455291
+    ]
+  },
+  {
+    "name": "Buch",
+    "kind": "hamlet",
+    "id": 2576638577,
+    "position": [
+      9.9524648,
+      47.719774
+    ]
+  },
+  {
+    "name": "Buchwies",
+    "kind": "isolated_dwelling",
+    "id": 2576640761,
+    "position": [
+      9.9517518,
+      47.7227115
+    ]
+  },
+  {
+    "name": "Wolferazhofen-Bad",
+    "kind": "isolated_dwelling",
+    "id": 2579532540,
+    "position": [
+      9.9582219,
+      47.7683129
+    ]
+  },
+  {
+    "name": "Enzlesmühle",
+    "kind": "isolated_dwelling",
+    "id": 2579535241,
+    "position": [
+      9.9391818,
+      47.7808672
+    ]
+  },
+  {
+    "name": "Gschwend",
+    "kind": "hamlet",
+    "id": 2580194339,
+    "position": [
+      9.9765901,
+      47.737
+    ]
+  },
+  {
+    "name": "Fuchsberg",
+    "kind": "isolated_dwelling",
+    "id": 2580470430,
+    "position": [
+      9.9791715,
+      47.7728895
+    ]
+  },
+  {
+    "name": "Roßwinkel",
+    "kind": "isolated_dwelling",
+    "id": 2580470987,
+    "position": [
+      9.9795993,
+      47.7625824
+    ]
+  },
+  {
+    "name": "Sackhof",
+    "kind": "isolated_dwelling",
+    "id": 2580477911,
+    "position": [
+      9.9346182,
+      47.7544894
+    ]
+  },
+  {
+    "name": "Spechtshof",
+    "kind": "isolated_dwelling",
+    "id": 2580477912,
+    "position": [
+      9.9629322,
+      47.7835252
+    ]
+  },
+  {
+    "name": "Weihersmühle",
+    "kind": "isolated_dwelling",
+    "id": 2580477913,
+    "position": [
+      9.9680007,
+      47.7793322
+    ]
+  },
+  {
+    "name": "Hinterberg-Reichenhofen",
+    "kind": "hamlet",
+    "id": 2580479735,
+    "position": [
+      9.956577,
+      47.8528318
+    ]
+  },
+  {
+    "name": "Müllerhalde",
+    "kind": "isolated_dwelling",
+    "id": 2582217871,
+    "position": [
+      9.9444384,
+      47.7789282
+    ]
+  },
+  {
+    "name": "Hubertushof",
+    "kind": "isolated_dwelling",
+    "id": 2582217882,
+    "position": [
+      9.9520023,
+      47.7807442
+    ]
+  },
+  {
+    "name": "Mühlhof",
+    "kind": "isolated_dwelling",
+    "id": 2583692415,
+    "position": [
+      9.9682849,
+      47.772215
+    ]
+  },
+  {
+    "name": "Unterbrenden",
+    "kind": "isolated_dwelling",
+    "id": 2696176929,
+    "position": [
+      9.8251079,
+      47.8069496
+    ]
+  },
+  {
+    "name": "Gebrazhofen",
+    "kind": "village",
+    "id": 2863293232,
+    "position": [
+      9.954091,
+      47.7883123
+    ]
+  },
+  {
+    "name": "Ahegg",
+    "kind": "hamlet",
+    "id": 2897007141,
+    "position": [
+      9.8529429,
+      47.7146699
+    ]
+  },
+  {
+    "name": "Unterschwaderberg",
+    "kind": "isolated_dwelling",
+    "id": 2993819562,
+    "position": [
+      9.8659573,
+      47.7094238
+    ]
+  },
+  {
+    "name": "Hohgreut",
+    "kind": "isolated_dwelling",
+    "id": 3055024715,
+    "position": [
+      9.8128025,
+      47.8019603
+    ]
+  },
+  {
+    "name": "Hofgut Dürren",
+    "kind": "hamlet",
+    "id": 3302150229,
+    "position": [
+      9.8719467,
+      47.7293327
+    ]
+  },
+  {
+    "name": "Bahnhof Ratzenried",
+    "kind": "hamlet",
+    "id": 3302182141,
+    "position": [
+      9.8627289,
+      47.7192902
+    ]
+  },
+  {
+    "name": "Argenseehaus",
+    "kind": "isolated_dwelling",
+    "id": 3432056010,
+    "position": [
+      9.9359696,
+      47.7792244
+    ]
+  },
+  {
+    "name": "Hünlishofen",
+    "kind": "hamlet",
+    "id": 3593535171,
+    "position": [
+      9.923394,
+      47.8460203
+    ]
+  },
+  {
+    "name": "Holdenreute",
+    "kind": "hamlet",
+    "id": 3667825663,
+    "position": [
+      9.8451693,
+      47.8196626
+    ]
+  },
+  {
+    "name": "Stemmer",
+    "kind": "isolated_dwelling",
+    "id": 3676968463,
+    "position": [
+      9.9671842,
+      47.8309204
+    ]
+  },
+  {
+    "name": "Schuhmacher",
+    "kind": "isolated_dwelling",
+    "id": 3676975830,
+    "position": [
+      9.955552,
+      47.8322725
+    ]
+  },
+  {
+    "name": "Hinterstriemen",
+    "kind": "hamlet",
+    "id": 3677370266,
+    "position": [
+      9.9627415,
+      47.8392543
+    ]
+  },
+  {
+    "name": "Willerazhofen Bad",
+    "kind": "hamlet",
+    "id": 3677627320,
+    "position": [
+      9.9584833,
+      47.8204816
+    ]
+  },
+  {
+    "name": "Durach",
+    "kind": "isolated_dwelling",
+    "id": 3679304673,
+    "position": [
+      9.9467892,
+      47.8291691
+    ]
+  },
+  {
+    "name": "Freipürsch",
+    "kind": "hamlet",
+    "id": 3679528329,
+    "position": [
+      9.9058369,
+      47.8460996
+    ]
+  },
+  {
+    "name": "Steig",
+    "kind": "hamlet",
+    "id": 3679543483,
+    "position": [
+      9.8888539,
+      47.8400989
+    ]
+  },
+  {
+    "name": "Zaisenhofen",
+    "kind": "village",
+    "id": 3764513970,
+    "position": [
+      9.8934628,
+      47.7748986
+    ]
+  },
+  {
+    "name": "Mundstückle",
+    "kind": "isolated_dwelling",
+    "id": 3766246035,
+    "position": [
+      9.9481033,
+      47.8000799
+    ]
+  },
+  {
+    "name": "Schattenhof",
+    "kind": "hamlet",
+    "id": 3772641813,
+    "position": [
+      9.9096401,
+      47.7631324
+    ]
+  },
+  {
+    "name": "Stolzensee",
+    "kind": "hamlet",
+    "id": 3801390967,
+    "position": [
+      9.8850656,
+      47.8062576
+    ]
+  },
+  {
+    "name": "Bilger",
+    "kind": "isolated_dwelling",
+    "id": 3802363040,
+    "position": [
+      9.922855,
+      47.7673451
+    ]
+  },
+  {
+    "name": "Wucherer",
+    "kind": "isolated_dwelling",
+    "id": 5484951253,
+    "position": [
+      9.8684746,
+      47.8257905
+    ]
+  },
+  {
+    "name": "Rauhbühl",
+    "kind": "hamlet",
+    "id": 5493960882,
+    "position": [
+      9.949439,
+      47.8409301
+    ]
+  },
+  {
+    "name": "Burg",
+    "kind": "hamlet",
+    "id": 6125184300,
+    "position": [
+      9.8641187,
+      47.7964958
+    ]
+  },
+  {
+    "name": "Bietenweiler",
+    "kind": "hamlet",
+    "id": 6126142775,
+    "position": [
+      9.8234349,
+      47.7646714
+    ]
+  },
+  {
+    "name": "Hafners",
+    "kind": "isolated_dwelling",
+    "id": 6126411581,
+    "position": [
+      9.8486289,
+      47.7674974
+    ]
+  },
+  {
+    "name": "Schurtannen",
+    "kind": "hamlet",
+    "id": 6126883542,
+    "position": [
+      9.872691,
+      47.7631064
+    ]
+  },
+  {
+    "name": "Unterhaid",
+    "kind": "hamlet",
+    "id": 6126883678,
+    "position": [
+      9.8820734,
+      47.7730489
+    ]
+  },
+  {
+    "name": "Bärenweiler",
+    "kind": "isolated_dwelling",
+    "id": 6126883998,
+    "position": [
+      9.8673132,
+      47.7751093
+    ]
+  },
+  {
+    "name": "Grünbühl",
+    "kind": "hamlet",
+    "id": 6126973477,
+    "position": [
+      9.908587,
+      47.7455353
+    ]
+  },
+  {
+    "name": "Matzenweiler",
+    "kind": "hamlet",
+    "id": 6128130914,
+    "position": [
+      9.8495543,
+      47.8044502
+    ]
+  },
+  {
+    "name": "Johlers",
+    "kind": "isolated_dwelling",
+    "id": 6128413613,
+    "position": [
+      9.8489884,
+      47.7868408
+    ]
+  },
+  {
+    "name": "Stieg",
+    "kind": "hamlet",
+    "id": 6139187188,
+    "position": [
+      9.9406207,
+      47.7473497
+    ]
+  },
+  {
+    "name": "Bremen",
+    "kind": "hamlet",
+    "id": 6139187340,
+    "position": [
+      9.933546,
+      47.7450977
+    ]
+  },
+  {
+    "name": "Praßberger Mühle",
+    "kind": "isolated_dwelling",
+    "id": 6169348260,
+    "position": [
+      9.8291833,
+      47.7097498
+    ]
+  },
+  {
+    "name": "Steinacker",
+    "kind": "hamlet",
+    "id": 6170730160,
+    "position": [
+      9.964503,
+      47.7280051
+    ]
+  },
+  {
+    "name": "Oberschwaderberg",
+    "kind": "isolated_dwelling",
+    "id": 6170730161,
+    "position": [
+      9.8714465,
+      47.7132483
+    ]
+  },
+  {
+    "name": "Röckenberg",
+    "kind": "isolated_dwelling",
+    "id": 6170730162,
+    "position": [
+      9.876312,
+      47.7124182
+    ]
+  },
+  {
+    "name": "Platz",
+    "kind": "isolated_dwelling",
+    "id": 6171171893,
+    "position": [
+      9.9026393,
+      47.7142355
+    ]
+  },
+  {
+    "name": "Praßberger Bauhof",
+    "kind": "isolated_dwelling",
+    "id": 6172137191,
+    "position": [
+      9.8324519,
+      47.7119627
+    ]
+  },
+  {
+    "name": "Achtal",
+    "kind": "neighbourhood",
+    "id": 6186730475,
+    "position": [
+      9.8104504,
+      47.794757
+    ]
+  },
+  {
+    "name": "Hinterberg",
+    "kind": "isolated_dwelling",
+    "id": 6188450113,
+    "position": [
+      9.9534577,
+      47.745878
+    ]
+  },
+  {
+    "name": "Merazhofer Steig",
+    "kind": "hamlet",
+    "id": 6214617544,
+    "position": [
+      9.9479565,
+      47.7495751
+    ]
+  },
+  {
+    "name": "Moosacker",
+    "kind": "hamlet",
+    "id": 6283419307,
+    "position": [
+      9.9643421,
+      47.7585519
+    ]
+  },
+  {
+    "name": "Schuhmacherhof",
+    "kind": "isolated_dwelling",
+    "id": 6311515541,
+    "position": [
+      9.9590796,
+      47.8337422
+    ]
+  },
+  {
+    "name": "Luben",
+    "kind": "isolated_dwelling",
+    "id": 6536063957,
+    "position": [
+      9.799494,
+      47.7477787
+    ]
+  },
+  {
+    "name": "Waldberg",
+    "kind": "hamlet",
+    "id": 6712237461,
+    "position": [
+      9.8180225,
+      47.7082375
+    ]
+  },
+  {
+    "name": "Breite",
+    "kind": "isolated_dwelling",
+    "id": 7685731351,
+    "position": [
+      9.8463249,
+      47.7982814
+    ]
+  },
+  {
+    "name": "Galgenbühl",
+    "kind": "hamlet",
+    "id": 7685731352,
+    "position": [
+      9.8760599,
+      47.7822469
+    ]
+  },
+  {
+    "name": "Bauhofschlößle",
+    "kind": "isolated_dwelling",
+    "id": 7685731353,
+    "position": [
+      9.8217452,
+      47.7410171
+    ]
+  },
+  {
+    "name": "Löhle",
+    "kind": "isolated_dwelling",
+    "id": 7717594684,
+    "position": [
+      9.8910239,
+      47.7797831
+    ]
+  },
+  {
+    "name": "Kißlegg",
+    "kind": "village",
+    "id": 8895073670,
+    "position": [
+      9.8828757,
+      47.7911287
+    ]
+  }
+]

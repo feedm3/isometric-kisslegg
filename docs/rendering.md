@@ -24,9 +24,9 @@ uses. To refresh it, place the new OSM map response in
 `.cache/sources/osm.xml` and run `.venv/bin/python scripts/map/sources.py`.
 With an empty source cache, the script requests the bounding box itself.
 Review route connectivity, one-way access, water rings and the retrieval date
-before committing. For the regional land cover and ways, the committed
-`data/osm/region.json.gz` comes from the dated Geofabrik Regierungsbezirk
-Tübingen extract. To regenerate it, run `.venv/bin/python scripts/map/region_osm.py`.
+before committing. The regional land cover and ways in `data/osm/region.json.gz` and the named
+settlement nodes in `data/osm/settlements.json` come from the dated Geofabrik
+Regierungsbezirk Tübingen extract. To regenerate them, run `.venv/bin/python scripts/map/region_osm.py`.
 The importer checks the PBF against `data/osm/source.sha256`. Keep a local
 copy of the dated PBF if the upstream archive rotates. See [the data licences](../ATTRIBUTION.md).
 
@@ -46,7 +46,7 @@ atlas to update projected positions and thumbnails.
 
 1. **Coordinates.** Subtract the origin (566000 east, 5293000 north, 640 m
    elevation) from EPSG:25832 coordinates. The camera has a fixed azimuth
-   and elevation. The native town image is 4096 × 3072 at 3.8 pixels per horizontal
+   and elevation. The town camera spans 4096 × 3072 logical pixels at 3.8 pixels per horizontal
    metre along the screen's horizontal axis.
 2. **Landscape.** Build a ground texture from mapped polygons and ways, sample
    the 1 m terrain, rasterize real LoD2 roof and wall polygons and place tree
@@ -60,19 +60,57 @@ atlas to update projected positions and thumbnails.
    pixels. The sprite book deduplicates matching colour and alpha patterns.
 4. **Delivery.** The regional pyramid spans zoom −5 to 1. Each village gets
    additional zoom 2 and 3 detail from the LoD2 meshes and canopy heights.
+   Hamlets and farmsteads get detail tiles around their mapped centres.
    Every regional block composites roof, wall and crown samples by their world
    heights before downsampling. Terrain shading uses a 10 m regional grid. At the finest zoom outside a
    village, the client enlarges the corresponding area of its regional tile.
    The central atlas supplies its own depth-rendered detail with a 64-pixel
    transition into the countryside. Car routes end inside that transition. Tile indices are
-   signed and all layers use 256 px WebP tiles. The car sheet is a
+   signed. Each 256 px map tile carries 512 image samples per side. The town
+   samples geometry at 3× linear resolution before reducing it to 2×. The
+   regional pyramid is generated from lossless intermediate levels. A small
+   overview stays behind the tile layer during camera changes. The car sheet is a
    lossless PNG for exact alpha edges. Each six-byte little-endian pose
    contains signed screen x and y followed by an unsigned sprite index.
    Entries are 0.32 m apart. The manifest maps each lane to its entries.
 5. **Motion.** Cars travel in right-hand lanes and share a reservation through
    the Herrenstraße crossing. Followers keep a seven-metre centre spacing.
-   Open routes fade at the ends. Motion targets 24 updates per second and
+   Ten cars use the L 265. One car uses the residential approach and waits
+   off-scene for 90 seconds between local trips. These are illustrative
+   frequencies. Open routes fade at the ends. Motion targets 24 updates per second and
    stops in background tabs and away from the town centre. Pan and zoom remain available when paused.
+
+## Carriageways, sidewalks and future pedestrians
+
+Kißlegg’s through-road follows the L 265 along Schloßstraße, Herrenstraße and
+Wangener Straße. Use the road reference when building the driving graph. In
+particular, several ways named Herrenstraße have a different road class. The
+state resurfacing report also documents sidewalks on Wangener Straße. [Regional
+road authority](https://rpt.baden-wuerttemberg.de/presse-und-soziale-medien/pressemitteilungen/artikel/l-265-fahrbahndeckenerneuerung-der-ortsdurchfahrt-kisslegg/)
+· [Municipal noise action plan](https://www.kisslegg.de/buerger/gemeindeinfo-wirtschaft/gemeindeentwicklung/ortsplanung)
+
+The renderer builds joined road polygons in metres. Lane markings require a
+positive source tag. A sided sidewalk tag adds a light strip on the indicated
+side of the oriented way. Separate footways follow their mapped geometry.
+The illustrated offset and width are estimates. Unknown sides remain unspecified.
+Herrenstraße has sections with sidewalks on both sides. Schloßstraße includes
+one-sided and separately mapped sections. Parts of Schützengasse and Jägerstraße
+explicitly lack sidewalks. Both streets also have other sections with sidewalks.
+The available sources give us road class and access, but no observed counts of
+walkers or cars on these residential ways.
+[Herrenstraße](https://www.openstreetmap.org/way/9702165) ·
+[Schloßstraße](https://www.openstreetmap.org/way/220038933) ·
+[Schützengasse](https://www.openstreetmap.org/way/43119104) ·
+[Jägerstraße](https://www.openstreetmap.org/way/202515078) ·
+[OSM sidewalk tagging](https://wiki.openstreetmap.org/wiki/Key:sidewalk)
+
+For walking animation, first import walking access and crossing nodes by OSM
+ID. Build a foot graph from mapped paths, the appropriate side of tagged
+sidewalks, and confirmed shared streets. Join opposite pavements at verified
+crossings. Check curb transitions, steps and access on a short town-centre
+walk before baking pedestrian sprites against the existing scenery depth.
+A residential road's classification alone establishes neither pedestrian-only
+access nor a safe crossing. [OSM living streets](https://wiki.openstreetmap.org/wiki/Tag:highway%3Dliving_street)
 
 ## Browser geolocation
 
@@ -84,6 +122,8 @@ tests compare the blue dot with independently surveyed buildings and exercise
 out-of-bounds readings and permission denial.
 
 ## Checking a change
+
+The [renderer comparison](renderer-benchmark.md) measures the original raster, supersampled raster and live WebGL2 against identical survey geometry.
 
 Run `.venv/bin/python -m unittest discover -s scripts/map` for analytical projection, slope and occlusion checks. Run the browser suite after building the static site. It checks realistic
 stop-line contention and three surveyed-road poses: total building occlusion,

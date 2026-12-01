@@ -86,12 +86,22 @@ def triangle(rgb, depth, v, color, kind=0, base=0.0, phase=0.0):
 
 
 def draw_face(
-    rgb, depth, points, indices, color, kind=0, base=0, phase=0, *, offset=(0, 0)
+    rgb,
+    depth,
+    points,
+    indices,
+    color,
+    kind=0,
+    base=0,
+    phase=0,
+    *,
+    offset=(0, 0),
+    density=1,
 ):
     x, y, z = points.T
     sx, sy = project(x, y, z)
-    sx -= offset[0]
-    sy -= offset[1]
+    sx = (sx - offset[0]) * density
+    sy = (sy - offset[1]) * density
     # Choose the longest horizontal direction to space facade bays in metres.
     edge = np.roll(points, -1, axis=0) - points
     t = edge[np.argmax(np.hypot(edge[:, 0], edge[:, 1])), :2]

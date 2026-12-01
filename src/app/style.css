@@ -320,14 +320,6 @@ button svg {
   font-size: 13px;
   min-height: 37px;
 }
-.view-options .junction {
-  font-size: 11.5px;
-  color: #425c50;
-  min-height: 35px;
-}
-.junction svg:last-child {
-  margin-left: auto;
-}
 .switch {
   width: 29px;
   height: 17px;
@@ -695,4 +687,18 @@ button svg {
   .location-message:not(:empty) {
     bottom: 52px;
   }
+}
+
+.settlement-name {
+  white-space: nowrap;
+  pointer-events: none;
+  font:
+    600 13px / 1.2 "DM Sans",
+    sans-serif;
+  color: #304535;
+  text-shadow:
+    0 1px 2px #fffae9,
+    0 -1px 2px #fffae9,
+    1px 0 2px #fffae9,
+    -1px 0 2px #fffae9;
 }

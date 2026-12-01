@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from pyproj import Transformer
+from roads import ROAD_TAGS
 
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / ".cache/sources"
@@ -103,7 +104,7 @@ def prepare_osm():
         "motor_vehicle",
         "area",
         "bridge",
-    }
+    } | ROAD_TAGS
     result = []
 
     def add(tags, rings, role="outer"):

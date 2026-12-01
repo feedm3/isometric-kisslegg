@@ -7,8 +7,9 @@ import urllib.request
 
 import numpy as np
 import osmium
-from landscape import ROAD, material
+from landscape import material
 from region_sources import BOUNDS, inverse
+from roads import ROAD, ROAD_TAGS
 from sources import CACHE, ORIGIN, ROOT, TRANSFORM
 
 OUTPUT = ROOT / "data/osm/region.json.gz"
@@ -51,11 +52,43 @@ def extract():
             return None
         return p.round(1).tolist()
 
+    settlements = []
+    for node in osmium.FileProcessor(str(pbf), osmium.osm.NODE).with_filter(
+        osmium.filter.KeyFilter("place")
+    ):
+        name = node.tags.get("name")
+        kind = node.tags.get("place")
+        if (
+            name
+            and kind
+            in (
+                "town",
+                "village",
+                "hamlet",
+                "isolated_dwelling",
+                "suburb",
+                "neighbourhood",
+            )
+            and west <= node.lon <= east
+            and south <= node.lat <= north
+        ):
+            settlements.append(
+                {
+                    "name": name,
+                    "kind": kind,
+                    "id": node.id,
+                    "position": [node.lon, node.lat],
+                }
+            )
+    (ROOT / "data/osm/settlements.json").write_text(
+        json.dumps(settlements, ensure_ascii=False, indent=2) + "\n"
+    )
     result = []
     filt = osmium.filter.EntityFilter(osmium.osm.WAY | osmium.osm.AREA)
     keys = osmium.filter.KeyFilter(
         "landuse", "leisure", "amenity", "highway", "waterway", "natural", "railway"
     )
+    way_keys = sorted(ROAD_TAGS | {"highway", "waterway", "railway", "bridge"})
     for obj in (
         osmium.FileProcessor(str(pbf))
         .with_locations()
@@ -64,21 +97,9 @@ def extract():
         .with_filter(keys)
     ):
         if obj.is_way():
-            tags = {
-                k: obj.tags[k]
-                for k in ("highway", "waterway", "railway", "bridge")
-                if k in obj.tags
-            }
+            tags = {key: obj.tags[key] for key in way_keys if key in obj.tags}
             if not (
                 tags.get("highway") in ROAD
-                or tags.get("highway")
-                in (
-                    "motorway",
-                    "motorway_link",
-                    "trunk",
-                    "primary_link",
-                    "secondary_link",
-                )
                 or tags.get("waterway") in ("river", "stream", "ditch", "canal")
                 or tags.get("railway") == "rail"
             ):

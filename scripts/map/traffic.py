@@ -12,29 +12,28 @@ from raster import SCALE, TOWN_MARGIN, A, B, C, D, project, triangle
 STEP = 0.32  # metres per sampled pose; below two map pixels
 CELL = 32
 JUNCTION = (150.1, 86.9)
-ROAD_NAMES = {
-    "Herrenstraße",
-    "Schloßstraße",
-    "Wangener Straße",
-    "Schützengasse",
-    "Jägerstraße",
-    "Fürst-Maximilian-Straße",
-}
 
 
-def street_graph(features):
+def street_graph(features, main=True):
     graph = {}
     for tags, points, _ in features:
-        if tags.get("name") not in ROAD_NAMES or tags.get("highway") not in {
-            "secondary",
-            "tertiary",
-            "residential",
-            "living_street",
-            "unclassified",
-            "primary",
-        }:
+        if main:
+            if tags.get("ref") != "L 265" or tags.get("highway") != "secondary":
+                continue
+        elif (
+            tags.get("name") not in {"Schützengasse", "Jägerstraße"}
+            or tags.get("highway") != "residential"
+        ):
             continue
-        if tags.get("access") in ("private", "no") or tags.get("motor_vehicle") == "no":
+        access = next(
+            (
+                tags[key]
+                for key in ("motorcar", "motor_vehicle", "vehicle", "access")
+                if key in tags
+            ),
+            "yes",
+        )
+        if access not in {"yes", "permissive", "designated"}:
             continue
         for a, b in itertools.pairwise(points):
             a, b = tuple(a), tuple(b)
@@ -116,7 +115,6 @@ def visible_pixels(car_z, road_z, scene_z):
 
 
 def bake(features, height, world, buildings_depth, out):
-    graph = street_graph(features)
     routes = [
         ((-201.3, 763.5), (688.9, -313.7)),
         ((688.9, -313.7), (-201.3, 763.5)),
@@ -131,7 +129,7 @@ def bake(features, height, world, buildings_depth, out):
     samples = {}
     witnesses = {}
     for ri, (start, end) in enumerate(routes):
-        road = path(graph, start, end)
+        road = path(street_graph(features, main=ri < 2), start, end)
         segments = []
         for a, b in itertools.pairwise(road):
             if np.linalg.norm(b - a) > 0.05:

@@ -2,8 +2,7 @@
 
 Explore Kißlegg im Allgäu from Immenried in the north to Dürren in the south.
 The illustrated isometric atlas connects seven settlements through their fields,
-woods, lakes and roads. Twelve cars follow mapped streets through the centre. Trees and
-buildings hide them as they pass. The whole site can run on a static host.
+woods, lakes and roads. Most cars follow the L 265 through the centre, passing behind trees and buildings. The whole site can run on a static host.
 
 ![Kißlegg town centre and lake in the interactive atlas](docs/atlas.webp)
 
@@ -33,8 +32,9 @@ at the root of a static site.
 
 Drag, pinch, scroll or use the keyboard and zoom controls. Select a place on
 the map or in the guide to open its details. The fragment in the address bar
-links directly to that place. **Zur Kreuzung Herrenstraße** centres the junction
-with Schützengasse and Jägerstraße. **Straßenverkehr** pauses and resumes the
+links directly to that place. **Ortsnamen** controls settlement labels down to
+hamlets and farmsteads. **Sehenswürdigkeiten & Lokale** independently controls
+the guide pins. **Straßenverkehr** pauses and resumes the
 simulation. Reduced-motion preferences start the map paused.
 
 **Mein Standort** asks the browser for a single position and marks it on the
@@ -60,9 +60,8 @@ The browser loads the visible map tiles and advances small sprites along three
 precomputed lanes. Every vehicle checks its following distance. A first-in,
 first-out reservation gives one car at a time access to the shared junction.
 The scene uses illustrated materials, estimated tree crowns and simulated
-traffic. Detailed tiles cover Kißlegg, Bärenweiler, Dürren, Immenried,
-Oberriedgarten, Waltershofen and Zaisenhofen. A lighter regional layer connects
-them. Traffic runs in the historic centre and sleeps when the view moves away.
+traffic. Detailed tiles cover the restaurant villages and smaller mapped settlements,
+including Rempertshofen. A lighter regional layer connects them. Traffic runs in the historic centre and sleeps when the view moves away.
 
 | Directory | Purpose |
 | --- | --- |
@@ -72,7 +71,7 @@ them. Traffic runs in the historic centre and sleeps when the view moves away.
 | `data/osm`, `public/map`, `src/data` | Source extract, published assets and matching manifest |
 | `tests` | Simulation invariants and production-browser tests |
 
-[Rebuild the map](docs/rendering.md) · [Source credits and reuse](ATTRIBUTION.md)
+[Renderer comparison and browser benchmarks](docs/renderer-benchmark.md) · [Rebuild the map](docs/rendering.md) · [Source credits and reuse](ATTRIBUTION.md)
 
 ## Contribute
 

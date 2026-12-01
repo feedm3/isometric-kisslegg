@@ -1,6 +1,5 @@
 "use client";
 import {
-  ArrowDownLeft,
   BookOpen,
   CarFront,
   House,
@@ -10,7 +9,7 @@ import {
   Minus,
   Plus,
   Scan,
-  Signpost,
+  Tags,
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -27,6 +26,7 @@ export default function Atlas() {
   const [selected, select] = useState<PlaceId | null>(null);
   const [drawer, setDrawer] = useState(false);
   const [labels, setLabels] = useState(true);
+  const [poi, setPoi] = useState(true);
   const [playing, setPlaying] = useState(false);
   const [trafficAvailable, setTrafficAvailable] = useState(true);
   const [ready, setReady] = useState(false);
@@ -48,7 +48,6 @@ export default function Atlas() {
     history.replaceState(null, "", "#region");
     select(null);
     setDrawer(false);
-    setLabels(true);
     api.current?.showRegion();
   }, []);
   useEffect(() => {
@@ -107,8 +106,8 @@ export default function Atlas() {
     };
   }, [openPlace, openRegion]);
   useEffect(() => {
-    if (ready) api.current?.showPlaces(section, selected, labels);
-  }, [ready, section, selected, labels]);
+    if (ready) api.current?.showPlaces(section, selected, labels, poi);
+  }, [ready, section, selected, labels, poi]);
   function overview() {
     history.replaceState(null, "", window.location.pathname + window.location.search);
     select(null);
@@ -261,8 +260,14 @@ export default function Atlas() {
                 setLabels(!labels);
               }}
             >
-              <MapPin size={17} />
+              <Tags size={17} />
               Ortsnamen
+              <span className="switch">
+                <i />
+              </span>
+            </button>
+            <button type="button" role="switch" aria-checked={poi} onClick={() => setPoi(!poi)}>
+              <MapPin size={17} /> Sehenswürdigkeiten &amp; Lokale{" "}
               <span className="switch">
                 <i />
               </span>
@@ -282,17 +287,6 @@ export default function Atlas() {
               <span className="switch">
                 <i />
               </span>
-            </button>
-            <button
-              type="button"
-              className="junction"
-              disabled={!ready}
-              onClick={() => {
-                api.current?.focus("junction");
-                setDrawer(false);
-              }}
-            >
-              <Signpost size={15} /> Zur Kreuzung Herrenstraße <ArrowDownLeft size={14} />
             </button>
           </section>
         </aside>

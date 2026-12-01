@@ -10,11 +10,12 @@ from collections import defaultdict
 from functools import lru_cache
 
 import numpy as np
-from landscape import ROAD, draw_buildings, draw_trees, material, survey_models
+from landscape import draw_buildings, draw_trees, material, survey_models
 from PIL import Image, ImageDraw
 from raster import HEIGHT, SCALE, WIDTH, D, project
 from region_osm import OUTPUT
 from region_sources import BOUNDS, filepath
+from roads import ROAD, surfaces
 from scipy.ndimage import maximum_filter
 from sources import ORIGIN
 
@@ -86,9 +87,9 @@ def building_sprite(model):
     sx, sy = project(x, y, z)
     l, t = int(sx.min()) - 3, int(sy.min()) - 6
     r, b = math.ceil(sx.max()) + 3, math.ceil(sy.max()) + 3
-    rgb = np.zeros((b - t, r - l, 3), np.uint8)
-    depth = np.full((b - t, r - l), -10000.0, np.float32)
-    draw_buildings(rgb, depth, [model], offset=(l, t))
+    rgb = np.zeros(((b - t) * 2, (r - l) * 2, 3), np.uint8)
+    depth = np.full(((b - t) * 2, (r - l) * 2), -10000.0, np.float32)
+    draw_buildings(rgb, depth, [model], offset=(l, t), density=2)
     return (l, t, r, b), (rgb, depth)
 
 
@@ -99,14 +100,15 @@ def tree_sprite(height, radius, variant):
     half = math.ceil(radius * SCALE * 1.25) + 2
     rise = math.ceil((height * D + radius) * SCALE) + 2
     w, h = 2 * half + 1, rise + 3
-    rgb = np.zeros((h, w, 3), np.uint8)
-    depth = np.full((h, w), -10000.0, np.float32)
+    rgb = np.zeros((h * 2, w * 2, 3), np.uint8)
+    depth = np.full((h * 2, w * 2), -10000.0, np.float32)
     draw_trees(
         rgb,
         depth,
         [(0.0, 0.0, 0.0, height, radius)],
         offset=(WIDTH // 2 - half, HEIGHT // 2 - rise),
         seed=variant,
+        density=2,
     )
     return half, rise, rgb, depth
 
@@ -170,10 +172,21 @@ def add_survey(terrain, objects, shadows, tiles):
                     round(ht), radius, int((i * 73 + j * 59) % 12)
                 )
                 left, top = round(px) - half, round(py) - rise
-                h, w = heights.shape
+                h, w = np.array(heights.shape) // 2
                 objects.add(
                     (left, top, left + w, top + h), (left, top, elevation, rgb, heights)
                 )
+                # Ground footprint cast by the crown in the same sunlight as the roofs.
+                dx, dy = project(ht * 0.55, ht * 0.35, 0)
+                cx, cy = px + dx - WIDTH / 2, py + dy - HEIGHT / 2
+                angle = np.arange(8) * math.pi / 4
+                shade = np.column_stack(
+                    [
+                        cx + radius * SCALE * np.cos(angle),
+                        cy + radius * SCALE * 0.62 * np.sin(angle),
+                    ]
+                )
+                shadows.add((*shade.min(axis=0), *shade.max(axis=0)), shade)
                 crowns += 1
         if k % 8 == 0:
             print(
@@ -185,15 +198,17 @@ def add_survey(terrain, objects, shadows, tiles):
 
 def read_ground(terrain):
     ground = SpatialIndex()
-    roads = {
-        **ROAD,
-        "motorway": 10,
-        "trunk": 9,
-        "motorway_link": 6,
-        "primary_link": 5,
-        "secondary_link": 5,
-    }
     for tags, rings in json.loads(gzip.decompress(OUTPUT.read_bytes())):
+        if tags.get("highway") in ROAD:
+            for surface, polygon in surfaces(tags, rings[0]):
+                x, y = polygon.T
+                h = np.nan_to_num(terrain.at(x, y))
+                poly = np.column_stack(project(x, y, h))
+                ground.add(
+                    (*poly.min(axis=0), *poly.max(axis=0)),
+                    ("road-" + surface, 0, [poly]),
+                )
+            continue
         projected = []
         for points in rings:
             p = np.array(points)
@@ -206,8 +221,6 @@ def read_ground(terrain):
         kind = material(tags)
         if kind:
             group, width = kind, 0
-        elif tags.get("highway") in roads:
-            group, width = "road", roads[tags["highway"]]
         elif tags.get("railway") == "rail":
             group, width = "rail", 2
         else:

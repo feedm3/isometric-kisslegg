@@ -10,7 +10,7 @@
 | Place descriptions | Original short descriptions informed by the Gemeinde Kißlegg. Each place links to its municipal source in the guide. | The municipality's photographs and page text are hosted by the municipality. |
 | Fonts and icons | DM Sans and DM Serif Text, served locally through Fontsource. Lucide icons. Leaflet map interactions. | [Font licences](https://openfontlicense.org/) · [Lucide licence](https://lucide.dev/license) · [Leaflet licence](https://github.com/Leaflet/Leaflet/blob/main/LICENSE) |
 
-The MIT licence covers this project's code. The OSM-derived database in
+The MIT licence covers this project's code. The OSM-derived settlement names and locations in `data/osm/settlements.json`, the database in
 `data/osm/centre.json` and `data/osm/region.json.gz`, the OSM-derived venue positions and route coordinates in `public/map/traffic.bin`
 are available under ODbL 1.0. The terrain survey remains available under its
 source licence. For the project's original artwork in the exported tiles,

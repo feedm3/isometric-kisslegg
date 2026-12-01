@@ -1,5 +1,5 @@
 export type Route = { offset: number; length: number; entry: number; exit: number };
-export type Vehicle = { route: number; pose: number; speed: number; laps: number };
+export type Vehicle = { route: number; pose: number; speed: number; laps: number; parked: number };
 
 // Distances along a lane are measured in baked poses. Opposing directions have separate lanes.
 export class Traffic {
@@ -11,7 +11,7 @@ export class Traffic {
     private readonly step: number,
   ) {
     this.cars = routes.flatMap((route, lane) => {
-      const count = lane === 2 ? 2 : 5;
+      const count = lane === 2 ? 1 : 5;
       return Array.from({ length: count }, (_, i) => ({
         route: lane,
         // Three approaches arrive together shortly after opening the map.
@@ -20,6 +20,7 @@ export class Traffic {
           route.length,
         speed: (lane === 2 ? 4.4 : 7.1) / step,
         laps: 0,
+        parked: 0,
       }));
     });
   }
@@ -44,6 +45,10 @@ export class Traffic {
     }
     for (const [id, car] of this.cars.entries()) {
       const route = this.routes[car.route];
+      if (car.parked > 0) {
+        car.parked = Math.max(0, car.parked - dt);
+        continue;
+      }
       let advance = car.speed * dt;
       if (id !== this.owner && car.pose <= route.entry)
         advance = Math.min(advance, route.entry - car.pose);
@@ -56,6 +61,11 @@ export class Traffic {
       if (car.pose >= route.length) {
         car.pose -= route.length;
         car.laps++;
+        // Leave the residential approach quiet between local trips.
+        if (car.route === 2) {
+          car.pose = 0;
+          car.parked = 90;
+        }
       }
     }
   }

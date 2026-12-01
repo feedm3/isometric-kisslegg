@@ -8,8 +8,8 @@ test("a moving car disappears behind a building and emerges underneath a tree cr
   await page.clock.install({ time: epoch });
   await page.clock.pauseAt(new Date(epoch.getTime() + 1000));
   await page.goto("/");
-  await expect(page.locator("canvas.vehicle")).toHaveCount(12);
-  await page.getByRole("button", { name: "Zur Kreuzung Herrenstraße" }).click();
+  await expect(page.locator("canvas.vehicle")).toHaveCount(11);
+  await page.getByRole("button", { name: "Neues Schloss Barockschloss" }).click();
   const examples = atlas.traffic.examples;
   const cases = ["building-hidden", "building-partial", "tree-partial"] as const;
   const found = new Set<string>();
@@ -34,7 +34,7 @@ test("a moving car disappears behind a building and emerges underneath a tree cr
           y: r.y + r.height / 2 - view.y - view.height / 2 + jy,
           opaque,
         };
-      }, atlas.points.junction);
+      }, atlas.points.palace);
     for (const key of cases) {
       const [, , x, y, expected] = examples[key];
       if (
@@ -55,8 +55,8 @@ test("profile moving traffic under fourfold CPU throttling", async ({ page }, in
   const session = await page.context().newCDPSession(page);
   await session.send("Emulation.setCPUThrottlingRate", { rate: 4 });
   await page.goto("/");
-  await expect(page.locator("canvas.vehicle")).toHaveCount(12);
-  await page.getByRole("button", { name: "Zur Kreuzung Herrenstraße" }).click();
+  await expect(page.locator("canvas.vehicle")).toHaveCount(11);
+  await page.getByRole("button", { name: "Neues Schloss Barockschloss" }).click();
   await page.waitForLoadState("networkidle");
   await session.send("Performance.enable");
   const metric = async () =>

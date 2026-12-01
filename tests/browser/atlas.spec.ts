@@ -11,7 +11,7 @@ test("desktop atlas, place links, controls and attribution", async ({ page }, in
   });
   await page.goto("/");
   await expect(page.locator(".leaflet-tile-loaded").first()).toBeVisible();
-  await expect(page.locator("canvas.vehicle")).toHaveCount(12);
+  await expect(page.locator("canvas.vehicle")).toHaveCount(11);
   await page.screenshot({ path: info.outputPath("desktop.png") });
   await page.getByRole("button", { name: "Neues Schloss Barockschloss" }).click();
   await expect(page).toHaveURL(/#palace$/);
@@ -19,6 +19,8 @@ test("desktop atlas, place links, controls and attribution", async ({ page }, in
   await page.reload();
   await expect(page.getByRole("heading", { name: "Neues Schloss" })).toBeVisible();
   await page.getByRole("switch", { name: "Ortsnamen" }).click();
+  await expect(page.locator(".atlas-label").first()).toBeVisible();
+  await page.getByRole("switch", { name: "Sehenswürdigkeiten & Lokale" }).click();
   await expect(page.locator(".atlas-label")).toHaveCount(0);
   await page.getByRole("button", { name: "Über die Karte" }).click();
   await expect(page.getByRole("dialog")).toContainText("OpenStreetMap");
@@ -34,7 +36,7 @@ test("mobile guide, reduced motion and keyboard access", async ({ page }, info) 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await expect(page.locator("canvas.vehicle")).toHaveCount(12);
+  await expect(page.locator("canvas.vehicle")).toHaveCount(11);
   await page.screenshot({ path: info.outputPath("mobile.png") });
   await page.getByRole("button", { name: "Orte entdecken" }).click();
   await expect(page.getByRole("switch", { name: "Straßenverkehr" })).not.toBeChecked();
@@ -57,8 +59,8 @@ test("the three moving approaches take turns and clear Herrenstraße in Chromium
   await page.clock.install({ time: epoch });
   await page.clock.pauseAt(new Date(epoch.getTime() + 1000));
   await page.goto("/");
-  await expect(page.locator(".vehicle")).toHaveCount(12);
-  await page.getByRole("button", { name: "Zur Kreuzung Herrenstraße" }).click();
+  await expect(page.locator(".vehicle")).toHaveCount(11);
+  await page.getByRole("button", { name: "Neues Schloss Barockschloss" }).click();
   // Read actual drawn positions and recover the lane pose from the published binary.
   const trace = await page.evaluate(
     async ({ traffic, junction }) => {
@@ -90,7 +92,7 @@ test("the three moving approaches take turns and clear Herrenstraße in Chromium
         return { pose, error: best };
       });
     },
-    { traffic: atlas.traffic, junction: atlas.points.junction },
+    { traffic: atlas.traffic, junction: atlas.points.palace },
   );
   trace.forEach(({ pose, error }, i) => {
     expect(error).toBeLessThan(3);
@@ -175,7 +177,7 @@ test("traffic is visible after two fingers pan without changing the zoom", async
   const session = await page.context().newCDPSession(page);
   await session.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
   await page.goto("/#church");
-  await expect(page.locator("canvas.vehicle")).toHaveCount(12);
+  await expect(page.locator("canvas.vehicle")).toHaveCount(11);
   await page.getByRole("button", { name: "Ortsverzeichnis schließen" }).click();
   const points = (dy: number) => [
     { x: 110, y: 260 + dy, id: 1 },

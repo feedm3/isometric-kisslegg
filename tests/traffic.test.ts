@@ -21,7 +21,8 @@ test("three simultaneous approaches clear the junction, including across route w
     for (const [id, car] of traffic.cars.entries()) {
       const route = routes[car.route];
       if (car.pose > route.entry && car.pose <= route.exit + 2.5 / step) inside++;
-      waiting[id] = Math.abs(car.pose - previous[id]) < 0.001 ? waiting[id] + dt : 0;
+      waiting[id] =
+        car.parked === 0 && Math.abs(car.pose - previous[id]) < 0.001 ? waiting[id] + dt : 0;
       longestWait = Math.max(longestWait, waiting[id]);
       for (const other of traffic.cars) {
         if (car !== other && car.route === other.route) {

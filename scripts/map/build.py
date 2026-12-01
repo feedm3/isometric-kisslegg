@@ -22,19 +22,15 @@ def export_tiles(scene, out):
     )
     for zoom in range(4):
         scale = 2 ** (3 - zoom)
-        level = (
-            scene
-            if scale == 1
-            else scene.resize(
-                (WIDTH // scale, HEIGHT // scale), Image.Resampling.LANCZOS
-            )
+        level = scene.resize(
+            (WIDTH * 2 // scale, HEIGHT * 2 // scale), Image.Resampling.LANCZOS
         )
-        for x in range(0, level.width, 256):
-            folder = out / str(zoom) / str(x // 256)
+        for x in range(0, level.width, 512):
+            folder = out / str(zoom) / str(x // 512)
             folder.mkdir(parents=True, exist_ok=True)
-            for y in range(0, level.height, 256):
-                level.crop((x, y, x + 256, y + 256)).save(
-                    folder / f"{y // 256}.webp", quality=87, method=5
+            for y in range(0, level.height, 512):
+                level.crop((x, y, x + 512, y + 512)).save(
+                    folder / f"{y // 512}.webp", quality=89, method=4
                 )
 
 
@@ -46,14 +42,18 @@ def main():
     models = buildings()
     trees = find_trees(canopy, height, models)
     print(f"Drawing {len(models)} buildings and {len(trees)} crowns", flush=True)
-    rgb, depth = shade_ground(ground_art(features), height, models, trees)
-    draw_buildings(rgb, depth, models)
-    buildings_depth = depth.copy()
-    draw_trees(rgb, depth, trees)
-    scene = Image.fromarray(rgb)
-    scene.save(CACHE / "town.png")
+    density = 3
+    rgb, depth = shade_ground(ground_art(features), height, models, trees, density)
+    draw_buildings(rgb, depth, models, density=density)
+    buildings_depth = depth[1::density, 1::density].copy()
+    draw_trees(rgb, depth, trees, density=density)
+    scene = Image.fromarray(rgb).resize(
+        (WIDTH * 2, HEIGHT * 2), Image.Resampling.LANCZOS
+    )
+    del rgb
+    scene.save(CACHE / "town-detail.png")
     export_tiles(scene, out)
-    meta = bake(features, height, depth, buildings_depth, out)
+    meta = bake(features, height, depth[1::density, 1::density], buildings_depth, out)
     points = {}
     for place in json.loads((ROOT / "data/places.json").read_text()):
         if "position" not in place:
@@ -68,9 +68,9 @@ def main():
         if not (0 <= cx < WIDTH and 0 <= cy < HEIGHT):
             continue
         points[key] = [cx, cy]
-        scene.crop((cx - 170, cy - 140, cx + 170, cy + 100)).resize((340, 240)).save(
-            out / f"{key}.webp", quality=89
-        )
+        scene.crop(
+            ((cx - 170) * 2, (cy - 140) * 2, (cx + 170) * 2, (cy + 100) * 2)
+        ).resize((340, 240)).save(out / f"{key}.webp", quality=89)
     x, y = JUNCTION
     points["junction"] = [
         round(v) for v in project(x, y, height[int(y + 1000), int(x + 1000)])

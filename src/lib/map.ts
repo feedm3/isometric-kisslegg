@@ -1,6 +1,7 @@
 import * as L from "leaflet";
 import atlas from "../data/atlas.json";
 import region from "../data/region.json";
+import settlements from "../data/settlements.json";
 import { AtlasTiles } from "./map-tiles";
 import { type PlaceId, places, points, type Section } from "./places";
 import { vehicleLayer } from "./vehicle-layer";
@@ -22,7 +23,7 @@ export function createMap(node: HTMLElement, options: Options) {
     maxZoom: 4,
     zoomSnap: 0.25,
     zoomDelta: 0.5,
-    zoomAnimation: false,
+    zoomAnimation: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     fadeAnimation: false,
     maxBoundsViscosity: 1,
     keyboard: true,
@@ -52,11 +53,23 @@ export function createMap(node: HTMLElement, options: Options) {
   else home();
   map.setMaxBounds(extent);
   map.createPane("overview").style.zIndex = "150";
-  const fallback = L.imageOverlay("/map/overview.webp", bounds, {
+  L.imageOverlay("/map/region-overview.webp", extent, {
+    pane: "overview",
     interactive: false,
     alt: "",
+  }).addTo(map);
+  const townPreview = L.imageOverlay("/map/overview.webp", bounds, {
     pane: "overview",
+    interactive: false,
+    alt: "",
   });
+  function warmTownPreview() {
+    if (map.getZoom() < 0.75 || !map.getBounds().intersects(bounds)) return;
+    townPreview.addTo(map);
+    map.off("moveend", warmTownPreview);
+  }
+  map.on("moveend", warmTownPreview);
+  warmTownPreview();
   new AtlasTiles({
     bounds: extent,
     noWrap: true,
@@ -65,17 +78,16 @@ export function createMap(node: HTMLElement, options: Options) {
     maxNativeZoom: 3,
     tileSize: 256,
     keepBuffer: 1,
-  })
-    .on("tileerror", () => {
-      if (map.getBounds().intersects(bounds) && !map.hasLayer(fallback)) fallback.addTo(map);
-    })
-    .addTo(map);
+  }).addTo(map);
   const labels = L.layerGroup().addTo(map);
+  const pins = L.layerGroup().addTo(map);
+  const major = new Set(region.villages.map((v) => v.name));
   let section: Section = "landmark",
     selected: PlaceId | null = null,
-    enabled = true;
-  function activate(marker: L.Marker, callback: () => void) {
-    marker.on("click", callback).addTo(labels);
+    namesEnabled = true,
+    pinsEnabled = true;
+  function activate(layer: L.LayerGroup, marker: L.Marker, callback: () => void) {
+    marker.on("click", callback).addTo(layer);
     marker.getElement()?.addEventListener("keydown", (event) => {
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
@@ -84,15 +96,18 @@ export function createMap(node: HTMLElement, options: Options) {
       }
     });
   }
-  function refreshLabels() {
+  function refreshNames() {
     labels.clearLayers();
-    if (!enabled) return;
-    if (map.getZoom() < 0.75) {
+    const zoom = map.getZoom();
+    const occupied: L.Bounds[] = [];
+    if (namesEnabled && zoom < 0.75) {
       // Prefer labels nearest their true anchors, avoiding collisions in the small overview.
-      const occupied = region.villages.map((v) => {
-        const p = map.latLngToContainerPoint(coord(v.point));
-        return L.bounds(p.subtract([4, 4]), p.add([4, 4]));
-      });
+      occupied.push(
+        ...region.villages.map((v) => {
+          const p = map.latLngToContainerPoint(coord(v.point));
+          return L.bounds(p.subtract([4, 4]), p.add([4, 4]));
+        }),
+      );
       for (const village of region.villages) {
         const anchor = coord(village.point);
         const point = map.latLngToContainerPoint(anchor);
@@ -130,6 +145,7 @@ export function createMap(node: HTMLElement, options: Options) {
           break;
         }
         const marker = L.marker(anchor, {
+          zIndexOffset: 3000,
           title: village.name,
           alt: village.name,
           icon: L.divIcon({
@@ -139,20 +155,58 @@ export function createMap(node: HTMLElement, options: Options) {
             iconAnchor: [5, 5],
           }),
         });
-        activate(marker, () => {
+        activate(labels, marker, () => {
           map.setView(anchor, 2, { animate: false });
           options.village(village.name);
           node.focus({ preventScroll: true });
         });
       }
-      return;
     }
+    if (namesEnabled && zoom >= -1.75) {
+      const view = map.getBounds().pad(0.08);
+      for (const settlement of settlements) {
+        if (zoom < 0.75 && major.has(settlement.name)) continue;
+        if (zoom < 0.25 && ["isolated_dwelling", "neighbourhood"].includes(settlement.kind))
+          continue;
+        const at = coord(settlement.point);
+        if (!view.contains(at)) continue;
+        const p = map.latLngToContainerPoint(at);
+        const box = L.bounds(p.add([-5, -17]), p.add([settlement.name.length * 8 + 9, 4]));
+        if (occupied.some((b) => b.intersects(box))) continue;
+        occupied.push(box);
+        const label = document.createElement("span");
+        label.textContent = settlement.name;
+        L.marker(at, {
+          interactive: false,
+          keyboard: false,
+          zIndexOffset: -1500,
+          icon: L.divIcon({
+            className: "settlement-name",
+            html: label,
+            iconSize: [1, 1],
+            iconAnchor: [0, 14],
+          }),
+        }).addTo(labels);
+      }
+    }
+  }
+  function refreshPins() {
+    pins.clearLayers();
+    if (!pinsEnabled) return;
+    const zoom = map.getZoom();
+    const visiblePins: L.Point[] = [];
     for (const place of places) {
       if (place.group !== section && place.id !== selected) continue;
+      const at = coord(points[place.id]);
+      if (zoom < 0.75) {
+        const p = map.latLngToContainerPoint(at);
+        if (visiblePins.some((v) => v.distanceTo(p) < 34)) continue;
+        visiblePins.push(p);
+      }
       const isFood = place.group === "food";
       const tooltip = document.createElement("span");
       tooltip.textContent = place.name;
-      const marker = L.marker(coord(points[place.id]), {
+      const marker = L.marker(at, {
         title: place.name,
         alt: place.name,
         keyboard: true,
@@ -163,12 +217,12 @@ export function createMap(node: HTMLElement, options: Options) {
           iconAnchor: [10, 10],
         }),
       }).bindTooltip(tooltip, {
-        permanent: !isFood || selected === place.id,
+        permanent: zoom >= 0.75 && (!isFood || selected === place.id),
         direction: place.id === "park" ? "right" : "top",
         offset: place.id === "park" ? [7, 0] : [0, -6],
         className: "atlas-label",
       });
-      activate(marker, () => options.pick(place.id));
+      activate(pins, marker, () => options.pick(place.id));
     }
   }
   function limits() {
@@ -192,7 +246,7 @@ export function createMap(node: HTMLElement, options: Options) {
   }
   const observer = new ResizeObserver(resize);
   observer.observe(node);
-  map.on("zoomend", limits).on("zoomend resize", refreshLabels);
+  map.on("zoomend", limits).on("moveend resize", refreshNames).on("zoomend", refreshPins);
   limits();
   let setPlaying: ((v: boolean) => void) | undefined;
   let playing = false;
@@ -236,11 +290,11 @@ export function createMap(node: HTMLElement, options: Options) {
     },
     home,
     zoom: (inward: boolean) => (inward ? map.zoomIn() : map.zoomOut()),
-    focus: (id: PlaceId | "junction") => {
+    focus: (id: PlaceId) => {
       map.setView(coord(points[id]), Math.min(4, Math.max(3, map.getZoom())), {
         animate: false,
       });
-      if (id !== "junction") leaveRoomForGuide();
+      leaveRoomForGuide();
     },
     showRegion,
     focusVillage: (name: string) => {
@@ -250,11 +304,18 @@ export function createMap(node: HTMLElement, options: Options) {
         leaveRoomForGuide();
       }
     },
-    showPlaces: (nextSection: Section, nextSelected: PlaceId | null, nextEnabled: boolean) => {
+    showPlaces: (
+      nextSection: Section,
+      nextSelected: PlaceId | null,
+      names: boolean,
+      pins: boolean,
+    ) => {
       section = nextSection;
       selected = nextSelected;
-      enabled = nextEnabled;
-      refreshLabels();
+      namesEnabled = names;
+      pinsEnabled = pins;
+      refreshNames();
+      refreshPins();
     },
     traffic: (enabled: boolean) => {
       playing = enabled;

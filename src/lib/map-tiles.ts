@@ -11,9 +11,7 @@ function source({ x, y, z }: L.Coords): Tile {
     z >= 1 && left >= 0 && top >= 0 && left + size <= atlas.width && top + size <= atlas.height;
   const detailed =
     z <= 1 ||
-    region.villages.some(
-      ({ bounds: [l, t, r, b] }) => left >= l && top >= t && left < r && top < b,
-    );
+    region.detailBounds.some(([l, t, r, b]) => left >= l && top >= t && left < r && top < b);
   const level = core || detailed ? z : 1;
   const scale = 2 ** (z - level);
   const tx = Math.floor(x / scale),

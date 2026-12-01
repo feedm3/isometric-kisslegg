@@ -10,6 +10,7 @@ import mapbox_earcut
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from raster import HEIGHT, SCALE, WIDTH, A, B, C, D, draw_face, project
+from roads import COLORS, ORDER, ROAD, surfaces
 from scipy.ndimage import maximum_filter
 from sources import ORIGIN, archive
 
@@ -25,22 +26,7 @@ PALETTE = {
     "pitch": "#99bb83",
     "parking": "#ccc7b7",
 }
-ROAD = {
-    "primary": 8,
-    "secondary": 7.5,
-    "tertiary": 7,
-    "unclassified": 5,
-    "residential": 5.3,
-    "living_street": 4.3,
-    "service": 3.2,
-    "track": 2.5,
-    "cycleway": 2.2,
-    "footway": 1.6,
-    "path": 1.5,
-    "pedestrian": 4,
-    "steps": 1.5,
-}
-G = 2  # ground artwork pixels per metre
+G = 4  # ground artwork pixels per metre
 
 
 def ground_point(x, y):
@@ -98,25 +84,14 @@ def ground_art(features):
                 fill=PALETTE["water"],
                 width=(5 if t["waterway"] == "river" else 2) * G,
             )
-    lines = sorted(
-        [(t, pts) for t, pts, _ in features if t.get("highway") in ROAD],
-        key=lambda item: ROAD[item[0]["highway"]],
-    )
-    for outline in [True, False]:
-        for t, pts in lines:
-            p = [ground_point(*v) for v in pts]
-            w = ROAD[t["highway"]]
-            color = (
-                ("#adac99" if w >= 3 else "#b8b59a")
-                if outline
-                else ("#e5dfcd" if w >= 3 else "#d7cba8")
-            )
-            d.line(
-                p,
-                fill=color,
-                width=round((w + (1 if outline else 0)) * G),
-                joint="curve",
-            )
+    by_material = {k: [] for k in ORDER}
+    for tags, points, _ in features:
+        if tags.get("highway") in ROAD:
+            for k, polygon in surfaces(tags, points):
+                by_material[k].append(polygon)
+    for k in ORDER:
+        for polygon in by_material[k]:
+            d.polygon([ground_point(x, y) for x, y in polygon], fill=COLORS[k])
     for t, pts, _ in features:
         if t.get("railway") == "rail":
             d.line([ground_point(*p) for p in pts], fill="#8d8c7c", width=4)
@@ -209,7 +184,7 @@ def find_trees(canopy, height, models):
     return trees
 
 
-def shade_ground(im, height, models, trees):
+def shade_ground(im, height, models, trees, density=1):
     shadow = Image.new("L", im.size)
     d = ImageDraw.Draw(shadow)
     for _, faces, z0, _ in models:
@@ -222,36 +197,44 @@ def shade_ground(im, height, models, trees):
             b = [
                 ground_point(x + (z - z0) * 0.55, y + (z - z0) * 0.35) for x, y, z in p
             ]
-            d.polygon(b, fill=52)
+            d.polygon(b, fill=67)
             for i in range(len(p)):
-                d.polygon([a[i - 1], a[i], b[i], b[i - 1]], fill=52)
+                d.polygon([a[i - 1], a[i], b[i], b[i - 1]], fill=67)
     for x, y, z, h, r in trees:
         cx, cy = ground_point(x + h * 0.45, y + h * 0.32)
         s = r * G
-        d.ellipse((cx - s, cy - s * 0.72, cx + s, cy + s * 0.72), fill=45)
+        d.ellipse((cx - s, cy - s * 0.72, cx + s, cy + s * 0.72), fill=56)
     shadow = np.asarray(shadow.filter(ImageFilter.GaussianBlur(1.6)))
     tex = np.asarray(im)
-    rgb = np.empty((HEIGHT, WIDTH, 3), np.uint8)
-    depth = np.empty((HEIGHT, WIDTH), np.float32)
-    sx = (np.arange(WIDTH) + 0.5 - WIDTH / 2) / SCALE
+    rgb = np.empty((HEIGHT * density, WIDTH * density, 3), np.uint8)
+    depth = np.empty((HEIGHT * density, WIDTH * density), np.float32)
+    sx = ((np.arange(WIDTH * density) + 0.5) / density - WIDTH / 2) / SCALE
     rng = np.random.default_rng(42)
-    for row in range(HEIGHT):
-        sy = (HEIGHT / 2 - row - 0.5) / SCALE
+    for row in range(HEIGHT * density):
+        sy = (HEIGHT / 2 - (row + 0.5) / density) / SCALE
         z = 8.0
         for _ in range(4):
             far = (sy - D * z) / C
             e = A * sx + B * far
             n = -B * sx + A * far
-            i = np.clip((e + 1000).astype(int), 0, 1999)
-            j = np.clip((n + 1000).astype(int), 0, 1999)
-            z = height[j, i]
-        u = np.clip(((e + 1000) * G).astype(int), 0, tex.shape[1] - 1)
-        v = np.clip(((1000 - n) * G).astype(int), 0, tex.shape[0] - 1)
-        base = tex[v, u].astype(float)
+            fi = np.clip(e + 999.5, 0, 1998.999)
+            fj = np.clip(n + 999.5, 0, 1998.999)
+            i, j = fi.astype(int), fj.astype(int)
+            dx, dy = fi - i, fj - j
+            z = (height[j, i] * (1 - dx) + height[j, i + 1] * dx) * (1 - dy) + (
+                height[j + 1, i] * (1 - dx) + height[j + 1, i + 1] * dx
+            ) * dy
+        fu = np.clip((e + 1000) * G, 0, tex.shape[1] - 1.001)
+        fv = np.clip((1000 - n) * G, 0, tex.shape[0] - 1.001)
+        u, v = fu.astype(int), fv.astype(int)
+        du, dv = (fu - u)[:, None], (fv - v)[:, None]
+        base = (tex[v, u] * (1 - du) + tex[v, u + 1] * du) * (1 - dv) + (
+            tex[v + 1, u] * (1 - du) + tex[v + 1, u + 1] * du
+        ) * dv
         light = (1 - shadow[v, u] / 255.0) * (
             1 + np.clip((height[j, np.minimum(i + 3, 1999)] - z) * 0.04, -0.055, 0.055)
         )
-        grain = rng.normal(0, 1.9, WIDTH)
+        grain = rng.normal(0, 1.1, WIDTH * density)
         water = base[:, 2] > base[:, 0] + 20
         grain += water * (
             np.sin(n * 1.6 + np.sin(e * 0.19)) * 2.2 + np.sin(e * 0.09 + n * 0.64) * 2.5
@@ -261,7 +244,7 @@ def shade_ground(im, height, models, trees):
     return rgb, depth
 
 
-def draw_buildings(rgb, depth, models, offset=(0, 0)):
+def draw_buildings(rgb, depth, models, offset=(0, 0), density=1, emit=draw_face):
     walls = ["#f1dfbf", "#e9d8b5", "#eadcc5", "#d9c9ae", "#eee4ca", "#e5cda9"]
     roofs = [
         "#b86443",
@@ -286,14 +269,14 @@ def draw_buildings(rgb, depth, models, offset=(0, 0)):
                 continue
             if not len(indices):
                 continue
-            light = 0.82 + 0.21 * np.dot(normal, [-0.6, -0.45, 0.65])
+            light = 0.78 + 0.30 * np.dot(normal, [-0.6, -0.45, 0.65])
             col = roof if kind == 2 else wall
             if kind == 2 and top - base < 3.6:
                 col = np.array([158, 153, 131])
             if seed == 3516320319 and kind == 1:
                 kind = 4 if p[:, 2].max() > 35 else 3
                 col = np.array([246, 232, 203])
-            draw_face(
+            emit(
                 rgb,
                 depth,
                 p,
@@ -303,6 +286,7 @@ def draw_buildings(rgb, depth, models, offset=(0, 0)):
                 base,
                 seed % 17,
                 offset=offset,
+                density=density,
             )
 
     if not any(model[0] == 3516320319 for model in models):
@@ -329,7 +313,7 @@ def draw_buildings(rgb, depth, models, offset=(0, 0)):
     for lo, hi in itertools.pairwise(rings):
         for i in range(12):
             j = (i + 1) % 12
-            draw_face(
+            emit(
                 rgb,
                 depth,
                 np.array([lo[i], lo[j], hi[j], hi[i]]),
@@ -337,10 +321,13 @@ def draw_buildings(rgb, depth, models, offset=(0, 0)):
                 np.array([93, 103, 90])
                 * (0.9 + 0.2 * math.cos(i * math.pi / 6 + 2.35)),
                 offset=offset,
+                density=density,
             )
 
 
-def draw_trees(rgb, depth, trees, *, offset=(0, 0), seed=512):
+def draw_trees(
+    rgb, depth, trees, *, offset=(0, 0), seed=512, density=1, emit=draw_face
+):
     rng = np.random.default_rng(seed)
     foliage = np.array(
         [
@@ -365,13 +352,14 @@ def draw_trees(rgb, depth, trees, *, offset=(0, 0), seed=512):
                 [x - 0.35, y, z + h * 0.5],
             ]
         )
-        draw_face(
+        emit(
             rgb,
             depth,
             trunk,
             [[0, 1, 2], [0, 2, 3]],
             np.array([105, 94, 68]),
             offset=offset,
+            density=density,
         )
         phase = rng.random() * 6.28
         rings = []
@@ -403,19 +391,21 @@ def draw_trees(rgb, depth, trees, *, offset=(0, 0), seed=512):
                     + 0.16 * math.cos(phase + i * math.pi / 4 + 2.35)
                     + rng.uniform(-0.045, 0.045)
                 )
-                draw_face(
+                emit(
                     rgb,
                     depth,
                     pts,
                     [[0, 1, 2], [0, 2, 3]],
                     np.clip(col * light, 0, 255),
                     offset=offset,
+                    density=density,
                 )
-        draw_face(
+        emit(
             rgb,
             depth,
             rings[-1],
             [[0, i, i + 1] for i in range(1, 7)],
             col * 1.09,
             offset=offset,
+            density=density,
         )
