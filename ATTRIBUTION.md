@@ -1,0 +1,26 @@
+# Sources and reuse
+
+| Material | Origin and modifications | Terms |
+| --- | --- | --- |
+| Building geometry | LGL Baden-Württemberg, LoD2 CityGML, 41 survey tiles listed in `data/region-survey.json`, including town tile 32/565/5292. Roof and wall surfaces are triangulated, styled and projected. The parish steeple has an illustrated cap. | Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (verändert). [LGL product](https://www.lgl-bw.de/Produkte/3D-Produkte/3D-Gebaeudemodelle/LoD2/) · [Licence](https://www.govdata.de/dl-de/by-2-0) |
+| Elevation and canopy | LGL DGM1 and nDOM1 from the same survey tiles. Ground heights position roads and buildings. Local height peaks outside buildings estimate tree crowns. | Same LGL attribution. [Open GeoData portal](https://opengeodata.lgl-bw.de/) |
+| Streets, land cover, rail, water, route geometry and place positions | © OpenStreetMap contributors. Town extract retrieved 2026-12-01 and [Geofabrik Tübingen regional extract](https://download.geofabrik.de/europe/germany/baden-wuerttemberg/tuebingen-regbez.html) dated 2026-11-30, filtered and projected to local metres. The redistributable extract and extraction code are included in this repository. | [Open Database Licence 1.0](https://opendatacommons.org/licenses/odbl/1-0/) · [OSM copyright](https://www.openstreetmap.org/copyright) |
+| Restaurant directory | Names, cuisine categories, public addresses and individual links from the [Kißlegg App](https://www.kisslegg.app/restaurants), checked 2026-12-01. Positions independently matched to OpenStreetMap business features, street addresses or the matching LGL building. Each restaurant records its position source. | Directory facts used with the project owner's instruction. Live hours, Google Places content, business photos and reviews are not included. |
+| Local discoveries | The Gemeinde documents Kino Weiland, the Käseküche and the Rochus custom. The municipality and Allgäu tourism describe the Mariensäule and the Schaupunkt. The catalogue links each story and, where applicable, the coordinate reference. | Original summaries. [Kino Weiland](https://www.kisslegg.de/buerger/freizeit-kultur/kunst-kultur/kleine-kinoreihe) · [Mariensäule](https://www.outdooractive.com/de/poi/allgaeu/mariensaeule-vor-dem-rathaus-in-kisslegg/49995415/) · [Schaupunkt](https://www.outdooractive.com/en/poi/allgaeu/schaupunkt-zeller-see-am-trilogie-rundgang-kisslegg/7200135/) |
+| Place descriptions | Original short descriptions informed by the Gemeinde Kißlegg. Each place links to its municipal source in the guide. | The municipality's photographs and page text are hosted by the municipality. |
+| Fonts and icons | DM Sans and DM Serif Text, served locally through Fontsource. Lucide icons. Leaflet map interactions. | [Font licences](https://openfontlicense.org/) · [Lucide licence](https://lucide.dev/license) · [Leaflet licence](https://github.com/Leaflet/Leaflet/blob/main/LICENSE) |
+
+The MIT licence covers this project's code. The OSM-derived database in
+`data/osm/centre.json` and `data/osm/region.json.gz`, the OSM-derived venue positions and route coordinates in `public/map/traffic.bin`
+are available under ODbL 1.0. The terrain survey remains available under its
+source licence. For the project's original artwork in the exported tiles,
+thumbnails, car sheet and screenshots, the contributors grant
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Retain the map-data
+credits alongside any published copy. For a screenshot or print, credit
+“Isometric Kißlegg contributors · © OpenStreetMap contributors · Datenquelle:
+LGL, www.lgl-bw.de, dl-de/by-2-0 (verändert)”.
+
+Isometric Kißlegg is an independent project inspired by
+[Isometric World](https://github.com/krasun/isometricworld) and its Stuttgart
+map. The renderer and web application in this repository were written for
+Kißlegg.

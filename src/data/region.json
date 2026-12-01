@@ -1,0 +1,241 @@
+{
+  "bounds": [
+    -10240,
+    -11776,
+    19456,
+    16896
+  ],
+  "points": {
+    "palace": [
+      1941,
+      1051
+    ],
+    "church": [
+      1822,
+      1452
+    ],
+    "castle": [
+      2230,
+      1750
+    ],
+    "park": [
+      2061,
+      742
+    ],
+    "lake": [
+      1082,
+      1953
+    ],
+    "burgermoos-stueble": [
+      -4905,
+      4740
+    ],
+    "cafe-heimat": [
+      622,
+      5287
+    ],
+    "dolomiti": [
+      1937,
+      1175
+    ],
+    "feneberg": [
+      2675,
+      2344
+    ],
+    "fidelisbaeck": [
+      4591,
+      1136
+    ],
+    "gleisneun": [
+      1086,
+      -42
+    ],
+    "herrenstrasse-7": [
+      1838,
+      1374
+    ],
+    "huber": [
+      4676,
+      1213
+    ],
+    "kaffeehaus": [
+      2257,
+      1271
+    ],
+    "la-dolce-vita": [
+      2178,
+      1312
+    ],
+    "lieblings-cafe": [
+      2991,
+      2159
+    ],
+    "linde": [
+      1881,
+      1196
+    ],
+    "lotus-asia-kueche": [
+      1020,
+      530
+    ],
+    "metzgerei-sontag": [
+      2842,
+      1235
+    ],
+    "ochsen": [
+      2237,
+      1216
+    ],
+    "schlossgarten-ochsen": [
+      2077,
+      1105
+    ],
+    "schlossmetzgerei": [
+      816,
+      363
+    ],
+    "sontags-schlossparkrestaurant": [
+      1338,
+      709
+    ],
+    "swagat": [
+      1708,
+      1087
+    ],
+    "waaghaus": [
+      1120,
+      614
+    ],
+    "zappa": [
+      2132,
+      1265
+    ],
+    "cafe-fatima": [
+      -8022,
+      -9234
+    ],
+    "deutsches-haus": [
+      16970,
+      5442
+    ],
+    "hofgut-farny": [
+      12226,
+      15128
+    ],
+    "kegelstueable": [
+      8095,
+      4138
+    ],
+    "salvatore": [
+      7788,
+      3926
+    ],
+    "cinema": [
+      734,
+      345
+    ],
+    "column": [
+      1790,
+      1118
+    ],
+    "lakeside": [
+      1530,
+      1554
+    ]
+  },
+  "villages": [
+    {
+      "name": "Oberriedgarten",
+      "point": [
+        -4905,
+        4740
+      ],
+      "bounds": [
+        -6656,
+        3584,
+        -3584,
+        6144
+      ]
+    },
+    {
+      "name": "Bärenweiler",
+      "point": [
+        622,
+        5287
+      ],
+      "bounds": [
+        -1024,
+        4096,
+        2048,
+        6656
+      ]
+    },
+    {
+      "name": "Kißlegg",
+      "point": [
+        2746,
+        1151
+      ],
+      "bounds": [
+        -1536,
+        -2048,
+        7168,
+        4096
+      ]
+    },
+    {
+      "name": "Immenried",
+      "point": [
+        -8022,
+        -9234
+      ],
+      "bounds": [
+        -10240,
+        -11264,
+        -5632,
+        -7680
+      ]
+    },
+    {
+      "name": "Waltershofen",
+      "point": [
+        16970,
+        5442
+      ],
+      "bounds": [
+        14848,
+        3584,
+        19456,
+        7168
+      ]
+    },
+    {
+      "name": "Dürren",
+      "point": [
+        12226,
+        15128
+      ],
+      "bounds": [
+        10752,
+        13824,
+        13824,
+        16384
+      ]
+    },
+    {
+      "name": "Zaisenhofen",
+      "point": [
+        7941,
+        4032
+      ],
+      "bounds": [
+        6144,
+        2560,
+        9728,
+        5632
+      ]
+    }
+  ],
+  "buildings": 8847,
+  "trees": 92431
+}

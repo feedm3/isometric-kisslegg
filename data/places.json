@@ -1,0 +1,465 @@
+[
+  {
+    "id": "palace",
+    "name": "Neues Schloss",
+    "kind": "Barockschloss",
+    "note": "Im Erdgeschoss des Barockschlosses steckt eine ganze Käseküche. Im Heimatmuseum lässt sich entdecken, womit man früher Weich- und Hartkäse herstellte.",
+    "url": "https://www.kisslegg.de/buerger/freizeit-kultur/ausflugsziele/heimatmuseum",
+    "group": "landmark",
+    "position": [
+      9.881945,
+      47.788673
+    ]
+  },
+  {
+    "id": "church",
+    "name": "St. Gallus und Ulrich",
+    "kind": "Pfarrkirche",
+    "note": "Unter der geschweiften Turmhaube verbirgt sich ein Augsburger Silberschatz aus der Werkstatt von Franz Christoph Mäderl.",
+    "url": "https://www.kisslegg.de/buerger/freizeit-kultur/ausflugsziele/barockkirche",
+    "group": "landmark",
+    "position": [
+      9.88058,
+      47.78741
+    ]
+  },
+  {
+    "id": "castle",
+    "name": "Altes Schloss",
+    "kind": "Schloss am See",
+    "note": "In einer Nische der Schlossmauer hängen kleine Besen. Sie erinnern an den heiligen Rochus: Als seine Figur gestohlen wurde, malte der Kißlegger Künstler Manfred Scharpf ein Bild für die leere Nische.",
+    "url": "https://www.kisslegg.de/gaeste/erleben-entdecken/schloesser-kirchen-museen/altes-schloss",
+    "group": "landmark",
+    "position": [
+      9.88113,
+      47.78595
+    ]
+  },
+  {
+    "id": "park",
+    "name": "Schlosspark",
+    "kind": "Landschaftsgarten",
+    "note": "Hinter dem Neuen Schloss öffnet sich der Park im englischen Stil. Wege führen zwischen großen Baumkronen hindurch.",
+    "url": "https://www.kisslegg.de/gaeste/erleben-entdecken/ausflugsziele/neues-schloss-kisslegg",
+    "group": "landmark",
+    "position": [
+      9.8831,
+      47.78964
+    ]
+  },
+  {
+    "id": "lake",
+    "name": "Zellersee",
+    "kind": "See am Ortskern",
+    "note": "Vom See aus liegen Schloss, Kirche und Ortskern im selben Blickfeld. Die Uferwege verbinden den Ort mit der Kißlegger Seenlandschaft.",
+    "url": "https://www.kisslegg.de/gaeste/erleben-entdecken/lieblingsplaetzle/zellersee",
+    "group": "landmark",
+    "position": [
+      9.87705,
+      47.7865
+    ]
+  },
+  {
+    "id": "burgermoos-stueble",
+    "name": "Burgermoos-Stüble",
+    "kind": "Regionale Küche",
+    "group": "food",
+    "address": "Oberriedgarten 8, 88353 Kißlegg",
+    "url": "https://www.kisslegg.app/restaurants/burgermoos-stueble",
+    "village": "Oberriedgarten",
+    "position": [
+      9.85104,
+      47.7827379
+    ],
+    "positionSource": "https://www.openstreetmap.org/node/2903359229"
+  },
+  {
+    "id": "cafe-heimat",
+    "name": "Café Heimat",
+    "kind": "Café",
+    "group": "food",
+    "address": "Bärenweiler 1, 88353 Kißlegg",
+    "url": "https://www.kisslegg.app/restaurants/cafe-heimat",
+    "village": "Bärenweiler",
+    "position": [
+      9.867241,
+      47.775249
+    ],
+    "positionSource": "https://www.openstreetmap.org/way/653785901"
+  },
+  {
+    "id": "dolomiti",
+    "name": "Dolomiti Eiscafé",
+    "kind": "Eisdiele",
+    "group": "food",
+    "address": "Schloßstraße 3, 88353 Kißlegg",
+    "url": "https://www.kisslegg.app/restaurants/dolomiti",
+    "position": [
+      9.881636,
+      47.788263
+    ],
+    "positionSource": "https://www.openstreetmap.org/node/2296487546",
+    "village": "Kißlegg"
+  },
+  {
+    "id": "feneberg",
+    "name": "Feneberg",
+    "kind": "Bäckerei",
+    "group": "food",
+    "address": "Pfarrer-Lohr-Straße 1, 88353 Kißlegg",
+    "url": "https://www.kisslegg.app/restaurants/feneberg",
+    "position": [
+      9.8810565,
+      47.7834118
+    ],
+    "positionSource": "https://www.openstreetmap.org/node/8559796446",
+    "village": "Kißlegg"
+  },
+  {
+    "id": "fidelisbaeck",
+    "name": "Fidelisbäck",
+    "kind": "Bäckerei",
+    "group": "food",
+    "address": "Erlenweg 2, 88353 Kißlegg",
+    "url": "https://www.kisslegg.app/restaurants/fidelisbaeck",
+    "village": "Kißlegg",
+    "position": [
+      9.8901179,
+      47.7856515
+    ],
+    "positionSource": "https://opengeodata.lgl-bw.de/data/lod2/LoD2_32_565_5292_2_bw.zip#DEBW_001000dhiBd"
+  },
+  {
+    "id": "gleisneun",
+    "name": "Gleisneun",
+    "kind": "Bäckerei",
+    "group": "food",
+    "address": "Bahnhofstraße 7, 88353 Kißlegg",
+    "url": "https://www.kisslegg.app/restaurants/gleisneun",
+    "village": "Kißlegg",
+    "position": [
+      9.8819396,
+      47.7933406
+    ],
+    "positionSource": "https://www.openstreetmap.org/node/2314878256"
+  },
+  {
+    "id": "herrenstrasse-7",
+    "name": "Herrenstraße 7",
+    "kind": "Café",
+    "group": "food",
+    "address": "Herrenstraße 7, 88353 Kißlegg",
+    "url": "https://www.kisslegg.app/restaurants/herrenstrasse-7",
+    "position": [
+      9.8808356,
+      47.7876803
+    ],
+    "positionSource": "https://www.openstreetmap.org/node/2298847254",
+    "village": "Kißlegg"
+  },
+  {
+    "id": "huber",
+    "name": "Huber",
+    "kind": "Bäckerei",
+    "group": "food",
+    "address": "Erlenweg 4, 88353 Kißlegg",
+    "url": "https://www.kisslegg.app/restaurants/huber",
+    "village": "Kißlegg",
+    "position": [
+      9.8901949,
+      47.7852932
+    ],
+    "positionSource": "https://opengeodata.lgl-bw.de/data/lod2/LoD2_32_565_5292_2_bw.zip#DEBW_001000dhiBk"
+  },
+  {
+    "id": "kaffeehaus",
+    "name": "Kaffeehaus",
+    "kind": "Bäckerei",
+    "group": "food",
+    "address": "Herrenstraße 20, 88353 Kißlegg",
+    "url": "https://www.kisslegg.app/restaurants/kaffeehaus",
+    "position": [
+      9.8824193,
+      47.7876106
+    ],
+    "positionSource": "https://www.openstreetmap.org/node/2296487556",
+    "village": "Kißlegg"
+  },
+  {
+    "id": "la-dolce-vita",
+    "name": "La Dolce Vita",
+    "kind": "Pizzeria",
+    "group": "food",
+    "address": "Herrenstraße 16, 88353 Kißlegg",
+    "url": "https://www.kisslegg.app/restaurants/la-dolce-vita",
+    "position": [
+      9.8820706,
+      47.7875512
+    ],
+    "positionSource": "https://www.openstreetmap.org/node/2296487488",
+    "village": "Kißlegg"
+  },
+  {
+    "id": "lieblings-cafe",
+    "name": "Lieblings-Cafe",
+    "kind": "Café",
+    "group": "food",
+    "address": "Pfarrer-Lohr-Straße 7, 88353 Kißlegg",
+    "url": "https://www.kisslegg.app/restaurants/lieblings-cafe",
+    "position": [
+      9.8825196,
+      47.7837391
+    ],
+    "positionSource": "https://www.openstreetmap.org/way/1027202573",
+    "village": "Kißlegg"
+  },
+  {
+    "id": "linde",
+    "name": "Linde",
+    "kind": "Gasthaus",
+    "group": "food",
+    "address": "Dr.-Franz-Reich-Straße 1, 88353 Kißlegg",
+    "url": "https://www.kisslegg.app/restaurants/linde",
+    "position": [
+      9.8814066,
+      47.7882471
+    ],
+    "positionSource": "https://www.openstreetmap.org/node/4248419099",
+    "village": "Kißlegg"
+  },
+  {
+    "id": "lotus-asia-kueche",
+    "name": "Lotus Asia Küche",
+    "kind": "Asiatische Küche",
+    "group": "food",
+    "address": "Schloßstraße 43, 88353 Kißlegg",
+    "url": "https://www.kisslegg.app/restaurants/lotus-asia-kueche",
+    "position": [
+      9.8803278,
+      47.7914429
+    ],
+    "positionSource": "https://www.openstreetmap.org/node/2301045249",
+    "village": "Kißlegg"
+  },
+  {
+    "id": "metzgerei-sontag",
+    "name": "Metzgerei Sontag (Imbiss)",
+    "kind": "Metzgerei",
+    "group": "food",
+    "address": "Jägerstraße 27, 88353 Kißlegg",
+    "url": "https://www.kisslegg.app/restaurants/metzgerei-sontag",
+    "position": [
+      9.8843546,
+      47.7871291
+    ],
+    "positionSource": "https://www.openstreetmap.org/node/6124752341",
+    "village": "Kißlegg"
+  },
+  {
+    "id": "ochsen",
+    "name": "Ochsen",
+    "kind": "Regionale Küche",
+    "group": "food",
+    "address": "Herrenstraße 21, 88353 Kißlegg",
+    "url": "https://www.kisslegg.app/restaurants/ochsen",
+    "position": [
+      9.8824916,
+      47.7878206
+    ],
+    "positionSource": "https://www.openstreetmap.org/node/940243242",
+    "village": "Kißlegg"
+  },
+  {
+    "id": "schlossgarten-ochsen",
+    "name": "Ochsen Schlossgarten",
+    "kind": "Biergarten",
+    "group": "food",
+    "address": "Schloßstraße 8, 88353 Kißlegg",
+    "url": "https://www.kisslegg.app/restaurants/schlossgarten-ochsen",
+    "position": [
+      9.8822504,
+      47.7883582
+    ],
+    "positionSource": "https://www.openstreetmap.org/node/7552409602",
+    "village": "Kißlegg"
+  },
+  {
+    "id": "schlossmetzgerei",
+    "name": "Schloßmetzgerei (Imbiss)",
+    "kind": "Metzgerei",
+    "group": "food",
+    "address": "Schloßstraße 53, 88353 Kißlegg",
+    "url": "https://www.kisslegg.app/restaurants/schlossmetzgerei",
+    "position": [
+      9.8800917,
+      47.7922268
+    ],
+    "positionSource": "https://www.openstreetmap.org/node/2301045295",
+    "village": "Kißlegg"
+  },
+  {
+    "id": "sontags-schlossparkrestaurant",
+    "name": "Sontag's Schlossparkrestaurant",
+    "kind": "Regionale Küche",
+    "group": "food",
+    "address": "Schloßstraße 26, 88353 Kißlegg",
+    "url": "https://www.kisslegg.app/restaurants/sontags-schlossparkrestaurant",
+    "position": [
+      9.8808923,
+      47.790494
+    ],
+    "positionSource": "https://www.openstreetmap.org/node/2308898003",
+    "village": "Kißlegg"
+  },
+  {
+    "id": "swagat",
+    "name": "Swagat",
+    "kind": "Indische Küche",
+    "group": "food",
+    "address": "Schloßstraße 7, 88353 Kißlegg",
+    "url": "https://www.kisslegg.app/restaurants/swagat",
+    "position": [
+      9.8811259,
+      47.7887992
+    ],
+    "positionSource": "https://www.openstreetmap.org/way/216256343",
+    "village": "Kißlegg"
+  },
+  {
+    "id": "waaghaus",
+    "name": "Waaghaus",
+    "kind": "Döner",
+    "group": "food",
+    "address": "Schloßstraße 37, 88353 Kißlegg",
+    "url": "https://www.kisslegg.app/restaurants/waaghaus",
+    "position": [
+      9.8804297,
+      47.7910392
+    ],
+    "positionSource": "https://www.openstreetmap.org/node/2301045308",
+    "village": "Kißlegg"
+  },
+  {
+    "id": "zappa",
+    "name": "Zappa",
+    "kind": "Bar",
+    "group": "food",
+    "address": "Herrenstraße 17, 88353 Kißlegg",
+    "url": "https://www.kisslegg.app/restaurants/zappa",
+    "position": [
+      9.8820396,
+      47.7877593
+    ],
+    "positionSource": "https://www.openstreetmap.org/node/940243225",
+    "village": "Kißlegg"
+  },
+  {
+    "id": "cafe-fatima",
+    "name": "Café Fatima",
+    "kind": "Café",
+    "group": "food",
+    "address": "Hauptstraße 22, 88353 Kißlegg",
+    "url": "https://www.kisslegg.app/restaurants/cafe-fatima",
+    "village": "Immenried",
+    "position": [
+      9.8755698,
+      47.8342191
+    ],
+    "positionSource": "https://www.openstreetmap.org/node/366969658"
+  },
+  {
+    "id": "deutsches-haus",
+    "name": "Deutsches Haus",
+    "kind": "Regionale Küche",
+    "group": "food",
+    "address": "Benedikt-Reisacher-Straße 6, 88353 Kißlegg",
+    "url": "https://www.kisslegg.app/restaurants/deutsches-haus",
+    "village": "Waltershofen",
+    "position": [
+      9.9186068,
+      47.7579508
+    ],
+    "positionSource": "https://www.openstreetmap.org/way/118043527"
+  },
+  {
+    "id": "hofgut-farny",
+    "name": "Hofgut Farny",
+    "kind": "Regionale Küche",
+    "group": "food",
+    "address": "Dürren 1, 88353 Kißlegg",
+    "url": "https://www.kisslegg.app/restaurants/hofgut-farny",
+    "village": "Dürren",
+    "position": [
+      9.8801429,
+      47.7298906
+    ],
+    "positionSource": "https://www.openstreetmap.org/way/141648798"
+  },
+  {
+    "id": "kegelstueable",
+    "name": "Kegelstüble",
+    "kind": "Imbiss & Kegelbahn",
+    "group": "food",
+    "address": "Steinbeisstraße 4, 88353 Kißlegg",
+    "url": "https://www.kisslegg.app/restaurants/kegelstueable",
+    "village": "Zaisenhofen",
+    "position": [
+      9.8937682,
+      47.7716146
+    ],
+    "positionSource": "https://www.openstreetmap.org/way/438177250"
+  },
+  {
+    "id": "salvatore",
+    "name": "La Trattoria Da Salvatore",
+    "kind": "Pizzeria",
+    "group": "food",
+    "address": "Steinbeisstraße 7/1, 88353 Kißlegg",
+    "url": "https://www.kisslegg.app/restaurants/salvatore",
+    "village": "Zaisenhofen",
+    "position": [
+      9.8933309,
+      47.7726774
+    ],
+    "positionSource": "https://www.openstreetmap.org/node/7741652503"
+  },
+  {
+    "id": "cinema",
+    "name": "Kino Weiland",
+    "kind": "Filmgeschichte",
+    "group": "story",
+    "position": [
+      9.8798805,
+      47.7923789
+    ],
+    "positionSource": "https://www.openstreetmap.org/way/882861691",
+    "note": "Bruno Weiland kombinierte 1953 seinen Radioladen mit einem Filmtheater. Seit 2005 kehren mit der Kleinen Kinoreihe Filme in den alten Saal zurück.",
+    "url": "https://www.kisslegg.de/buerger/freizeit-kultur/kunst-kultur/kleine-kinoreihe"
+  },
+  {
+    "id": "column",
+    "name": "Mariensäule",
+    "kind": "Rathausplatz",
+    "group": "story",
+    "position": [
+      9.8813093,
+      47.7886089
+    ],
+    "positionSource": "https://www.openstreetmap.org/node/2256063852",
+    "note": "Die Madonna auf der Säule hat eine Doppelgängerin. Draußen steht eine Kopie. Die Figur aus der Zeit um 1540 wird im Neuen Schloss aufbewahrt.",
+    "url": "https://www.outdooractive.com/de/poi/allgaeu/mariensaeule-vor-dem-rathaus-in-kisslegg/49995415/"
+  },
+  {
+    "id": "lakeside",
+    "name": "Schaupunkt am Zellersee",
+    "kind": "Spur am Seeufer",
+    "group": "story",
+    "position": [
+      9.879448,
+      47.787416
+    ],
+    "positionSource": "https://www.outdooractive.com/en/poi/allgaeu/schaupunkt-zeller-see-am-trilogie-rundgang-kisslegg/7200135/",
+    "note": "Hier am Ufer begann Kißleggs Geschichte mit einer kleinen geistlichen Zelle. Als der Ort 824 in einer Urkunde auftauchte, trug er noch den Namen Ratpoticella.",
+    "url": "https://www.outdooractive.com/en/poi/allgaeu/schaupunkt-zeller-see-am-trilogie-rundgang-kisslegg/7200135/"
+  }
+]

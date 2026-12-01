@@ -1,0 +1,154 @@
+"""Read the pinned BW survey and prepare the small, redistributable OSM extract."""
+
+import hashlib
+import io
+import json
+import re
+import urllib.request
+import xml.etree.ElementTree as ET
+import zipfile
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+from pyproj import Transformer
+
+ROOT = Path(__file__).resolve().parents[2]
+CACHE = ROOT / ".cache/sources"
+OSM = ROOT / "data/osm/centre.json"
+TRANSFORM = Transformer.from_crs(4326, 25832, always_xy=True)
+ORIGIN = np.array([566000, 5293000, 640])
+SOURCES = {
+    "buildings": (
+        "lod2/LoD2",
+        "d31619f7aa851ec67a104ec54086fc8e74b63490e7acac75413a271b917db5b2",
+    ),
+    "terrain": (
+        "dgm/dgm1",
+        "ce9e021e2ddba09b46a1c42489d067adeb01308ae19c8fdbc6fad2e6f19536f4",
+    ),
+    "canopy": (
+        "ndom1/ndom1",
+        "538d32b93d2fe5e718722ffc2a9d0b5556d80c9674c45122817c5cb4d4862b3e",
+    ),
+}
+
+
+def archive(name):
+    prefix, fingerprint = SOURCES[name]
+    path = CACHE / f"{name}.zip"
+    if not path.exists():
+        CACHE.mkdir(parents=True, exist_ok=True)
+        url = f"https://opengeodata.lgl-bw.de/data/{prefix}_32_565_5292_2_bw.zip"
+        data = urllib.request.urlopen(url, timeout=90).read()
+        if hashlib.sha256(data).hexdigest() != fingerprint:
+            raise ValueError(
+                f"{name} survey changed upstream. Review the new release before updating its checksum."
+            )
+        path.write_bytes(data)
+    if hashlib.file_digest(path.open("rb"), "sha256").hexdigest() != fingerprint:
+        raise ValueError(f"Unexpected checksum for {path}")
+    return zipfile.ZipFile(path)
+
+
+def rasters():
+    height = np.full((2000, 2000), np.nan, dtype=np.float32)
+    canopy = np.zeros_like(height)
+    with archive("terrain") as z:
+        for name in z.namelist():
+            if name.endswith(".xyz"):
+                xyz = np.loadtxt(z.open(name), dtype=np.float64)
+                height[
+                    (xyz[:, 1] - 5292000).astype(int), (xyz[:, 0] - 565000).astype(int)
+                ] = xyz[:, 2] - 640
+    with archive("canopy") as z:
+        for name in z.namelist():
+            if name.endswith(".tif"):
+                e, n = map(int, re.search(r"_32_(\d+)_(\d+)_1_bw.tif", name).groups())
+                i, j = (e - 565) * 1000, (n - 5292) * 1000
+                canopy[j : j + 1000, i : i + 1000] = np.asarray(
+                    Image.open(io.BytesIO(z.read(name)))
+                )[::-1]
+    if not np.isfinite(height).all():
+        raise ValueError("Incomplete terrain grid")
+    return height, canopy
+
+
+def prepare_osm():
+    url = "https://api.openstreetmap.org/api/0.6/map?bbox=9.863,47.777,9.898,47.798"
+    CACHE.mkdir(parents=True, exist_ok=True)
+    file = CACHE / "osm.xml"
+    if not file.exists():
+        file.write_bytes(urllib.request.urlopen(url, timeout=90).read())
+    root = ET.parse(file).getroot()
+    nodes = {}
+    for node in root.findall("node"):
+        x, y = TRANSFORM.transform(float(node.get("lon")), float(node.get("lat")))
+        nodes[node.get("id")] = [round(x - ORIGIN[0], 1), round(y - ORIGIN[1], 1)]
+    ways = {
+        w.get("id"): [n.get("ref") for n in w.findall("nd")]
+        for w in root.findall("way")
+    }
+    keys = {
+        "highway",
+        "waterway",
+        "natural",
+        "landuse",
+        "leisure",
+        "railway",
+        "amenity",
+        "surface",
+        "oneway",
+        "access",
+        "motor_vehicle",
+        "area",
+        "bridge",
+    }
+    result = []
+
+    def add(tags, rings, role="outer"):
+        if not (tags.keys() & keys) or not rings or any(i not in nodes for i in rings):
+            return
+        attrs = {k: v for k, v in tags.items() if k in keys}
+        if "highway" in attrs and "name" in tags:
+            attrs["name"] = tags["name"]
+        result.append([attrs, [nodes[i] for i in rings], role])
+
+    def tags(el):
+        return {t.get("k"): t.get("v") for t in el.findall("tag")}
+
+    for w in root.findall("way"):
+        add(tags(w), ways[w.get("id")])
+    for rel in root.findall("relation"):
+        t = tags(rel)
+        if t.get("type") != "multipolygon" or not (t.keys() & keys):
+            continue
+        for role in ["outer", "inner"]:
+            pieces = [
+                ways[m.get("ref")][:]
+                for m in rel.findall("member")
+                if m.get("type") == "way"
+                and m.get("role") == role
+                and m.get("ref") in ways
+            ]
+            while pieces:
+                chain = pieces.pop()
+                while chain[0] != chain[-1]:
+                    for i, p in enumerate(pieces):
+                        if chain[-1] in (p[0], p[-1]):
+                            chain.extend((p if chain[-1] == p[0] else p[::-1])[1:])
+                            pieces.pop(i)
+                            break
+                        if chain[0] in (p[0], p[-1]):
+                            chain = (p if chain[0] == p[-1] else p[::-1])[:-1] + chain
+                            pieces.pop(i)
+                            break
+                    else:
+                        break
+                if chain[0] == chain[-1]:
+                    add(t, chain, role)
+    OSM.write_text(json.dumps(result, ensure_ascii=False, separators=(",", ":")) + "\n")
+
+
+if __name__ == "__main__":
+    prepare_osm()

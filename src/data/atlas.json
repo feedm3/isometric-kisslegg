@@ -1,0 +1,189 @@
+{
+  "width": 4096,
+  "height": 3072,
+  "nativeZoom": 3,
+  "points": {
+    "palace": [
+      1941,
+      1051
+    ],
+    "church": [
+      1822,
+      1452
+    ],
+    "castle": [
+      2230,
+      1750
+    ],
+    "park": [
+      2061,
+      742
+    ],
+    "lake": [
+      1082,
+      1953
+    ],
+    "dolomiti": [
+      1937,
+      1175
+    ],
+    "feneberg": [
+      2675,
+      2344
+    ],
+    "herrenstrasse-7": [
+      1838,
+      1374
+    ],
+    "kaffeehaus": [
+      2257,
+      1271
+    ],
+    "la-dolce-vita": [
+      2178,
+      1312
+    ],
+    "lieblings-cafe": [
+      2991,
+      2159
+    ],
+    "linde": [
+      1881,
+      1196
+    ],
+    "lotus-asia-kueche": [
+      1020,
+      530
+    ],
+    "metzgerei-sontag": [
+      2842,
+      1235
+    ],
+    "ochsen": [
+      2237,
+      1216
+    ],
+    "schlossgarten-ochsen": [
+      2077,
+      1105
+    ],
+    "schlossmetzgerei": [
+      816,
+      363
+    ],
+    "sontags-schlossparkrestaurant": [
+      1338,
+      708
+    ],
+    "swagat": [
+      1708,
+      1087
+    ],
+    "waaghaus": [
+      1120,
+      614
+    ],
+    "zappa": [
+      2132,
+      1265
+    ],
+    "cinema": [
+      734,
+      344
+    ],
+    "column": [
+      1790,
+      1118
+    ],
+    "lakeside": [
+      1530,
+      1553
+    ],
+    "junction": [
+      2425,
+      1182
+    ]
+  },
+  "buildings": 1932,
+  "trees": 2318,
+  "traffic": {
+    "routes": [
+      {
+        "offset": 0,
+        "length": 3980,
+        "entry": 2568,
+        "exit": 2630
+      },
+      {
+        "offset": 3980,
+        "length": 3978,
+        "entry": 1348,
+        "exit": 1410
+      },
+      {
+        "offset": 7958,
+        "length": 742,
+        "entry": 224,
+        "exit": 285
+      }
+    ],
+    "step": 0.32,
+    "cell": 32,
+    "columns": 64,
+    "poses": {
+      "visible": 3542,
+      "partial": 3452,
+      "hidden": 1706
+    },
+    "examples": {
+      "visible": [
+        0,
+        0,
+        125,
+        91,
+        113,
+        113
+      ],
+      "partial": [
+        0,
+        92,
+        216,
+        131,
+        87,
+        113
+      ],
+      "hidden": [
+        0,
+        105,
+        229,
+        136,
+        0,
+        113
+      ],
+      "building-hidden": [
+        0,
+        2641,
+        2469,
+        1165,
+        0,
+        114
+      ],
+      "building-partial": [
+        0,
+        2690,
+        2516,
+        1142,
+        23,
+        114
+      ],
+      "tree-partial": [
+        0,
+        2756,
+        2583,
+        1116,
+        78,
+        117
+      ]
+    }
+  }
+}

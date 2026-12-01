@@ -1,0 +1,57 @@
+import * as L from "leaflet";
+import atlas from "../data/atlas.json";
+import region from "../data/region.json";
+
+type Tile = { url: string; scale: number; x: number; y: number };
+function source({ x, y, z }: L.Coords): Tile {
+  const size = 256 * 2 ** (atlas.nativeZoom - z);
+  const left = x * size,
+    top = y * size;
+  const core =
+    z >= 1 && left >= 0 && top >= 0 && left + size <= atlas.width && top + size <= atlas.height;
+  const detailed =
+    z <= 1 ||
+    region.villages.some(
+      ({ bounds: [l, t, r, b] }) => left >= l && top >= t && left < r && top < b,
+    );
+  const level = core || detailed ? z : 1;
+  const scale = 2 ** (z - level);
+  const tx = Math.floor(x / scale),
+    ty = Math.floor(y / scale);
+  return {
+    url: `/map/${core ? "" : "region/"}${level}/${tx}/${ty}.webp`,
+    scale,
+    x: x - tx * scale,
+    y: y - ty * scale,
+  };
+}
+
+// Outside a village, enlarge the relevant quarter of the regional tile.
+// Every map cell requests exactly one image, including cells with negative indices.
+export class AtlasTiles extends L.GridLayer {
+  createTile(coords: L.Coords, done: L.DoneCallback) {
+    const tile = document.createElement("div");
+    const image = new Image();
+    const src = source(coords);
+    // A one-pixel bleed on regional tiles closes browser rounding seams at fractional zoom.
+    const bleed = coords.z <= 1 ? 1 : 0;
+    tile.style.overflow = src.scale > 1 ? "hidden" : "visible";
+    const size = 256 * 2 ** (atlas.nativeZoom - coords.z);
+    const left = coords.x * size,
+      top = coords.y * size;
+    const [west, north, east, south] = region.bounds;
+    const trim = [north - top, left + size - east, top + size - south, west - left].map((n) =>
+      Math.max(0, (n * 256) / size),
+    );
+    if (trim.some((n) => n > 0))
+      tile.style.clipPath = `inset(${trim.map((n) => `${n}px`).join(" ")})`;
+    image.alt = "";
+    image.draggable = false;
+    image.style.cssText = `display:block;max-width:none;max-height:none;width:${src.scale * 256 + bleed}px;height:${src.scale * 256 + bleed}px;transform:translate(${-src.x * 256}px,${-src.y * 256}px)`;
+    image.onload = () => done(undefined, tile);
+    image.onerror = () => done(new Error("Missing atlas tile"), tile);
+    image.src = src.url;
+    tile.append(image);
+    return tile;
+  }
+}

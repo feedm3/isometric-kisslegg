@@ -1,0 +1,421 @@
+"""Cartographic ground, survey meshes and height-derived tree crowns."""
+
+import io
+import itertools
+import math
+import xml.etree.ElementTree as ET
+import zlib
+
+import mapbox_earcut
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+from raster import HEIGHT, SCALE, WIDTH, A, B, C, D, draw_face, project
+from scipy.ndimage import maximum_filter
+from sources import ORIGIN, archive
+
+PALETTE = {
+    "water": "#70b5bf",
+    "wood": "#8ca36c",
+    "grass": "#b9ca89",
+    "residential": "#ced0a4",
+    "meadow": "#b2c883",
+    "farmland": "#ccc48a",
+    "commercial": "#d3cbb0",
+    "cemetery": "#a4bb87",
+    "pitch": "#99bb83",
+    "parking": "#ccc7b7",
+}
+ROAD = {
+    "primary": 8,
+    "secondary": 7.5,
+    "tertiary": 7,
+    "unclassified": 5,
+    "residential": 5.3,
+    "living_street": 4.3,
+    "service": 3.2,
+    "track": 2.5,
+    "cycleway": 2.2,
+    "footway": 1.6,
+    "path": 1.5,
+    "pedestrian": 4,
+    "steps": 1.5,
+}
+G = 2  # ground artwork pixels per metre
+
+
+def ground_point(x, y):
+    return (round((x + 1000) * G), round((1000 - y) * G))
+
+
+def material(t):
+    if t.get("natural") == "water" or t.get("landuse") in ("reservoir", "basin"):
+        return "water"
+    if t.get("natural") in ("wood", "scrub") or t.get("landuse") == "forest":
+        return "wood"
+    if t.get("landuse") in (
+        "grass",
+        "allotments",
+        "recreation_ground",
+        "orchard",
+    ) or t.get("leisure") in ("park", "garden"):
+        return "grass"
+    if t.get("amenity") == "parking":
+        return "parking"
+    if t.get("leisure") == "pitch":
+        return "pitch"
+    if t.get("landuse") in ("retail", "industrial", "railway"):
+        return "commercial"
+    return t.get("landuse") if t.get("landuse") in PALETTE else None
+
+
+def ground_art(features):
+    im = Image.new("RGB", (2000 * G, 2000 * G), "#bdca94")
+    d = ImageDraw.Draw(im)
+    order = [
+        "residential",
+        "commercial",
+        "farmland",
+        "meadow",
+        "grass",
+        "wood",
+        "cemetery",
+        "pitch",
+        "parking",
+        "water",
+    ]
+    for k in order:
+        for t, pts, role in features:
+            if material(t) != k or pts[0] != pts[-1]:
+                continue
+            p = [ground_point(*v) for v in pts]
+            d.polygon(p, fill=PALETTE[k] if role == "outer" else "#bdca94")
+            if k == "water":
+                d.line(p, fill="#85bdb6", width=4)
+    for t, pts, _ in features:
+        if t.get("waterway") in ("river", "stream", "ditch", "canal"):
+            d.line(
+                [ground_point(*p) for p in pts],
+                fill=PALETTE["water"],
+                width=(5 if t["waterway"] == "river" else 2) * G,
+            )
+    lines = sorted(
+        [(t, pts) for t, pts, _ in features if t.get("highway") in ROAD],
+        key=lambda item: ROAD[item[0]["highway"]],
+    )
+    for outline in [True, False]:
+        for t, pts in lines:
+            p = [ground_point(*v) for v in pts]
+            w = ROAD[t["highway"]]
+            color = (
+                ("#adac99" if w >= 3 else "#b8b59a")
+                if outline
+                else ("#e5dfcd" if w >= 3 else "#d7cba8")
+            )
+            d.line(
+                p,
+                fill=color,
+                width=round((w + (1 if outline else 0)) * G),
+                joint="curve",
+            )
+    for t, pts, _ in features:
+        if t.get("railway") == "rail":
+            d.line([ground_point(*p) for p in pts], fill="#8d8c7c", width=4)
+    return im
+
+
+def buildings():
+    with archive("buildings") as z:
+        return list(survey_models(z, (0, 0, WIDTH, HEIGHT)))
+
+
+def survey_models(z, bounds):
+    for name in sorted(z.namelist()):
+        if not name.endswith(".gml"):
+            continue
+        for _, el in ET.iterparse(io.BytesIO(z.read(name)), events=("end",)):
+            if not el.tag.endswith("}Building"):
+                continue
+            faces = []
+            for kind, tag in [(1, "WallSurface"), (2, "RoofSurface")]:
+                for surface in el.iterfind(".//{*}" + tag):
+                    for poly in surface.iterfind(".//{*}Polygon"):
+                        rings = [
+                            np.fromstring(r.text, sep=" ").reshape(-1, 3)[:-1] - ORIGIN
+                            for r in poly.iterfind(".//{*}posList")
+                        ]
+                        if rings and len(rings[0]) >= 3:
+                            faces.append((kind, rings))
+            if faces:
+                allpts = np.vstack([ring[0] for _, ring in faces])
+                x, y, z0 = allpts.min(axis=0)
+                X, Y, Z = allpts.max(axis=0)
+                sx, sy = project((X + x) / 2, (y + Y) / 2, (z0 + Z) / 2)
+                if (
+                    bounds[0] - 180 < sx < bounds[2] + 180
+                    and bounds[1] - 180 < sy < bounds[3] + 180
+                ):
+                    ident = next(iter(el.attrib.values()))
+                    yield (zlib.crc32(ident.encode()), faces, z0, Z)
+            el.clear()
+
+
+def triangulate(rings):
+    p = np.vstack(rings)
+    # Project onto the face's most stable plane, including interior rings.
+    r = rings[0]
+    normal = np.cross(r, np.roll(r, -1, axis=0)).sum(axis=0)
+    axis = np.argmax(np.abs(normal))
+    indices = mapbox_earcut.triangulate_float64(
+        np.ascontiguousarray(np.delete(p, axis, axis=1)),
+        np.cumsum([len(r) for r in rings], dtype=np.uint32),
+    ).reshape(-1, 3)
+    return p, indices, normal / max(1e-8, np.linalg.norm(normal))
+
+
+def find_trees(canopy, height, models):
+    mask = Image.new("1", (2000, 2000))
+    d = ImageDraw.Draw(mask)
+    for _, faces, _, _ in models:
+        for kind, rings in faces:
+            if kind == 2:
+                d.polygon(
+                    [(round(x + 1000), round(y + 1000)) for x, y, z in rings[0]], fill=1
+                )
+    near = maximum_filter(np.asarray(mask), size=7)
+    h = np.where(near, 0, canopy)
+    peaks = (h >= maximum_filter(h, size=9)) & (h > 3.5) & (h < 41)
+    candidates = np.argwhere(peaks)
+    placed = set()
+    trees = []
+    for j, i in sorted(candidates, key=lambda p: -float(h[tuple(p)])):
+        x, y = i - 1000, j - 1000
+        if any(
+            (i + dx, j + dy) in placed for dx in range(-4, 5) for dy in range(-4, 5)
+        ):
+            continue
+        sx, sy = project(x, y, height[j, i])
+        ht = float(h[j, i])
+        if -120 < sx < WIDTH + 120 and -30 < sy < HEIGHT + 140:
+            placed.add((i, j))
+            trees.append(
+                (
+                    float(x),
+                    float(y),
+                    float(height[j, i]),
+                    ht,
+                    min(7.5, max(1.7, ht * 0.31)),
+                )
+            )
+    return trees
+
+
+def shade_ground(im, height, models, trees):
+    shadow = Image.new("L", im.size)
+    d = ImageDraw.Draw(shadow)
+    for _, faces, z0, _ in models:
+        for kind, rings in faces:
+            if kind != 2:
+                continue
+            p = rings[0]
+            # Project both the eaves and their displaced shadows onto the ground.
+            a = [ground_point(x, y) for x, y, z in p]
+            b = [
+                ground_point(x + (z - z0) * 0.55, y + (z - z0) * 0.35) for x, y, z in p
+            ]
+            d.polygon(b, fill=52)
+            for i in range(len(p)):
+                d.polygon([a[i - 1], a[i], b[i], b[i - 1]], fill=52)
+    for x, y, z, h, r in trees:
+        cx, cy = ground_point(x + h * 0.45, y + h * 0.32)
+        s = r * G
+        d.ellipse((cx - s, cy - s * 0.72, cx + s, cy + s * 0.72), fill=45)
+    shadow = np.asarray(shadow.filter(ImageFilter.GaussianBlur(1.6)))
+    tex = np.asarray(im)
+    rgb = np.empty((HEIGHT, WIDTH, 3), np.uint8)
+    depth = np.empty((HEIGHT, WIDTH), np.float32)
+    sx = (np.arange(WIDTH) + 0.5 - WIDTH / 2) / SCALE
+    rng = np.random.default_rng(42)
+    for row in range(HEIGHT):
+        sy = (HEIGHT / 2 - row - 0.5) / SCALE
+        z = 8.0
+        for _ in range(4):
+            far = (sy - D * z) / C
+            e = A * sx + B * far
+            n = -B * sx + A * far
+            i = np.clip((e + 1000).astype(int), 0, 1999)
+            j = np.clip((n + 1000).astype(int), 0, 1999)
+            z = height[j, i]
+        u = np.clip(((e + 1000) * G).astype(int), 0, tex.shape[1] - 1)
+        v = np.clip(((1000 - n) * G).astype(int), 0, tex.shape[0] - 1)
+        base = tex[v, u].astype(float)
+        light = (1 - shadow[v, u] / 255.0) * (
+            1 + np.clip((height[j, np.minimum(i + 3, 1999)] - z) * 0.04, -0.055, 0.055)
+        )
+        grain = rng.normal(0, 1.9, WIDTH)
+        water = base[:, 2] > base[:, 0] + 20
+        grain += water * (
+            np.sin(n * 1.6 + np.sin(e * 0.19)) * 2.2 + np.sin(e * 0.09 + n * 0.64) * 2.5
+        )
+        rgb[row] = np.clip(base * light[:, None] + grain[:, None], 0, 255)
+        depth[row] = z
+    return rgb, depth
+
+
+def draw_buildings(rgb, depth, models, offset=(0, 0)):
+    walls = ["#f1dfbf", "#e9d8b5", "#eadcc5", "#d9c9ae", "#eee4ca", "#e5cda9"]
+    roofs = [
+        "#b86443",
+        "#ae5b3e",
+        "#be7651",
+        "#ca7951",
+        "#996650",
+        "#8e8073",
+        "#bd7049",
+    ]
+
+    def color(s):
+        return np.array(list(bytes.fromhex(s[1:])), float)
+
+    for seed, faces, base, top in models:
+        wall = color(walls[seed % len(walls)])
+        roof = color(roofs[(seed // 7) % len(roofs)])
+        for kind, rings in faces:
+            p, indices, normal = triangulate(rings)
+            # Replace only the four modelled pyramid faces of the parish steeple.
+            if seed == 3516320319 and kind == 2 and p[:, 2].max() > 46:
+                continue
+            if not len(indices):
+                continue
+            light = 0.82 + 0.21 * np.dot(normal, [-0.6, -0.45, 0.65])
+            col = roof if kind == 2 else wall
+            if kind == 2 and top - base < 3.6:
+                col = np.array([158, 153, 131])
+            if seed == 3516320319 and kind == 1:
+                kind = 4 if p[:, 2].max() > 35 else 3
+                col = np.array([246, 232, 203])
+            draw_face(
+                rgb,
+                depth,
+                p,
+                indices,
+                np.clip(col * light, 0, 255),
+                kind,
+                base,
+                seed % 17,
+                offset=offset,
+            )
+
+    if not any(model[0] == 3516320319 for model in models):
+        return
+
+    # The survey gives the eaves and ridge of the steeple. Shape the baroque cap
+    # inside that envelope, using the measured centre of the four roof faces.
+    x, y = -66.66, 42.1
+    rings = []
+    for z, r in [
+        (43.1, 3.8),
+        (43.6, 3.1),
+        (44.5, 3.3),
+        (45.55, 3.85),
+        (46.55, 3.0),
+        (47.55, 1.35),
+        (48.15, 0.42),
+        (49.25, 0.18),
+    ]:
+        a = np.arange(12) * math.pi / 6
+        rings.append(
+            np.column_stack([x + r * np.cos(a), y + r * np.sin(a), np.full(12, z)])
+        )
+    for lo, hi in itertools.pairwise(rings):
+        for i in range(12):
+            j = (i + 1) % 12
+            draw_face(
+                rgb,
+                depth,
+                np.array([lo[i], lo[j], hi[j], hi[i]]),
+                [[0, 1, 2], [0, 2, 3]],
+                np.array([93, 103, 90])
+                * (0.9 + 0.2 * math.cos(i * math.pi / 6 + 2.35)),
+                offset=offset,
+            )
+
+
+def draw_trees(rgb, depth, trees, *, offset=(0, 0), seed=512):
+    rng = np.random.default_rng(seed)
+    foliage = np.array(
+        [
+            [101, 143, 80],
+            [111, 150, 76],
+            [94, 135, 81],
+            [125, 156, 79],
+            [88, 132, 88],
+            [137, 157, 83],
+        ]
+    )
+    for x, y, z, h, r in trees:
+        pine = rng.random() < 0.14
+        col = foliage[rng.integers(len(foliage))].copy()
+        if pine:
+            col = np.array([78, 122, 93])
+        trunk = np.array(
+            [
+                [x - 0.35, y, z],
+                [x + 0.35, y, z],
+                [x + 0.35, y, z + h * 0.5],
+                [x - 0.35, y, z + h * 0.5],
+            ]
+        )
+        draw_face(
+            rgb,
+            depth,
+            trunk,
+            [[0, 1, 2], [0, 2, 3]],
+            np.array([105, 94, 68]),
+            offset=offset,
+        )
+        phase = rng.random() * 6.28
+        rings = []
+        for k, (fraction, rad) in enumerate(
+            [(0.25, 0.25), (0.40, 1), (0.67, 0.89), (0.86, 0.67), (0.99, 0.16)]
+        ):
+            if pine:
+                rad = [0.1, 0.9, 0.66, 0.42, 0.04][k]
+            ang = np.arange(8) * math.pi / 4 + phase + (k % 2) * 0.24
+            variation = rng.uniform(0.85, 1.12, 8) * r * rad
+            rings.append(
+                np.column_stack(
+                    [
+                        x + np.cos(ang) * variation,
+                        y + np.sin(ang) * variation,
+                        z + h * (fraction + rng.uniform(-0.027, 0.027, 8)),
+                    ]
+                )
+            )
+        for k in range(4):
+            for i in range(8):
+                j = (i + 1) % 8
+                pts = np.array(
+                    [rings[k][i], rings[k][j], rings[k + 1][j], rings[k + 1][i]]
+                )
+                light = (
+                    0.79
+                    + k * 0.055
+                    + 0.16 * math.cos(phase + i * math.pi / 4 + 2.35)
+                    + rng.uniform(-0.045, 0.045)
+                )
+                draw_face(
+                    rgb,
+                    depth,
+                    pts,
+                    [[0, 1, 2], [0, 2, 3]],
+                    np.clip(col * light, 0, 255),
+                    offset=offset,
+                )
+        draw_face(
+            rgb,
+            depth,
+            rings[-1],
+            [[0, i, i + 1] for i in range(1, 7)],
+            col * 1.09,
+            offset=offset,
+        )

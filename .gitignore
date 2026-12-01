@@ -1,0 +1,12 @@
+node_modules/
+.next/
+out/
+.cache/
+.venv/
+__pycache__/
+*.tsbuildinfo
+test-results/
+playwright-report/
+.DS_Store
+.env*
+.pnpm-store/

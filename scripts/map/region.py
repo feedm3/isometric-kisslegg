@@ -1,0 +1,264 @@
+"""Bake the continuous regional atlas and detailed village tiles in one camera."""
+
+import json
+import math
+from collections import defaultdict
+
+import numpy as np
+from build import export_tiles
+from build import main as build_town
+from geolocation import export_location
+from landscape import PALETTE
+from PIL import Image, ImageDraw
+from raster import HEIGHT, SCALE, TOWN_MARGIN, WIDTH, project, stamp_surface
+from region_scene import SpatialIndex, Terrain, add_survey, read_ground
+from region_sources import BOUNDS, cells, inverse, prepare
+from sources import CACHE, ORIGIN, ROOT, TRANSFORM
+
+OUT = ROOT / "public/map/region"
+BACKGROUND = "#bdca94"
+LAND = [
+    "residential",
+    "commercial",
+    "farmland",
+    "meadow",
+    "grass",
+    "wood",
+    "cemetery",
+    "pitch",
+    "parking",
+    "water",
+]
+
+
+def tilepath(z, x, y):
+    return OUT / str(z) / str(x) / f"{y}.webp"
+
+
+def save_tile(im, z, x, y):
+    path = tilepath(z, x, y)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    im.save(path, quality=84, method=3)
+
+
+def blocks(rect, size):
+    l, t, r, b = rect
+    return (
+        (x, y)
+        for x in range(l // size, math.ceil(r / size))
+        for y in range(t // size, math.ceil(b / size))
+    )
+
+
+class Scene:
+    def __init__(self, terrain, ground, objects, shadows):
+        self.terrain, self.ground, self.objects, self.shadows = (
+            terrain,
+            ground,
+            objects,
+            shadows,
+        )
+
+    def paint(self, l, t, w, h):
+        rect = (l, t, l + w, t + h)
+        im = Image.new("RGB", (w, h), BACKGROUND)
+        d = ImageDraw.Draw(im)
+
+        def local(p):
+            return list(map(tuple, np.rint(p - [l, t]).astype(int).tolist()))
+
+        layers = defaultdict(list)
+        for group, width, rings in self.ground.query(*rect):
+            layers[group].append((width, [local(p) for p in rings]))
+        for group in LAND:
+            for _, rings in layers[group]:
+                if len(rings) == 1:
+                    d.polygon(rings[0], fill=PALETTE[group])
+                else:
+                    mask = Image.new("1", im.size)
+                    shape = ImageDraw.Draw(mask)
+                    shape.polygon(rings[0], fill=1)
+                    for hole in rings[1:]:
+                        shape.polygon(hole, fill=0)
+                    im.paste(PALETTE[group], (0, 0, w, h), mask)
+
+        def line(group, color, extra=0):
+            for width, rings in layers[group]:
+                for ring in rings:
+                    d.line(
+                        ring,
+                        fill=color,
+                        width=max(1, round((width + extra) * SCALE * 0.83)),
+                        joint="curve",
+                    )
+
+        line("stream", PALETTE["water"])
+        line("road", "#b3af98", 1.3)
+        line("road", "#e3ddc8")
+        line("rail", "#98947f")
+        # Sample the terrain on a coarse grid and interpolate just the illumination.
+        u, v = np.meshgrid(
+            np.linspace(l, rect[2], max(2, w // 8)),
+            np.linspace(t, rect[3], max(2, h // 8)),
+        )
+        z = 0
+        for _ in range(3):
+            x, y = inverse(u, v, z)
+            z = np.nan_to_num(self.terrain.at(x, y))
+        grad = np.nan_to_num(self.terrain.at(x + 8, y + 5) - z)
+        shade = Image.fromarray(np.uint8(np.clip(128 + 4 * grad, 107, 148))).resize(
+            im.size, Image.Resampling.BILINEAR
+        )
+        im = Image.fromarray(
+            np.clip(
+                np.asarray(im, dtype=np.int16)
+                + np.asarray(shade, dtype=np.int16)[:, :, None]
+                - 128,
+                0,
+                255,
+            ).astype(np.uint8)
+        )
+        mask = Image.new("1", im.size)
+        shadow = ImageDraw.Draw(mask)
+        for p in self.shadows.query(*rect):
+            shadow.polygon(local(p), fill=1)
+        im.paste(im.point(lambda value: int(value * 0.88)), (0, 0), mask)
+        rgb = np.array(im)
+        depth = np.array(
+            Image.fromarray(z.astype(np.float32)).resize(
+                im.size, Image.Resampling.BILINEAR
+            )
+        )
+        for left, top, elevation, colors, heights in self.objects.query(*rect):
+            stamp_surface(rgb, depth, left - l, top - t, colors, heights, elevation)
+        return Image.fromarray(rgb)
+
+
+def village_geometry(terrain):
+    points = {}
+    groups = defaultdict(list)
+    for p in json.loads((ROOT / "data/places.json").read_text()):
+        x, y = TRANSFORM.transform(*p["position"]) - ORIGIN[:2]
+        point = [round(v) for v in project(x, y, terrain.at(x, y))]
+        points[p["id"]] = point
+        if p["group"] == "food":
+            groups[p["village"]].append(point)
+    villages = []
+    for name, p in groups.items():
+        low = np.min(p, axis=0)
+        high = np.max(p, axis=0)
+        pad = (
+            np.array([2050, 1540])
+            if name in ("Kißlegg", "Immenried", "Waltershofen")
+            else np.array([1300, 1000])
+        )
+        bounds = [
+            int(v)
+            for v in np.r_[
+                np.floor((low - pad) / 512) * 512, np.ceil((high + pad) / 512) * 512
+            ]
+        ]
+        bounds = [
+            max(bounds[0], BOUNDS[0]),
+            max(bounds[1], BOUNDS[1]),
+            min(bounds[2], BOUNDS[2]),
+            min(bounds[3], BOUNDS[3]),
+        ]
+        villages.append(
+            {"name": name, "point": ((low + high) // 2).tolist(), "bounds": bounds}
+        )
+    return points, villages
+
+
+def main():
+    prepare()
+    tiles = cells()
+    terrain = Terrain(tiles)
+    for i, (e, n) in enumerate(tiles):
+        terrain.add(e, n)
+        if i % 10 == 0:
+            print("Terrain", i + 1, "/", len(tiles), flush=True)
+    export_location(terrain)
+    points, villages = village_geometry(terrain)
+    objects, shadows = SpatialIndex(), SpatialIndex()
+    ground = read_ground(terrain)
+    buildings, crowns = add_survey(terrain, objects, shadows, tiles)
+    scene = Scene(terrain, ground, objects, shadows)
+    if not (CACHE / "town.png").exists():
+        build_town()
+    with Image.open(CACHE / "town.png") as original:
+        town = original.convert("RGB")
+    detail = {block for v in villages for block in blocks(v["bounds"], 512)}
+    for i, (x, y) in enumerate(blocks(BOUNDS, 1024)):
+        l, t = x * 1024, y * 1024
+        image = scene.paint(l, t, 1024, 1024)
+        if 0 <= l < WIDTH and 0 <= t < HEIGHT:
+            xx, yy = np.meshgrid(np.arange(l, l + 1024), np.arange(t, t + 1024))
+            distance = np.minimum.reduce([xx, yy, WIDTH - 1 - xx, HEIGHT - 1 - yy])
+            mask = Image.fromarray(
+                np.uint8(np.clip(distance / TOWN_MARGIN, 0, 1) * 255)
+            )
+            image.paste(town.crop((l, t, l + 1024, t + 1024)), (0, 0), mask)
+            town.paste(image, (l, t))
+        else:
+            for a, b in blocks((0, 0, 1024, 1024), 512):
+                tx, ty = x * 2 + a, y * 2 + b
+                if (tx, ty) not in detail:
+                    continue
+                patch = image.crop((a * 512, b * 512, (a + 1) * 512, (b + 1) * 512))
+                save_tile(patch.resize((256, 256), Image.Resampling.LANCZOS), 2, tx, ty)
+                for u, v in blocks((0, 0, 512, 512), 256):
+                    save_tile(
+                        patch.crop((u * 256, v * 256, (u + 1) * 256, (v + 1) * 256)),
+                        3,
+                        tx * 2 + u,
+                        ty * 2 + v,
+                    )
+        save_tile(image.resize((256, 256), Image.Resampling.LANCZOS), 1, x, y)
+        if i % 100 == 0:
+            print("Region block", i + 1, flush=True)
+    export_tiles(town, OUT.parent)
+    for z in range(0, -6, -1):
+        for x, y in blocks(BOUNDS, 256 * 2 ** (3 - z)):
+            im = Image.new("RGB", (512, 512), BACKGROUND)
+            for a in range(2):
+                for b in range(2):
+                    child = tilepath(z + 1, 2 * x + a, 2 * y + b)
+                    if child.exists():
+                        with Image.open(child) as tile:
+                            im.paste(tile, (256 * a, 256 * b))
+            save_tile(im.resize((256, 256), Image.Resampling.LANCZOS), z, x, y)
+    central = json.loads((ROOT / "src/data/atlas.json").read_text())["points"]
+    for key, (x, y) in points.items():
+        if key in central:
+            x, y = central[key]
+            image = town.crop((x - 170, y - 140, x + 170, y + 100))
+        else:
+            image = scene.paint(x - 170, y - 140, 340, 240)
+        image.save(OUT.parent / f"{key}.webp", quality=89)
+    data = {
+        "bounds": BOUNDS,
+        "points": points,
+        "villages": villages,
+        "buildings": buildings,
+        "trees": crowns,
+    }
+    (ROOT / "src/data/region.json").write_text(
+        json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+    )
+    print(
+        "Baked",
+        len(villages),
+        "settlements",
+        len(points),
+        "places",
+        buildings,
+        "buildings",
+        crowns,
+        "crowns",
+        flush=True,
+    )
+
+
+if __name__ == "__main__":
+    main()

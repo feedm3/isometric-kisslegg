@@ -1,0 +1,92 @@
+"""Build the town from the pinned survey. All output is local and static."""
+
+import json
+
+from landscape import (
+    buildings,
+    draw_buildings,
+    draw_trees,
+    find_trees,
+    ground_art,
+    shade_ground,
+)
+from PIL import Image
+from raster import HEIGHT, WIDTH, project
+from sources import CACHE, ORIGIN, OSM, ROOT, TRANSFORM, rasters
+from traffic import JUNCTION, bake
+
+
+def export_tiles(scene, out):
+    scene.resize((1280, 960), Image.Resampling.LANCZOS).save(
+        out / "overview.webp", quality=88
+    )
+    for zoom in range(4):
+        scale = 2 ** (3 - zoom)
+        level = (
+            scene
+            if scale == 1
+            else scene.resize(
+                (WIDTH // scale, HEIGHT // scale), Image.Resampling.LANCZOS
+            )
+        )
+        for x in range(0, level.width, 256):
+            folder = out / str(zoom) / str(x // 256)
+            folder.mkdir(parents=True, exist_ok=True)
+            for y in range(0, level.height, 256):
+                level.crop((x, y, x + 256, y + 256)).save(
+                    folder / f"{y // 256}.webp", quality=87, method=5
+                )
+
+
+def main():
+    out = ROOT / "public/map"
+    out.mkdir(parents=True, exist_ok=True)
+    features = json.loads(OSM.read_text())
+    height, canopy = rasters()
+    models = buildings()
+    trees = find_trees(canopy, height, models)
+    print(f"Drawing {len(models)} buildings and {len(trees)} crowns", flush=True)
+    rgb, depth = shade_ground(ground_art(features), height, models, trees)
+    draw_buildings(rgb, depth, models)
+    buildings_depth = depth.copy()
+    draw_trees(rgb, depth, trees)
+    scene = Image.fromarray(rgb)
+    scene.save(CACHE / "town.png")
+    export_tiles(scene, out)
+    meta = bake(features, height, depth, buildings_depth, out)
+    points = {}
+    for place in json.loads((ROOT / "data/places.json").read_text()):
+        if "position" not in place:
+            continue
+        key = place["id"]
+        lon, lat = place["position"]
+        x, y = TRANSFORM.transform(lon, lat) - ORIGIN[:2]
+        if not (-1000 <= x < 1000 and -1000 <= y < 1000):
+            continue
+        h = height[int(y + 1000), int(x + 1000)]
+        cx, cy = [round(v) for v in project(x, y, h)]
+        if not (0 <= cx < WIDTH and 0 <= cy < HEIGHT):
+            continue
+        points[key] = [cx, cy]
+        scene.crop((cx - 170, cy - 140, cx + 170, cy + 100)).resize((340, 240)).save(
+            out / f"{key}.webp", quality=89
+        )
+    x, y = JUNCTION
+    points["junction"] = [
+        round(v) for v in project(x, y, height[int(y + 1000), int(x + 1000)])
+    ]
+    data = {
+        "width": WIDTH,
+        "height": HEIGHT,
+        "nativeZoom": 3,
+        "points": points,
+        "buildings": len(models),
+        "trees": len(trees),
+        "traffic": meta,
+    }
+    (ROOT / "src/data/atlas.json").write_text(json.dumps(data, indent=2) + "\n")
+    print(json.dumps(data), flush=True)
+
+
+if __name__ == "__main__":
+    main()
