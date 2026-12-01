@@ -189,7 +189,7 @@ The dirt circuits at the Bikepark Kißlegg were traced from the open LGL
 DOP20 orthophoto, in EPSG:25832. The extraction window was 565975, 5292000
 to 566145, 5292170. Source vertices live in `data/bikepark.json`. Both the
 baked track and the illustrated riders use the same rounded, terrain-projected
-lines. Rider speeds, clothes and positions are illustrative. The animation
+lines. Rider speeds, clothes, positions and the three dirt jumps are illustrative. Each jump is anchored by distance along its circuit. Each lap takes 38 seconds. The orange rider backflips at the larger jump on the outer circuit. The map paints the ramps once and reuses the rider artwork between pose changes at 16 updates per second. The animation
 sleeps outside the park view and respects the motion switch and reduced-motion
 preference. [Municipal bike park](https://www.kisslegg.de/buerger/freizeit-kultur/ausflugsziele/bikepark)
 · [LGL orthophotos](https://www.lgl-bw.de/Produkte/Geodatendienste/Luftbildprodukte/)

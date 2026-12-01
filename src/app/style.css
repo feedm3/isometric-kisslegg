@@ -132,10 +132,24 @@ button svg {
   background: #e8ecdf;
   font-family: inherit;
 }
-.bike-rider {
+.bike-rider,
+.bike-ramp,
+.bike-shadow {
   position: absolute;
   top: 0;
   left: 0;
+}
+.bike-ramp {
+  width: 20px;
+  height: 20px;
+}
+.bike-shadow {
+  width: 8px;
+  height: 3px;
+  border-radius: 50%;
+  background: #493c2e69;
+}
+.bike-rider {
   width: 22px;
   height: 22px;
 }
