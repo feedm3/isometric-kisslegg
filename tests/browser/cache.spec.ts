@@ -1,10 +1,12 @@
 import { expect, test } from "@playwright/test";
+import { version } from "../../package.json";
 
 test("the export revalidates HTML, caches versioned artwork and never caches missing assets", async ({
   page,
   request,
 }) => {
   const html = await page.goto("/");
+  await expect(page.locator("header .atlas-version")).toContainText(`Version ${version} · `);
   expect(html?.headers()["cache-control"]).toContain("must-revalidate");
   const etag = html?.headers().etag;
   if (!etag) throw Error("Missing document ETag");

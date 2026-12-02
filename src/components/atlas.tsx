@@ -14,7 +14,13 @@ import { LocationControl } from "./location-control";
 import { PlaceGuide } from "./place-guide";
 import { ViewOptions } from "./view-options";
 
-export default function Atlas({ sceneBounds }: { sceneBounds: SceneBounds }) {
+export default function Atlas({
+  sceneBounds,
+  version,
+}: {
+  sceneBounds: SceneBounds;
+  version: string;
+}) {
   const host = useRef<HTMLElement>(null);
   const api = useRef<AtlasMap | null>(null);
   const info = useRef<HTMLDialogElement>(null);
@@ -176,7 +182,9 @@ export default function Atlas({ sceneBounds }: { sceneBounds: SceneBounds }) {
           <span className="brand-name">Kißlegg</span>
         </button>
         <span className="mast-divider" />
-        <span className="atlas-title">Isometrischer Ortsatlas</span>
+        <span className="atlas-title">
+          Isometrischer Ortsatlas <small className="atlas-version">Version {version}</small>
+        </span>
         <button
           type="button"
           className="info-button"

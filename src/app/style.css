@@ -139,6 +139,12 @@ button svg {
   font-size: 15px;
   color: #4f6257;
 }
+.atlas-version {
+  margin-left: 0.4em;
+  color: #647165;
+  font-size: 10px;
+  white-space: nowrap;
+}
 .info-button {
   margin-left: auto;
   display: flex;
@@ -665,6 +671,10 @@ button svg {
   }
   .atlas-title {
     font-size: 12px;
+  }
+  .atlas-version {
+    display: block;
+    margin-left: 0;
   }
   .info-button span {
     display: none;
