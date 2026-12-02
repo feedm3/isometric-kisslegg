@@ -72,9 +72,6 @@ class ResidentialGroundWitnesses(unittest.TestCase):
         extent = box(540, 60, 990, 610)
         yards = self.yards_at(extent)
         coverage = union_all(yards)
-        self.assertLess(
-            max(yard.area for yard in yards if extent.contains(yard.centroid)), 2500
-        )
         # Clear vegetation in the CIR and colour photographs around four
         # detached houses. All four gardens previously formed one paved block
         # or lay within its nearby companion polygons.
@@ -88,3 +85,24 @@ class ResidentialGroundWitnesses(unittest.TestCase):
             with self.subTest(paving=point):
                 disk = Point(point).buffer(2)
                 self.assertGreater(coverage.intersection(disk).area, disk.area * 0.7)
+
+    def test_large_work_yards_and_parking_areas(self):
+        # Four-metre disks on visible hardstanding in the colour orthophoto.
+        # These sites include a dairy farm, a public car park and works yards
+        # inside larger OSM residential areas.
+        sites = [
+            (-563, 82),
+            (-334, 864),
+            (777, -157),
+            (714, -167),
+            (359, 112),
+            (381, 322),
+            (670, -2932),
+            (2074, 2122),
+            (-236, -4953),
+        ]
+        for point in sites:
+            with self.subTest(paving=point):
+                disk = Point(point).buffer(4)
+                surface = union_all(self.yards_at(disk))
+                self.assertGreater(surface.intersection(disk).area, disk.area * 0.9)

@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 import numpy as np
-from roof_materials import assign_tones, assignments, fill_narrow_faces, samples, tone
+from roof_materials import assign_tones, assignments, fill_missing_faces, samples, tone
 
 
 class RoofSampling(unittest.TestCase):
@@ -22,8 +22,37 @@ class RoofSampling(unittest.TestCase):
 
         planes = [plane(0, 8), plane(8, 9), plane(9, 17), plane(17, 18)]
         roofs = [[2], None, [6], None]
-        fill_narrow_faces(planes, roofs, set())
+        fill_missing_faces(planes, roofs, set())
         self.assertEqual(roofs, [[2], None, [6], [6]])
+
+    def test_light_and_dark_sides_leave_neutral_roof_between_them(self):
+        def plane(left, right, height=4):
+            return [
+                np.array(
+                    [
+                        [left, 0, height],
+                        [right, 0, height],
+                        [right, 12, height],
+                        [left, 12, height],
+                    ]
+                )
+            ]
+
+        # A cool narrow joint abuts both dark grey and a larger, pale face.
+        # A wide unsampled annex is near the pale face but on another level.
+        planes = [plane(0, 7), plane(7, 8), plane(8, 24), plane(24, 31, 8)]
+        roofs = [[4], None, [7], None]
+        fill_missing_faces(planes, roofs, set())
+        self.assertEqual(roofs, [[4], [7], [7], [7]])
+
+        # An independently measured clay wing keeps the local grey joint,
+        # but prevents inferring the colour of the remote, wide annex.
+        roofs = [[4], None, [7], None, [2]]
+        fill_missing_faces([*planes, plane(60, 70)], roofs, set())
+        self.assertEqual(roofs, [[4], [7], [7], None, [2]])
+        unknown = [None] * len(planes)
+        fill_missing_faces(planes, unknown, set())
+        self.assertEqual(unknown, [None] * len(planes))
 
     def test_shadow_on_the_plaza_hip_does_not_change_the_roof_covering(self):
         # LGL DOP20, small hipped building south of the Mariensäule. The east

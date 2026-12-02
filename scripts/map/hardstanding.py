@@ -287,10 +287,6 @@ def yard_polygons(
             or cv2.distanceTransform(np.pad(local, 1), cv2.DIST_L2, 5).max() < 2.3
         ):
             continue
-        # A patch stretching across a residential block is insufficient
-        # evidence of one paved lot. Keep its known OSM roads/parking only.
-        if area > 2500 and housing[sl][pixels].mean() > 0.6:
-            continue
         if roof_distance[sl][pixels].min() > 5 and road_distance[sl][pixels].min() > 3:
             continue
         # Prefer a complete four-sided yard when its measured outline fills

@@ -80,9 +80,10 @@ Within 48 m of a surveyed roof, 1 m colour and nDOM1 samples vote on neutral,
 low ground. Strong near-infrared reflectance identifies planted ground and
 leafy canopy, including vegetation in shadow. Mapped cemeteries, gardens,
 parks, pitches, woods, water and agricultural land exclude inferred yards.
-The road edges and roof interiors separate adjacent driveways. Residential
-contours larger than 2,500 m² are omitted when they mostly occupy mapped
-housing. Mapped streets, car parks and footpaths remain separate layers.
+Road edges and roof interiors separate adjacent driveways. Large farmyards,
+parking areas and work yards use the same local pavement and vegetation
+measurements as smaller driveways, including in areas mapped as residential.
+Mapped streets, car parks and footpaths remain separate layers.
 A yard must connect to a building or street in the observed surroundings.
 The extractor drops contours below 48 m² and fits a rectangle when the outline
 supports four corners. More complex courts retain their principal bends and
@@ -117,8 +118,12 @@ A narrow unsampled hip can inherit a material from agreeing ridge neighbours.
 Flat borders and short eave offsets up to 3.5 m wide can inherit an agreeing
 adjacent covering, or the single known building tone if the measured roof
 area is at least four times the border's area. A strong conflicting colour
-visible along the edge vetoes the inference. Remaining unsampled faces keep
-the earlier illustrative palette. The atlas
+visible along the edge vetoes the inference. Where only grey or slate-grey
+coverings are known, remaining gaps use the nearest observed neutral shade,
+including on wider annexes. A warm insert must have supporting RGB samples
+half a metre inside its boundary. A narrow joint between two grey shades can
+also follow them on a building with a separately measured clay wing.
+Remaining ambiguous faces keep the earlier illustrative palette. The atlas
 renderer lights the resulting materials in its own isometric camera.
 Where a traced photovoltaic field obscures almost all of the covering at
 0.5 m, a site-level DOP20 check can record the visible underlay in the

@@ -30,6 +30,8 @@ PALETTE = (
     (131, 146, 123),
 )
 PATCH_COLOR = np.array([86, 102, 117])
+# Charcoal, warm greys, pale metal and the cool slate-grey illustrated tone.
+NEUTRAL_TONES = frozenset(range(4, 9))
 
 
 def source_editions():
@@ -155,38 +157,58 @@ def assign_tones(pairs, normals, rgb, roofs, model):
             roofs[i] = [colours.pop()]
 
 
-def fill_narrow_faces(planes, roofs, covered):
-    """Resolve unmeasurably narrow edges without recolouring measured planes."""
+def fill_missing_faces(planes, roofs, covered):
+    """Resolve missing edge and neutral roof tones without recolouring measured planes."""
     measured = [i for i, observation in enumerate(roofs) if observation is not None]
     if not measured or len(measured) == len(roofs):
         return
     outlines = [Polygon(r[0][:, :2], [h[:, :2] for h in r[1:]]) for r in planes]
     building_colours = {roofs[i][0] for i in measured}
+    neutral_building = building_colours <= NEUTRAL_TONES
+    heights = [np.median(r[0][:, 2]) for r in planes]
     measured_area = sum(outlines[i].area for i in measured)
     for i, shape in enumerate(outlines):
-        if roofs[i] is not None or not shape.is_valid or shape.area <= 0:
+        if roofs[i] is not None:
+            continue
+        if not shape.is_valid or shape.area <= 0:
+            if neutral_building:
+                roofs[i] = [roofs[max(measured, key=lambda j: outlines[j].area)][0]]
             continue
         corners = np.asarray(shape.minimum_rotated_rectangle.exterior.coords)
-        if np.min(np.linalg.norm(np.diff(corners, axis=0), axis=1)) > 3.5:
+        narrow = np.min(np.linalg.norm(np.diff(corners, axis=0), axis=1)) <= 3.5
+        if not narrow and not neutral_building:
             continue
         # Treat coplanar joins and short vertical offsets at an eave as
         # neighbours too. Real annexes on another level keep their own tone.
-        height = np.median(planes[i][0][:, 2])
-        neighbours = {
-            roofs[j][0]
+        distances = {j: shape.distance(outlines[j]) for j in measured}
+        adjacent = [
+            j
             for j in measured
-            if shape.distance(outlines[j]) <= 0.35
-            and abs(height - np.median(planes[j][0][:, 2])) <= 1.0
-        }
+            if distances[j] <= 0.35 and abs(heights[i] - heights[j]) <= 1.0
+        ]
+        neighbours = {roofs[j][0] for j in adjacent}
         if (
             not neighbours
             and len(building_colours) == 1
             and measured_area >= 4 * shape.area
         ):
             neighbours = building_colours
-        if len(neighbours) != 1:
+        if len(neighbours) == 1:
+            colour = next(iter(neighbours))
+        elif neutral_building or (neighbours and neighbours <= NEUTRAL_TONES):
+            # Use an observed shade. Prefer a nearby face at the same height,
+            # then the larger covering where two equal-height planes meet.
+            nearest = min(
+                adjacent or measured,
+                key=lambda j: (
+                    np.hypot(distances[j], heights[i] - heights[j]),
+                    -outlines[j].area,
+                    j,
+                ),
+            )
+            colour = roofs[nearest][0]
+        else:
             continue
-        colour = next(iter(neighbours))
         # Edge pixels are easily contaminated by the ground. Use them only
         # to veto an incompatible covering with a strong, consistent hue.
         raw = samples(planes[i], covered, inset=0)
@@ -197,7 +219,16 @@ def fill_narrow_faces(planes, roofs, covered):
                 colour >= 4
                 and np.mean((red > 1.30 * green) & (red > 1.45 * blue)) > 0.75
             ):
-                continue
+                if not neutral_building:
+                    continue
+                # On an otherwise neutral roof, distinguish an actual warm
+                # insert from red ground picked up at the eaves. Use the
+                # warmer tone only if it persists half a metre inside.
+                inside = samples(planes[i], covered, inset=1)
+                if inside is not None:
+                    inset_rgb = np.median(inside[0][inside[1]], axis=0)
+                    if tone(inset_rgb) < 4:
+                        colour = tone(inset_rgb)
             if (
                 colour < 4
                 and np.mean((blue > 1.25 * red) & (blue > 1.09 * green)) > 0.75
@@ -307,7 +338,7 @@ def extract():
         for face, colour in site.get("roofTones", {}).items():
             result[seed][int(face)][0] = colour
     for seed, planes in incomplete.items():
-        fill_narrow_faces(planes, result[seed], covered)
+        fill_missing_faces(planes, result[seed], covered)
     tally = Counter(r[0] for roofs in result.values() for r in roofs if r is not None)
     encoded = json.dumps(
         {"sources": source_editions(), **result}, sort_keys=True, separators=(",", ":")
