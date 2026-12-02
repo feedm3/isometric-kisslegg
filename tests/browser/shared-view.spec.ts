@@ -132,6 +132,8 @@ test("Back restores a shared northern view after following a place link", async 
     window.location.hash = "palace";
   });
   await expect(page.getByRole("heading", { name: "Neues Schloss" })).toBeVisible();
+  const [x, y] = atlas.points.palace;
+  await expectSameView(page, { x, y, scale: shared.scale });
   await page.goBack();
   await expectSameView(page, shared);
   await page.locator(".map-canvas").focus();
