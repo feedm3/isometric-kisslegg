@@ -16,6 +16,7 @@
       "!src/data/inspection-region.json",
       "!src/data/inspection.json",
       "!src/data/rail-masks.json",
+      "!src/data/network-tracks.json",
       "!src/data/bikepark.json",
       "!src/data/gliders.json",
       "!src/data/walks.json",

@@ -214,6 +214,7 @@ def village_geometry(terrain):
 
 def main(*, scenery_only=False):
     from cycling_school import bake_school
+    from network_tracks import bake as bake_network_tracks
     from rail_masks import bake as bake_rail_masks
     from railway import bake as bake_railway
     from regional_traffic import bake as bake_regional_traffic
@@ -250,6 +251,7 @@ def main(*, scenery_only=False):
         json.dumps(riding_loops, separators=(",", ":")) + "\n"
     )
     buildings, crowns = add_survey(terrain, objects, shadows, tiles)
+    bake_network_tracks(terrain, objects)
     if not scenery_only:
         bake_regional_traffic(terrain, objects)
         bake_station(terrain, objects)

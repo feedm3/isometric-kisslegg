@@ -53,7 +53,8 @@ each image so the browser uses the artwork that matches its footprint coordinate
 After changing the curve, run `.venv/bin/python scripts/map/vector_region.py --publish`
 to select the covered geometry cells, then `.venv/bin/python scripts/map/railway.py`
 and `.venv/bin/python scripts/map/rail_masks.py` to trim the tracks and rebuild
-their visibility masks at the new boundary. Run `.venv/bin/python scripts/map/gliders.py` to validate the flight path against the new outline and regenerate the camera track, bounds and flight assets.
+their visibility masks at the new boundary. Run `.venv/bin/python scripts/map/network_tracks.py`
+to clip the track artwork to the same outline. Run `.venv/bin/python scripts/map/gliders.py` to validate the flight path against the new outline and regenerate the camera track, bounds and flight assets.
 
 The oblique view, irregular spacing and common light direction draw on aircraft
 observations of shallow cumulus and an astronaut photograph of low clouds.
@@ -449,6 +450,15 @@ ICE and Arverio enter from Wangen via Wallmusried, call at different platforms a
 
 The regional build bakes the station. To rebuild it separately after the town
 depth cache is available, run `.venv/bin/python scripts/map/station.py`.
+Run `.venv/bin/python scripts/map/network_tracks.py` after changing the footprint,
+station coverage or track artwork. The regional build also runs this baker.
+It follows every mapped rail way outside the station artwork, including sidings.
+Both bakers use the same metre-based ballast, sleeper and rail geometry in
+`track_art.py`. Exterior tracks interpolate the heights of the OSM vertices
+used by the trains. Buildings, crowns and mapped road bridges cover the track.
+A sparse lossless tile pyramid serves zoom 0 through 6 independently of the
+train animation. At smaller scales the regional base map carries the alignment.
+
 The baker draws two rails 1.435 m apart, sleepers and both mapped platform
 outlines. Cars in a consist follow the track at fixed distances. The timetable uses metres and seconds. Quarter-metre poses use the
 street sprite compositor and regional traffic’s packed visibility masks.

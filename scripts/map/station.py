@@ -14,6 +14,7 @@ from region_sources import inverse
 from regional_traffic import BLOCK, road_surface, survey_depth
 from shapely import LineString, Point, box, get_coordinates, line_interpolate_point
 from sources import CACHE, OSM, ROOT
+from track_art import track_shapes
 from train_models import CELL, DENSITY, PITCH, carriage
 from vehicle_art import train_art
 
@@ -132,6 +133,14 @@ def bake(terrain, objects):
     )
 
 
+def station_track_limits():
+    return {
+        abs(way): RUNNING_LIMITS[kind].union(YARD)
+        for kind, ids, _ in TRACKS
+        for way in ids
+    }
+
+
 def track_art(features, ways, project_xy, foreground, fine_depth, out):
     # Render static detail into cropped strips. Only the painted pixels enter
     # the depth test, keeping both the PNGs and their decoded textures small.
@@ -148,28 +157,12 @@ def track_art(features, ways, project_xy, foreground, fine_depth, out):
         ):
             shape(points, "#c9bfaa", True)
             shape(points, "#ede2c7", width=2)
-    limits = {
-        abs(way): RUNNING_LIMITS[kind].union(YARD)
-        for kind, ids, _ in TRACKS
-        for way in ids
-    }
+    limits = station_track_limits()
     for way, points in ways.items():
         line = LineString(points).intersection(limits.get(way, YARD))
         if line.is_empty or line.geom_type != "LineString":
             continue
-        d = np.linspace(0, line.length, max(2, math.ceil(line.length / 0.72) + 1))
-        xy = samples(line, d)
-        tangent = np.gradient(xy, axis=0)
-        normal = tangent[:, ::-1] * [-1, 1] / np.linalg.norm(tangent, axis=1)[:, None]
-        shape(
-            np.vstack([xy + normal * 1.54, (xy - normal * 1.54)[::-1]]), "#a6a18e", True
-        )
-        for p, n in zip(xy, normal):
-            shape([p - 1.23 * n, p + 1.23 * n], "#726f62", width=2)
-        for sign in (-1, 1):
-            rail = xy + sign * 0.7175 * normal
-            shape(rail, "#5f625e", width=3)
-            shape(rail, "#d1d1bc", width=1)
+        shapes.extend(track_shapes(line, lambda xy, _: project_xy(xy)[0]))
     decor = []
     for span, density in ((256, 2), (64, 16)):
         # Composite each rail feature at its sampled height. Terrain tolerance

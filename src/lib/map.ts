@@ -11,6 +11,7 @@ import { clearTrainTime, followCamera, type Tracking } from "./map-follow";
 import { cloudMargin, containsPoint, tileCoverage } from "./map-footprint";
 import { AtlasTiles } from "./map-tiles";
 import { type MapView, maximumZoom, replaceMapView } from "./map-url";
+import { NetworkTracks } from "./network-tracks";
 import { type PlaceId, places, points } from "./places";
 import { streetLife } from "./street-life";
 import { enableWheelZoom } from "./wheel-zoom";
@@ -278,6 +279,7 @@ export function createMap(node: HTMLElement, options: Options) {
     keepBuffer: 1,
     updateWhenIdle: false,
   }).addTo(map);
+  new NetworkTracks().addTo(map);
   const labels = L.layerGroup().addTo(map);
   const pins = L.layerGroup().addTo(map);
   const major = new Set(villages.map((v) => v.name));

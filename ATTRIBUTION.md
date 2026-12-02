@@ -23,7 +23,7 @@ The regional geometry packs in `public/map/regional-geometry/` combine clipped
 OSM and state road paths with projected LGL building meshes, terrain samples
 and illustrated tree models placed from canopy measurements. The inspection
 tiles in `public/map/inspection/` and `public/map/inspection-region/` render
-those sources and the detailed town survey in the atlas camera. The source
+those sources and the detailed town survey in the atlas camera. The artwork in `public/map/network-tracks/` follows the regional OSM railways and road bridges, with surveyed terrain, buildings and crowns determining visibility. Rails, sleepers and ballast use the illustrated station materials. The source
 licences and modification notices in the table above apply to these formats.
 
 The MIT licence covers this project's code. The OSM-derived settlement names and locations in `data/osm/settlements.json`, the database in
