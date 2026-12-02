@@ -10,13 +10,15 @@ test("the loading bay keeps its base while detail arrives and the shift follows 
   });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  const scene = page.getByRole("button", { name: /Fahrmischer am Mischturm/ });
+  const scene = page.getByRole("button", { name: "Betonwerk Rinninger Zum Ort", exact: true });
   await expect(scene).toBeVisible();
   expect(requests).toEqual([]);
 
   const details = "**/map/concrete-works/*.webp";
   await page.route(details, (route) => route.abort());
   await scene.click();
+  await page.getByRole("button", { name: "Vergrößern" }).click();
+  await expect.poll(() => requests.some((url) => url.endsWith(".webp"))).toBe(true);
   const base = page.locator('img[src$="/map/concrete-works/plant-decor.png"]');
   await expect(base).toBeInViewport();
   await expect

@@ -52,6 +52,8 @@ The FSG Wangen-Kißlegg club photographs informed the liveries, registrations an
 
 The Kißlegg works supplies ready-mixed concrete and precast elements. Rinninger’s product range includes reinforced pipes and shaft systems. The operator dates its nearly 40 m central mixing tower to 2014. The aggregate bin, bucket elevator, six binder silos and loading bay were illustrated from the operator's works photograph and the equipment manufacturer's account of delivery to truck mixers and the bucket conveyor. LGL DOP20, nDOM1 and LoD2 locate the tower at the west end of its production hall and the two yard accesses on Stolzenseeweg. The stock layout, workers' rounds and vehicle movements are illustrative. [Rinninger company history and works photograph](https://www.rinninger.de/unternehmen/) · [Liebherr Betomat IV-515 at Rinninger](https://www.liebherr.com/de-de/n/hans-rinninger-sohn-gmbh-co-kg-nimmt-neuen-liebherr-mischturm-zur-betonwaren-herstellung-in-betrieb-23144-3704916)
 
+The street-facing administration building follows LGL LoD2 building 889764393. The wood-clad entrance, glazing, blind bands, white portal and roof sign are illustrated from a user-supplied photograph. Façade dimensions and lettering are approximate.
+
 ### Supermarket forecourts
 
 The store names and services were checked on the branch pages on 2 December 2026.

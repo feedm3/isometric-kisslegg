@@ -6,7 +6,13 @@ import struct
 from functools import lru_cache
 
 import numpy as np
-from concrete_plant import ELEVATOR, SILO_HALL, Steelwork, retained_faces
+from concrete_plant import (
+    ELEVATOR,
+    SILO_HALL,
+    Steelwork,
+    administration,
+    retained_faces,
+)
 from figures import SHADES, figure
 from landscape import draw_buildings, draw_trees
 from lorry import truck
@@ -113,6 +119,7 @@ def scenery(terrain, models, trees, scene, density, rect):
     plant = Steelwork(rgb, depth, (l, t), density, float(terrain.at(22, 864)))
     plant.tower()
     plant.stock()
+    administration(rgb, depth, (l, t), density, 7.7)  # Surveyed base of the office.
     mask = np.any(old != rgb, axis=2)
     return Image.fromarray(np.dstack((rgb, mask.astype(np.uint8) * 255))), depth
 
@@ -362,10 +369,8 @@ def main():
         json.dumps(data, indent=2) + "\n"
     )
     camera = {
-        "point": [
-            round(decor["left"] + decor["width"] * 0.72),
-            round(decor["top"] + decor["height"] * 0.51),
-        ],
+        # Frame the tower and the office together. Keep the loading bay accessible on phones.
+        "point": [720, -300],
         "bounds": [LEFT, TOP, LEFT + WIDTH, TOP + HEIGHT],
     }
     (ROOT / "src/data/concrete-works-view.json").write_text(json.dumps(camera) + "\n")

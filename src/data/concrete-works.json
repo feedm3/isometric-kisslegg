@@ -2,8 +2,8 @@
   "decor": {
     "left": 585.0,
     "top": -477.0,
-    "width": 186.5,
-    "height": 232.5
+    "width": 268.0,
+    "height": 341.5
   },
   "decorTiles": [
     {
@@ -49,6 +49,20 @@
       "height": 7.416666666666667
     },
     {
+      "path": "concrete-works/649_-221.webp",
+      "left": 687.1666666666666,
+      "top": -219.25,
+      "width": 25.833333333333332,
+      "height": 62.25
+    },
+    {
+      "path": "concrete-works/649_-157.webp",
+      "left": 651.875,
+      "top": -157.0,
+      "width": 61.125,
+      "height": 21.75
+    },
+    {
       "path": "concrete-works/713_-477.webp",
       "left": 713.0,
       "top": -476.9166666666667,
@@ -68,6 +82,41 @@
       "top": -349.0,
       "width": 58.291666666666664,
       "height": 36.458333333333336
+    },
+    {
+      "path": "concrete-works/713_-285.webp",
+      "left": 720.1666666666666,
+      "top": -224.75,
+      "width": 17.75,
+      "height": 3.75
+    },
+    {
+      "path": "concrete-works/713_-221.webp",
+      "left": 713.0,
+      "top": -221.0,
+      "width": 64.0,
+      "height": 64.0
+    },
+    {
+      "path": "concrete-works/713_-157.webp",
+      "left": 713.0,
+      "top": -157.0,
+      "width": 46.958333333333336,
+      "height": 7.708333333333333
+    },
+    {
+      "path": "concrete-works/777_-221.webp",
+      "left": 777.0,
+      "top": -203.20833333333334,
+      "width": 64.0,
+      "height": 40.833333333333336
+    },
+    {
+      "path": "concrete-works/841_-221.webp",
+      "left": 841.0,
+      "top": -205.83333333333334,
+      "width": 11.916666666666666,
+      "height": 27.583333333333332
     }
   ],
   "cell": 76,

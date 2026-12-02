@@ -1,8 +1,11 @@
 """Illustrated steelwork and precast stock for Rinninger's Kißlegg works."""
 
+import itertools
 import math
+from functools import cache
 
 import numpy as np
+from PIL import Image, ImageDraw, ImageFont
 from raster import draw_face
 
 # LoD2 represents the aggregate bin, elevator and silo bank as pitched blocks.
@@ -20,20 +23,41 @@ def retained_faces(model):
     return [(seed, faces, base, top)]
 
 
-class Steelwork:
-    """Metres along the hall and across it, with the origin under the main bin."""
+@cache
+def lettering(text):
+    """Horizontal ink runs in Pillow's bundled font, normalized to the sign."""
+    font = ImageFont.load_default(size=30)
+    bounds = font.getbbox(text, stroke_width=1)
+    w, h = bounds[2] - bounds[0], bounds[3] - bounds[1]
+    mask = Image.new("L", (w, h))
+    ImageDraw.Draw(mask).text(
+        (-bounds[0], -bounds[1]), text, font=font, fill=255, stroke_width=1
+    )
+    runs = []
+    for row, ink in enumerate(np.array(mask) >= 128):
+        edges = np.flatnonzero(np.diff(ink, prepend=False, append=False))
+        for left, right in edges.reshape(-1, 2):
+            runs.append((left / w, right / w, 1 - (row + 1) / h, 1 - row / h))
+    return runs
 
-    def __init__(self, rgb, depth, offset, density, base):
+
+class Steelwork:
+    """Paint plant geometry in metres relative to a surveyed building and its bearing."""
+
+    def __init__(
+        self, rgb, depth, offset, density, base, origin=(22, 864), angle=-0.067
+    ):
         self.rgb, self.depth = rgb, depth
         self.offset, self.density, self.base = offset, density, base
+        self.origin, self.angle = origin, angle
 
     def face(self, vertices, colour):
         x, y, z = np.asarray(vertices).T
-        a = -0.067
+        a = self.angle
         world = np.column_stack(
             (
-                22 + x * math.cos(a) - y * math.sin(a),
-                864 + x * math.sin(a) + y * math.cos(a),
+                self.origin[0] + x * math.cos(a) - y * math.sin(a),
+                self.origin[1] + x * math.sin(a) + y * math.cos(a),
                 self.base + z,
             )
         )
@@ -148,22 +172,15 @@ class Steelwork:
         self.box(-5.49, -4.7, 6.65, 0.08, 9.4, 0.62, "e2dfcd")
         for y in (-3.4, -1.7, 1.7, 3.4):
             self.box(-5.48, y, 13.4, 0.08, 0.82, 1.12, "455965")
-        # A small works nameplate on the west-facing casing.
-        self.box(-5.09, -2.45, 30.55, 0.16, 4.9, 1.65, "e6e5d8")
-        for n, glyph in enumerate(
-            ("110101110101101", "111010010010111", "101110100110101")
-        ):
-            for i, ink in enumerate(glyph):
-                if ink == "1":
-                    self.box(
-                        -5.12,
-                        1.99 - n * 1.35 - (i % 3) * 0.32,
-                        31.85 - i // 3 * 0.24,
-                        0.08,
-                        0.34,
-                        0.25,
-                        "394e51",
-                    )
+        # The south-facing fascia is above the smaller silos, towards the street.
+        self.box(-2.95, -5.08, 31.0, 5.9, 0.25, 2.45, "f3f0e2")
+        self.sign("RIKI", -2.57, -5.11, 31.32, 5.14, 1.8, "c44332")
+
+    def sign(self, text, x, y, z, width, height, colour):
+        for left, right, bottom, top in lettering(text):
+            l, r = x + left * width, x + right * width
+            b, t = z + bottom * height, z + top * height
+            self.face([(l, y, b), (r, y, b), (r, y, t), (l, y, t)], colour)
 
     def stock(self):
         # Socketed shaft rings, open to the sky; the dark inner wall surrounds
@@ -185,3 +202,97 @@ class Steelwork:
                     self.box(x + 0.15, y + 0.5, level * 0.46, 0.3, 3.0, 0.13, "a08563")
                     self.box(x + 2, y + 0.5, level * 0.46, 0.3, 3.0, 0.13, "a08563")
                     self.box(x, y, level * 0.46 + 0.13, 2.6, 4, 0.32, "c7c9bd")
+
+
+def administration(rgb, depth, offset, density, base):
+    """Dress the south elevation of LoD2 building 889764393 on Stolzenseeweg."""
+    office = Steelwork(
+        rgb, depth, offset, density, base, origin=(-11.9, 791), angle=-0.058
+    )
+    pale, metal, glass = "dedfd8", "405862", "427589"
+    # South-west and south-east wings retain their surveyed roofs and rear walls.
+    for x, width, height in [(-23.2, 23.2, 3.8), (7.2, 26.2, 6.65)]:
+        office.box(x, 1.30, 0, width, 0.75, height, pale)
+        levels = (0.95,) if x < 0 else (0.95, 3.75)
+        for level in levels:
+            top_floor = level > 3
+            office.box(
+                x + 0.2,
+                1.22,
+                level,
+                width - 0.4,
+                0.13,
+                1.92 if top_floor else 1.45,
+                metal,
+            )
+            for i in range(6):
+                bay = (width - 0.8) / 6
+                left = x + 0.4 + bay * i
+                office.box(
+                    left,
+                    1.17,
+                    level + 0.13,
+                    bay - 0.14,
+                    0.10,
+                    1.52 if top_floor else 1.16,
+                    glass,
+                )
+                for slat in range(8 if top_floor else 6):
+                    office.box(
+                        left,
+                        1.13,
+                        level + 0.33 + 0.17 * slat,
+                        bay - 0.14,
+                        0.08,
+                        0.105,
+                        "aab9ba",
+                    )
+        office.box(x, 1.25, height - 0.13, width, 0.82, 0.16, "a9b5b7")
+    # Two-storey timber entrance block, three full-height windows and a white portal.
+    office.box(-0.05, -0.10, 0, 7.45, 19.65, 7.65, "aa7951")
+    for x in np.arange(0.05, 7.35, 0.27):
+        office.box(x, -0.13, 0, 0.06, 0.04, 7.56, "8b6446")
+    for i, y in enumerate(np.arange(0.1, 19.4, 0.33)):
+        office.box(-0.08, y, 0, 0.04, 0.08, 7.56, ("926f4d", "b18559", "966d4c")[i % 3])
+    office.box(-0.08, -0.14, 7.63, 7.53, 19.75, 0.13, "657078")
+    for x in (0.46, 2.77, 5.08):
+        office.box(x, -0.16, 2.6, 1.88, 0.08, 4.35, metal)
+        office.box(x + 0.08, -0.18, 2.66, 1.72, 0.05, 4.21, glass)
+    office.box(2.07, -0.19, 0.04, 3.78, 0.09, 2.92, "315767")
+    office.box(3.91, -0.25, 0.04, 0.07, 0.07, 2.92, "bbc7c6")
+    for x in (1.80, 5.78):
+        office.box(x, -1.30, 0, 0.29, 1.30, 3.06, pale)
+    office.box(1.80, -1.30, 2.90, 4.27, 1.32, 0.42, pale)
+    office.box(1.65, -1.40, 0, 4.55, 1.44, 0.09, "b7b7ab")
+    # Freestanding dark wordmark and red RIKI ring over the entrance.
+    for x in (0.7, 3.55, 6.45):
+        office.box(x, 0.65, 7.75, 0.08, 0.10, 0.95, metal)
+    office.box(0.18, 0.61, 8.35, 6.92, 0.1, 0.08, metal)
+    office.sign("Rinninger", 0.18, 0.53, 8.46, 4.65, 0.96, "223139")
+    office.sign("RIKI", 4.91, 0.52, 8.49, 2.05, 0.80, "c43e29")
+    arc = np.linspace(-2.2, 1.55, 33)
+    for t, u in itertools.pairwise(arc):
+        office.face(
+            [
+                (6.35 + r * math.cos(a), 0.54, 8.91 + r * math.sin(a))
+                for a, r in [(t, 1.05), (u, 1.05), (u, 0.93), (t, 0.93)]
+            ],
+            "cd4934",
+        )
+
+    # Slender planted trees flank the entrance and interrupt the east window band.
+    for x, height in [(0.05, 6.1), (12.3, 5.2), (30.4, 4.65)]:
+        y = -1.65 if x < 1 else -0.52
+        office.box(x - 0.82, y - 0.71, 0.05, 1.64, 1.42, 0.15, "967b65")
+        office.drum(x, y, 0.18, 0.13, 1.35, "74684b")
+        levels = [(0.13, 0.33), (0.26, 0.88), (0.53, 0.96), (0.79, 0.66), (1, 0.07)]
+        for band, ((z, r), (top, upper)) in enumerate(itertools.pairwise(levels)):
+            office.sleeve(
+                x,
+                y,
+                z * height,
+                r,
+                top * height,
+                upper,
+                ("718363", "72865f", "7a8e68", "82986d")[band],
+            )

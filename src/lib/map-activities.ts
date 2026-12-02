@@ -119,9 +119,9 @@ export function mapActivities(
     },
     {
       id: "betonwerk",
-      title: "Fahrmischer am Mischturm",
-      location: "Betonwerk Rinninger · Stolzenseeweg",
-      view: { point: works.point, zoom: 4.25 },
+      title: "Betonwerk Rinninger",
+      location: "Betonwerk Rinninger",
+      view: { point: works.point, zoom: 4 },
       layer: {
         load: lazyLoop(
           () => import("../data/concrete-works.json"),

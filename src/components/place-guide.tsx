@@ -65,7 +65,7 @@ function SceneRow({
         <GuideThumbnail id={activity.id} />
         <span>
           <strong>{activity.title}</strong>
-          {!compact && <small>{activity.location}</small>}
+          {!compact && activity.location !== activity.title && <small>{activity.location}</small>}
         </span>
         <span className="scene-action">
           <ActionIcon size={15} aria-hidden="true" />
