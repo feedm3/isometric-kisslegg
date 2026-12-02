@@ -6,6 +6,7 @@ import settlements from "../data/settlements.json";
 import { CloudDetail } from "./cloud-detail";
 import { type MapActivity, mapActivities, type SceneBounds } from "./map-activities";
 import { mapAsset } from "./map-asset";
+import { MapBackdrop } from "./map-backdrop";
 import { mapClock } from "./map-clock";
 import { clearTrainTime, followCamera, type Tracking } from "./map-follow";
 import { cloudMargin, containsPoint, tileCoverage } from "./map-footprint";
@@ -221,7 +222,7 @@ export function createMap(node: HTMLElement, options: Options) {
   else home();
   fitPanBounds(map.getZoom());
   map.createPane("overview").style.zIndex = "150";
-  L.imageOverlay(mapAsset("region-overview.webp"), extent, {
+  new MapBackdrop(mapAsset("region-overview.webp"), extent, {
     pane: "overview",
     interactive: false,
     alt: "",
@@ -230,7 +231,7 @@ export function createMap(node: HTMLElement, options: Options) {
   const cloudPane = map.createPane("clouds");
   cloudPane.style.zIndex = "480";
   cloudPane.style.pointerEvents = "none";
-  const clouds = L.imageOverlay(
+  const clouds = new MapBackdrop(
     mapAsset("clouds.webp"),
     L.latLngBounds(coord([cloudWest, cloudSouth]), coord([cloudEast, cloudNorth])),
     { pane: "clouds", interactive: false, alt: "" },
@@ -259,7 +260,7 @@ export function createMap(node: HTMLElement, options: Options) {
   }
   map.on("move resize", updateClouds);
   updateClouds();
-  const townPreview = L.imageOverlay(mapAsset("overview.webp"), bounds, {
+  const townPreview = new MapBackdrop(mapAsset("overview.webp"), bounds, {
     pane: "overview",
     interactive: false,
     alt: "",

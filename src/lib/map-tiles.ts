@@ -108,7 +108,19 @@ export class AtlasTiles extends BufferedGridLayer {
     // Give a reversing gesture its last painted level back immediately. Only
     // normal pruning gets this grace period. Removal/redraw still release all tiles.
     const tile = this._tiles[key];
-    if (this.pruning && tile?.active && tile.coords.z === this.warmLevel) return;
+    if (this.pruning && tile?.active) {
+      const { x, y, z } = tile.coords;
+      if (z === this.warmLevel) return;
+      // Leaflet only searches two finer levels for fallback children. A fast
+      // outward pinch can skip more. Keep this painted patch until the tile
+      // covering it is ready, even if a neighbour completes first.
+      const level = this._tileZoom;
+      if (level !== undefined && z > level + 2) {
+        const scale = 2 ** (z - level);
+        const covering = this._tiles[`${Math.floor(x / scale)}:${Math.floor(y / scale)}:${level}`];
+        if (covering?.current && !covering.active) return;
+      }
+    }
     grid._removeTile.call(this, key);
   }
 

@@ -1,11 +1,44 @@
 import * as L from "leaflet";
 
 export class BufferedGridLayer extends L.GridLayer {
+  // Provided by Leaflet's GridLayer, omitted from its TypeScript declarations.
+  declare protected _resetView: () => void;
+  declare protected _setZoomTransforms: (center: L.LatLng, zoom: number) => void;
+
+  private pinchTimer?: number;
+
+  override onRemove(map: L.Map) {
+    window.clearTimeout(this.pinchTimer);
+    this.pinchTimer = undefined;
+    return super.onRemove(map);
+  }
+
   override getEvents() {
     // CRS.Simple tile coordinates stay valid across camera resets. Leaflet's
     // zoom and viewreset handlers already reposition and update every level.
     const { viewprereset: _invalidateAll, ...events } = super.getEvents?.() ?? {};
-    return events;
+    // A fast pinch can cross several tile levels in a few frames. Transform
+    // the painted levels throughout, and refine when the fingers pause or lift.
+    const zoom = (event: L.LeafletEvent & { pinch?: boolean }) => {
+      window.clearTimeout(this.pinchTimer);
+      this.pinchTimer = undefined;
+      if (!event.pinch) return events.zoom.call(this, event);
+      this._setZoomTransforms(this._map.getCenter(), this._map.getZoom());
+      this.pinchTimer = window.setTimeout(() => {
+        this.pinchTimer = undefined;
+        this._resetView();
+      }, 120);
+    };
+    return {
+      ...events,
+      zoom,
+      move: (event: L.LeafletEvent & { pinch?: boolean }) => {
+        if (!event.pinch) events.move?.call(this, event);
+      },
+      zoomend: (event: L.LeafletEvent) => {
+        if (this.pinchTimer !== undefined) zoom(event);
+      },
+    };
   }
 
   // Leaflet 1.9 uses this hook for both the initial queue and updates during a pan.
