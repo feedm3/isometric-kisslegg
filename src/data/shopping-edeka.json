@@ -1,0 +1,81 @@
+{
+  "cell": 108,
+  "columns": 16,
+  "density": 6,
+  "anchorX": 54,
+  "anchorY": 54,
+  "positionScale": 4,
+  "routes": [
+    {
+      "id": "edeka-customer-car",
+      "length": 682,
+      "offset": 0,
+      "period": 85.16493332027594,
+      "phase": 0.2075582121089299
+    },
+    {
+      "id": "edeka-driver",
+      "length": 682,
+      "offset": 682,
+      "period": 85.16493332027594,
+      "phase": 0.2075582121089299
+    },
+    {
+      "id": "edeka-shopper",
+      "length": 531,
+      "offset": 1364,
+      "period": 66.27639980579555,
+      "phase": 0.09
+    }
+  ],
+  "frame": {
+    "left": 2,
+    "top": 9,
+    "width": 104,
+    "height": 72
+  },
+  "decorDensity": 2,
+  "decor": {
+    "left": 4647,
+    "top": 1000,
+    "width": 159,
+    "height": 139
+  },
+  "decorTiles": [
+    {
+      "path": "shopping-edeka/detail-0-0.webp",
+      "left": 4656.375,
+      "top": 1026.625,
+      "width": 54.625,
+      "height": 31.375
+    },
+    {
+      "path": "shopping-edeka/detail-0-64.webp",
+      "left": 4683.125,
+      "top": 1072.875,
+      "width": 27.875,
+      "height": 48.125
+    },
+    {
+      "path": "shopping-edeka/detail-64-0.webp",
+      "left": 4711.0,
+      "top": 1022.875,
+      "width": 50.125,
+      "height": 41.125
+    },
+    {
+      "path": "shopping-edeka/detail-64-64.webp",
+      "left": 4711.0,
+      "top": 1064.0,
+      "width": 64.0,
+      "height": 55.625
+    },
+    {
+      "path": "shopping-edeka/detail-128-64.webp",
+      "left": 4775.0,
+      "top": 1079.625,
+      "width": 9.5,
+      "height": 12.625
+    }
+  ]
+}

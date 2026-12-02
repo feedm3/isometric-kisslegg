@@ -22,6 +22,7 @@ export type LoopManifest = {
   routes: Route[];
   details?: Detail[];
   decorTiles?: DecorTile[];
+  decorDensity?: number;
   models?: { folder: string; columns: number; density: number };
 };
 export type LoopDecor<M extends LoopManifest> = M extends { decor: Rect } ? string : undefined;
@@ -195,7 +196,9 @@ export function loopingScene<M extends LoopManifest>(
           : undefined,
     };
     const scenery =
-      decor && manifest.decorTiles && sceneDecor(decor, manifest.decorTiles, manifest.density);
+      decor &&
+      manifest.decorTiles &&
+      sceneDecor(decor, manifest.decorTiles, manifest.decorDensity ?? manifest.density);
     const details = manifest.details ?? [];
     const plain = details.length
       ? undefined

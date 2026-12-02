@@ -1,0 +1,102 @@
+{
+  "cell": 108,
+  "columns": 16,
+  "density": 6,
+  "anchorX": 54,
+  "anchorY": 54,
+  "positionScale": 4,
+  "routes": [
+    {
+      "id": "aldi-customer-car",
+      "length": 1164,
+      "offset": 0,
+      "period": 145.46863756725259,
+      "phase": 0.26466707353851426
+    },
+    {
+      "id": "aldi-driver",
+      "length": 1164,
+      "offset": 1164,
+      "period": 145.46863756725259,
+      "phase": 0.26466707353851426
+    },
+    {
+      "id": "aldi-shopper",
+      "length": 549,
+      "offset": 2328,
+      "period": 68.59717988904583,
+      "phase": 0.09
+    }
+  ],
+  "frame": {
+    "left": 2,
+    "top": 9,
+    "width": 104,
+    "height": 72
+  },
+  "decorDensity": 2,
+  "decor": {
+    "left": 7102,
+    "top": 4049,
+    "width": 189,
+    "height": 195
+  },
+  "decorTiles": [
+    {
+      "path": "shopping-aldi/detail-0-0.webp",
+      "left": 7129.5,
+      "top": 4066.0,
+      "width": 30.875,
+      "height": 16.25
+    },
+    {
+      "path": "shopping-aldi/detail-0-64.webp",
+      "left": 7113.875,
+      "top": 4114.75,
+      "width": 52.125,
+      "height": 62.25
+    },
+    {
+      "path": "shopping-aldi/detail-0-128.webp",
+      "left": 7145.25,
+      "top": 4177.0,
+      "width": 20.75,
+      "height": 37.0
+    },
+    {
+      "path": "shopping-aldi/detail-64-0.webp",
+      "left": 7176.125,
+      "top": 4072.25,
+      "width": 53.0,
+      "height": 40.75
+    },
+    {
+      "path": "shopping-aldi/detail-64-64.webp",
+      "left": 7166.0,
+      "top": 4113.0,
+      "width": 64.0,
+      "height": 64.0
+    },
+    {
+      "path": "shopping-aldi/detail-64-128.webp",
+      "left": 7166.0,
+      "top": 4177.0,
+      "width": 64.0,
+      "height": 55.0
+    },
+    {
+      "path": "shopping-aldi/detail-128-64.webp",
+      "left": 7230.0,
+      "top": 4113.5,
+      "width": 35.875,
+      "height": 63.5
+    },
+    {
+      "path": "shopping-aldi/detail-128-128.webp",
+      "left": 7230.0,
+      "top": 4177.0,
+      "width": 46.25,
+      "height": 40.375
+    }
+  ]
+}

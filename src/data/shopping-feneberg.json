@@ -1,0 +1,109 @@
+{
+  "cell": 108,
+  "columns": 16,
+  "density": 6,
+  "anchorX": 54,
+  "anchorY": 54,
+  "positionScale": 4,
+  "routes": [
+    {
+      "id": "feneberg-customer-car",
+      "length": 891,
+      "offset": 0,
+      "period": 111.26083916826168,
+      "phase": 0.2540968770293463
+    },
+    {
+      "id": "feneberg-driver",
+      "length": 891,
+      "offset": 891,
+      "period": 111.26083916826167,
+      "phase": 0.2540968770293463
+    },
+    {
+      "id": "feneberg-shopper",
+      "length": 590,
+      "offset": 1782,
+      "period": 73.65113313015115,
+      "phase": 0.09
+    }
+  ],
+  "frame": {
+    "left": 2,
+    "top": 9,
+    "width": 104,
+    "height": 72
+  },
+  "decorDensity": 2,
+  "decor": {
+    "left": 2448,
+    "top": 2082,
+    "width": 233,
+    "height": 184
+  },
+  "decorTiles": [
+    {
+      "path": "shopping-feneberg/detail-0-0.webp",
+      "left": 2472.25,
+      "top": 2124.5,
+      "width": 33.375,
+      "height": 21.5
+    },
+    {
+      "path": "shopping-feneberg/detail-0-64.webp",
+      "left": 2485.875,
+      "top": 2146.0,
+      "width": 26.125,
+      "height": 19.375
+    },
+    {
+      "path": "shopping-feneberg/detail-64-0.webp",
+      "left": 2528.375,
+      "top": 2109.0,
+      "width": 44.375,
+      "height": 37.0
+    },
+    {
+      "path": "shopping-feneberg/detail-64-64.webp",
+      "left": 2512.0,
+      "top": 2146.0,
+      "width": 64.0,
+      "height": 64.0
+    },
+    {
+      "path": "shopping-feneberg/detail-64-128.webp",
+      "left": 2537.5,
+      "top": 2210.0,
+      "width": 35.375,
+      "height": 30.75
+    },
+    {
+      "path": "shopping-feneberg/detail-128-64.webp",
+      "left": 2576.0,
+      "top": 2163.0,
+      "width": 64.0,
+      "height": 47.0
+    },
+    {
+      "path": "shopping-feneberg/detail-128-128.webp",
+      "left": 2579.25,
+      "top": 2210.0,
+      "width": 49.75,
+      "height": 26.25
+    },
+    {
+      "path": "shopping-feneberg/detail-192-64.webp",
+      "left": 2640.0,
+      "top": 2163.125,
+      "width": 35.375,
+      "height": 46.875
+    },
+    {
+      "path": "shopping-feneberg/detail-192-128.webp",
+      "left": 2670.875,
+      "top": 2210.0,
+      "width": 4.5,
+      "height": 2.125
+    }
+  ]
+}

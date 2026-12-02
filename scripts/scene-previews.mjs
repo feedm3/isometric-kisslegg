@@ -8,6 +8,9 @@ import { chromium } from "@playwright/test";
 // scene's own camera zoom, so a duck and a train can each fill a small thumbnail.
 const shots = [
   ["betonwerk", '.works-actor[data-route="fahrmischer"]', 530, undefined, -112],
+  ...["feneberg", "netto", "edeka", "aldi"].map((key) => [
+    `einkauf-${key}`, `.shopping-actor[data-route="${key}-driver"]`, 190,
+  ]),
   ["parkfest", '.party-guest[data-route="guitar-3"]', 280],
   ["ice", ':nth-child(1 of .train-car[data-route="ice"])', 220],
   ["arverio", ':nth-child(1 of .rural-coach[data-route="arverio"])', 175],
@@ -38,7 +41,7 @@ try {
   browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHROME_CHANNEL || undefined });
   await mkdir("public/map/guide", { recursive: true });
   for (const [id, selector, width, view, offsetY = 0] of shots) {
-    if (process.argv[2] && id !== process.argv[2]) continue;
+    if (process.argv.length > 2 && !process.argv.slice(2).includes(id)) continue;
     const page = await browser.newPage({
       viewport: { width: 1400, height: 900 },
       deviceScaleFactor: 3,
