@@ -1,4 +1,4 @@
-import type * as L from "leaflet";
+import * as L from "leaflet";
 import atlas from "../data/atlas.json";
 import closeZoom from "../data/detail-zoom.json";
 import footprint from "../data/footprint.json";
@@ -61,11 +61,56 @@ function source({ x, y, z }: L.Coords): Tile {
   return tile(`${core ? "" : "region/"}${level}`, 2 ** (z - level), z >= 4 && !core);
 }
 
+// GridLayer uses these private hooks to evict tiles after camera changes.
+const grid = L.GridLayer.prototype as L.GridLayer & {
+  _pruneTiles(): void;
+  _removeTile(key: string): void;
+};
+
 // Native raster imagery and regional geometry share Leaflet’s tile queue and footprint.
 export class AtlasTiles extends BufferedGridLayer {
+  private lastLevel?: number;
+  private warmLevel?: number;
+  private pruneTimer?: number;
+  private pruning = false;
+
   private renderer?: Promise<RegionalGeometry>;
   private regionTiles = new Map<HTMLElement, AbortController>();
   private releaseTimer?: number;
+
+  protected _pruneTiles() {
+    if (this._tileZoom !== this.lastLevel) {
+      window.clearTimeout(this.pruneTimer);
+      const previous = this.lastLevel;
+      this.lastLevel = this._tileZoom;
+      this.warmLevel = undefined;
+      if (
+        previous !== undefined &&
+        this.lastLevel !== undefined &&
+        Math.abs(previous - this.lastLevel) === 1
+      ) {
+        this.warmLevel = previous;
+        this.pruneTimer = window.setTimeout(() => {
+          this.warmLevel = undefined;
+          this._pruneTiles();
+        }, 350);
+      }
+    }
+    this.pruning = true;
+    try {
+      grid._pruneTiles.call(this);
+    } finally {
+      this.pruning = false;
+    }
+  }
+
+  protected _removeTile(key: string) {
+    // Give a reversing gesture its last painted level back immediately. Only
+    // normal pruning gets this grace period. Removal/redraw still release all tiles.
+    const tile = this._tiles[key];
+    if (this.pruning && tile?.active && tile.coords.z === this.warmLevel) return;
+    grid._removeTile.call(this, key);
+  }
 
   override onAdd(map: L.Map) {
     this.on("tileunload", this.unload, this);
@@ -79,6 +124,8 @@ export class AtlasTiles extends BufferedGridLayer {
     this.renderer = undefined;
   }
   override onRemove(map: L.Map) {
+    window.clearTimeout(this.pruneTimer);
+    this.lastLevel = this.warmLevel = undefined;
     const result = super.onRemove(map); // Dispatch tileunload for every remaining tile.
     this.off("tileunload", this.unload, this);
     window.clearTimeout(this.releaseTimer);
@@ -86,6 +133,10 @@ export class AtlasTiles extends BufferedGridLayer {
     return result;
   }
   private unload({ tile }: L.TileEvent) {
+    // A late completion for an evicted image would mark a new tile with the
+    // same coordinates ready and prune its fallback before it has painted.
+    const image = tile.querySelector("img");
+    if (image) image.onload = image.onerror = null;
     const controller = this.regionTiles.get(tile);
     if (!controller) return;
     controller.abort();
