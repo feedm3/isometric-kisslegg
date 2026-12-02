@@ -479,6 +479,14 @@ button svg {
   background: var(--paper);
   font-size: 13px;
 }
+@media (width > 760px) {
+  .open-guide {
+    inset: 17px 21px auto auto;
+  }
+  .sidebar-hidden .scene-errors:not(:empty) {
+    top: 69px;
+  }
+}
 .view-options button {
   display: grid;
   grid-template-columns: 17px minmax(0, 1fr) 29px;
