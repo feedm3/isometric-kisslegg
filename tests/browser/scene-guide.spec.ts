@@ -12,9 +12,14 @@ test("scene rows frame their activity and keep the guide ready for the next pick
   const scenes = page.getByRole("list", { name: "Szenen" });
   await expect(
     scenes.getByRole("button", {
-      name: /Zu Fuß durchs Dorf|Autos an der Kreuzung|Verkehr in Zaisenhofen/,
+      name: /Zu Fuß durchs Dorf|Autos an der Kreuzung|Verkehr in Zaisenhofen|Einkauf|Besorgung/,
     }),
   ).toHaveCount(0);
+  await expect(
+    page.getByText("Mit etwas Glück entdeckst du beim Erkunden noch weitere kleine Szenen."),
+  ).toBeVisible();
+  await expect(scenes.getByText("Pizza Tour", { exact: true })).toBeVisible();
+  await expect(scenes.getByText("Badetag", { exact: true })).toBeVisible();
   await expect(scenes.getByRole("button", { name: /Windenstart/ })).toHaveCount(0);
   await expect(
     scenes.getByRole("list", { name: "Segelflug Wallmusried" }).getByRole("button"),

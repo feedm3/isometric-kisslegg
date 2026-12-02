@@ -24,6 +24,9 @@ test("venue art loads at its location and paints recognizable close-up actors", 
   for (const [id, route, point] of [
     ["pizza-express", "punto", venues["pizza-express"].point],
     ["einkaufsfahrt", "tour-car", venues.einkaufsfahrt.point],
+    ["besorgung-aldi", "besorgung-aldi-car", [6284, 2367.75]],
+    ["besorgung-netto", "besorgung-netto-car", [3741, 1159.25]],
+    ["besorgung-edeka", "besorgung-edeka-car", [3360.75, 1053.75]],
     ["hotel-yoga", "yoga-0", venues["hotel-yoga"].point],
     ["klaeranlage", "sample-bottle", [5232, 3132]],
     ["schlosspark-spielplatz", "swing", venues["schlosspark-spielplatz"].point],
@@ -72,6 +75,7 @@ test("the playground stays visible while close artwork is unavailable", async ({
   const tower = page.locator('[data-route="tower"]');
   await expect.poll(() => painted(swing)).toBeGreaterThan(30);
   await expect.poll(() => painted(tower)).toBeGreaterThan(30);
+  await expect.poll(() => painted(page.locator('[data-route="decks"]'))).toBeGreaterThan(30);
   await page.goto("/#hotel-yoga");
   await expect(page.locator('[data-route="yoga-0"]')).toBeInViewport();
   await page.unroute("**/schlosspark-spielplatz/models/*.png");

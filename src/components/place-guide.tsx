@@ -83,30 +83,37 @@ const groups = [
 
 function SceneGuide({ activities, ...actions }: SceneProps & { activities: MapActivity[] }) {
   return (
-    <ul className="scene-list" aria-label="Szenen">
-      {groups.map(({ id, name, Icon }) => {
-        const members = activities.filter((activity) => activity.group === id);
-        if (!members.length) return null;
-        return (
-          <li key={id} className={`scene-group group-${id}`}>
-            <h2 className="group-heading">
-              <Icon size={16} aria-hidden="true" />
-              {name}
-            </h2>
-            <ul aria-label={name}>
-              {members.map((activity) => (
-                <SceneRow key={activity.id} activity={activity} compact {...actions} />
-              ))}
-            </ul>
-          </li>
-        );
-      })}
-      {activities
-        .filter((activity) => !activity.group)
-        .map((activity) => (
-          <SceneRow key={activity.id} activity={activity} {...actions} />
-        ))}
-    </ul>
+    <>
+      <ul className="scene-list" aria-label="Szenen">
+        {groups.map(({ id, name, Icon }) => {
+          const members = activities.filter((activity) => activity.group === id);
+          if (!members.length) return null;
+          return (
+            <li key={id} className={`scene-group group-${id}`}>
+              <h2 className="group-heading">
+                <Icon size={16} aria-hidden="true" />
+                {name}
+              </h2>
+              <ul aria-label={name}>
+                {members.map((activity) => (
+                  <SceneRow key={activity.id} activity={activity} compact {...actions} />
+                ))}
+              </ul>
+            </li>
+          );
+        })}
+        {activities
+          .filter((activity) => !activity.group)
+          .map((activity) => (
+            <SceneRow key={activity.id} activity={activity} {...actions} />
+          ))}
+      </ul>
+      {activities.length > 0 && (
+        <p className="scene-hint">
+          Mit etwas Glück entdeckst du beim Erkunden noch weitere kleine Szenen.
+        </p>
+      )}
+    </>
   );
 }
 

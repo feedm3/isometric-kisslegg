@@ -10,7 +10,7 @@ from traffic import car
 
 SIZE = 32
 BASE, DETAIL = 2, 16
-PAINT = ["a74d3e", "41877e", "5b779b", "d59a50", "97799b", "dcd9c8"]
+PAINT = ["a74d3e", "41877e", "5b779b", "d59a50", "97799b", "dcd9c8", "f5f4f0"]
 SKIN = ["d9a47e", "b77a57", "efbd94", "bd8b6a"]
 WOOD, STEEL = "a47547", "9eaead"
 
@@ -228,46 +228,153 @@ def figure(m, role, shade, t):
             )
 
 
-def playground(m, role, t):
-    if role == "slide-tower":
-        m.box(0.55, 0, 0, 5.75, 2.85, 0.055, "c7a77b")
-        m.box(0.55, 0, 0.055, 5.60, 2.70, 0.022, "ddc598")
-        for x in (-0.58, 0.58):
-            for y in (-0.56, 0.56):
-                m.box(x, y, 0, 0.14, 0.14, 2.6, WOOD)
-        m.box(0, 0, 1.25, 1.38, 1.31, 0.16, "ab7547")
-        for side in (-1, 1):
-            m.face(
-                [
-                    (-0.84, side * 0.83, 2.57),
-                    (0.84, side * 0.83, 2.57),
-                    (0.84, 0, 3.04),
-                    (-0.84, 0, 3.04),
-                ],
-                "aa6042",
-            )
-            m.rod((-0.63, side * 0.47, 1.4), (-1.34, side * 0.47, 0.11), 0.06, WOOD)
-        for i in range(5):
-            k = i / 5
-            m.rod(
-                (-1.34 + k * 0.71, -0.47, 0.11 + 1.29 * k),
-                (-1.34 + k * 0.71, 0.47, 0.11 + 1.29 * k),
-                0.045,
-                STEEL,
-            )
+def play_tower(m, x, y, deck, roof):
+    half = 0.67
+    m.box(x, y, deck - 0.12, 1.48, 1.45, 0.15, "948067")
+    for dx in (-half, half):
+        for dy in (-half, half):
+            m.box(x + dx, y + dy, 0.04, 0.15, 0.15, roof, "786855")
+    for side in (-1, 1):
         m.face(
             [
-                (0.65, -0.42, 1.4),
-                (0.65, 0.42, 1.4),
-                (2.65, 0.42, 0.18),
-                (3.1, 0.42, 0.17),
-                (3.1, -0.42, 0.17),
-                (2.65, -0.42, 0.18),
+                (x - 0.87, y + side * 0.88, roof),
+                (x + 0.87, y + side * 0.88, roof),
+                (x + 0.87, y, roof + 0.43),
+                (x - 0.87, y, roof + 0.43),
             ],
-            "88babe",
+            "625c55",
+            1 if side < 0 else 0.84,
         )
-        for y in (-0.44, 0.44):
-            m.rod((0.65, y, 1.47), (2.66, y, 0.23), 0.065, "4c909a")
+        m.face(
+            [
+                (x + side * 0.68, y - 0.76, roof),
+                (x + side * 0.68, y + 0.76, roof),
+                (x + side * 0.68, y, roof + 0.39),
+            ],
+            "a37651",
+        )
+    m.box(x, y + 0.65, deck + 0.05, 1.38, 0.08, 0.74, "55656a")
+
+
+def tube_slide(m):
+    # Cross-sections follow the bend. The upper half ends before the lip
+    # so the hollow dark mouth and the polished open runout read from above.
+    rings = []
+    centers = np.array(
+        [
+            (-0.45, 0, 2.38),
+            (0.12, -0.02, 2.22),
+            (0.94, -0.10, 1.76),
+            (1.72, -0.34, 1.22),
+            (2.28, -0.73, 0.78),
+            (2.59, -1.34, 0.60),
+            (2.67, -2.05, 0.59),
+        ]
+    )
+    for i, center in enumerate(centers):
+        forward = centers[min(i + 1, len(centers) - 1)] - centers[max(0, i - 1)]
+        forward /= np.linalg.norm(forward)
+        side = np.cross([0, 0, 1], forward)
+        side /= np.linalg.norm(side)
+        up = np.cross(forward, side)
+        rings.append(
+            [
+                center + 0.46 * (math.cos(a) * side + math.sin(a) * up)
+                for a in np.arange(16) * math.tau / 16
+            ]
+        )
+    for n, (a, b) in enumerate(itertools.pairwise(rings)):
+        for k in range(16):
+            if n == len(rings) - 2 and k < 8:
+                continue
+            j = (k + 1) % 16
+            light = 0.78 + 0.22 * math.sin((k + 0.5) * math.tau / 16)
+            m.face([a[k], a[j], b[j], b[k]], "c3cdd1", light)
+        if n in (1, 3, 5):
+            for k in range(16):
+                m.rod(a[k], a[(k + 1) % 16], 0.023, "929b9f")
+    # Recessed opening at the last enclosed ring.
+    m.face(rings[-2], "454c50")
+    for k in range(16):
+        m.rod(rings[-2][k], rings[-2][(k + 1) % 16], 0.035, "c3cbcb")
+
+
+def playground(m, role, t):
+    if role == "slide-tower":
+        m.face(
+            [
+                (x, y, 0.05)
+                for x, y in [
+                    (-2.45, -1.74),
+                    (-1.75, -2.20),
+                    (1.95, -2.76),
+                    (3.18, -2.53),
+                    (3.46, -1.76),
+                    (3.18, -0.38),
+                    (1.50, 1.24),
+                    (-2.45, 1.40),
+                ]
+            ],
+            "c9bda4",
+        )
+        play_tower(m, -1.16, 0, 1.96, 3.54)
+        m.box(-0.48, 0, 1.95, 0.11, 1.35, 1.34, "475c68")
+        for side in (-1, 1):
+            m.rod(
+                (-1.16 + side * 0.44, -1.86, 0.12),
+                (-1.16 + side * 0.44, -0.67, 2.00),
+                0.055,
+                WOOD,
+            )
+        for i in range(7):
+            f = i / 7
+            m.rod(
+                (-1.60, -1.86 + f * 1.19, 0.15 + f * 1.85),
+                (-0.72, -1.86 + f * 1.19, 0.15 + f * 1.85),
+                0.04,
+                STEEL,
+            )
+        tube_slide(m)
+    elif role == "play-decks":
+        m.face(
+            [
+                (x, y, 0.05)
+                for x, y in [
+                    (-3.26, -0.72),
+                    (-2.65, -1.51),
+                    (2.74, -1.75),
+                    (2.74, 1.40),
+                    (-1.88, 1.36),
+                    (-3.15, 0.82),
+                ]
+            ],
+            "c9bda4",
+        )
+        play_tower(m, -1.02, 0, 1.0, 2.55)
+        play_tower(m, 1.15, 0, 1.46, 3.02)
+        for start, end, low, high in [
+            (-0.37, 0.48, 1.0, 1.46),
+            (1.82, 3.35, 1.46, 1.96),
+        ]:
+            for z in (0, 0.77):
+                for y in (-0.48, 0.48):
+                    m.rod((start, y, low + z), (end, y, high + z), 0.046, WOOD)
+            for i in range(6):
+                f = i / 5
+                m.box(
+                    start + (end - start) * f,
+                    0,
+                    low + (high - low) * f - 0.08,
+                    0.22,
+                    1.0,
+                    0.11,
+                    "8f795b",
+                )
+        for y in (-0.45, 0.45):
+            m.rod((-2.9, y, 0.11), (-1.68, y, 1.05), 0.06, WOOD)
+        for i in range(6):
+            f = i / 6
+            m.box(-2.9 + f * 1.22, 0, 0.1 + f * 0.94, 0.22, 0.93, 0.09, "927c62")
     elif role == "swing-set":
         m.box(0, 0, 0, 3.8, 4.0, 0.045, "c8af85")
         m.box(0, 0, 0.045, 3.64, 3.84, 0.022, "dac49c")
@@ -305,6 +412,8 @@ def artwork(role, shade, heading, phase, density):
         pad = (len(m.z) - len(z)) // 2
         m.z[pad : pad + len(z), pad : pad + len(z)] = z
         m.rgb[pad : pad + len(z), pad : pad + len(z)] = rgb
+    elif role == "play-decks" or (role == "slide-tower" and 24 <= phase < 30):
+        playground(m, role, t)
     elif role in ("slide-tower", "swing-set"):
         seat = playground(m, role, t)
         if seat:
@@ -316,21 +425,29 @@ def artwork(role, shade, heading, phase, density):
             # and behind the appropriate posts throughout the circuit.
             keys = np.array(
                 [
-                    (0, -1.36, 0, 0),
-                    (14, -0.58, 0, 1.39),
-                    (22, 0.65, 0, 1.39),
-                    (30, 2.8, 0, 0.12),
-                    (35, 3.15, -1, 0),
-                    (54, -1.36, -1, 0),
-                    (60, -1.36, 0, 0),
+                    (0, -1.16, -1.86, 0),
+                    (14, -1.16, -0.67, 1.96),
+                    (23, -0.45, 0, 1.96),
+                    (30, 2.62, -1.67, 0.13),
+                    (35, 2.70, -2.48, 0),
+                    (54, -1.16, -2.48, 0),
+                    (60, -1.16, -1.86, 0),
                 ]
             )
             east, north, lift = (
                 np.interp(phase, keys[:, 0], axis) for axis in keys[:, 1:].T
             )
-            child_role = "slide" if 22 <= phase < 30 else "child"
+            child_role = "slide" if 22 <= phase < 34 else "child"
             child_heading = (
-                0 if phase < 30 else 24 if phase < 35 else 16 if phase < 54 else 8
+                8
+                if phase < 14
+                else 0
+                if phase < 30
+                else 24
+                if phase < 35
+                else 16
+                if phase < 54
+                else 8
             )
         child = Miniature(child_heading, density)
         figure(child, child_role, shade, t)

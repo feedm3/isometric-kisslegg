@@ -57,7 +57,7 @@ SITES = {
             (15.2, -64, "20301000000200102"),
         ],
         "arrival": [(28, -11.6), (2.8, -11.6), (2.8, -38.35)],
-        "visitor_bays": {"customer": (2, 9)},
+        "visitor_bays": {"customer": (2, 9), "errand": (1, 14)},
         "walk": [(8.5, -37.1), (3.8, -37.1), (3.8, -11), (0, -4), (0, 0.5)],
         "other": [(-3.8, -19.7), (0.2, -19.7), (0.2, -10), (0, -4), (0, 0.5)],
         "focus": (2, -21),
@@ -75,7 +75,7 @@ SITES = {
             (-20.9, -22, "2030140010201"),
         ],
         "arrival": [(-56, 20.8), (-27.3, 20.8), (-27.3, -13.45)],
-        "visitor_bays": {"customer": (1, 3)},
+        "visitor_bays": {"customer": (1, 3), "errand": (1, 11)},
         "walk": [
             (-20.9, -12.15),
             (-17.5, -12.15),
@@ -97,7 +97,7 @@ SITES = {
         "flowers": (-1.8, 3.2),
         "rows": [(-1.5, 10, "1200301"), (-13.4, 10, "3102010"), (-29, 9.5, "0210320")],
         "arrival": [(-7, 34), (-7, 18.55)],
-        "visitor_bays": {"customer": (0, 3)},
+        "visitor_bays": {"customer": (0, 3), "errand": (1, 6)},
         "walk": [(-1.5, 17.3), (-4.6, 17.3), (-4.6, 5), (0, 2), (0, -0.5)],
         "other": [(-13.4, 11.3), (-10, 11.3), (-10, 4), (0, 2), (0, -0.5)],
         "focus": (-8, 14),
@@ -404,6 +404,20 @@ def art(role, heading, stride):
     return rgba, heights
 
 
+def check_bay_clearance(site, paths):
+    for x, y, mask in site["rows"]:
+        for slot, occupied in enumerate(mask):
+            if occupied == "0":
+                continue
+            cy = y + slot * 2.85
+            parked = box(x - 2.2, cy - 0.92, x + 2.2, cy + 0.92)
+            for path, clearance in paths:
+                if path.distance(parked) < clearance:
+                    raise ValueError(
+                        f"{site['name']}: route crosses occupied bay at {x}, {cy}"
+                    )
+
+
 def bake(site, court, folder):
     arrival = np.array(arrival_route(site), float)
     entry = rounded(arrival, 3.8)
@@ -413,23 +427,16 @@ def bake(site, court, folder):
     reverse = rounded([arrival[-1], aisle, aisle + direction * 4.3], 2.7)
     exit_lane = rounded([aisle + direction * 4.3, *arrival[-3::-1]], 3.8)
     walk, other = (rounded(site[key], 0.7) for key in ("walk", "other"))
-    for x, y, mask in site["rows"]:
-        for slot, occupied in enumerate(mask):
-            if occupied == "0":
-                continue
-            cy = y + slot * 2.85
-            parked = box(x - 2.2, cy - 0.92, x + 2.2, cy + 0.92)
-            for path, clearance in [
-                (walk, 0.22),
-                (other, 0.22),
-                (entry, 0.95),
-                (reverse, 0.95),
-                (exit_lane, 0.95),
-            ]:
-                if path.distance(parked) < clearance:
-                    raise ValueError(
-                        f"{site['name']}: route crosses occupied bay at {x}, {cy}"
-                    )
+    check_bay_clearance(
+        site,
+        [
+            (walk, 0.22),
+            (other, 0.22),
+            (entry, 0.95),
+            (reverse, 0.95),
+            (exit_lane, 0.95),
+        ],
+    )
     drive_time, back_time, out_time = (
         entry.length / 2.5,
         reverse.length / 1.6,

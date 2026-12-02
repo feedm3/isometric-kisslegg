@@ -68,12 +68,17 @@ def directed_road(start, end):
     return list(lane.coords)
 
 
-def leg(start, end, speed):
-    road = directed_road(start[-1], end[-1])
-    bay, aisle, next_point = (world(p) for p in start[:3])
+def back_out(points):
+    bay, aisle, next_point = np.asarray(points[:3], dtype=float)
     direction = next_point - aisle
     behind = aisle - 4.2 * direction / np.linalg.norm(direction)
-    reverse = rounded([bay, aisle, behind], 2.4)
+    return rounded([bay, aisle, behind], 2.4)
+
+
+def leg(start, end, speed):
+    road = directed_road(start[-1], end[-1])
+    reverse = back_out([world(p) for p in start[:3]])
+    behind = reverse.coords[-1]
     points = [
         behind,
         *(world(p) for p in start[1:-1]),
@@ -112,7 +117,18 @@ def sample(line, fraction):
     return *pixel(xy), h
 
 
-def tour(scene, car_role, colour, start, end, walk_start, walk_end, lot_period=None):
+def tour(
+    scene,
+    car_role,
+    colour,
+    start,
+    end,
+    walk_start,
+    walk_end,
+    lot_period=None,
+    *,
+    start_seconds=None,
+):
     pizza = car_role == "punto"
     speed = 7.8 if pizza else 30 / 3.6
     out_time, outbound = leg(start, end, speed)
@@ -137,7 +153,7 @@ def tour(scene, car_role, colour, start, end, walk_start, walk_end, lot_period=N
     ]
     if lot_period is not None:
         # Keep each arrival in the same gap between the local shopper's trips.
-        # Spend the spare time at the hotel after bringing the groceries inside.
+        # Spend the spare time at the origin after bringing the groceries inside.
         durations[-1] += math.ceil(sum(durations) / lot_period) * lot_period - sum(
             durations
         )
@@ -202,9 +218,15 @@ def tour(scene, car_role, colour, start, end, walk_start, walk_end, lot_period=N
                     0,
                 )
             )
-        camera.append((elapsed, round(u, 2), round(v, 2)))
-    scene.track(car_role, period, cars)
+        if start_seconds is None:
+            camera.append((elapsed, round(u, 2), round(v, 2)))
+    car_id = car_role if start_seconds is None else scene.key + "-car"
+    scene.track(car_id, period, cars)
     scene.track(scene.key + "-driver", period, people)
+    if start_seconds is not None:
+        for route in scene.routes[-2:]:
+            route["phase"] = (start_seconds / period) % 1
+        return
     if receivers:
         scene.track("pizza-recipient", period, receivers)
 

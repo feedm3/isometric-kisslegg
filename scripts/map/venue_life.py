@@ -4,12 +4,12 @@ import json
 import math
 
 import numpy as np
-from shopping import SITES, parking_bay
+from shopping import SITES, check_bay_clearance, parking_bay, rounded
 from sources import ROOT
 from venue_bake import Scene
 from venue_fixtures import basin_bridges, swimming_pool
 from venue_survey import pixel
-from venue_tours import tour
+from venue_tours import back_out, tour
 
 
 # Ground anchors are native survey pixels, fitted to the visible lawns, basin
@@ -137,15 +137,16 @@ def beach(scene):
 
 
 def park(scene):
-    x, y = atlas_point(170.5, 405.8)
+    x, y = atlas_point(179.9, 403.8)
     stationary(
         scene, "swing", atlas_point(174.5, 414), "swing-set", 2, 0, 3.8, range(12)
     )
+    stationary(scene, "decks", atlas_point(174.75, 403.8), "play-decks", 0, 0)
     stationary(scene, "tower", (x, y), "slide-tower", 0, 0, 10, range(60))
     there_and_back(scene, "tag", (x - 5, y + 14), (x + 14, y + 18), "child", 1, 29, 6)
     # Visitors park along Parkstraße, outside the park paths.
     scene.parked([(2158, 426, 2, 8), (2171, 441, 5, 8), (2184, 456, 0, 8)])
-    return [x + 2, y + 2]
+    return [x - 8, y + 1]
 
 
 def pizza(scene):
@@ -169,7 +170,7 @@ def pizza(scene):
     door = [atlas_point(*p) for p in [(943, -1579.8), (946.8, -1581.3), (947, -1585.5)]]
     away = [(7942, 4225), (7947, 4231), (7966, 4227), (7980, 4223)]
     camera = tour(
-        scene, "punto", 0, home, away, door, [(7940, 4227), (7934, 4226), (7925, 4224)]
+        scene, "punto", 6, home, away, door, [(7940, 4227), (7934, 4226), (7925, 4224)]
     )
     return home[0], camera
 
@@ -209,6 +210,82 @@ def groceries(scene):
     return home[0], camera
 
 
+# Origins are native survey east/north metres. Inside each supermarket the
+# paths use its rotated forecourt coordinates and the shared bay reservations.
+ERRANDS = {
+    "aldi": {
+        "origin": [(493, -931), (497, -931), (500, -923), (504, -923.4)],
+        "door": [(488.8, -934.5), (491.5, -933.1), (493, -932.2)],
+        "aisle": [(2.25, -24.1), (2.25, -11.6), (28, -11.6)],
+        "foot": [(-3.8, -22.75), (-0.85, -22.75), (-0.85, -10.5), (0, -4), (0, 0.5)],
+        "colour": 5,
+        "phase": 63,
+    },
+    "netto": {
+        "origin": [(-29, 216), (-30.3, 210), (-38, 206.6), (-48.3, 202.7)],
+        "door": [(-24.4, 213.7), (-26, 215.1), (-27.8, 216)],
+        "aisle": [(-27.4, 9.35), (-27.4, 20.8), (-56, 20.8)],
+        "foot": [
+            (-20.9, 10.7),
+            (-17.9, 10.7),
+            (-17.9, 17.8),
+            (-6.6, 17.8),
+            (-5, 2),
+            (0.7, 0),
+        ],
+        "colour": 1,
+        "phase": 110,
+    },
+    "edeka": {
+        "origin": [(399.4, 34.2), (395, 34.2), (394.9, 29), (394.9, 23)],
+        "door": [(403, 37.4), (401.4, 35.6), (399.5, 35.5)],
+        "aisle": [(-7.3, 27.1), (-7.3, 32), (-7, 34)],
+        "foot": [(-13.4, 25.75), (-10.5, 25.75), (-10.5, 6), (-4, 3.8), (0, -0.5)],
+        "colour": 3,
+        "phase": 12,
+    },
+}
+
+
+def errand(scene, key):
+    site, plan = SITES[key], ERRANDS[key]
+    angle = math.radians(site["angle"])
+    cs, sn = math.cos(angle), math.sin(angle)
+
+    def lot(x, y):
+        return atlas_point(
+            site["origin"][0] + cs * x - sn * y, site["origin"][1] + sn * x + cs * y
+        )
+
+    local_bay = parking_bay(site, "errand")
+    arrival = [local_bay, *plan["aisle"]]
+    reverse = back_out(arrival)
+    check_bay_clearance(
+        site,
+        [
+            (rounded(arrival, 2.4), 0.95),
+            (reverse, 0.95),
+            (rounded([reverse.coords[-1], *plan["aisle"]], 2.4), 0.95),
+            (rounded(plan["foot"], 0.4), 0.35),
+        ],
+    )
+    bay = lot(*local_bay)
+    manifest = json.loads((ROOT / f"src/data/shopping-{key}.json").read_text())
+    resident = next(r for r in manifest["routes"] if r["id"] == f"{key}-customer-car")
+    tour(
+        scene,
+        "tour-car",
+        plan["colour"],
+        [atlas_point(*p) for p in plan["origin"]],
+        [bay, *(lot(*p) for p in plan["aisle"])],
+        [atlas_point(*p) for p in plan["door"]],
+        [lot(*p) for p in plan["foot"]],
+        resident["period"],
+        start_seconds=plan["phase"],
+    )
+    return bay
+
+
 def main():
     catalog = {}
     for key, build in [
@@ -226,6 +303,9 @@ def main():
             catalog[key] = dict(**scene.save(point), camera=camera)
         else:
             catalog[key] = scene.save(result)
+    for key in ERRANDS:
+        scene = Scene(f"besorgung-{key}")
+        catalog[scene.key] = scene.save(errand(scene, key))
     parking = Scene("venue-parking")
     # Off-street rows fitted to parked vehicles, painted bays and paved aprons
     # in DOP20. The airfield cars stand on the grass beside the hangar.

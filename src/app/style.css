@@ -945,6 +945,12 @@ button svg {
 .scene-group .scene-row[aria-current] {
   background: var(--wash);
 }
+.scene-hint {
+  margin: 14px 0 4px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
 .scene-list .group-heading {
   padding: 8px 0;
 }

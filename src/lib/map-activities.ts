@@ -138,7 +138,7 @@ export function mapActivities(
     ],
     [
       "strandbad",
-      "Badetag mit Pommes",
+      "Badetag",
       "Strandbad am Obersee",
       4.5,
       () => import("../data/venues/strandbad.json"),
@@ -152,7 +152,7 @@ export function mapActivities(
     ],
     [
       "pizza-express",
-      "Pizzatour im Fiat Punto",
+      "Pizza Tour",
       "Da Salvatore · Steinbeisstraße 7/1",
       5.25,
       () => import("../data/venues/pizza-express.json"),
@@ -163,6 +163,27 @@ export function mapActivities(
       "Sonnenstrahl · Feneberg",
       5,
       () => import("../data/venues/einkaufsfahrt.json"),
+    ],
+    [
+      "besorgung-aldi",
+      "Einkaufsfahrt zu ALDI",
+      "Siemensstraße",
+      5,
+      () => import("../data/venues/besorgung-aldi.json"),
+    ],
+    [
+      "besorgung-netto",
+      "Einkaufsfahrt zu Netto",
+      "Erlenweg",
+      5,
+      () => import("../data/venues/besorgung-netto.json"),
+    ],
+    [
+      "besorgung-edeka",
+      "Einkaufsfahrt zu EDEKA",
+      "Erlenweg",
+      5,
+      () => import("../data/venues/besorgung-edeka.json"),
     ],
     [
       "venue-parking",
@@ -297,7 +318,7 @@ export function mapActivities(
         id,
         title,
         location,
-        ambient: id === "venue-parking",
+        ambient: id === "venue-parking" || id === "einkaufsfahrt" || id.startsWith("besorgung-"),
         pointAt:
           "camera" in site ? (elapsed: number) => driveCamera(site.camera, elapsed) : undefined,
         view: { point: site.point, zoom },
