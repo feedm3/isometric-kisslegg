@@ -11,7 +11,12 @@ export async function vehicleLayer(
   refresh: () => void,
 ): Promise<StreetScene> {
   const { routes, step } = atlas.traffic;
-  const spritesheet = await loadSprites(atlas.traffic, "/map/traffic.bin", "/map/cars.png", signal);
+  const spritesheet = await loadSprites(
+    atlas.traffic,
+    "/map/traffic.bin",
+    "/map/cars.webp",
+    signal,
+  );
   const modelCode = detailCodes("traffic-models.bin", signal, refresh);
   const book = {
     ...spritesheet,

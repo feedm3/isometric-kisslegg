@@ -86,14 +86,14 @@ class PlatformSeparation(unittest.TestCase):
             read_poses(root / "traffic.bin", "<i2")[:, :2] / traffic["positionScale"]
         )
         town_clearance = rail_radius + radius(
-            root / "cars.png",
+            root / "cars.webp",
             traffic["cell"],
             **traffic["frame"],
             density=traffic["density"],
         )
         self.assertGreater(float(anchors.query(town_cars)[0].min()), town_clearance)
         cell = road_index["cell"]
-        clearance = rail_radius + radius(roads / "vehicles.png", cell, cell, cell)
+        clearance = rail_radius + radius(roads / "vehicles.webp", cell, cell, cell)
         low, high = xy.min(axis=0) - clearance, xy.max(axis=0) + clearance
         for name, left, top, right, bottom in road_index["patches"]:
             if right < low[0] or left > high[0] or bottom < low[1] or top > high[1]:

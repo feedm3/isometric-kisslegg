@@ -7,7 +7,7 @@ export async function walkers(
   signal: AbortSignal,
   refresh: () => void,
 ): Promise<StreetScene> {
-  const base = await loadSprites(walks, "/map/walkers.bin", "/map/walkers.png", signal);
+  const base = await loadSprites(walks, "/map/walkers.bin", "/map/walkers.webp", signal);
   const modelCode = detailCodes("walker-models.bin", signal, refresh);
   const book = {
     ...base,

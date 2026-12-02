@@ -47,8 +47,14 @@ export class BufferedGridLayer extends L.GridLayer {
     const grid = L.GridLayer.prototype as L.GridLayer & {
       _getTiledPixelBounds(center: L.LatLng): L.Bounds;
     };
-    const view = grid._getTiledPixelBounds.call(this, center);
+    return this.bufferedBounds(grid._getTiledPixelBounds.call(this, center));
+  }
+
+  protected bufferedBounds(view: L.Bounds, lead = L.point(0, 0)) {
     const margin = this.getTileSize().divideBy(2);
-    return L.bounds(view.getTopLeft().subtract(margin), view.getBottomRight().add(margin));
+    return L.bounds(
+      view.getTopLeft().subtract(margin).add(lead),
+      view.getBottomRight().add(margin).add(lead),
+    );
   }
 }

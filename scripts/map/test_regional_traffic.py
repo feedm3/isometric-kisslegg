@@ -37,7 +37,7 @@ class RegionalTrafficTests(unittest.TestCase):
     def test_published_runs_link_poses_masks_and_phase_across_pack_boundaries(self):
         index = json.loads((OUT / "index.json").read_text())
         cell = index["cell"]
-        alpha = np.asarray(Image.open(OUT / "vehicles.png").convert("RGBA"))[:, :, 3]
+        alpha = np.asarray(Image.open(OUT / "vehicles.webp").convert("RGBA"))[:, :, 3]
         frames = (
             alpha.reshape(-1, cell, 16, cell)
             .transpose(0, 2, 1, 3)

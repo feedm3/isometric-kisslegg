@@ -300,7 +300,7 @@ def bake(features, height, world, world_density, buildings_depth, out):
                 palette.setdefault(tuple(colour), len(palette)) for colour in colours
             ]
             if len(palette) > 256:
-                raise ValueError("Car materials exceed the indexed PNG palette")
+                raise ValueError("Car materials exceed the 8-bit palette")
             sprites.append((np.asarray(codes, np.uint8)[indices].reshape(z.shape), z))
         centres = []
         start_frame = len(binary) // 6
@@ -427,7 +427,8 @@ def bake(features, height, world, world_density, buildings_depth, out):
         tile = Image.frombytes("P", (CELL, CELL), raw).crop((left, top, right, bottom))
         sheet.paste(tile, ((index % columns) * width, (index // columns) * height_px))
     sheet.putpalette([int(channel) for colour in palette for channel in colour])
-    sheet.save(out / "cars.png", transparency=0, optimize=True)
+    sheet.info["transparency"] = 0
+    sheet.convert("RGBA").save(out / "cars.webp", lossless=True, exact=True, method=6)
     write_poses(out / "traffic.bin", binary)
     (out / "traffic-models.bin").write_bytes(np.array(details, dtype="<i2").tobytes())
     if not all(metrics.values()):

@@ -69,6 +69,9 @@ const grid = L.GridLayer.prototype as L.GridLayer & {
 
 // Native raster imagery and regional geometry share Leaflet’s tile queue and footprint.
 export class AtlasTiles extends BufferedGridLayer {
+  declare protected _update: () => void;
+  private previousView?: { center: L.Point; zoom: number };
+  private lead = L.point(0, 0);
   private lastLevel?: number;
   private warmLevel?: number;
   private pruneTimer?: number;
@@ -124,8 +127,40 @@ export class AtlasTiles extends BufferedGridLayer {
     grid._removeTile.call(this, key);
   }
 
+  // Leaflet calls this before building its distance-sorted request queue.
+  // Request the fringe only after every visible land tile has finished.
+  protected override bufferedBounds(view: L.Bounds) {
+    const zoom = this._tileZoom;
+    if (zoom === undefined) return view;
+    const center = view.getCenter();
+    const previous = this.previousView;
+    if (!previous || previous.zoom !== zoom) this.lead = L.point(0, 0);
+    else if (!center.equals(previous.center)) {
+      const delta = center.subtract(previous.center);
+      this.lead = delta.multiplyBy(
+        this.getTileSize().x / (4 * Math.max(Math.abs(delta.x), Math.abs(delta.y))),
+      );
+    }
+    this.previousView = { center, zoom };
+    const size = this.getTileSize();
+    const first = view.getTopLeft().unscaleBy(size).floor();
+    const end = view.getBottomRight().unscaleBy(size).ceil();
+    for (let y = first.y; y < end.y; y++) {
+      for (let x = first.x; x < end.x; x++) {
+        if (this._tiles[`${x}:${y}:${zoom}`]?.loaded) continue;
+        if (this._isValidTile({ x, y, z: zoom })) return view;
+      }
+    }
+    return super.bufferedBounds(view, this.lead);
+  }
+
+  private fillFringe() {
+    // Completions from a previous level can arrive during a pinch.
+    if (this._tileZoom === Math.round(this._map.getZoom())) this._update();
+  }
+
   override onAdd(map: L.Map) {
-    this.on("tileunload", this.unload, this);
+    this.on("load", this.fillFringe, this).on("tileunload", this.unload, this);
     return super.onAdd(map);
   }
   private releaseRenderer() {
@@ -137,9 +172,10 @@ export class AtlasTiles extends BufferedGridLayer {
   }
   override onRemove(map: L.Map) {
     window.clearTimeout(this.pruneTimer);
+    this.previousView = undefined;
     this.lastLevel = this.warmLevel = undefined;
     const result = super.onRemove(map); // Dispatch tileunload for every remaining tile.
-    this.off("tileunload", this.unload, this);
+    this.off("load", this.fillFringe, this).off("tileunload", this.unload, this);
     window.clearTimeout(this.releaseTimer);
     this.releaseRenderer();
     return result;
@@ -161,7 +197,7 @@ export class AtlasTiles extends BufferedGridLayer {
   }
 
   // CRS.Simple has no world boundary. Use our footprint for Leaflet's tile queue.
-  protected _isValidTile({ x, y, z }: L.Coords) {
+  protected _isValidTile({ x, y, z }: Pick<L.Coords, "x" | "y" | "z">) {
     const span = 256 * 2 ** (atlas.nativeZoom - z);
     return tileCoverage(x * span, y * span, (x + 1) * span, (y + 1) * span) !== "outside";
   }

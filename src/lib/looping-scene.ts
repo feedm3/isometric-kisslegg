@@ -12,6 +12,7 @@ type Detail = {
   groups: { first: number; count: number; bounds: number[]; art: string; frame: Rect }[];
 };
 export type LoopManifest = {
+  sheetPath?: string;
   cell: number;
   columns: number;
   density: number;
@@ -165,7 +166,7 @@ export function loopingScene<M extends LoopManifest>(
     const baseDecor = decorName ? mapAsset(`${decorName}.png`) : "";
     if (decor) decor.src = baseDecor;
     const [base] = await Promise.all([
-      loadSprites(manifest, `/map/${name}.bin`, `/map/${name}.png`, signal),
+      loadSprites(manifest, `/map/${name}.bin`, manifest.sheetPath ?? `${name}.png`, signal),
       decor?.decode(),
     ]);
     signal.throwIfAborted();

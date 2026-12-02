@@ -116,3 +116,42 @@ test("zooming out keeps the painted fields until their regional tile arrives", a
   await expect(region).toBeInViewport();
   await expect(field).toHaveCount(0);
 });
+
+test("visible regional tiles finish before the mobile drag margin loads", async ({ page }) => {
+  const waiting = Promise.withResolvers<void>();
+  await page.route("**/map/region/-1/0/0.webp", async (route) => {
+    await waiting.promise;
+    await route.continue();
+  });
+  const tiles = page.locator('.leaflet-tile-pane .leaflet-tile:has(img[src*="/map/region/-1/"])');
+  const outsideCount = () =>
+    tiles.evaluateAll((nodes) => {
+      const view = document.querySelector(".map-canvas")?.getBoundingClientRect();
+      if (!view) throw Error("Missing viewport");
+      return nodes.filter((node) => {
+        const r = node.getBoundingClientRect();
+        return (
+          r.left >= view.right ||
+          r.right <= view.left ||
+          r.top >= view.bottom ||
+          r.bottom <= view.top
+        );
+      }).length;
+    });
+  try {
+    await page.goto("/?view=3500,3500,-1", { waitUntil: "domcontentloaded" });
+    await expect(tiles.filter({ has: page.locator('img[src$="/0/0.webp"]') })).toBeInViewport();
+    await expect
+      .poll(() =>
+        tiles.evaluateAll(
+          (nodes) => nodes.filter((n) => n.classList.contains("leaflet-tile-loaded")).length,
+        ),
+      )
+      .toBeGreaterThan(1);
+    expect(await outsideCount()).toBe(0);
+  } finally {
+    waiting.resolve();
+    await page.unrouteAll({ behavior: "wait" });
+  }
+  await expect.poll(outsideCount).toBeGreaterThan(0);
+});

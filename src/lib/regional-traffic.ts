@@ -179,7 +179,7 @@ export async function regionalTraffic(
   reportFailure: (failed: boolean) => void,
 ): Promise<StreetScene> {
   const sheet = mapImage();
-  sheet.src = mapAsset(`${directory}/vehicles.png`);
+  sheet.src = mapAsset(`${directory}/vehicles.webp`);
   const [index] = await Promise.all([
     file("index.json", signal).then((response) => response.json() as Promise<RoadIndex>),
     sheet.decode(),

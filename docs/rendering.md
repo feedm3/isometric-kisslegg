@@ -223,7 +223,9 @@ detail and cloud edge in the exported atlas.
    signed. Through zoom 3, each 256 px map tile carries 512 image samples per side. The town
    samples geometry at 3× linear resolution before reducing it to 2×. The
    regional pyramid is generated from lossless intermediate levels. A small
-   overview stays behind the tile layer during camera changes. The car sheet stores cropped 2× compact and estate-car frames in a lossless PNG. Its manifest records the crop within the centred cell and the bounds of short lane sections. Each six-byte little-endian pose
+   overview stays behind the tile layer during camera changes. The atlas queues the
+   visible land tiles first, then fills a half-tile margin. Panning shifts part of
+   that margin towards the direction of travel while retaining tiles for a reversal. The car sheet stores cropped 2× compact and estate-car frames in a lossless WebP. Its manifest records the crop within the centred cell and the bounds of short lane sections. Each six-byte little-endian pose
    contains signed screen x and y followed by an unsigned sprite index. Scene pose files ending in `.bin` store byte-wise differences from the previous six-byte pose, compressed with gzip. `pose_stream.py` and `sprite-poses.ts` restore the original records before interpreting coordinates. Frame-to-model index files retain their two-byte entries.
    Town car entries are 0.32 m apart and store coordinates in eighths of a native pixel.
    The renderer interpolates between adjacent entries in the same lane and uses the nearer visibility mask.
@@ -368,7 +370,7 @@ before retracing the same ground with a separately drawn return heading.
 Clothing, stride, speed and the number of people are illustrative.
 
 `scripts/map/walkers.py` uses the full town depth buffer during `build.py`.
-The output includes `walkers.png`, six-byte poses in `walkers.bin` and
+The output includes `walkers.webp`, six-byte poses in `walkers.bin` and
 `src/data/walks.json`. The signed x/y fields store the foot anchor in quarter
 pixels. Subtract the sheet anchor divided by its sample density when drawing.
 The manifest identifies the two traversals of each walk. Cars and pedestrians
@@ -376,7 +378,7 @@ share a 24 Hz clock and depth order, and culled actors skip canvas updates.
 Both follow the map's motion switch and browser visibility. The research guide
 covers the art and geometry needed for [future local scenes](town-life.md).
 
-The town build runs `scripts/map/ducks.py` to export `public/map/ducks.png`, `public/map/ducks.bin` and `src/data/ducks.json`. The [mallard guide](mallards.md) describes the artwork and the two swim paths.
+The town build runs `scripts/map/ducks.py` to export `public/map/ducks.webp`, `public/map/ducks.bin` and `src/data/ducks.json`. The [mallard guide](mallards.md) describes the artwork and the two swim paths.
 
 ## Bike park and cemetery
 

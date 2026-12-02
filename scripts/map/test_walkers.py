@@ -72,15 +72,15 @@ class WalkingTests(unittest.TestCase):
     def test_return_walk_keeps_the_same_footprints_and_faces_the_other_way(self):
         manifest = json.loads((ROOT / "src/data/walks.json").read_text())
         data = read_poses(ROOT / "public/map/walkers.bin", "<u2")
-        with Image.open(ROOT / "public/map/walkers.png") as book:
-            sheet = np.array(book)
+        with Image.open(ROOT / "public/map/walkers.webp") as book:
+            sheet = np.asarray(book.convert("RGBA"))
         cell = manifest["cell"]
         frames = (
-            sheet.reshape(-1, cell, manifest["columns"], cell)
-            .transpose(0, 2, 1, 3)
-            .reshape(-1, cell, cell)
+            sheet.reshape(-1, cell, manifest["columns"], cell, 4)
+            .transpose(0, 2, 1, 3, 4)
+            .reshape(-1, cell, cell, 4)
         )
-        body_pixels = np.count_nonzero(frames > 1, axis=(1, 2))
+        body_pixels = np.count_nonzero(frames[:, :, :, 3] == 255, axis=(1, 2))
         for route in manifest["routes"]:
             length = route["length"]
             a, b = route["offset"], route["returnOffset"]
@@ -90,8 +90,8 @@ class WalkingTests(unittest.TestCase):
             start = route["startPose"]
             front, back = frames[outward[start, 2]], frames[returning[start, 2]]
             self.assertFalse(np.array_equal(front, back))
-            self.assertGreater(np.count_nonzero(front > 1), 60)
-            self.assertGreater(np.count_nonzero(back > 1), 60)
+            self.assertGreater(np.count_nonzero(front[:, :, 3] == 255), 60)
+            self.assertGreater(np.count_nonzero(back[:, :, 3] == 255), 60)
             # Include both turnarounds in the longest hidden stretch. Shadow
             # pixels alone cannot make a person recognizable on the map.
             trip = body_pixels[np.r_[outward[:, 2], returning[::-1, 2]]]

@@ -42,7 +42,7 @@ test("the county road fades while the complete car still clears both L 265 lanes
   const throughCars = [0, 1].flatMap((lane) =>
     Array.from({ length: routes[lane].length }, (_, pose) => centre(lane, pose)),
   );
-  // All opaque pixel corners in cars.png fit within 10 native pixels of the pose.
+  // All opaque pixel corners in cars.webp fit within 10 native pixels of the pose.
   // Include two extra pixels per car to allow for image resampling.
   const clearanceSquared = 24 ** 2;
   for (const lane of [3, 4]) {

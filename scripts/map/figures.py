@@ -89,7 +89,11 @@ def save_palette(sheet, path, materials, underlay=(65, 58, 48, 60)):
                 .astype(int)
             )
     sheet.putpalette(palette)
-    sheet.save(path, transparency=bytes([0, underlay[3]]), optimize=True)
+    sheet.info["transparency"] = bytes([0, underlay[3]])
+    if path.suffix == ".webp":
+        sheet.convert("RGBA").save(path, lossless=True, exact=True, method=6)
+    else:
+        sheet.save(path, optimize=True)
 
 
 def save_model_strip(frames, columns, path, materials, underlay=(65, 58, 48, 60)):

@@ -57,7 +57,7 @@ def templates(out):
                 (frame % 16 * CELL + margin, frame // 16 * CELL + margin),
             )
             sprites.append((x + margin - CELL // 2, y + margin - CELL // 2, z[y, x]))
-    sheet.save(out / "vehicles.png", optimize=True)
+    sheet.save(out / "vehicles.webp", lossless=True, exact=True, method=6)
     return sprites
 
 

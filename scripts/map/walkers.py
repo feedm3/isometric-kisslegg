@@ -275,9 +275,9 @@ def bake_walks(features, height, world, world_density, models, out):
             Image.frombytes("P", (CELL, CELL), raw),
             ((index % COLUMNS) * CELL, (index // COLUMNS) * CELL),
         )
-    # Indexed PNG preserves the exact mask and contact-shadow opacity. Using the
+    # The lossless sheet preserves the exact mask and contact-shadow opacity. Using the
     # same finite lighting ramp for every model also keeps the sheet compact.
-    save_palette(sheet, out / "walkers.png", MATERIALS)
+    save_palette(sheet, out / "walkers.webp", MATERIALS)
     write_poses(out / "walkers.bin", binary)
     (out / "walker-models.bin").write_bytes(np.array(details, dtype="<i2").tobytes())
     manifest = {

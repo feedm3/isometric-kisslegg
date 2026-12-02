@@ -190,7 +190,7 @@ def bake_ducks(features, height, scene, scene_density, out):
         for i, (group, drake, phase) in enumerate(flock)
     ]
     frame = save_figure_sheet(
-        frames, out / "ducks.png", CELL, COLUMNS, PAINT, (208, 235, 219, 112)
+        frames, out / "ducks.webp", CELL, COLUMNS, PAINT, (208, 235, 219, 112)
     )
     write_poses(out / "ducks.bin", binary)
     margin = ANCHOR / DENSITY
@@ -199,6 +199,7 @@ def bake_ducks(features, height, scene, scene_density, out):
         *np.ceil(np.max(anchors, axis=0) + margin),
     ]
     manifest = {
+        "sheetPath": "ducks.webp",
         "bounds": list(map(int, bounds)),
         "models": {"folder": "duck-art", "columns": 8, "density": 24},
         "cell": CELL,

@@ -474,7 +474,7 @@ def bake_cast(guests, park, clearance, height, scene, scene_density, out, scale)
             detail_frames.clear()
     if detail:
         return {"scale": scale, "columns": 8, "decor": decor_file, "groups": groups}
-    frame = save_figure_sheet(frames, out / "party.png", cell, COLUMNS, PAINT)
+    frame = save_figure_sheet(frames, out / "party.webp", cell, COLUMNS, PAINT)
     write_poses(out / "party.bin", binary)
     poses = np.array(anchors)
     bounds = [
@@ -485,6 +485,7 @@ def bake_cast(guests, park, clearance, height, scene, scene_density, out, scale)
     ]
     focus = [round((bounds[0] + bounds[2]) / 2), round((bounds[1] + bounds[3]) / 2)]
     return {
+        "sheetPath": "party.webp",
         "center": focus,
         "bounds": bounds,
         "cell": CELL,
