@@ -5,10 +5,10 @@ import { flushSync } from "react-dom";
 import type { AtlasMap } from "../lib/map";
 import type { MapActivity, SceneBounds } from "../lib/map-activities";
 import { mapAsset } from "../lib/map-asset";
+import type { Tracking } from "../lib/map-follow";
 import { checkMapRelease, onMapUpdate } from "../lib/map-release";
 import { readMapLink, replaceMapTarget } from "../lib/map-url";
 import { type PlaceId, places, type Section } from "../lib/places";
-import type { Tracking } from "../lib/train-follow";
 import { AtlasInfo } from "./atlas-info";
 import { LocationControl } from "./location-control";
 import { PlaceGuide } from "./place-guide";
@@ -37,7 +37,7 @@ export default function Atlas({ sceneBounds }: { sceneBounds: SceneBounds }) {
   const [activities, setActivities] = useState<MapActivity[] | null>(null);
   const [tracking, setTracking] = useState<Tracking>(false);
   const [watched, setWatched] = useState<string | null>(null);
-  const watchedTrain = activities?.find((activity) => activity.id === watched)?.train;
+  const watchedActivity = activities?.find((activity) => activity.id === watched);
   const ready = activities !== null;
   const [failed, setFailed] = useState(false);
   const [releaseChanged, setReleaseChanged] = useState(false);
@@ -123,7 +123,7 @@ export default function Atlas({ sceneBounds }: { sceneBounds: SceneBounds }) {
         api.current = map;
         syncMotion();
         setActivities(map.activities.filter((activity) => !activity.ambient));
-        // createMap has already framed and started following the linked train.
+        // createMap has already framed and started following the linked activity.
         if (target) syncLocation(false);
       })
       .catch(() => {
@@ -260,15 +260,30 @@ export default function Atlas({ sceneBounds }: { sceneBounds: SceneBounds }) {
               }}
             />
           </div>
-          {watchedTrain && (
-            <button
-              type="button"
-              className="follow-train"
-              aria-pressed={!!tracking}
-              onClick={() => api.current?.followTrain(watchedTrain)}
-            >
-              {watchedTrain.title} folgen{tracking === "waiting" ? " · wartet auf Einfahrt" : ""}
-            </button>
+          {watchedActivity?.pointAt && (
+            <div className="follow-control">
+              <button
+                className="follow-action"
+                type="button"
+                aria-pressed={!!tracking}
+                onClick={() => api.current?.toggleFollow(watchedActivity)}
+              >
+                {watchedActivity.title} folgen
+                {tracking === "waiting" ? " · wartet auf Einfahrt" : ""}
+              </button>
+              <button
+                className="follow-action"
+                type="button"
+                aria-label="Verfolgung schließen"
+                onClick={() => {
+                  api.current?.saveView();
+                  setWatched(null);
+                  host.current?.focus({ preventScroll: true });
+                }}
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            </div>
           )}
           <div className="map-footer">
             <button type="button" onClick={() => info.current?.showModal()}>

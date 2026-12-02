@@ -1,5 +1,6 @@
 import atlas from "../data/atlas.json";
 import footprint from "../data/footprint.json";
+import airfield from "../data/gliders.json";
 import region from "../data/region.json";
 import station from "../data/station.json";
 import { lazyLoop } from "./lazy-loop";
@@ -10,6 +11,7 @@ export type MapActivity = {
   id: string;
   title: string;
   location: string;
+  pointAt?: (elapsed: number) => number[];
   train?: (typeof trains)[number];
   view: { bounds: number[] } | { point: number[]; zoom: number };
 };
@@ -46,8 +48,10 @@ export type RegisteredActivity = MapActivity & {
 export function mapActivities(
   bounds: SceneBounds,
   railwayTime: (elapsed: number) => number,
+  refreshTracking: () => void,
 ): RegisteredActivity[] {
   const stationLayer: StreetLayer = {
+    displayRate: true,
     elapsed: railwayTime,
     load: (pane, signal) =>
       import("./station").then(({ stationTrains }) => stationTrains(pane, signal)),
@@ -56,6 +60,7 @@ export function mapActivities(
     error: "Die Züge konnten nicht geladen werden.",
   };
   const railwayLayer: StreetLayer = {
+    displayRate: true,
     elapsed: railwayTime,
     load: (pane, signal, refresh) =>
       import("./regional-trains").then(({ regionalTrains }) =>
@@ -64,6 +69,20 @@ export function mapActivities(
     minZoom: -5,
     bounds: railBounds,
     error: "Die Züge auf der Strecke konnten nicht geladen werden.",
+  };
+  // Until the first local load the airfield is the discovery camera.
+  // Once decoded, the camera reads exactly the same poses as the three actors.
+  let flightPoint: ((slot: number, elapsed: number) => number[]) | undefined;
+  const airfieldLayer: StreetLayer = {
+    load: async (pane, signal) =>
+      (await import("./gliders")).gliders(pane, signal, (point) => {
+        flightPoint = point;
+        refreshTracking();
+      }),
+    displayRate: true,
+    minZoom: -1,
+    bounds: airfield.bounds,
+    error: "Die Segelflugzeuge konnten nicht geladen werden.",
   };
   return [
     {
@@ -83,9 +102,25 @@ export function mapActivities(
       title: train.title,
       location: train.id === "bodo" ? "Reute · Bahnhof Kißlegg" : "Wallmusried · Bahnhof Kißlegg",
       train,
+      pointAt: (elapsed: number) => train.point(railwayTime(elapsed)),
       view: { point: station.point, zoom: 4 },
       layer: stationLayer,
       routeLayer: railwayLayer,
+    })),
+    {
+      id: "segelflug",
+      title: "Segelflug am Windenstart",
+      location: "Wallmusried · Segelfluggelände",
+      view: { point: airfield.point, zoom: 2 },
+      layer: airfieldLayer,
+    },
+    ...airfield.fleet.map(({ id, name }, slot) => ({
+      id,
+      title: name,
+      location: "Segelflug · Wallmusried",
+      pointAt: (elapsed: number) => flightPoint?.(slot, elapsed) ?? airfield.point,
+      view: { point: airfield.point, zoom: 4 },
+      layer: airfieldLayer,
     })),
     {
       id: "schlosspark-enten",

@@ -154,6 +154,13 @@ button svg {
   width: 22px;
   height: 22px;
 }
+.airfield-grass {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0.53;
+}
+.sailplane,
+.sailplane-shadow,
 .rural-coach,
 .scene-decor-tile,
 .station-track,
@@ -808,19 +815,38 @@ button svg {
     -1px 0 2px #fffae9;
 }
 
-.follow-train {
+.follow-control {
+  display: flex;
+  align-items: stretch;
   position: absolute;
   z-index: 500;
   top: 12px;
   left: 50%;
   transform: translateX(-50%);
-  padding: 8px 13px;
   border: 1px solid #bbc6b6;
   border-radius: 8px;
   background: var(--paper);
   font-weight: 600;
 }
-.follow-train[aria-pressed="true"] {
+.follow-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.follow-action:first-child {
+  border-radius: 7px 0 0 7px;
+}
+.follow-action:last-child {
+  border-left: 1px solid #bbc6b6;
+  border-radius: 0 7px 7px 0;
+}
+.follow-action[aria-pressed="true"] {
   background: #294d3f;
   color: white;
 }

@@ -17,6 +17,7 @@
       "!src/data/inspection.json",
       "!src/data/rail-masks.json",
       "!src/data/bikepark.json",
+      "!src/data/gliders.json",
       "!src/data/walks.json",
       "!src/data/cycling-school.json",
       "!src/data/ducks.json",

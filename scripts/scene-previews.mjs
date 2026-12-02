@@ -21,6 +21,9 @@ const airfieldFile = new URL("../src/data/gliders.json", import.meta.url);
 if (existsSync(airfieldFile)) {
   const { default: airfield } = await import(airfieldFile.href, { with: { type: "json" } });
   shots.push(["segelflug", ".sailplane", 435, `?view=${airfield.point.join(",")},6`]);
+  for (const { id, name } of airfield.fleet) {
+    shots.push([id, `.sailplane[data-model="${name}"]`, 122]);
+  }
 }
 
 const preview = spawn(process.execPath, ["scripts/preview.mjs"], {

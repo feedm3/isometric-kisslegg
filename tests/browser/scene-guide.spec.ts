@@ -16,6 +16,7 @@ test("scene rows frame their activity and keep the guide ready for the next pick
     }),
   ).toHaveCount(0);
   for (const [title, hash, actor] of [
+    ["Segelflug am Windenstart", "segelflug", ".sailplane"],
     ["Parkfest mit Livemusik", "parkfest", ".party-guest"],
     ["ICE", "ice", '.train-car[data-route="ice"]'],
     ["Arverio", "arverio", '.rural-coach[data-route="arverio"]'],

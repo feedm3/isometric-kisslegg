@@ -42,3 +42,57 @@ test("maximum zoom paints Retina park guests and detailed train carriages", asyn
       .toBe(true);
   }
 });
+
+test("the ASK 13 keeps its blue tips on both gold wings at maximum zoom", async ({
+  page,
+}, info) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?view=3937,10837,6");
+  const plane = page.locator('.sailplane[data-model="ASK 13"]');
+  await expect(plane).toBeInViewport();
+  const pixels = await plane.evaluate((canvas: HTMLCanvasElement) => {
+    const { width: w, height: h } = canvas;
+    const rgba = canvas.getContext("2d")?.getImageData(0, 0, w, h).data;
+    let gold = 0,
+      farTip = 0,
+      nearTip = 0;
+    if (rgba)
+      for (let i = 0; i < rgba.length; i += 4) {
+        if (rgba[i + 3] !== 255) continue;
+        const r = rgba[i],
+          g = rgba[i + 1],
+          b = rgba[i + 2];
+        if (r > 200 && g > 125 && b < 110) gold++;
+        const y = Math.floor(i / 4 / w) / h;
+        if (r < 85 && g < 125 && b > 110) {
+          if (y < 0.3) farTip++;
+          if (y > 0.67) nearTip++;
+        }
+      }
+    return { gold, farTip, nearTip };
+  });
+  expect(pixels.gold).toBeGreaterThan(5000);
+  expect(Math.min(pixels.farTip, pixels.nearTip)).toBeGreaterThan(10);
+  await page.screenshot({ path: info.outputPath("ask-13-retina.png") });
+});
+
+test("on iPhone an individual glider can be followed and dismissed by touch", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Orte entdecken" }).tap();
+  await page.getByRole("button", { name: "Szenen", exact: true }).tap();
+  await page
+    .getByRole("list", { name: "Szenen" })
+    .getByRole("button", { name: /^Twin Astir II Acro / })
+    .tap();
+  const close = page.getByRole("button", { name: "Verfolgung schließen" });
+  await expect(close).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Twin Astir II Acro folgen" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.locator('.sailplane[data-model="Twin Astir II Acro"]')).toBeInViewport();
+  await close.tap();
+  await expect(close).toHaveCount(0);
+  await expect(page).toHaveURL(/\?view=[^#]+$/);
+});

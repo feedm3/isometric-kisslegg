@@ -29,15 +29,20 @@ export function clearTrainTime(train: Train, elapsed: number) {
 
 export type Tracking = false | "following" | "waiting";
 
-export function trainFollow(
+export function followCamera(
   map: L.Map,
   seconds: () => number,
   coordinate: (xy: number[]) => L.LatLng,
   signal: AbortSignal,
   changed: (state: Tracking) => void,
 ) {
-  let selected: Train | undefined;
-  let timer: ReturnType<typeof setTimeout>;
+  let selected: ((elapsed: number) => number[]) | undefined;
+  let frame = 0;
+  let moved = false;
+  let lastSettle = 0;
+  const pane = map.getPane("mapPane");
+  if (!pane) throw new Error("Missing Leaflet map pane");
+  const mapPane = pane;
   let playing = false;
   let zooming = false;
   const contacts = new Set<number>();
@@ -47,22 +52,21 @@ export function trainFollow(
     if (state !== value) changed(value);
     state = value;
   }
+  function settle() {
+    if (!moved) return;
+    moved = false;
+    lastSettle = performance.now();
+    map.fire("moveend");
+  }
   function update() {
-    clearTimeout(timer);
+    cancelAnimationFrame(frame);
     if (!selected || document.hidden || signal.aborted) return;
     const elapsed = seconds();
-    const point = selected.point(elapsed);
+    const point = selected(elapsed);
     const inside = containsPoint(point[0], point[1]);
     publish(inside ? "following" : "waiting");
-    let interval = 250;
     if (inside && !zooming && !contacts.size) {
       const target = map.project(coordinate(point));
-      if (playing) {
-        // Sample more often at close zoom and on fast rural legs. The route
-        // advances by about eight screen pixels per update down to 30 Hz.
-        const ahead = map.project(coordinate(selected.point(elapsed + 0.25)));
-        interval = Math.max(1000 / 30, 250 / Math.max(1, target.distanceTo(ahead) / 8));
-      }
       const bounds = map.options.maxBounds;
       if (bounds instanceof L.LatLngBounds) {
         const half = map.getSize().divideBy(2);
@@ -75,10 +79,22 @@ export function trainFollow(
               : Math.max(low[axis], Math.min(high[axis], target[axis]));
         }
       }
-      const offset = target.subtract(map.project(map.getCenter())).round();
-      if (offset.x || offset.y) map.panBy(offset, { animate: false });
+      const offset = target.subtract(map.project(map.getCenter()));
+      if (!map.getSize().contains(offset)) {
+        // Reacquire after a route wrap or a long background interval.
+        map.panTo(map.unproject(target), { animate: false });
+      } else if (offset.distanceTo([0, 0]) > 0.01) {
+        // panBy rounds to whole pixels and ends the move on every call.
+        // Shift Leaflet's own pane continuously, as during a drag. Tile and
+        // label layers still get bounded moveend updates on longer journeys.
+        const position = map.getPixelOrigin().add(map.getSize().divideBy(2)).subtract(target);
+        L.DomUtil.setPosition(mapPane, position);
+        moved = true;
+        map.fire("move");
+      }
     }
-    if (playing) timer = setTimeout(update, interval);
+    if (!playing || performance.now() - lastSettle >= 150) settle();
+    if (playing) frame = requestAnimationFrame(update);
   }
   function resetTouches() {
     gesture?.abort();
@@ -117,7 +133,8 @@ export function trainFollow(
     if (!selected) return;
     selected = undefined;
     resetTouches();
-    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    settle();
     publish(false);
   }
   const visible = () => {
@@ -129,16 +146,17 @@ export function trainFollow(
     "abort",
     () => {
       resetTouches();
-      clearTimeout(timer);
+      cancelAnimationFrame(frame);
       map.off("zoomstart", zoomStart).off("zoomend", zoomEnd);
     },
     { once: true },
   );
   return {
     active: () => !!selected,
-    start(train: Train) {
+    refresh: update,
+    start(point: (elapsed: number) => number[]) {
       resetTouches();
-      selected = train;
+      selected = point;
       update();
     },
     stop,

@@ -7,13 +7,12 @@ import { CloudDetail } from "./cloud-detail";
 import { type MapActivity, mapActivities, type SceneBounds } from "./map-activities";
 import { mapAsset } from "./map-asset";
 import { mapClock } from "./map-clock";
+import { clearTrainTime, followCamera, type Tracking } from "./map-follow";
 import { cloudMargin, containsPoint, tileCoverage } from "./map-footprint";
 import { AtlasTiles } from "./map-tiles";
 import { type MapView, maximumZoom, replaceMapView } from "./map-url";
 import { type PlaceId, places, points } from "./places";
 import { streetLife } from "./street-life";
-
-import { clearTrainTime, type Tracking, trainFollow } from "./train-follow";
 import { enableWheelZoom } from "./wheel-zoom";
 
 const villages = region.villages.filter(({ point: [x, y] }) => containsPoint(x, y));
@@ -67,7 +66,6 @@ type Options = {
 export function createMap(node: HTMLElement, options: Options) {
   let railwayOffset = 0;
   const railwayTime = (elapsed: number) => elapsed + railwayOffset;
-  const activities = mapActivities(options.sceneBounds, railwayTime);
   const abort = new AbortController();
   const clock = mapClock();
   const map = new AtlasViewport(node, {
@@ -87,7 +85,8 @@ export function createMap(node: HTMLElement, options: Options) {
   });
   const coord = (pixel: number[]) => map.unproject(L.point(pixel[0], pixel[1]), atlas.nativeZoom);
   const trainSeconds = () => railwayTime(clock.seconds());
-  const tracking = trainFollow(map, trainSeconds, coord, abort.signal, options.trackingChanged);
+  const tracking = followCamera(map, clock.seconds, coord, abort.signal, options.trackingChanged);
+  const activities = mapActivities(options.sceneBounds, railwayTime, tracking.refresh);
   const bounds = L.latLngBounds(coord([0, atlas.height]), coord([atlas.width, 0]));
   const [west, north, east, south] = footprint.bounds;
   const extent = L.latLngBounds(coord([west, south]), coord([east, north]));
@@ -193,13 +192,13 @@ export function createMap(node: HTMLElement, options: Options) {
   }
   function watch(activity: MapActivity) {
     navigate(() => {
-      const { view, train } = activity;
+      const { view, train, pointAt } = activity;
       if ("point" in view) {
         if (train) revealTrain(train);
-        map.setView(coord(train ? train.point(trainSeconds()) : view.point), view.zoom, {
+        map.setView(coord(pointAt?.(clock.seconds()) ?? view.point), view.zoom, {
           animate: false,
         });
-        if (train) tracking.start(train);
+        if (pointAt) tracking.start(pointAt);
       } else {
         const [l, t, r, b] = view.bounds;
         map.fitBounds(L.latLngBounds(coord([l, t]), coord([r, b])), {
@@ -533,12 +532,13 @@ export function createMap(node: HTMLElement, options: Options) {
       tracking.stop();
       saveView();
     },
-    followTrain: (train: NonNullable<MapActivity["train"]>) => {
+    toggleFollow: ({ train, pointAt }: MapActivity) => {
+      if (!pointAt) return;
       if (tracking.active()) tracking.stop();
       else {
         window.clearTimeout(urlTimer);
-        revealTrain(train);
-        tracking.start(train);
+        if (train) revealTrain(train);
+        tracking.start(pointAt);
       }
     },
     showTownOverview,
