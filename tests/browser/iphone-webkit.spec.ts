@@ -49,6 +49,8 @@ test("the ASK 13 keeps its blue tips on both gold wings at maximum zoom", async 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/?view=3937,10837,6");
   const plane = page.locator('.sailplane[data-model="ASK 13"]');
+  // The scene creates its canvases after fetching and decoding the flight model.
+  await plane.waitFor({ state: "attached" });
   await expect(plane).toBeInViewport();
   const pixels = await plane.evaluate((canvas: HTMLCanvasElement) => {
     const { width: w, height: h } = canvas;
