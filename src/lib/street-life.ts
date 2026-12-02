@@ -31,6 +31,7 @@ export function streetLife(
   for (const scene of scenes) pane.append(scene.container);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let cameraFrame = 0;
+  let cameraDirty = false;
   let playing = false;
   let view: View;
   let transition: { view: View; zoom: number } | undefined;
@@ -54,6 +55,11 @@ export function streetLife(
     }
   }
   function tick() {
+    if (cameraDirty) {
+      timer = undefined;
+      sync();
+      return;
+    }
     const elapsed = clock.seconds();
     for (const scene of scenes) if (scene.visible) draw(scene, elapsed);
     timer = setTimeout(tick, 1000 / 24);
@@ -98,6 +104,7 @@ export function streetLife(
   function sync() {
     cancelAnimationFrame(cameraFrame);
     cameraFrame = 0;
+    cameraDirty = false;
     if (document.hidden || signal.aborted) {
       clearTimeout(timer);
       timer = undefined;
@@ -163,7 +170,10 @@ export function streetLife(
     }
   }
   function cameraMoved() {
-    if (!cameraFrame) cameraFrame = requestAnimationFrame(sync);
+    // Leaflet moves the whole pane during a drag. Cull and repaint its sprites
+    // on the next animation tick so panning doesn't schedule a second draw.
+    if (timer !== undefined) cameraDirty = true;
+    else if (!cameraFrame) cameraFrame = requestAnimationFrame(sync);
   }
   map
     .on("move", cameraMoved)
