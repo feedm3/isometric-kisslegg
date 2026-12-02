@@ -194,7 +194,7 @@ location combines complex scenery with animated actors. Keep source archives
 and intermediate buffers in `.cache/`. Ship only spatially addressable public
 assets. The [coverage test](../tests/map-geometry.test.ts) checks footprint
 edges. [Browser checks](../tests/browser/cartography.spec.ts) exercise physical
-sample density, cold transfer size, zoom limits and raster fallback. The
+sample density, cold transfer size and raster fallback. The
 [edge regression](../scripts/map/test_inspection_tiles.py) compares independent
 32× survey reference samples with the actual zoom-6 WebPs and an enlarged
 zoom-5 parent. To update the references after an intentional survey or material
@@ -297,13 +297,10 @@ out-of-bounds readings and permission denial.
 
 The [renderer comparison](renderer-benchmark.md) measures the original raster, supersampled raster and live WebGL2 against identical survey geometry.
 
-Run `.venv/bin/python -m unittest discover -s scripts/map` for analytical projection, slope and occlusion checks. Run the browser suite after building the static site. It checks realistic
-stop-line contention and three surveyed-road poses: total building occlusion,
-partial building occlusion and partial tree occlusion. Inspect the screenshots
-in the ignored `test-results/` directory. The CPU profile prints its sample
-duration, observed sprite updates, frame interval and main-thread time. Chromium
-CPU throttling measures a test browser on its host hardware. Physical GPU,
-memory and thermal limits vary.
+Run `.venv/bin/python -m unittest discover -s scripts/map` for projection,
+slope and occlusion checks. Run `pnpm test` for traffic and train simulation
+and `pnpm test:e2e` against a fresh static export for the scene guide, painted
+close-ups and raster fallback. Playwright saves a screenshot on failure.
 
 A source or camera change can move a witness pose. Review both the scene and the
 source geometry when updating those samples. A camera rotation needs a fresh

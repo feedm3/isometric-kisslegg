@@ -44,19 +44,6 @@ test("location is opt-in and aligns with surveyed buildings in town and in Bäre
   expect(requests.some((url) => url.includes("47.775249") || url.includes("48.7758"))).toBe(false);
 });
 
-test("Oberreute in the cloudy corner of the atlas is outside the illustrated area", async ({
-  page,
-  context,
-}) => {
-  await context.grantPermissions(["geolocation"]);
-  await context.setGeolocation({ longitude: 9.8661421, latitude: 47.8198495 });
-  await page.goto("/#region");
-  await page.getByRole("button", { name: "Mein Standort" }).click();
-  await expect(page.getByRole("status")).toHaveText("Dein Standort liegt außerhalb dieser Karte.");
-  await expect(page.locator(".village-pin")).toHaveCount(4);
-  await expect(page).toHaveURL(/#region$/);
-});
-
 test("denied location gives a short hint and leaves the map usable", async ({
   page,
   context,

@@ -47,7 +47,7 @@ A separate WebKit 27.2 check with an iPhone 14 viewport verified paused startup,
 
 ## Opening town view with regional traffic
 
-A five-second Chrome run at 1440 × 900 with 4× CPU throttling loaded 3 of the 136 road patches (29,258 bytes). The padded viewport initially contained 9 regional vehicles. Movement appeared in 120 sampled display frames. The 95th-percentile frame interval was 16.8 ms and the main thread spent 498 ms on tasks. The complete set of compressed route patches totals 1,034,749 bytes. The view also included the ordinary town cars, pedestrians and map artwork. [Opening-view profile](../tests/browser/regional-traffic.spec.ts)
+A five-second Chrome run at 1440 × 900 with 4× CPU throttling loaded 3 of the 136 road patches (29,258 bytes). The padded viewport initially contained 9 regional vehicles. Movement appeared in 120 sampled display frames. The 95th-percentile frame interval was 16.8 ms and the main thread spent 498 ms on tasks. The complete set of compressed route patches totals 1,034,749 bytes. The view also included the ordinary town cars, pedestrians and map artwork. [Opening-view profile](https://github.com/feedm3/isometric-kisslegg/blob/d8cc28c9/tests/browser/regional-traffic.spec.ts)
 
 ## Fifty people at the palace terrace concert
 
@@ -59,7 +59,7 @@ on all three profiles. The audience comprises 12 swaying guests, 12 stepping
 from foot to foot, 15 clapping and seven cheering. Musicians and audience
 carry 116,391 bytes of sprite, pose and stage artwork. The 792 × 1650 guest
 sheet occupies 4.99 MiB as decoded RGBA. [Scene generator](../scripts/map/party.py)
-· [Concert and camera checks](../tests/browser/party.spec.ts)
+· [Concert and camera checks](https://github.com/feedm3/isometric-kisslegg/blob/d8cc28c9/tests/browser/party.spec.ts)
 
 | Browser profile | Viewport, DPR | CPU throttle | Guest height | Display median | Display p95 | Painted frames / 5 s | Main thread / 5 s |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -84,7 +84,7 @@ two samples per CSS pixel at zooms 4 and 5. These figures describe tile pixel
 storage. Browser caches, retained levels and GPU copies can add memory use.
 [Tile coverage and sampling](rendering.md#close-zoom) · [Browser check](../tests/browser/cartography.spec.ts)
 
-Run the two Chrome profiles with `PLAYWRIGHT_CHROME_CHANNEL=chrome pnpm exec playwright test tests/browser/party.spec.ts --grep fifty --repeat-each=3` after building the site. Each test attaches its native timing sample as JSON and writes a screenshot. For the WebKit check, run the desktop-labelled test under a Playwright project using the `iPhone 13` device preset and `browserName: "webkit"`. A separate guide interaction check verifies the pause and resume controls and the transition to the regional view.
+To reproduce those measurements, use the test suite at `d8cc28c9`. Run the two Chrome profiles with `PLAYWRIGHT_CHROME_CHANNEL=chrome pnpm exec playwright test tests/browser/party.spec.ts --grep fifty --repeat-each=3` after building the site. Each test attaches its native timing sample as JSON and writes a screenshot. For the WebKit check, run the desktop-labelled test under a Playwright project using the `iPhone 13` device preset and `browserName: "webkit"`. A separate guide interaction check verifies the pause and resume controls and the transition to the regional view.
 
 ## Reproduce
 
@@ -123,7 +123,7 @@ run at 4× CPU throttling selected the travelling ICE after 23.5 seconds. Over
 five seconds it updated 121 times, with a 16.8 ms p95 frame interval and
 199 ms of main-thread work. With station assets intercepted, the corresponding
 sample measured 16.7 ms and 78 ms. These timings describe steady-state animation on the test Mac.
-The [browser checks](../tests/browser/station.spec.ts) also exercise pause,
+The [browser checks](https://github.com/feedm3/isometric-kisslegg/blob/d8cc28c9/tests/browser/station.spec.ts) also exercised pause,
 platform registration, foreground masking, overlapping trains and failed-load recovery.
 
 
@@ -159,13 +159,13 @@ and the shared model pack total 8,783,407 bytes on disk.
 
 ## Cold visits and repeat visits
 
-The [HTTP cache browser tests](../tests/browser/cache.spec.ts) measure the static
-export through the local preview. The phone test opens a fresh browser context
-for each view at 390 × 844 and DPR 3, with motion paused. It counts the document,
+The [HTTP cache browser tests at the time of measurement](https://github.com/feedm3/isometric-kisslegg/blob/d8cc28c9/tests/browser/cache.spec.ts) measured the static
+export through the local preview. The phone test opened a fresh browser context
+for each view at 390 × 844 and DPR 3, with motion paused. It counted the document,
 JavaScript, fonts, map tiles, scene data and artwork after the network settles.
 At zoom 6, the Schlosspark stage used 1.76 MB across 38 requests and the blue
 train used 1.64 MB across 38 requests. Of those totals, 0.90 MB and 0.79 MB
-were versioned map assets. The test allows up to 3 MiB per cold visit.
+were versioned map assets. The test allowed up to 3 MiB per cold visit.
 
 On desktop, opening a second document in the same browser context transferred
 zero bytes for the repeated map assets at home, Bahnhof and Parkfest. These

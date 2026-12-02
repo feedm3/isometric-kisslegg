@@ -1,20 +1,17 @@
 import { defineConfig } from "@playwright/test";
 
-const baseURL = `http://127.0.0.1:${process.env.ATLAS_PREVIEW_PORT || 4186}`;
-
 export default defineConfig({
   testDir: "tests/browser",
-  timeout: 60_000,
-  workers: 1,
+  workers: 2,
   use: {
-    baseURL,
+    baseURL: process.env.ATLAS_TEST_URL,
     viewport: { width: 1440, height: 900 },
     channel: process.env.PLAYWRIGHT_CHROME_CHANNEL || undefined,
     screenshot: "only-on-failure",
   },
   webServer: {
     command: "node scripts/preview.mjs",
-    url: baseURL,
-    reuseExistingServer: !process.env.CI,
+    env: { ATLAS_PREVIEW_PORT: process.env.ATLAS_PREVIEW_PORT || "0" },
+    wait: { stdout: /Atlas preview at (?<atlas_test_url>http:\/\/127\.0\.0\.1:\d+)/ },
   },
 });
