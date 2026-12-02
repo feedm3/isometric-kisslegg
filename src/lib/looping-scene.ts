@@ -97,9 +97,11 @@ function detailGroup(
     current = detail;
     image?.removeAttribute("src");
     image = undefined;
-    paint = preview;
-    slot.replaceChildren(base);
-    if (!detail) return;
+    if (!detail) {
+      paint = preview;
+      slot.replaceChildren(base);
+      return;
+    }
     const target = mapImage();
     image = target;
     const group = detail.groups[index];

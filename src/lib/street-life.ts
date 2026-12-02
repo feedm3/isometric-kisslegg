@@ -34,6 +34,7 @@ export function streetLife(
   let playing = false;
   let view: View;
   let transition: { view: View; zoom: number } | undefined;
+  let startingDensity = 0;
 
   type Scene = (typeof scenes)[number];
   function failed(scene: Scene) {
@@ -80,7 +81,7 @@ export function streetLife(
     const margin = 32 / scale + 16;
     return {
       scale,
-      density: scale * window.devicePixelRatio,
+      density: Math.max(startingDensity, scale * window.devicePixelRatio),
       padding: margin,
       left: at.x - half.x - margin,
       top: at.y - half.y - margin,
@@ -106,7 +107,11 @@ export function streetLife(
     };
     sync();
   }
+  function zoomStarted() {
+    startingDensity = 2 ** (map.getZoom() - atlas.nativeZoom) * window.devicePixelRatio;
+  }
   function zoomed() {
+    startingDensity = 0;
     transition = undefined;
     sync();
   }
@@ -186,6 +191,7 @@ export function streetLife(
   map
     .on("move", cameraMoved)
     .on("moveend resize", sync)
+    .on("zoomstart", zoomStarted)
     .on("zoomanim", zooming)
     .on("zoomend", zoomed);
   document.addEventListener("visibilitychange", sync, { signal });
@@ -198,6 +204,7 @@ export function streetLife(
       map
         .off("move", cameraMoved)
         .off("moveend resize", sync)
+        .off("zoomstart", zoomStarted)
         .off("zoomanim", zooming)
         .off("zoomend", zoomed);
     },

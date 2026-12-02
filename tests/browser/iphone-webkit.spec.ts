@@ -56,6 +56,54 @@ test("maximum zoom paints Retina park guests, mixers and train carriages", async
   }
 });
 
+test("the schoolyard keeps its Retina artwork through a reversing pinch", async ({ page }) => {
+  await page.goto("/?view=3147,879,6");
+  const decor = page.locator(".schoolyard-decor");
+  await decor.waitFor({ state: "attached" });
+  await expect(decor).toBeHidden();
+  const pupil = page.locator('.schoolyard-person:not([hidden])[width="264"]').first();
+  await expect(pupil).toBeInViewport();
+  const original = await pupil.elementHandle();
+  const pinch = (type: string, radius: number) =>
+    page.locator(".map-canvas").evaluate(
+      (map, { type, radius }) => {
+        const rect = map.getBoundingClientRect();
+        const touches = radius
+          ? [-1, 1].map((side, index) => ({
+              target: map,
+              identifier: index,
+              clientX: rect.x + rect.width / 2 + side * radius,
+              clientY: rect.y + rect.height / 2,
+            }))
+          : [];
+        const event = new Event(type, { bubbles: true, cancelable: true });
+        map.dispatchEvent(
+          Object.assign(event, { touches, targetTouches: touches, changedTouches: touches }),
+        );
+      },
+      { type, radius },
+    );
+  const pane = page.locator(".leaflet-traffic-pane");
+  const transformScale = () =>
+    pane.evaluate((node) => new DOMMatrix(getComputedStyle(node).transform).a);
+  // The actual iPhone composites a transformed bitmap at the pane's layout
+  // resolution. A 264 px canvas alone can still produce an eightfold blur.
+  await expect.poll(transformScale).toBe(1);
+  await pinch("touchstart", 120);
+  await pinch("touchmove", 30);
+  await expect.poll(transformScale).toBeCloseTo(0.25);
+  await expect(decor).toBeHidden();
+  expect(await pupil.evaluate((node, first) => node === first, original)).toBe(true);
+  await pinch("touchmove", 150);
+  await expect.poll(transformScale).toBe(1);
+  await pinch("touchend", 0);
+  await expect(page.getByRole("button", { name: "Vergrößern" })).toBeDisabled();
+  await expect(pupil).toBeInViewport();
+  expect(
+    await pupil.evaluate((node) => node.getBoundingClientRect().width * devicePixelRatio),
+  ).toBe(264);
+});
+
 test("the ASK 13 keeps its blue tips on both gold wings at maximum zoom", async ({
   page,
 }, info) => {

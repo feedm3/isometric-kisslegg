@@ -78,6 +78,7 @@ export function createMap(node: HTMLElement, options: Options) {
     attributionControl: false,
     minZoom: -5,
     maxZoom: maximumZoom,
+    bounceAtZoomLimits: false,
     zoomSnap: 0.25,
     zoomDelta: 0.5,
     zoomAnimation: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
