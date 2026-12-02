@@ -8,6 +8,7 @@ from dataclasses import dataclass
 import numpy as np
 from figures import figure, save_figure_sheet
 from PIL import Image
+from pose_stream import write_poses
 from raster import draw_face, ground, project
 from shapely import Point, Polygon
 from sources import CACHE, OSM, ROOT
@@ -474,7 +475,7 @@ def bake_cast(guests, park, clearance, height, scene, scene_density, out, scale)
     if detail:
         return {"scale": scale, "columns": 8, "decor": decor_file, "groups": groups}
     frame = save_figure_sheet(frames, out / "party.png", cell, COLUMNS, PAINT)
-    (out / "party.bin").write_bytes(binary)
+    write_poses(out / "party.bin", binary)
     poses = np.array(anchors)
     bounds = [
         min(decor["left"], math.floor(poses[:, 0].min()) - 5),

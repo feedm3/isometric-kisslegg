@@ -1,3 +1,4 @@
+import regionalTraffic from "../../public/map/road-life/index.json";
 import Atlas from "../components/atlas";
 import bikepark from "../data/bikepark.json";
 import cyclingSchool from "../data/cycling-school.json";
@@ -6,6 +7,7 @@ import parkfest from "../data/party.json";
 import schoolyard from "../data/schoolyard.json";
 import walks from "../data/walks.json";
 import type { SceneBounds } from "../lib/map-activities";
+import { tileCoverage } from "../lib/map-footprint";
 
 // This server component is rendered during static export. Only camera and
 // culling rectangles cross into the client before a scene comes into view.
@@ -16,6 +18,10 @@ const sceneBounds: SceneBounds = {
   schoolyard: { bounds: schoolyard.bounds, focus: schoolyard.focus },
   cyclingSchool: cyclingSchool.bounds,
   walks: walks.routes.map((route) => route.bounds),
+  roadTraffic: regionalTraffic.patches.flatMap((patch) => {
+    const [, left, top, right, bottom] = patch as [string, number, number, number, number];
+    return tileCoverage(left, top, right, bottom) === "outside" ? [] : [[left, top, right, bottom]];
+  }),
   bikepark: [
     Math.min(...bikePoints.map((p) => p[0])) - 11,
     Math.min(...bikePoints.map((p) => p[1])) - 30,

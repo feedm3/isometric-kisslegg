@@ -8,6 +8,7 @@ from functools import lru_cache
 import numpy as np
 from figures import SHADES, figure, save_figure_sheet, save_model_strip
 from PIL import Image, ImageDraw, ImageFilter
+from pose_stream import write_poses
 from raster import TOWN_MARGIN, WIDTH
 from region_scene import SpatialIndex, Terrain, add_survey
 from region_sources import inverse
@@ -493,7 +494,7 @@ def bake_school(terrain, objects, shadows):
         save_model_strip(images, 8, folder / f"{idx}.png", PAINT)
     columns = 64
     frame = save_figure_sheet(frames, out / "cycling-school.png", CELL, columns, PAINT)
-    (out / "cycling-school.bin").write_bytes(binary)
+    write_poses(out / "cycling-school.bin", binary)
     left, top = decor["left"], decor["top"]
     manifest = {
         "decorTiles": tiles,

@@ -9,6 +9,7 @@ from collections import defaultdict
 
 import numpy as np
 from PIL import Image
+from pose_stream import read_poses
 from regional_traffic import OUT
 from roads import official_corridors
 from scipy.spatial import cKDTree
@@ -28,9 +29,7 @@ class RegionalTrafficTests(unittest.TestCase):
         mask_sizes = (np.count_nonzero(frames, axis=(1, 2)) + 7) // 8
         runs = defaultdict(list)
         references = set()
-        legacy = np.fromfile(ROOT / "public/map/traffic.bin", dtype="<i2").reshape(
-            -1, 3
-        )
+        legacy = read_poses(ROOT / "public/map/traffic.bin", "<i2")
         town = json.loads((ROOT / "src/data/atlas.json").read_text())["traffic"]
         tree = cKDTree(legacy[:, :2] / town["positionScale"])
         closest = defaultdict(lambda: float("inf"))

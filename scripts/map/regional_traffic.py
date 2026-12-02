@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 from lorry import CELL, truck
 from PIL import Image
+from pose_stream import read_poses
 from raster import HEIGHT, TOWN_MARGIN, WIDTH, project
 from region_osm import OUTPUT
 from region_sources import BOUNDS, inverse
@@ -134,7 +135,7 @@ def write_assets(terrain, objects, out):
     # All legacy cars are within ten native pixels of their ground anchor.
     # Measure each regional silhouette, then allow four pixels for filtering
     # and movement between the two adjacent placement records.
-    legacy = np.fromfile(ROOT / "public/map/traffic.bin", dtype="<i2").reshape(-1, 3)
+    legacy = read_poses(ROOT / "public/map/traffic.bin", "<i2")
     town = json.loads((ROOT / "src/data/atlas.json").read_text())["traffic"]
     core = cKDTree(legacy[:, :2] / town.get("positionScale", 1))
     clearance = {}

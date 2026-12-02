@@ -1,5 +1,6 @@
 """Bake device-density inspection cells from surveyed town and regional geometry."""
 
+import hashlib
 import json
 
 from building_supplement import models as supplementary_models
@@ -98,5 +99,18 @@ def write_manifest(cells, manifest=MANIFEST, span=SPAN):
     temporary.replace(manifest)
 
 
+def publish_town(cells):
+    write_manifest(cells)
+    # A formerly detailed cell can now use its zoom-five parent. Retire
+    # these generated files only after the replacement lookup is published.
+    for path in OUT.glob("*/*.webp"):
+        if (int(path.parent.name), int(path.stem)) in cells:
+            continue
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+        archive = CACHE.parent / "retired-inspection" / digest / path.relative_to(OUT)
+        archive.parent.mkdir(parents=True, exist_ok=True)
+        path.replace(archive)
+
+
 if __name__ == "__main__":
-    write_manifest(town())
+    publish_town(town())

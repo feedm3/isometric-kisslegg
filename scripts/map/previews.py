@@ -1,9 +1,15 @@
-"""Small map artwork for the place directory."""
+"""Small map artwork for first paint and the place directory."""
 
 import json
 
 from PIL import Image
 from sources import ROOT
+
+
+def town_preview(scene, out):
+    scene.resize((1280, 960), Image.Resampling.LANCZOS).save(
+        out / "overview.webp", quality=76, method=6
+    )
 
 
 def guide_previews(out):

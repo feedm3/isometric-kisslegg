@@ -1,5 +1,6 @@
 """Build the town from the pinned survey. All output is local and static."""
 
+import argparse
 import json
 
 import numpy as np
@@ -15,7 +16,7 @@ from landscape import (
 )
 from party import bake_party
 from PIL import Image
-from previews import guide_previews
+from previews import guide_previews, town_preview
 from raster import HEIGHT, WIDTH, project
 from schoolyard import bake_schoolyard
 from sources import CACHE, ORIGIN, OSM, ROOT, TRANSFORM, rasters
@@ -24,9 +25,7 @@ from walkers import bake_walks
 
 
 def export_tiles(scene, out):
-    scene.resize((1280, 960), Image.Resampling.LANCZOS).save(
-        out / "overview.webp", quality=88
-    )
+    town_preview(scene, out)
     for zoom in range(4):
         scale = 2 ** (3 - zoom)
         level = scene.resize(
@@ -41,7 +40,7 @@ def export_tiles(scene, out):
                 )
 
 
-def main():
+def main(*, scenery_only=False):
     out = ROOT / "public/map"
     out.mkdir(parents=True, exist_ok=True)
     features = json.loads(OSM.read_text())
@@ -72,11 +71,14 @@ def main():
     np.save(CACHE / "town-height.npy", height)
     scene.save(CACHE / "town-detail.png")
     export_tiles(scene, out)
-    bake_ducks(features, height, depth, density, out)
-    bake_schoolyard(height, depth, models, out)
-    bake_party(features, height, depth, density, models, out)
-    bake_walks(features, height, depth, density, models, out)
-    meta = bake(features, height, depth, density, buildings_depth, out)
+    if scenery_only:
+        meta = json.loads((ROOT / "src/data/atlas.json").read_text())["traffic"]
+    else:
+        bake_ducks(features, height, depth, density, out)
+        bake_schoolyard(height, depth, models, out)
+        bake_party(features, height, depth, density, models, out)
+        bake_walks(features, height, depth, density, models, out)
+        meta = bake(features, height, depth, density, buildings_depth, out)
     points = {}
     for place in json.loads((ROOT / "data/places.json").read_text()):
         if "position" not in place:
@@ -113,4 +115,10 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--scenery-only",
+        action="store_true",
+        help="Repaint static scenery while retaining existing animation assets",
+    )
+    main(scenery_only=parser.parse_args().scenery_only)

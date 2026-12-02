@@ -1,6 +1,7 @@
 import region from "../data/region.json";
 import { fetchMapAsset, mapAsset, mapImage } from "./map-asset";
 import { type DetailModel, modelPainter } from "./model-art";
+import { spritePoses } from "./sprite-poses";
 
 // Native map pixels throughout. The anchors in both sprite books are at ground level.
 export type View = {
@@ -38,10 +39,7 @@ export async function loadSprites(
   const sheet = mapImage();
   sheet.src = mapAsset(artwork);
   const [buffer] = await Promise.all([
-    fetchMapAsset(positions, { signal }).then((response) => {
-      if (!response.ok) throw new Error(`Missing poses in ${positions}`);
-      return response.arrayBuffer();
-    }),
+    fetchMapAsset(positions, { signal }).then(spritePoses),
     sheet.decode(),
   ]);
   signal.throwIfAborted();

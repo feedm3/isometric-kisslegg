@@ -107,6 +107,9 @@ export class AtlasTiles extends BufferedGridLayer {
     const tile = document.createElement("div");
     const image = mapImage();
     const src = source(coords);
+    // Let the first sharp tile at the camera centre precede the drag margin.
+    const center = this._map.project(this._map.getCenter(), coords.z).divideBy(256).floor();
+    if (coords.x === center.x && coords.y === center.y) image.fetchPriority = "high";
     // A one-pixel bleed on regional tiles closes browser rounding seams at fractional zoom.
     const bleed = coords.z <= 1 ? 1 : 0;
     tile.style.overflow = src.scale > 1 ? "hidden" : "visible";

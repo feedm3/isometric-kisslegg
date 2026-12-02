@@ -59,7 +59,86 @@ The oblique view, irregular spacing and common light direction draw on aircraft
 observations of shallow cumulus and an astronaut photograph of low clouds.
 [WMO International Cloud Atlas](https://cloudatlas.wmo.int/en/cumulus-humilis.html) · [NASA Earth Observatory](https://science.nasa.gov/earth/earth-observatory/sunglint-and-clouds-off-western-south-america-78107/)
 
+## Ground surfaces from the orthophoto
+
+The published footprint and a 300 m margin determine 58 one-kilometre
+DOP20 cells. The LGL WMS supplies colour images at 0.5 m and colour-infrared
+(CIR) images at 1 m. Run `.venv/bin/python scripts/map/orthophotos.py` and
+the same command with `--infrared` to verify or cache the respective
+SHA-256-pinned editions. The locks are `data/orthophoto-sources.json` and
+`data/orthophoto-cir-sources.json`. To review an updated edition, move the
+affected responses out of the corresponding cache directory, download the
+replacement cells, inspect them and record their digests with `--record`
+for colour or `--infrared --record` for CIR. Imagery stays in the source cache.
+
+Run `.venv/bin/python scripts/map/hardstanding.py` to update
+`data/hardstanding.json.gz`. It prepares both sets of orthophotos and
+123 survey archives, then uses the committed OSM extract and ALKIS supplement.
+The ordinary scenery bakes read the committed courtyard geometry directly.
+
+Within 48 m of a surveyed roof, 1 m colour and nDOM1 samples vote on neutral,
+low ground. Strong near-infrared reflectance identifies planted ground and
+leafy canopy, including vegetation in shadow. Mapped cemeteries, gardens,
+parks, pitches, woods, water and agricultural land exclude inferred yards.
+The road edges and roof interiors separate adjacent driveways. Residential
+contours larger than 2,500 m² are omitted when they mostly occupy mapped
+housing. Mapped streets, car parks and footpaths remain separate layers.
+A yard must connect to a building or street in the observed surroundings.
+The extractor drops contours below 48 m² and fits a rectangle when the outline
+supports four corners. More complex courts retain their principal bends and
+planted islands. Vertices can extend just under a neighbouring wall or kerb.
+Final polygons are clipped against protected land uses and surveyed plantings.
+The two muted tones represent hardstanding including gravel and driveways.
+Shade, canopy and survey dates limit exact edge and material identification.
+
+The reviewed Rathausplatz and fire-station details in `data/forecourts.json`
+use local east/north metres relative to (566000, 5293000). A separate 20 cm
+DOP20 check locates the planted island around the small structures in the
+Bayums farmyard. `data/yard-planting.json` records its outline, EPSG:25832
+image bounds and JPEG checksum. The surrounding yard reveals the existing
+land cover inside this outline. Regional and town painters draw hardstanding
+beneath roads, water and survey geometry. For a material-only change, pass
+`--scenery-only` to `build.py` and `region.py` to retain existing animations.
+Rebuild all three detail tiers and the regional geometry packs with the
+commands above.
+
 ## Reconciling building editions
+
+The renderer assigns illustrated colours to individual surveyed roof planes
+from LGL DOP20. To regenerate `data/roof-materials.json.gz`, run
+`.venv/bin/python scripts/map/roof_materials.py` before baking scenery.
+The extractor verifies the orthophoto cells and samples each roof interior
+away from eaves and holes. Opposing slopes that share a surveyed ridge provide
+a regional and per-kilometre estimate of the orthophoto's directional light in
+each RGB channel. Connected hips and slopes receive a common illustrated
+material when their observed difference agrees with this estimate. A face with
+independently different colour or brightness retains its own observation.
+A narrow unsampled hip can inherit a material from agreeing ridge neighbours.
+Flat borders and short eave offsets up to 3.5 m wide can inherit an agreeing
+adjacent covering, or the single known building tone if the measured roof
+area is at least four times the border's area. A strong conflicting colour
+visible along the edge vetoes the inference. Remaining unsampled faces keep
+the earlier illustrative palette. The atlas
+renderer lights the resulting materials in its own isometric camera.
+Where a traced photovoltaic field obscures almost all of the covering at
+0.5 m, a site-level DOP20 check can record the visible underlay in the
+optional `roofTones` of `data/roof-arrays.json`. Its face indices match the
+array geometry. The roof dataset pins that file as well as the LoD2,
+supplementary footprints and orthophotos to prevent stale assignments.
+Cool, dark rectangles fully inside a contrasting roof plane may be retained
+as painted details. Their function and the materials of façades are unverified.
+The packed observations are a contributor input. All scenery formats receive
+the same colours through the shared survey renderer.
+
+Six reviewed buildings, including Feneberg, have individually fitted array fields in
+`data/roof-arrays.json`. Each entry records its LoD2 seed, the EPSG:25832 crop
+bounds and the SHA-256 of the LGL DOP20 image. To reproduce a crop, request the
+same WMS layer and JPEG format as `orthophotos.py` with five pixels per metre.
+Each field stores three consecutive parallelogram corners in local east/north metres
+and the zero-based roof face. The roof edges align the two source editions.
+`roof_arrays.py` builds the glass and divider meshes for all scenery tiers.
+The grid is an illustration of the visible spacing. Module counts and electrical
+specifications have not been independently verified.
 
 The LoD2 survey supplies detailed roof and wall geometry. The October 2026
 ALKIS Hausumringe edition also covers newer construction. Run
@@ -139,7 +218,7 @@ detail and cloud edge in the exported atlas.
    samples geometry at 3× linear resolution before reducing it to 2×. The
    regional pyramid is generated from lossless intermediate levels. A small
    overview stays behind the tile layer during camera changes. The car sheet stores cropped 2× compact and estate-car frames in a lossless PNG. Its manifest records the crop within the centred cell and the bounds of short lane sections. Each six-byte little-endian pose
-   contains signed screen x and y followed by an unsigned sprite index.
+   contains signed screen x and y followed by an unsigned sprite index. Scene pose files ending in `.bin` store byte-wise differences from the previous six-byte pose, compressed with gzip. `pose_stream.py` and `sprite-poses.ts` restore the original records before interpreting coordinates. Frame-to-model index files retain their two-byte entries.
    Town car entries are 0.32 m apart and store coordinates in eighths of a native pixel.
    The renderer interpolates between adjacent entries in the same lane and uses the nearer visibility mask.
 5. **Motion.** Cars follow the centre of the right-hand lane on two-way streets.

@@ -7,11 +7,15 @@ import xml.etree.ElementTree as ET
 import zlib
 from dataclasses import dataclass
 
+import ground_surfaces
 import mapbox_earcut
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from raster import HEIGHT, SCALE, WIDTH, A, B, C, D, draw_face, project
 from roads import COLORS, ORDER, ROAD, surfaces
+from roof_arrays import array_meshes
+from roof_materials import PALETTE as ROOF_TONES
+from roof_materials import PATCH_COLOR, assignments
 from scipy.ndimage import maximum_filter
 from sources import ORIGIN, archive, cemetery_paths
 
@@ -26,6 +30,7 @@ PALETTE = {
     "cemetery": "#a4bb87",
     "pitch": "#99bb83",
     "parking": "#ccc7b7",
+    **ground_surfaces.COLORS,
 }
 
 
@@ -94,6 +99,8 @@ def ground_art(features, window=GroundWindow()):
         "water",
     ]
     for k in order:
+        if k == "water":
+            ground_surfaces.paint(im, window)
         for t, pts, role in features:
             if material(t) != k or pts[0] != pts[-1]:
                 continue
@@ -303,7 +310,13 @@ def draw_buildings(rgb, depth, models, offset=(0, 0), density=1, emit=draw_face)
     for seed, faces, base, top in models:
         wall = color(walls[seed % len(walls)])
         roof = color(roofs[(seed // 7) % len(roofs)])
+        observations = iter(assignments().get(str(seed), ()))
+        panels = array_meshes().get(seed)
+        roof_index = -1
         for kind, rings in faces:
+            if kind == 2:
+                roof_index += 1
+            observed = next(observations, None) if kind == 2 else None
             p, indices, normal = triangulate(rings)
             # Replace only the four modelled pyramid faces of the parish steeple.
             if seed == 3516320319 and kind == 2 and p[:, 2].max() > 46:
@@ -314,6 +327,8 @@ def draw_buildings(rgb, depth, models, offset=(0, 0), density=1, emit=draw_face)
             col = roof if kind == 2 else wall
             if kind == 2 and top - base < 3.6:
                 col = np.array([158, 153, 131])
+            if observed:
+                col = np.array(ROOF_TONES[observed[0]])
             if seed == 3516320319 and kind == 1:
                 kind = 4 if p[:, 2].max() > 35 else 3
                 col = np.array([246, 232, 203])
@@ -329,6 +344,27 @@ def draw_buildings(rgb, depth, models, offset=(0, 0), density=1, emit=draw_face)
                 offset=offset,
                 density=density,
             )
+            if observed:
+                for corners in observed[1:]:
+                    xy = np.array(corners)
+                    z = p[0, 2] - ((xy - p[0, :2]) @ normal[:2]) / normal[2]
+                    emit(
+                        rgb,
+                        depth,
+                        np.column_stack([xy, z + 0.08]),
+                        [[0, 1, 2], [0, 2, 3]],
+                        PATCH_COLOR * light,
+                        offset=offset,
+                        density=density,
+                    )
+
+            if kind == 2 and panels:
+                for xy, triangles, material, lift in panels.get(roof_index, ()):
+                    heights = p[0, 2] - ((xy - p[0, :2]) @ normal[:2]) / normal[2]
+                    emit(
+                        rgb, depth, np.column_stack([xy, heights + lift]), triangles,
+                        material * light, offset=offset, density=density,
+                    )
 
     if not any(model[0] == 3516320319 for model in models):
         return

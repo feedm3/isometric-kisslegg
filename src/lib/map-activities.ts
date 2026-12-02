@@ -1,5 +1,4 @@
 import atlas from "../data/atlas.json";
-import footprint from "../data/footprint.json";
 import airfield from "../data/gliders.json";
 import region from "../data/region.json";
 import station from "../data/station.json";
@@ -31,6 +30,7 @@ type StreetLayer = {
 };
 
 export type SceneBounds = {
+  roadTraffic: number[][];
   parkfest: number[];
   ducks: number[];
   schoolyard: { bounds: number[]; focus: number[] };
@@ -219,7 +219,7 @@ export function mapActivities(
         displayRate: true,
         load: async (...args) => (await import("./regional-traffic")).regionalTraffic(...args),
         minZoom: 1.5,
-        bounds: [footprint.bounds],
+        bounds: bounds.roadTraffic,
         error: "Ein Teil des Regionalverkehrs konnte nicht geladen werden.",
       },
     },

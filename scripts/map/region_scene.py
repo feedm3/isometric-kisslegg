@@ -10,6 +10,7 @@ from collections import defaultdict
 from functools import lru_cache
 from itertools import chain
 
+import ground_surfaces
 import numpy as np
 from building_supplement import models as supplementary_models
 from landscape import draw_buildings, draw_trees, material, survey_models
@@ -251,4 +252,13 @@ def read_ground(terrain):
         ground.add(
             (left - 30, top - 30, right + 30, bottom + 30), (group, width, projected)
         )
+    for group, rings in ground_surfaces.surfaces()[0]:
+        projected = []
+        for points in rings:
+            xy = np.asarray(points)
+            x, y = xy.T
+            h = np.nan_to_num(terrain.at(x, y))
+            projected.append(np.column_stack(project(x, y, h)))
+        outer = projected[0]
+        ground.add((*outer.min(axis=0), *outer.max(axis=0)), (group, 0, projected))
     return ground

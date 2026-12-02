@@ -8,6 +8,7 @@ from itertools import combinations
 
 import numpy as np
 from PIL import Image
+from pose_stream import read_poses
 from scipy.spatial import cKDTree
 from sources import OSM, ROOT
 from station import TRACKS, track_line
@@ -82,7 +83,7 @@ class PlatformSeparation(unittest.TestCase):
         rail_radius = radius(station / "trains.png", index["cell"], **index["frame"])
         traffic = json.loads((ROOT / "src/data/atlas.json").read_text())["traffic"]
         town_cars = (
-            np.fromfile(root / "traffic.bin", "<i2").reshape(-1, 3)[:, :2] / traffic["positionScale"]
+            read_poses(root / "traffic.bin", "<i2")[:, :2] / traffic["positionScale"]
         )
         town_clearance = rail_radius + radius(
             root / "cars.png",

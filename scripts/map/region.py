@@ -1,9 +1,11 @@
 """Bake the continuous regional atlas and detailed village tiles in one camera."""
 
+import argparse
 import json
 import math
 from collections import defaultdict
 
+import ground_surfaces
 import numpy as np
 from bikepark import park_geometry
 from build import export_tiles
@@ -31,6 +33,7 @@ LAND = [
     "cemetery",
     "pitch",
     "parking",
+    *ground_surfaces.COLORS,
     "water",
 ]
 
@@ -209,7 +212,7 @@ def village_geometry(terrain):
     return points, villages
 
 
-def main():
+def main(*, scenery_only=False):
     from cycling_school import bake_school
     from rail_masks import bake as bake_rail_masks
     from railway import bake as bake_railway
@@ -247,14 +250,15 @@ def main():
         json.dumps(riding_loops, separators=(",", ":")) + "\n"
     )
     buildings, crowns = add_survey(terrain, objects, shadows, tiles)
-    bake_regional_traffic(terrain, objects)
-    bake_station(terrain, objects)
-    bake_railway(terrain)
-    bake_rail_masks(terrain, objects)
-    bake_school(terrain, objects, shadows)
+    if not scenery_only:
+        bake_regional_traffic(terrain, objects)
+        bake_station(terrain, objects)
+        bake_railway(terrain)
+        bake_rail_masks(terrain, objects)
+        bake_school(terrain, objects, shadows)
     scene = Scene(terrain, ground, objects, shadows)
     if not (CACHE / "town-detail.png").exists():
-        build_town()
+        build_town(scenery_only=scenery_only)
     with Image.open(CACHE / "town-detail.png") as original:
         town = original.convert("RGB")
     detail_bounds = [v["bounds"] for v in villages]
@@ -374,4 +378,10 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--scenery-only",
+        action="store_true",
+        help="Repaint static scenery while retaining existing animation assets",
+    )
+    main(scenery_only=parser.parse_args().scenery_only)

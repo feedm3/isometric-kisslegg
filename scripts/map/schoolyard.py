@@ -16,6 +16,7 @@ from landscape import (
     triangulate,
 )
 from PIL import Image
+from pose_stream import write_poses
 from raster import WIDTH, draw_face, ground, project
 from region_sources import inverse
 from scene_tiles import save_tile
@@ -729,7 +730,7 @@ def bake_schoolyard(height, scene, models, out):
         )
     columns = 16
     frame = save_figure_sheet(frames, out / "schoolyard.png", CELL, columns, PAINT)
-    (out / "schoolyard.bin").write_bytes(poses)
+    write_poses(out / "schoolyard.bin", poses)
     manifest = {
         "bounds": list(BOUNDS),
         "decorTiles": tiles,

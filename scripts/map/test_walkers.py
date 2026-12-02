@@ -6,6 +6,7 @@ import unittest
 
 import numpy as np
 from PIL import Image
+from pose_stream import read_poses
 from shapely import Point, Polygon
 from sources import ROOT
 from traffic import visible_pixels
@@ -70,7 +71,7 @@ class WalkingTests(unittest.TestCase):
 
     def test_return_walk_keeps_the_same_footprints_and_faces_the_other_way(self):
         manifest = json.loads((ROOT / "src/data/walks.json").read_text())
-        data = np.fromfile(ROOT / "public/map/walkers.bin", dtype="<u2").reshape(-1, 3)
+        data = read_poses(ROOT / "public/map/walkers.bin", "<u2")
         with Image.open(ROOT / "public/map/walkers.png") as book:
             sheet = np.array(book)
         cell = manifest["cell"]

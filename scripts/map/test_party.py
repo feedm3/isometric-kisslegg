@@ -13,6 +13,7 @@ from party import (
     cast,
     position,
 )
+from pose_stream import read_poses
 from sources import ROOT
 
 
@@ -34,7 +35,7 @@ class PartyTests(unittest.TestCase):
 
     def test_exported_band_sits_on_the_marked_diagonal_terrace(self):
         manifest = json.loads((ROOT / "src/data/party.json").read_text())
-        poses = np.fromfile(ROOT / "public/map/party.bin", dtype="<i2").reshape(-1, 3)
+        poses = read_poses(ROOT / "public/map/party.bin", "<i2")
         band = (
             np.array(
                 [

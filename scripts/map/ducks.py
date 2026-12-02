@@ -9,6 +9,7 @@ from itertools import groupby
 import numpy as np
 from figures import figure, save_figure_sheet, save_model_strip
 from PIL import Image, ImageDraw
+from pose_stream import write_poses
 from raster import ground, project
 from shapely import LineString, Point, Polygon
 from sources import ROOT
@@ -191,7 +192,7 @@ def bake_ducks(features, height, scene, scene_density, out):
     frame = save_figure_sheet(
         frames, out / "ducks.png", CELL, COLUMNS, PAINT, (208, 235, 219, 112)
     )
-    (out / "ducks.bin").write_bytes(binary)
+    write_poses(out / "ducks.bin", binary)
     margin = ANCHOR / DENSITY
     bounds = [
         *np.floor(np.min(anchors, axis=0) - margin),

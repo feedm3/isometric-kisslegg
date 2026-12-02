@@ -1,13 +1,14 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import atlas from "../src/data/atlas.json";
+import { spritePoses } from "../src/lib/sprite-poses";
 import { Traffic, vehicleOpacity } from "../src/lib/traffic";
 
-test("moving town cars advance on every lane sample without pixel-sized steering jolts", () => {
+test("moving town cars advance on every lane sample without pixel-sized steering jolts", async () => {
   const { routes } = atlas.traffic;
   const scale = atlas.traffic.positionScale;
   const file = readFileSync(new URL("../public/map/traffic.bin", import.meta.url));
-  const poses = new DataView(file.buffer, file.byteOffset, file.byteLength);
+  const poses = new DataView(await spritePoses(new Response(new Uint8Array(file))));
   for (const { offset, length } of routes) {
     let shortestStep = Infinity;
     let largestChange = 0;
@@ -27,9 +28,10 @@ test("moving town cars advance on every lane sample without pixel-sized steering
   }
 });
 
-test("the county road fades while the complete car still clears both L 265 lanes", () => {
+test("the county road fades while the complete car still clears both L 265 lanes", async () => {
   const { routes, step } = atlas.traffic;
-  const binary = readFileSync(new URL("../public/map/traffic.bin", import.meta.url));
+  const file = readFileSync(new URL("../public/map/traffic.bin", import.meta.url));
+  const binary = Buffer.from(await spritePoses(new Response(new Uint8Array(file))));
   function centre(lane: number, pose: number) {
     const offset = (routes[lane].offset + pose) * 6;
     return {

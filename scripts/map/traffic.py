@@ -7,6 +7,7 @@ import struct
 
 import numpy as np
 from PIL import Image
+from pose_stream import write_poses
 from raster import (
     HEIGHT,
     SCALE,
@@ -411,7 +412,7 @@ def bake(features, height, world, world_density, buildings_depth, out):
         sheet.paste(tile, ((index % columns) * width, (index // columns) * height_px))
     sheet.putpalette([int(channel) for colour in palette for channel in colour])
     sheet.save(out / "cars.png", transparency=0, optimize=True)
-    (out / "traffic.bin").write_bytes(binary)
+    write_poses(out / "traffic.bin", binary)
     (out / "traffic-models.bin").write_bytes(np.array(details, dtype="<i2").tobytes())
     if not all(metrics.values()):
         raise ValueError(f"Incomplete occlusion classes: {metrics}")
