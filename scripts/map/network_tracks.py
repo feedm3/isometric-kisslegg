@@ -6,6 +6,7 @@ import math
 from collections import Counter, defaultdict
 
 import numpy as np
+from bridges import Deck
 from footprint import OUTLINE
 from PIL import Image, ImageDraw
 from rail_masks import depth_window
@@ -14,7 +15,7 @@ from region_osm import OUTPUT
 from region_scene import SpatialIndex, Terrain, add_survey
 from region_sources import cells, inverse
 from regional_traffic import road_surface, survey_depth
-from roads import COLORS, ROAD, surfaces
+from roads import ROAD
 from shapely import (
     LineString,
     MultiLineString,
@@ -120,9 +121,11 @@ def index_shapes(tracks, bridges, terrain, town):
         crossing = LineString(points)
         if not any(line.intersects(crossing) for line in tracks):
             continue
-        for surface, ring in surfaces(tags, points):
-            x, y, _, _ = road_surface(terrain, town, ring)
-            add(np.column_stack((x, y)), COLORS[surface], True, 1, 4)
+        # Reveal the illustrated deck below this transparent rail overlay.
+        # Its silhouette includes the open gaps between the parapet posts.
+        deck = Deck(tags, points, terrain.at)
+        for _, face in deck.faces():
+            add(np.column_stack(project(*face.T)), (0, 0, 0, 0), True, 1, 4)
     return pages
 
 
@@ -133,17 +136,12 @@ def paint(cell, shapes, tile, town, terrain):
         return
     im = Image.new("RGBA", (SPAN * DENSITY,) * 2)
     draw = ImageDraw.Draw(im)
-    track_mask = None
-    for rank, points, color, polygon, width in sorted(shapes, key=lambda s: s[0]):
-        if rank == 4 and track_mask is None:
-            track_mask = im.getchannel("A")
+    for _, points, color, polygon, width in sorted(shapes, key=lambda s: s[0]):
         local = list(map(tuple, (points - [left, top]) * DENSITY))
         if polygon:
             draw.polygon(local, fill=color)
         else:
             draw.line(local, fill=color, width=width * DENSITY // 2)
-    if track_mask is not None:
-        im.putalpha(track_mask)
     if not FOOTPRINT.contains(bounds):
         mask = Image.new("L", im.size)
         ImageDraw.Draw(mask).polygon(

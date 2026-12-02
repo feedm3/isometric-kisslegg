@@ -19,6 +19,7 @@ from PIL import Image
 from pose_stream import read_poses
 from raster import HEIGHT, TOWN_MARGIN, WIDTH, project
 from region_osm import OUTPUT
+from region_scene import road_bridge_blockers
 from region_sources import BOUNDS, inverse
 from road_lanes import road_lanes
 from scipy.spatial import cKDTree
@@ -61,6 +62,8 @@ def templates(out):
 
 
 def survey_depth(terrain, objects, *, objects_only=False):
+    bridges = road_bridge_blockers(terrain)
+
     @lru_cache(maxsize=32)
     def tile(bx, by):
         left, top = bx * BLOCK - PAD, by * BLOCK - PAD
@@ -81,7 +84,10 @@ def survey_depth(terrain, objects, *, objects_only=False):
                     (2 * size, 2 * size), Image.Resampling.BILINEAR
                 )
             )
-        for l, t, h, _, heights in objects.query(left, top, left + size, top + size):
+        bounds = (left, top, left + size, top + size)
+        for l, t, h, _, heights in itertools.chain(
+            objects.query(*bounds), bridges.query(*bounds)
+        ):
             x0, y0 = (l - left) * 2, (t - top) * 2
             x, y = max(x0, 0), max(y0, 0)
             r, b = (

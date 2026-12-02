@@ -3,6 +3,7 @@
 import json
 
 import numpy as np
+from bridges import paint_decks, town_decks
 from building_supplement import models as supplementary_models
 from landscape import (
     GroundWindow,
@@ -58,6 +59,7 @@ def render_block(out, features, height, elevations, models, trees, faces, bounds
     rgb, depth = shade_ground(
         ground, height, models, trees, DENSITY, bounds=padded, window=window
     )
+    paint_decks(rgb, depth, town_decks(features, height), padded[:2], DENSITY)
     for face in faces.query(*padded):
         draw_face(rgb, depth, *face, offset=padded[:2], density=DENSITY)
     scene = Image.fromarray(rgb)

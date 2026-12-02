@@ -93,8 +93,12 @@ class Scene:
             )
 
         layers = defaultdict(list)
+        decks = []
         for group, width, rings in self.ground.query(*rect):
-            layers[group].append((width, [local(p) for p in rings]))
+            if group.startswith("bridge-"):
+                decks.append((group[7:], local(rings[0])))
+            else:
+                layers[group].append((width, [local(p) for p in rings]))
         for group in LAND:
             for _, rings in layers[group]:
                 if len(rings) == 1:
@@ -124,6 +128,12 @@ class Scene:
         line("bike-track", "#9d805f", 0.55)
         line("bike-track", "#d9c6a5")
         line("rail", "#98947f")
+        if layers["span-shadow"]:
+            shade = ImageDraw.Draw(im, "RGBA")
+            for _, rings in layers["span-shadow"]:
+                shade.polygon(rings[0], fill=(0, 0, 0, 43))
+        for color, polygon in decks:
+            d.polygon(polygon, fill=color)
         # Sample the terrain on a coarse grid and interpolate just the illumination.
         u, v = np.meshgrid(
             np.linspace(l, rect[2], max(2, w // 8)),

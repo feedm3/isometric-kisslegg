@@ -6,6 +6,7 @@ import math
 import struct
 
 import numpy as np
+from bridges import town_decks
 from PIL import Image
 from pose_stream import write_poses
 from raster import (
@@ -22,7 +23,8 @@ from raster import (
     triangle,
 )
 from roads import ROAD, right_hand_samples
-from shapely import LineString
+from shapely import LineString, intersects_xy, line_locate_point
+from shapely import points as lane_points
 from vehicle_art import road_art
 
 STEP = 0.32  # metres per sampled pose; below two map pixels
@@ -262,6 +264,7 @@ def bake(features, height, world, world_density, buildings_depth, out):
     witnesses = {}
     bounds = []
     offsets = ((np.arange(CELL) + 0.5 - CELL / 2) / DENSITY) * world_density
+    decks = town_decks(features, height)
     for ri, (start, end) in enumerate(routes):
         road = path(street_graph(features, networks[ri]), start, end)
         width = ROAD[ROAD_CLASS[networks[ri]]]
@@ -271,6 +274,21 @@ def bake(features, height, world, world_density, buildings_depth, out):
                 f"{networks[ri]} route {ri} needs one lane, got {len(lanes)}"
             )
         lane = lanes[0]
+        heights = np.array(
+            [
+                ground(height, np.clip(x, -999.5, 999.49), np.clip(y, -999.5, 999.49))
+                for x, y in lane
+            ]
+        )
+        for deck in decks:
+            if deck.tags.get("ref") != networks[ri]:
+                continue
+            on_deck = intersects_xy(
+                deck.line.buffer(width / 2, cap_style="flat"), *lane.T
+            )
+            heights[on_deck] = deck.height(
+                line_locate_point(deck.line, lane_points(lane[on_deck]))
+            )
         directions = np.gradient(lane, axis=0)
         sprites = []
         for i in range(48):
@@ -288,9 +306,7 @@ def bake(features, height, world, world_density, buildings_depth, out):
         start_frame = len(binary) // 6
         near = []
         ended = False
-        for (x, y), direction in zip(lane, directions):
-            # Use the same cell-centred terrain interpolation as the street surface.
-            h = ground(height, np.clip(x, -999.5, 999.49), np.clip(y, -999.5, 999.49))
+        for (x, y), direction, h in zip(lane, directions, heights):
             sx, sy = project(x, y, h)
             px, py = round(sx * POSITION_SCALE), round(sy * POSITION_SCALE)
             sx, sy = px / POSITION_SCALE, py / POSITION_SCALE

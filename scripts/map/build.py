@@ -4,6 +4,7 @@ import argparse
 import json
 
 import numpy as np
+from bridges import paint_decks, town_decks
 from building_supplement import models as supplementary_models
 from ducks import bake_ducks
 from landscape import (
@@ -57,6 +58,7 @@ def main(*, scenery_only=False):
     print(f"Drawing {len(models)} buildings and {len(trees)} crowns", flush=True)
     density = 3
     rgb, depth = shade_ground(ground_art(features), height, models, trees, density)
+    paint_decks(rgb, depth, town_decks(features, height), (0, 0), density)
     draw_buildings(rgb, depth, models, density=density)
     x0, y0, x1, y1 = WITNESS_AREA
     buildings_depth = depth[

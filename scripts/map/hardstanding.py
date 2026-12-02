@@ -7,6 +7,7 @@ import zipfile
 
 import cv2
 import numpy as np
+from bridges import SurveyDeck, is_span
 from building_supplement import by_tile
 from landscape import survey_models
 from orthophotos import coverage, prepare
@@ -14,7 +15,7 @@ from orthophotos import filepath as orthophoto
 from PIL import Image, ImageDraw
 from region_sources import BOUNDS, cells, filepath
 from region_sources import prepare as prepare_survey
-from roads import ROAD
+from roads import ROAD, surfaces
 from scipy.ndimage import distance_transform_edt
 from shapely import STRtree, box, get_parts, make_valid, set_precision, union_all
 from shapely.geometry import LineString, Polygon
@@ -25,23 +26,24 @@ cv2.setNumThreads(1)
 
 
 def building_footprints():
-    roof_faces = []
+    roof_faces, slabs = [], []
     for e, n in cells():
         with zipfile.ZipFile(filepath("buildings", e, n)) as archive:
             for _, faces, _, _ in survey_models(archive, BOUNDS):
                 for kind, rings in faces:
                     if kind == 2:
-                        roof_faces.append(Polygon(rings[0][:, :2]))
+                        target = slabs if isinstance(faces, SurveyDeck) else roof_faces
+                        target.append(Polygon(rings[0][:, :2]))
         for model in by_tile().get((e, n), []):
             roof_faces.append(Polygon(model["rings"][0], model["rings"][1:]))
-    return roof_faces, STRtree(roof_faces)
+    return roof_faces, STRtree(roof_faces), slabs
 
 
-def mapped_ground():
+def mapped_ground(slabs):
     features = json.loads(
         gzip.decompress((ROOT / "data/osm/region.json.gz").read_bytes())
     )
-    roads, gardens, residential = [], [], []
+    roads, exclusions, residential = [], list(slabs), []
     for tags, rings in features:
         if (
             tags.get("landuse")
@@ -68,10 +70,16 @@ def mapped_ground():
             or tags.get("amenity") == "grave_yard"
         ):
             if len(rings[0]) >= 3:
-                gardens.append(make_valid(Polygon(rings[0], rings[1:])))
+                exclusions.append(make_valid(Polygon(rings[0], rings[1:])))
         elif tags.get("landuse") == "residential":
             residential.append(make_valid(Polygon(rings[0], rings[1:])))
         kind = tags.get("highway")
+        # The orthophoto sees the elevated deck here. Its pixels cannot
+        # establish a paved yard on the ground beneath the crossing.
+        if is_span(tags) and kind in ROAD:
+            for surface, ring in surfaces(tags, rings[0]):
+                if surface in {"curb", "sidewalk"}:
+                    exclusions.append(make_valid(Polygon(ring)))
         if kind in ROAD and kind not in {"footway", "cycleway", "path", "steps"}:
             roads.append(
                 LineString(rings[0]).buffer(
@@ -81,8 +89,8 @@ def mapped_ground():
     return (
         roads,
         STRtree(roads),
-        gardens,
-        STRtree(gardens),
+        exclusions,
+        STRtree(exclusions),
         residential,
         STRtree(residential),
     )
@@ -95,8 +103,8 @@ def context(
     roof_index,
     roads,
     road_index,
-    gardens,
-    garden_index,
+    exclusions,
+    exclusion_index,
     residential,
     housing_index,
 ):
@@ -143,7 +151,7 @@ def context(
         distance(buildings),
         distance(1 - carriageways),
         distance(carriageways),
-        core(occupancy(gardens, garden_index)),
+        core(occupancy(exclusions, exclusion_index)),
         core(occupancy(residential, housing_index)),
     )
 
@@ -354,9 +362,9 @@ def main():
     prepare()
     prepare(infrared=True)
     prepare_survey()
-    roofs, roof_index = building_footprints()
-    mapping = mapped_ground()
-    gardens, garden_index = mapping[2:4]
+    roofs, roof_index, slabs = building_footprints()
+    mapping = mapped_ground(slabs)
+    exclusions, exclusion_index = mapping[2:4]
     records = []
     for e, n in coverage():
         surroundings = context(e, n, roofs, roof_index, *mapping)
@@ -379,7 +387,7 @@ def main():
     for kind, rings in records:
         shape = Polygon(rings[0], rings[1:])
         conflicts = [
-            gardens[i] for i in garden_index.query(shape, predicate="intersects")
+            exclusions[i] for i in exclusion_index.query(shape, predicate="intersects")
         ]
         if not conflicts and not shape.intersects(islands):
             corrected.append([kind, rings])

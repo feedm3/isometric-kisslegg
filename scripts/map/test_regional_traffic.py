@@ -10,6 +10,7 @@ from collections import defaultdict
 import numpy as np
 from PIL import Image
 from pose_stream import read_poses
+from raster import project
 from regional_traffic import OUT
 from roads import official_corridors
 from scipy.spatial import cKDTree
@@ -17,6 +18,22 @@ from sources import ROOT
 
 
 class RegionalTrafficTests(unittest.TestCase):
+    def test_both_k8043_lanes_stay_on_the_bridge_across_the_stream(self):
+        traffic = json.loads((ROOT / "src/data/atlas.json").read_text())["traffic"]
+        poses = (
+            read_poses(ROOT / "public/map/traffic.bin")[:, :2]
+            / traffic["positionScale"]
+        )
+        # OSM 215456212 runs north along x=12.6. DGM1 gives the two banks
+        # at 4.727 and 4.373 m above the local datum, over a 2 m deep channel.
+        north = np.linspace(-15, -2, 24)
+        grade = np.interp(north, [-16.5, -0.8], [4.727, 4.373])
+        for route, east in zip(traffic["routes"][3:5], (14.35, 10.85), strict=True):
+            lane = poses[route["offset"] : route["offset"] + route["length"]]
+            expected = np.column_stack(project(east, north, grade))
+            # The shipped poses sample the lane every 32 cm at 1/8 native pixel.
+            self.assertLess(cKDTree(lane).query(expected)[0].max(), 0.7)
+
     def test_published_runs_link_poses_masks_and_phase_across_pack_boundaries(self):
         index = json.loads((OUT / "index.json").read_text())
         cell = index["cell"]

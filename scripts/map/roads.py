@@ -132,12 +132,12 @@ def sidewalk_sides(tags):
     return sides
 
 
-def surfaces(tags, points):
-    """Joined strips retain surveyed bends. OSM left/right follows the way direction."""
+def ribbon_axes(points):
+    """Centreline, edge normals and miter joins for metre-based road strips."""
     p = np.asarray(points, dtype=float)
     p = p[np.r_[True, np.any(np.diff(p, axis=0) != 0, axis=1)]]
     if len(p) < 2:
-        return
+        return None
     delta = np.diff(p, axis=0)
     length = np.linalg.norm(delta, axis=1)
     normal = delta[:, ::-1] * [-1, 1] / length[:, None]
@@ -148,6 +148,16 @@ def surfaces(tags, points):
             :, None
         ]
     )
+
+    return p, length, normal, miter
+
+
+def surfaces(tags, points):
+    """Joined strips retain surveyed bends. OSM left/right follows the way direction."""
+    axes = ribbon_axes(points)
+    if axes is None:
+        return
+    p, length, normal, miter = axes
 
     def strip(a, b):
         return np.vstack((p + miter * a, (p + miter * b)[::-1]))

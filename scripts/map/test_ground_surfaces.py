@@ -6,7 +6,7 @@ import unittest
 
 from ground_surfaces import surfaces
 from PIL import Image
-from shapely import Point, Polygon, box, union_all
+from shapely import LineString, Point, Polygon, box, union_all
 from sources import ROOT
 
 
@@ -51,6 +51,13 @@ class ResidentialGroundWitnesses(unittest.TestCase):
             for kind, rings in [self.records[i]]
             if kind in {"hardstanding", "light-paving"}
         ]
+
+    def test_l330_overpass_does_not_leave_a_second_road_on_the_ground(self):
+        # The DOP20 shows the 7.5 m carriageway above the railway here.
+        deck = LineString([(-1991.3, 913.6), (-2038.7, 876.4)]).buffer(
+            3.75, cap_style="flat"
+        )
+        self.assertLess(union_all(self.yards_at(deck)).intersection(deck).area, 1)
 
     def test_inferred_paving_respects_both_cemetery_boundaries(self):
         features = json.loads(

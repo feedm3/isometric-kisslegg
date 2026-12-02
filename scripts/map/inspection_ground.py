@@ -4,6 +4,7 @@ import math
 from dataclasses import replace
 
 import numpy as np
+from bridges import paint_decks, town_decks
 from landscape import GroundWindow, ground_art, ground_shadows
 from PIL import Image, ImageChops
 from region_scene import SpatialIndex
@@ -59,6 +60,7 @@ def textured_mesh(source, window, east, north, span, density):
 class TownGround:
     def __init__(self, height, features, buildings, trees):
         self.height = height
+        self.decks = town_decks(features, height)
         self.features, self.models, self.trees = (
             SpatialIndex(),
             SpatialIndex(),
@@ -137,10 +139,11 @@ class TownGround:
             .resize(art.size, Image.Resampling.BILINEAR)
             .convert("RGB")
         )
-        return np.array(
-            ImageChops.add(lit, ImageChops.multiply(art, bright))
-        ), np.array(
+        rgb = np.array(ImageChops.add(lit, ImageChops.multiply(art, bright)))
+        depth = np.array(
             Image.fromarray(z.astype(np.float32)).resize(
                 art.size, Image.Resampling.BILINEAR
             )
         )
+        paint_decks(rgb, depth, self.decks, (x, y), density)
+        return rgb, depth

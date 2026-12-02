@@ -12,6 +12,7 @@ from itertools import chain
 
 import ground_surfaces
 import numpy as np
+from bridges import Deck, SurveyDeck, draw_faces, is_span
 from building_supplement import models as supplementary_models
 from landscape import draw_buildings, draw_trees, material, survey_models
 from PIL import Image, ImageDraw
@@ -139,6 +140,8 @@ def visit_survey(terrain, shadows, tiles, add_building, add_tree):
                     md.polygon(
                         [(int(i - ox), int(j - oy)) for i, j in p[:, :2]], fill=1
                     )
+                    if isinstance(model[1], SurveyDeck):
+                        continue
                     h = z - model[2]
                     sx, sy = project(x + h * 0.55, y + h * 0.35, model[2])
                     poly = np.column_stack([sx, sy])
@@ -218,11 +221,50 @@ def add_survey(terrain, objects, shadows, tiles):
     return visit_survey(terrain, shadows, tiles, add_building, add_tree)
 
 
+def road_bridge_blockers(terrain):
+    """Road structures that can occlude vehicles travelling beneath a span."""
+    index = SpatialIndex()
+    for tags, rings in json.loads(gzip.decompress(OUTPUT.read_bytes())):
+        if not is_span(tags) or tags.get("highway") not in ROAD:
+            continue
+        deck = Deck(tags, rings[0], terrain.at)
+        if not np.isfinite(deck.z).all():
+            continue
+        faces = [
+            (color, face) for color, face in deck.faces() if np.isfinite(face).all()
+        ]
+        points = np.column_stack(project(*np.vstack([face for _, face in faces]).T))
+        l, t = np.floor(points.min(axis=0)).astype(int) - 1
+        r, b = np.ceil(points.max(axis=0)).astype(int) + 1
+        depth = np.full((2 * (b - t), 2 * (r - l)), -10000, np.float32)
+        rgb = np.empty((*depth.shape, 3), np.uint8)
+        draw_faces(rgb, depth, faces, (l, t), 2)
+        index.add((l, t, r, b), (l, t, 0, None, depth))
+    return index
+
+
 def read_ground(terrain):
     ground = SpatialIndex()
     features = json.loads(gzip.decompress(OUTPUT.read_bytes()))
     features.extend(({"highway": "footway"}, [path]) for path in cemetery_paths())
     for tags, rings in features:
+        if is_span(tags):
+            deck = Deck(tags, rings[0], terrain.at)
+            if np.isfinite(deck.z).all():
+                shadow = np.column_stack(project(*deck.shadow().T))
+                if np.isfinite(shadow).all():
+                    ground.add(
+                        (*shadow.min(axis=0), *shadow.max(axis=0)),
+                        ("span-shadow", 0, [shadow]),
+                    )
+                for color, face in deck.faces():
+                    poly = np.column_stack(project(*face.T))
+                    if np.isfinite(poly).all():
+                        ground.add(
+                            (*poly.min(axis=0), *poly.max(axis=0)),
+                            ("bridge-" + color, 0, [poly]),
+                        )
+            continue
         if tags.get("highway") in ROAD:
             for surface, polygon in surfaces(tags, rings[0]):
                 x, y = polygon.T

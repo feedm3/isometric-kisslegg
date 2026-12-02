@@ -233,8 +233,27 @@ detail and cloud edge in the exported atlas.
    the Herrenstraße crossing. Followers keep a seven-metre centre spacing.
    Twenty-eight cars use the L 265, sixteen travel in opposing lanes on the K 8043, and one uses the residential approach and waits
    off-scene for 90 seconds between local trips. These are illustrative
-   frequencies. Open routes fade at the ends. The K 8043 cars disappear before the L 265 conflict area, with 13 m reserved for clearance. The small stream bridge on K 8043 (OSM way 215456212) currently follows the terrain under the deck. A future bridge pass should set the pavement and moving vehicles to the same deck surface. Visible road traffic updates on display frames. Other street scenes target 24 updates per second. Hidden tabs and
+   frequencies. Open routes fade at the ends. The K 8043 cars disappear before the L 265 conflict area, with 13 m reserved for clearance. Cars on the K 8043 stream bridge (OSM way 215456212) follow the same bank-to-bank grade as the carriageway. The foreground mask includes the parapet. Visible road traffic updates on display frames. Other street scenes target 24 updates per second. Hidden tabs and
    offscreen scenes skip painting. Scheduled journeys follow the page clock. Pan and zoom remain available when paused.
+
+## Bridges
+
+The town tiles, regional raster and regional geometry packs use the same metre-based
+deck geometry from `scripts/map/bridges.py`. OSM ways locate the spans. Their
+approach elevations come from the terrain used by each painter. The deck carries
+the road surface, tagged sidewalks and classified-road markings across the gap.
+Open railings, abutments and the shadow on the ground describe the span at close
+zoom. Boardwalks retain their bends and have transverse planks. The railway deck
+follows the same vertex elevations as the exterior trains.
+
+An overlapping LoD2 slab with function `53001_1800` still excludes tree crowns
+from its footprint. The hardstanding extractor excludes the mapped deck and slab
+from ground observations so the aerial image cannot introduce a second strip of
+pavement below the bridge. The illustrated deck supplies the visible surface and vehicle
+occlusion. Rebuild the town traffic, regional traffic, rail masks and network
+tracks alongside the scenery when changing deck height or outline. The shared
+views `?view=2106,1530,6` (K 8043), `?view=2922,1504,6` (Espanweg) and
+`?view=-6329,1547,5` (L 330 over the railway) cover the main transitions.
 
 ## Close zoom
 

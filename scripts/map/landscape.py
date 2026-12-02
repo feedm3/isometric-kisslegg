@@ -7,6 +7,7 @@ import xml.etree.ElementTree as ET
 import zlib
 from dataclasses import dataclass
 
+import bridges
 import ground_surfaces
 import mapbox_earcut
 import numpy as np
@@ -117,14 +118,14 @@ def ground_art(features, window=GroundWindow()):
             )
     by_material = {k: [] for k in ORDER}
     for tags, points, _ in features:
-        if tags.get("highway") in ROAD:
+        if tags.get("highway") in ROAD and not bridges.is_span(tags):
             for k, polygon in surfaces(tags, points):
                 by_material[k].append(polygon)
     for k in ORDER:
         for polygon in by_material[k]:
             d.polygon([window.point(x, y) for x, y in polygon], fill=COLORS[k])
     for t, pts, _ in features:
-        if t.get("railway") == "rail":
+        if t.get("railway") == "rail" and not bridges.is_span(t):
             d.line([window.point(*p) for p in pts], fill="#8d8c7c", width=g)
     return im
 
@@ -161,6 +162,10 @@ def survey_models(z, bounds):
                     and bounds[1] - 180 < sy < bounds[3] + 180
                 ):
                     ident = next(iter(el.attrib.values()))
+                    if el.findtext(
+                        "{*}function"
+                    ) == "53001_1800" and bridges.replaces_slab(faces):
+                        faces = bridges.SurveyDeck(faces)
                     yield (zlib.crc32(ident.encode()), faces, z0, Z)
             el.clear()
 
@@ -220,6 +225,8 @@ def ground_shadows(size, models, trees, window):
     shadow = Image.new("L", size)
     d = ImageDraw.Draw(shadow)
     for _, faces, z0, _ in models:
+        if isinstance(faces, bridges.SurveyDeck):
+            continue
         for kind, rings in faces:
             if kind != 2:
                 continue
@@ -308,6 +315,8 @@ def draw_buildings(rgb, depth, models, offset=(0, 0), density=1, emit=draw_face)
         return np.array(list(bytes.fromhex(s[1:])), float)
 
     for seed, faces, base, top in models:
+        if isinstance(faces, bridges.SurveyDeck):
+            continue
         wall = color(walls[seed % len(walls)])
         roof = color(roofs[(seed // 7) % len(roofs)])
         observations = iter(assignments().get(str(seed), ()))

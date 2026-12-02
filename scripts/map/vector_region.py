@@ -57,7 +57,11 @@ def paths(shape, offset):
 def index_terrain(ground):
     shapes = SpatialIndex()
     for bounds, (group, width, rings) in ground.items:
-        if group in LAND or group.startswith("road-"):
+        if (
+            group in LAND
+            or group == "span-shadow"
+            or group.startswith(("road-", "bridge-"))
+        ):
             if len(rings[0]) < 3:
                 continue
             shape = Polygon(rings[0], [r for r in rings[1:] if len(r) >= 3])
@@ -84,7 +88,7 @@ def surface_paths(ground, shadows, x, y):
         LAND
         + ["stream"]
         + ["road-" + k for k in ORDER]
-        + ["bike-border", "bike-track", "rail", "shadows"]
+        + ["bike-border", "bike-track", "rail", "span-shadow", "bridges", "shadows"]
     )
     for name, width, shape in ground.query(*rect):
         cut = shape.intersection(clip)
@@ -93,6 +97,10 @@ def surface_paths(ground, shadows, x, y):
             add(name, PALETTE[name], 0, d)
         elif name.startswith("road-"):
             add(name, COLORS[name[5:]], 0, d)
+        elif name == "span-shadow":
+            add(name, "#0000002b", 0, d)
+        elif name.startswith("bridge-"):
+            add("bridges", name[7:], 0, d)
         elif name == "bike-track":
             add("bike-border", "#9d805f", (width + 0.55) * SCALE * 0.83, d)
             add(name, "#d9c6a5", width * SCALE * 0.83, d)
