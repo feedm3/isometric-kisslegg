@@ -262,10 +262,64 @@ test("the view over Staibshof shows clouds without loading countryside tiles", a
   await page.waitForLoadState("networkidle");
   await expect(page.getByText("Staibshof", { exact: true })).toHaveCount(0);
   expect(tiles).toEqual([]);
+  const detail = page.locator(".leaflet-clouds-pane canvas.leaflet-tile-loaded");
+  await expect
+    .poll(() =>
+      detail.evaluateAll((canvases) =>
+        canvases.some((canvas) => {
+          if (!(canvas instanceof HTMLCanvasElement)) return false;
+          const samples = canvas.getContext("2d")?.getImageData(120, 120, 16, 16).data;
+          return samples?.some((value, i) => i % 4 === 3 && value > 0);
+        }),
+      ),
+    )
+    .toBe(true);
 
   await page.getByRole("button", { name: "Ganze Region zeigen" }).click();
   await expect(page.locator('.village-pin[title="Kißlegg"]')).toBeInViewport();
+  await expect(detail).toHaveCount(0);
   await expect(page.locator(".leaflet-tile-loaded img").first()).toBeVisible();
+});
+
+test("fractional zoom keeps painted clouds ready beyond the edge of a drag", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const zoom of [1.5, 1.75]) {
+    await page.goto(`/?view=-6212,-4681,${zoom}`);
+    const map = page.locator(".map-canvas");
+    const paintedAhead = () =>
+      map.evaluate((node) => {
+        const view = node.getBoundingClientRect();
+        // Sample the northwest cloud bank half a drag ahead of the visible map.
+        const x = view.left - 60,
+          y = view.top + view.height / 2;
+        for (const tile of node.querySelectorAll<HTMLCanvasElement>(
+          ".leaflet-clouds-pane canvas.leaflet-tile-loaded",
+        )) {
+          const rect = tile.getBoundingClientRect();
+          if (x < rect.left || x >= rect.right || y < rect.top || y >= rect.bottom) continue;
+          const tx = Math.floor(((x - rect.left) / rect.width) * tile.width);
+          const ty = Math.floor(((y - rect.top) / rect.height) * tile.height);
+          return (
+            tile
+              .getContext("2d")
+              ?.getImageData(tx, ty, 8, 8)
+              .data.some((v, i) => i % 4 === 3 && v > 0) ?? false
+          );
+        }
+        return false;
+      });
+    await expect.poll(paintedAhead).toBe(true);
+    const box = await map.boundingBox();
+    if (!box) throw Error("Map missing");
+    await page.mouse.move(box.x + 120, box.y + box.height * 0.6);
+    await page.mouse.down();
+    try {
+      await page.mouse.move(box.x + 360, box.y + box.height * 0.6, { steps: 24 });
+      await expect.poll(paintedAhead).toBe(true);
+    } finally {
+      await page.mouse.up();
+    }
+  }
 });
 
 test.describe("retina regional detail", () => {

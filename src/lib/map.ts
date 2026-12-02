@@ -3,6 +3,7 @@ import atlas from "../data/atlas.json";
 import footprint from "../data/footprint.json";
 import region from "../data/region.json";
 import settlements from "../data/settlements.json";
+import { CloudDetail } from "./cloud-detail";
 import { type MapActivity, mapActivities, type SceneBounds } from "./map-activities";
 import { mapAsset } from "./map-asset";
 import { mapClock } from "./map-clock";
@@ -245,6 +246,11 @@ export function createMap(node: HTMLElement, options: Options) {
     L.latLngBounds(coord([cloudWest, cloudSouth]), coord([cloudEast, cloudNorth])),
     { pane: "clouds", interactive: false, alt: "" },
   );
+  const margin = 1536; // Covers the longest painted wisps at the land edge.
+  const cloudLayers = L.layerGroup([
+    clouds,
+    new CloudDetail(clouds, mapAsset("cloud-detail.webp"), margin),
+  ]);
   function updateClouds() {
     // Preload the feathered bank while approaching the edge. Keep its large image
     // out of the street-level compositor while the whole viewport is inland.
@@ -252,10 +258,9 @@ export function createMap(node: HTMLElement, options: Options) {
     const view = map.getBounds().pad(1);
     const nw = map.project(view.getNorthWest(), atlas.nativeZoom);
     const se = map.project(view.getSouthEast(), atlas.nativeZoom);
-    const margin = 768;
     if (tileCoverage(nw.x - margin, nw.y - margin, se.x + margin, se.y + margin) === "inside")
-      clouds.remove();
-    else if (!map.hasLayer(clouds)) clouds.addTo(map);
+      cloudLayers.remove();
+    else if (!map.hasLayer(cloudLayers)) cloudLayers.addTo(map);
   }
   map.on("move resize", updateClouds);
   updateClouds();
