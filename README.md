@@ -10,7 +10,7 @@ around its edge. Cars, estate cars and concrete mixers travel the classified roa
 
 ## Run locally
 
-Use Node.js 26 and pnpm 12.7.0. With mise installed, `mise install` sets up both.
+Use Node.js 26 and pnpm 12.25.1. With mise installed, `mise install` sets up both.
 
 ```sh
 pnpm install --frozen-lockfile
