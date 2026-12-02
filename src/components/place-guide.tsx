@@ -1,13 +1,26 @@
-import { ArrowLeft, ArrowUpRight, ChevronRight, Clapperboard, Eye, Landmark } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  ChevronRight,
+  Clapperboard,
+  Landmark,
+  LocateFixed,
+  MapPin,
+  Pause,
+  Plane,
+  TrainFront,
+} from "lucide-react";
 import Image from "next/image";
 import { useEffect, useRef } from "react";
 import type { MapActivity } from "../lib/map-activities";
 import { mapAsset } from "../lib/map-asset";
+import type { Tracking } from "../lib/map-follow";
 import { type PlaceId, places, type Section } from "../lib/places";
 
 type GuideProps = {
   activities: MapActivity[];
   watched: string | null;
+  tracking: Tracking;
   watch: (activity: MapActivity) => void;
   section: Section;
   selected: PlaceId | null;
@@ -24,6 +37,81 @@ function GuideThumbnail({ id }: { id: string }) {
   );
 }
 
+type SceneProps = Pick<GuideProps, "watched" | "watch" | "tracking">;
+
+function SceneRow({
+  activity,
+  watched,
+  tracking,
+  watch,
+  compact,
+}: SceneProps & {
+  activity: MapActivity;
+  compact?: boolean;
+}) {
+  const following = !!activity.pointAt && watched === activity.id && !!tracking;
+  const active = activity.pointAt ? following : watched === activity.id;
+  const ActionIcon = following ? Pause : activity.pointAt ? LocateFixed : MapPin;
+  const action = activity.pointAt ? "Folgen" : "Zum Ort";
+  return (
+    <li>
+      <button
+        type="button"
+        className="place-row scene-row"
+        aria-current={active ? "location" : undefined}
+        aria-pressed={activity.pointAt ? following : undefined}
+        aria-description={activity.pointAt ? activity.location : undefined}
+        title={following ? "Verfolgung beenden" : undefined}
+        onClick={() => watch(activity)}
+      >
+        <GuideThumbnail id={activity.id} />
+        <span>
+          <strong>{activity.title}</strong>
+          {!compact && <small>{activity.location}</small>}
+        </span>
+        <span className="scene-action">
+          <ActionIcon size={15} aria-hidden="true" />
+          {following ? (tracking === "waiting" ? "Wartet" : "Stopp") : action}
+        </span>
+      </button>
+    </li>
+  );
+}
+
+const groups = [
+  { id: "rail", name: "Bahnhof Kißlegg", Icon: TrainFront },
+  { id: "flight", name: "Segelflug Wallmusried", Icon: Plane },
+] as const;
+
+function SceneGuide({ activities, ...actions }: SceneProps & { activities: MapActivity[] }) {
+  return (
+    <ul className="scene-list" aria-label="Szenen">
+      {groups.map(({ id, name, Icon }) => {
+        const members = activities.filter((activity) => activity.group === id);
+        if (!members.length) return null;
+        return (
+          <li key={id} className={`scene-group group-${id}`}>
+            <h2 className="group-heading">
+              <Icon size={16} aria-hidden="true" />
+              {name}
+            </h2>
+            <ul aria-label={name}>
+              {members.map((activity) => (
+                <SceneRow key={activity.id} activity={activity} compact {...actions} />
+              ))}
+            </ul>
+          </li>
+        );
+      })}
+      {activities
+        .filter((activity) => !activity.group)
+        .map((activity) => (
+          <SceneRow key={activity.id} activity={activity} {...actions} />
+        ))}
+    </ul>
+  );
+}
+
 export function PlaceGuide({
   section,
   selected,
@@ -31,6 +119,7 @@ export function PlaceGuide({
   browse,
   activities,
   watched,
+  tracking,
   watch,
 }: GuideProps) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -68,9 +157,9 @@ export function PlaceGuide({
           alt={`Kartenausschnitt mit ${place.name}`}
         />
         <p className="category">{place.kind}</p>
-        <h1 ref={heading} tabIndex={-1}>
+        <h2 ref={heading} tabIndex={-1}>
           {place.name}
-        </h1>
+        </h2>
         <p>{place.note}</p>
         <a href={place.url} target="_blank" rel="noreferrer">
           {place.url.startsWith("https://www.kisslegg.de/")
@@ -88,8 +177,7 @@ export function PlaceGuide({
     );
   return (
     <section className="place-index" ref={index}>
-      <h1>Orte entdecken</h1>
-      <fieldset className="sections" aria-label="Ortsverzeichnis">
+      <fieldset className="sections" aria-label="Kategorie">
         <button type="button" aria-pressed={section === "scenes"} onClick={() => browse("scenes")}>
           <Clapperboard size={15} /> Szenen
         </button>
@@ -103,31 +191,25 @@ export function PlaceGuide({
         </button>
       </fieldset>
       {section === "scenes" ? (
-        <ul aria-label="Szenen">
-          {activities.map((activity) => (
-            <li key={activity.id}>
-              <button
-                type="button"
-                className="place-row scene-row"
-                aria-current={watched === activity.id ? "location" : undefined}
-                onClick={() => watch(activity)}
-              >
-                <GuideThumbnail id={activity.id} />
-                <span>
-                  <strong>{activity.title}</strong>
-                  <small>{activity.location}</small>
-                </span>
-                {watched === activity.id ? (
-                  <Eye size={16} aria-label="Ausgewählte Szene" />
-                ) : (
-                  <ChevronRight size={16} />
-                )}
-              </button>
-            </li>
-          ))}
-        </ul>
+        <SceneGuide
+          activities={activities.filter((activity) => activity.section !== "landmark")}
+          watched={watched}
+          tracking={tracking}
+          watch={watch}
+        />
       ) : (
         <ul aria-label="Orte">
+          {activities
+            .filter((activity) => activity.section === "landmark")
+            .map((activity) => (
+              <SceneRow
+                key={activity.id}
+                activity={activity}
+                watched={watched}
+                watch={watch}
+                tracking={tracking}
+              />
+            ))}
           {places
             .filter((p) => p.listed !== false)
             .map((p) => (

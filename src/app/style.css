@@ -259,7 +259,8 @@ button svg {
   border-radius: 8px;
   box-shadow: 0 2px 5px #2633261f;
 }
-.map-tools button {
+.map-tools > button,
+.zoom-tools button {
   width: 42px;
   height: 42px;
   display: grid;
@@ -298,13 +299,6 @@ button svg {
   justify-content: space-between;
   padding: 20px 21px 0;
 }
-.guide-top > span {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--muted);
-}
 .close-guide {
   display: grid;
   place-items: center;
@@ -319,9 +313,7 @@ button svg {
   display: none;
   align-items: center;
   gap: 8px;
-  background: var(--ink);
-  color: white;
-  border-radius: 8px;
+  color: var(--ink);
   height: 42px;
   padding: 0 13px;
   font-size: 13px;
@@ -338,6 +330,7 @@ button svg {
   padding: 10px 21px 22px;
 }
 .guide h1,
+.place-detail h2,
 .info-dialog h2 {
   font: normal clamp(27px, 2.4vw, 36px) / 1.07 var(--serif);
   letter-spacing: -1.15px;
@@ -399,15 +392,45 @@ button svg {
   margin-left: auto;
   color: var(--muted);
 }
-.view-options {
-  margin-top: auto;
-  padding: 17px 21px 20px;
-  border-top: 1px solid var(--line);
-  background: #f2f5eb;
-}
-.view-options h2 {
+.map-tools .view-trigger {
+  display: inline-flex;
+  width: auto;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px;
   font-size: 13px;
   font-weight: 600;
+  anchor-name: --view-trigger;
+}
+.view-options {
+  position: fixed;
+  inset: auto;
+  bottom: calc(anchor(--view-trigger top) + 6px);
+  left: anchor(--view-trigger left);
+  margin: 0;
+  width: min(230px, calc(100vw - 24px));
+  padding: 5px 12px;
+  border: 1px solid #bbc6b6;
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: 0 3px 12px #24382725;
+}
+@supports not (top: anchor(--view-trigger bottom)) {
+  .view-options {
+    inset: auto auto 84px 12px;
+  }
+}
+.scene-errors:not(:empty) {
+  position: absolute;
+  z-index: 500;
+  top: 12px;
+  right: 12px;
+  max-width: min(280px, 85%);
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: var(--paper);
+  font-size: 13px;
 }
 .view-options button {
   display: grid;
@@ -418,7 +441,7 @@ button svg {
   width: 100%;
   padding: 8px 0;
   font-size: 13px;
-  min-height: 37px;
+  min-height: 44px;
 }
 .switch {
   width: 29px;
@@ -621,8 +644,7 @@ button svg {
     height: 36px;
   }
   .place-index,
-  .place-detail,
-  .view-options {
+  .place-detail {
     padding: 10px 16px 16px;
   }
   .place-row {
@@ -663,9 +685,6 @@ button svg {
   .place-index {
     padding-bottom: 10px;
   }
-  .view-options {
-    padding-top: 10px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .leaflet-fade-anim .leaflet-tile,
@@ -681,7 +700,7 @@ button svg {
   display: flex;
   gap: 3px;
   padding: 3px;
-  margin: 17px 0 12px;
+  margin: 0 0 12px;
   border: 1px solid #d5ddcf;
   background: #eef2e8;
   border-radius: 8px;
@@ -722,16 +741,6 @@ button svg {
 .related-scene span {
   margin-right: auto;
 }
-.map-tools .region-tool {
-  display: flex;
-  width: auto;
-  gap: 6px;
-  justify-content: center;
-  padding: 0 10px;
-  font:
-    600 13px "DM Sans",
-    sans-serif;
-}
 .village-pin {
   border: 2px solid #fff9e9;
   border-radius: 50%;
@@ -753,26 +762,15 @@ button svg {
   .map-tools {
     gap: 4px;
   }
-  .map-tools button {
+  .map-tools > button,
+  .zoom-tools button {
     width: 35px;
   }
-  .map-tools .region-tool {
-    padding: 0 6px;
+  .open-guide {
+    padding-inline: 8px;
   }
-}
-@media (max-width: 760px) {
-  .map-tools {
-    inset: 12px 12px 35px;
-    align-items: flex-end;
-    pointer-events: none;
-  }
-  .map-tools button {
-    pointer-events: auto;
-  }
-  .map-tools .region-tool {
-    position: absolute;
-    top: 0;
-    right: 0;
+  .open-guide svg {
+    display: none;
   }
 }
 
@@ -815,38 +813,81 @@ button svg {
     -1px 0 2px #fffae9;
 }
 
-.follow-control {
-  display: flex;
-  align-items: stretch;
-  position: absolute;
-  z-index: 500;
-  top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  border: 1px solid #bbc6b6;
-  border-radius: 8px;
-  background: var(--paper);
+.scene-action {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-width: 39px;
+  margin-left: auto;
+  font-size: 10px;
+  line-height: 1.2;
+  color: var(--muted);
+}
+.scene-row[aria-pressed] .scene-action {
+  color: var(--green);
+}
+.scene-row[aria-pressed="true"] .scene-action {
   font-weight: 600;
 }
-.follow-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 8px 12px;
+.place-index .scene-group {
+  --accent: #35604c;
+  --wash: #edf2e6;
+  margin-bottom: 14px;
   border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
 }
-.follow-action:first-child {
-  border-radius: 7px 0 0 7px;
+.scene-group.group-flight {
+  --accent: #315e72;
+  --wash: #eaf2f4;
 }
-.follow-action:last-child {
-  border-left: 1px solid #bbc6b6;
-  border-radius: 0 7px 7px 0;
+.group-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent);
+  font:
+    600 14px / 1.25 "DM Sans",
+    sans-serif;
 }
-.follow-action[aria-pressed="true"] {
-  background: #294d3f;
+.scene-group .scene-row[aria-current] {
+  background: var(--wash);
+}
+.scene-list .group-heading {
+  padding: 8px 0;
+}
+.scene-list .group-heading > svg {
+  box-sizing: content-box;
+  padding: 6px;
+  border-radius: 50%;
   color: white;
+  background: var(--accent);
+}
+.scene-list .scene-group ul {
+  margin-left: 13px;
+  border-left: 2px solid var(--accent);
+}
+.scene-list .scene-group li {
+  border: 0;
+  position: relative;
+}
+.scene-list .scene-group li::before {
+  content: "";
+  position: absolute;
+  left: -5px;
+  top: calc(50% - 5px);
+  width: 6px;
+  height: 6px;
+  background: var(--paper);
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.scene-list .scene-group .scene-row {
+  padding: 7px 4px 7px 17px;
+  min-height: 36px;
+}
+.scene-list .scene-group img {
+  width: 36px;
+  height: 26px;
 }

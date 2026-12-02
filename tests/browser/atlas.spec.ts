@@ -15,6 +15,7 @@ test("desktop atlas, place links, controls and attribution", async ({ page }) =>
   await expect(page.getByRole("heading", { name: "Neues Schloss" })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("heading", { name: "Neues Schloss" })).toBeVisible();
+  await page.getByRole("button", { name: "Ebenen" }).click();
   await page.getByRole("switch", { name: "Ortsnamen" }).click();
   await expect(page.locator(".atlas-label").first()).toBeVisible();
   await page.getByRole("switch", { name: "Sehenswürdigkeiten" }).click();
@@ -29,7 +30,7 @@ test("desktop atlas, place links, controls and attribution", async ({ page }) =>
   await dialog.getByRole("button", { name: "Schließen", exact: true }).click();
   await expect(dialog).toBeHidden();
   await page.getByRole("button", { name: "Kißlegg – zur Kartenübersicht" }).click();
-  await expect(page.getByRole("heading", { name: "Orte entdecken" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Szenen", exact: true })).toBeVisible();
   expect(failures).toEqual([]);
 });
 
@@ -43,6 +44,7 @@ test("keyboard markers open a focused detail and return to the guide entry", asy
   await page.getByRole("button", { name: "Alle Orte" }).click();
   await expect(page.getByRole("button", { name: "Altes Schloss Schloss am See" })).toBeFocused();
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("button", { name: "Ebenen" }).click();
   await expect(page.getByRole("switch", { name: "Leben auf der Karte" })).not.toBeChecked();
 });
 

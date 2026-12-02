@@ -4,6 +4,7 @@ import region from "../data/region.json";
 import station from "../data/station.json";
 import { flightSample } from "./glider-flight";
 import { lazyLoop } from "./lazy-loop";
+import type { Section } from "./places";
 import type { StreetScene } from "./street-sprites";
 import { railBounds, trainMaskZoom, trains } from "./train-routes";
 
@@ -12,6 +13,8 @@ export type MapActivity = {
   title: string;
   location: string;
   pointAt?: (elapsed: number) => number[];
+  section?: Section;
+  group?: "rail" | "flight";
   train?: (typeof trains)[number];
   view: { bounds: number[] } | { point: number[]; zoom: number };
 };
@@ -50,6 +53,7 @@ export function mapActivities(
   bounds: SceneBounds,
   railwayTime: (elapsed: number) => number,
 ): RegisteredActivity[] {
+  const followZoom = 3.5;
   const stationLayer: StreetLayer = {
     displayRate: true,
     elapsed: railwayTime,
@@ -92,16 +96,18 @@ export function mapActivities(
     },
     ...trains.map((train) => ({
       id: train.id,
+      group: "rail" as const,
       title: train.title,
       location: train.id === "bodo" ? "Reute · Bahnhof Kißlegg" : "Wallmusried · Bahnhof Kißlegg",
       train,
       pointAt: (elapsed: number) => train.point(railwayTime(elapsed)),
-      view: { point: station.point, zoom: 4 },
+      view: { point: station.point, zoom: followZoom },
       layer: stationLayer,
       routeLayer: railwayLayer,
     })),
     {
       id: "segelflug",
+      section: "landmark",
       title: "Segelflug am Windenstart",
       location: "Wallmusried · Segelfluggelände",
       view: { point: airfield.point, zoom: 2 },
@@ -109,13 +115,14 @@ export function mapActivities(
     },
     ...airfield.fleet.map(({ id, name }, slot) => ({
       id,
+      group: "flight" as const,
       title: name,
       location: "Segelflug · Wallmusried",
       pointAt: (elapsed: number) => {
         const { x, y } = flightSample(elapsed, slot);
         return [x, y];
       },
-      view: { point: airfield.point, zoom: 4 },
+      view: { point: airfield.point, zoom: followZoom },
       layer: airfieldLayer,
     })),
     {

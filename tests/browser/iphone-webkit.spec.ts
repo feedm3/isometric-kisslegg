@@ -79,20 +79,22 @@ test("the ASK 13 keeps its blue tips on both gold wings at maximum zoom", async 
 test("on iPhone an individual glider can be followed and dismissed by touch", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await page.getByRole("button", { name: "Orte entdecken" }).tap();
+  await page.getByRole("button", { name: "Entdecken", exact: true }).tap();
   await page.getByRole("button", { name: "Szenen", exact: true }).tap();
   await page
     .getByRole("list", { name: "Szenen" })
     .getByRole("button", { name: /^Twin Astir II Acro / })
     .tap();
-  const close = page.getByRole("button", { name: "Verfolgung schließen" });
-  await expect(close).toBeInViewport();
-  await expect(page.getByRole("button", { name: "Twin Astir II Acro folgen" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
   await expect(page.locator('.sailplane[data-model="Twin Astir II Acro"]')).toBeInViewport();
-  await close.tap();
-  await expect(close).toHaveCount(0);
+  await page.getByRole("button", { name: "Verkleinern" }).tap();
+  await page.getByRole("button", { name: "Entdecken", exact: true }).tap();
+  const follow = page.getByRole("button", { name: /^Twin Astir II Acro / });
+  await page.getByRole("button", { name: "Orte", exact: true }).tap();
+  await expect(page).toHaveURL(/#segelflug-twin-astir-ii-acro$/);
+  await page.getByRole("button", { name: "Szenen", exact: true }).tap();
+  await expect(follow).toHaveAccessibleName("Twin Astir II Acro Stopp");
+  await expect(follow).toHaveAttribute("aria-pressed", "true");
+  await follow.tap();
+  await expect(follow).toHaveAttribute("aria-pressed", "false");
   await expect(page).toHaveURL(/\?view=[^#]+$/);
 });

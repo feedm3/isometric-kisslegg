@@ -1,5 +1,5 @@
 "use client";
-import { BookOpen, Info, Map as MapIcon, Minus, Plus, Scan, X } from "lucide-react";
+import { BookOpen, Info, Map as MapIcon, Minus, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { AtlasMap } from "../lib/map";
@@ -32,12 +32,13 @@ export default function Atlas({ sceneBounds }: { sceneBounds: SceneBounds }) {
   }
   const [labels, setLabels] = useState(true);
   const [poi, setPoi] = useState(true);
+  const [scenePins, setScenePins] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [sceneErrors, setSceneErrors] = useState<string[]>([]);
   const [activities, setActivities] = useState<MapActivity[] | null>(null);
   const [tracking, setTracking] = useState<Tracking>(false);
   const [watched, setWatched] = useState<string | null>(null);
-  const watchedActivity = activities?.find((activity) => activity.id === watched);
+  const visiblePins = poi && (!watched || scenePins);
   const ready = activities !== null;
   const [failed, setFailed] = useState(false);
   const [releaseChanged, setReleaseChanged] = useState(false);
@@ -56,8 +57,9 @@ export default function Atlas({ sceneBounds }: { sceneBounds: SceneBounds }) {
   const openActivity = useCallback((activity: MapActivity, moveCamera = true) => {
     replaceMapTarget(activity.id);
     select(null);
+    setScenePins(false);
     setWatched(activity.id);
-    setSection("scenes");
+    setSection(activity.section ?? "scenes");
     setDrawer(false);
     if (moveCamera) api.current?.watch(activity);
     if (window.matchMedia("(max-width:760px)").matches) {
@@ -110,6 +112,10 @@ export default function Atlas({ sceneBounds }: { sceneBounds: SceneBounds }) {
             setWatched(null);
             setDrawer(false);
           },
+          manualPan: () => {
+            select(null);
+            setWatched(null);
+          },
           sceneError: (message, failed) =>
             setSceneErrors((previous) => {
               if (previous.includes(message) === failed) return previous;
@@ -144,8 +150,8 @@ export default function Atlas({ sceneBounds }: { sceneBounds: SceneBounds }) {
     };
   }, [openActivity, openPlace, openRegion, sceneBounds]);
   useEffect(() => {
-    if (ready) api.current?.showPlaces(selected, labels, poi && !watched);
-  }, [ready, watched, selected, labels, poi]);
+    if (ready) api.current?.showPlaces(selected, labels, visiblePins);
+  }, [ready, selected, labels, visiblePins]);
   function overview() {
     replaceMapTarget("");
     select(null);
@@ -153,12 +159,6 @@ export default function Atlas({ sceneBounds }: { sceneBounds: SceneBounds }) {
     setDrawer(false);
     setSection("scenes");
     api.current?.showTownOverview();
-  }
-  function list() {
-    api.current?.saveView();
-    select(null);
-    setWatched(null);
-    setDrawer(true);
   }
   return (
     <main className="atlas">
@@ -218,17 +218,21 @@ export default function Atlas({ sceneBounds }: { sceneBounds: SceneBounds }) {
             <i />
           </div>
           <div className="map-tools">
-            <button
-              type="button"
-              className="tool region-tool"
-              aria-label="Ganze Region zeigen"
-              title="Ganze Region zeigen"
-              disabled={!ready}
-              onClick={openRegion}
-            >
-              <Scan size={18} />
-              <span>Region</span>
-            </button>
+            <ViewOptions
+              labels={labels}
+              poi={visiblePins}
+              playing={playing}
+              ready={ready}
+              toggleLabels={() => setLabels(!labels)}
+              togglePoi={() => {
+                if (watched) setScenePins(true);
+                setPoi(!visiblePins);
+              }}
+              togglePlaying={() => {
+                api.current?.motion(!playing);
+                setPlaying(!playing);
+              }}
+            />
             <div className="zoom-tools">
               <button
                 type="button"
@@ -260,31 +264,11 @@ export default function Atlas({ sceneBounds }: { sceneBounds: SceneBounds }) {
               }}
             />
           </div>
-          {watchedActivity?.pointAt && (
-            <div className="follow-control">
-              <button
-                className="follow-action"
-                type="button"
-                aria-pressed={!!tracking}
-                onClick={() => api.current?.toggleFollow(watchedActivity)}
-              >
-                {watchedActivity.title} folgen
-                {tracking === "waiting" ? " · wartet auf Einfahrt" : ""}
-              </button>
-              <button
-                className="follow-action"
-                type="button"
-                aria-label="Verfolgung schließen"
-                onClick={() => {
-                  api.current?.saveView();
-                  setWatched(null);
-                  host.current?.focus({ preventScroll: true });
-                }}
-              >
-                <X size={16} aria-hidden="true" />
-              </button>
-            </div>
-          )}
+          <div className="scene-errors" aria-live="polite" aria-atomic="true">
+            {sceneErrors.map((message) => (
+              <div key={message}>{message}</div>
+            ))}
+          </div>
           <div className="map-footer">
             <button type="button" onClick={() => info.current?.showModal()}>
               © OpenStreetMap-Mitwirkende · LGL-BW · Kartennachweise
@@ -292,32 +276,30 @@ export default function Atlas({ sceneBounds }: { sceneBounds: SceneBounds }) {
           </div>
           <button
             type="button"
-            className="open-guide"
+            className="tool open-guide"
             ref={openButton}
             aria-controls="place-guide"
             aria-expanded={false}
             onClick={() => toggleGuide(true)}
           >
             <BookOpen size={17} />
-            Orte entdecken
+            Entdecken
           </button>
         </section>
         <aside
           id="place-guide"
           className={`guide ${drawer ? "open" : ""}`}
-          aria-label="Ortsverzeichnis"
+          aria-labelledby="discover-heading"
         >
           <div className="guide-top">
-            <span>
-              <BookOpen size={16} /> Ortsverzeichnis
-            </span>
+            <h1 id="discover-heading">Entdecken</h1>
             <button
               type="button"
               className="close-guide"
               ref={closeButton}
               aria-controls="place-guide"
               aria-expanded={true}
-              aria-label="Ortsverzeichnis schließen"
+              aria-label="Entdecken schließen"
               onClick={() => toggleGuide(false)}
             >
               <X size={20} />
@@ -328,24 +310,20 @@ export default function Atlas({ sceneBounds }: { sceneBounds: SceneBounds }) {
             selected={selected}
             pick={openPlace}
             activities={activities ?? []}
-            watch={openActivity}
+            tracking={tracking}
+            watch={(activity) => {
+              if (tracking && watched === activity.id && activity.pointAt) {
+                api.current?.saveView();
+                setWatched(null);
+              } else openActivity(activity);
+            }}
             watched={watched}
             browse={(value) => {
               setSection(value);
-              list();
-            }}
-          />
-          <ViewOptions
-            labels={labels}
-            poi={poi}
-            playing={playing}
-            ready={ready}
-            errors={sceneErrors}
-            toggleLabels={() => setLabels(!labels)}
-            togglePoi={() => setPoi(!poi)}
-            togglePlaying={() => {
-              api.current?.motion(!playing);
-              setPlaying(!playing);
+              if (selected) {
+                api.current?.saveView();
+                select(null);
+              }
             }}
           />
         </aside>

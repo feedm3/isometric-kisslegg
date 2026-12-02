@@ -50,9 +50,9 @@ deployment.
 
 The map opens in the town centre. Drag, pinch, scroll or use the keyboard and zoom controls. After panning or zooming, copy the address to share the view. The `view=x,y,zoom` query stores the center in native atlas pixels and the zoom level, so another screen opens on the same spot.
 
-The guide can be closed and reopened with **Orte entdecken**. Select a place on
+The guide can be closed and reopened with **Entdecken**. Select a place on
 the map or in the guide to open its details. The fragment in the address bar
-links directly to that place. **Ortsnamen** controls settlement labels down to
+links directly to that place. Open **Ebenen** beside the zoom controls to change the map display. **Ortsnamen** controls settlement labels down to
 hamlets and farmsteads. **Sehenswürdigkeiten** independently controls
 the guide pins. **Leben auf der Karte** pauses or resumes walkers, drivers, mallards, park guests and bike-park riders. Open **Zum Parkfest** in the Neues Schloss or Schlosspark guide to see the 50-person gathering. Reduced-motion preferences start the map paused.
 
@@ -64,7 +64,7 @@ Open **Szenen → Große Pause** or `#grundschule` for the climbing children in 
 surveyed ground. Visitors outside the atlas see a short hint. Locating keeps the device fix out of the URL. After you pan away,
 the address shares the new map center. Browser location access requires HTTPS or localhost.
 
-**Region** fits the entire atlas on screen. Its `#region` link opens directly
+Zoom out for the regional overview. The `#region` link opens directly
 to Kißlegg, Oberriedgarten, Bärenweiler and Zaisenhofen. Select a village pin to visit it.
 The guide opens on **Szenen**. Select a thumbnail to watch the activity and share its link.
 **Orte** lists landmarks and local stories.
@@ -91,7 +91,7 @@ including Rempertshofen. A lighter regional layer connects them. Street activity
 | `data/osm`, `public/map`, `src/data` | Source extract, published assets and matching manifest |
 | `tests` | Simulation invariants and production-browser tests |
 
-[Town life, scene ideas and building detail](docs/town-life.md) · [Renderer comparison and browser benchmarks](docs/renderer-benchmark.md) · [Rebuild the map](docs/rendering.md) · [Source credits and reuse](ATTRIBUTION.md)
+[Map controls and discovery](docs/map-controls.md) · [Town life, scene ideas and building detail](docs/town-life.md) · [Renderer comparison and browser benchmarks](docs/renderer-benchmark.md) · [Rebuild the map](docs/rendering.md) · [Source credits and reuse](ATTRIBUTION.md)
 
 ## Contribute
 

@@ -12,7 +12,6 @@ test("a stale open map offers a reload at the same scene after an asset disappea
   const missing = "**/map/party*.{png,bin}";
   await page.route(missing, (route) => route.fulfill({ status: 404, body: "" }));
   await page.goto("/#region");
-  await expect(page.getByRole("button", { name: "Ganze Region zeigen" })).toBeEnabled();
   await expect(page.locator(".village-pin").first()).toBeVisible();
   expect(checks).toBe(0);
   await page.evaluate(() => {
@@ -47,7 +46,9 @@ test("a temporarily missing scene retries on the same release", async ({ page, r
   await expect.poll(() => checks).toEqual([200]);
   const reload = page.getByRole("button", { name: "Karte neu laden" });
   await expect(reload).toHaveCount(0);
-  await page.getByRole("button", { name: "Ganze Region zeigen" }).click();
+  await page.evaluate(() => {
+    location.hash = "region";
+  });
   await expect(page.locator("canvas.rural-coach:visible").first()).toBeInViewport();
   await page.unroute(level);
   await page.evaluate(() => {

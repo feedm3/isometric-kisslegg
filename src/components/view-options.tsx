@@ -1,11 +1,10 @@
-import { Footprints, MapPin, Tags } from "lucide-react";
+import { Footprints, Layers, MapPin, Tags } from "lucide-react";
 
 type Props = {
   labels: boolean;
   poi: boolean;
   playing: boolean;
   ready: boolean;
-  errors: string[];
   toggleLabels: () => void;
   togglePoi: () => void;
   togglePlaying: () => void;
@@ -16,7 +15,6 @@ export function ViewOptions({
   poi,
   playing,
   ready,
-  errors,
   toggleLabels,
   togglePoi,
   togglePlaying,
@@ -33,29 +31,28 @@ export function ViewOptions({
     },
   ];
   return (
-    <section className="view-options" aria-label="Kartenansicht">
-      <h2>Kartenansicht</h2>
-      {switches.map(({ title, icon: Icon, checked, toggle, disabled }) => (
-        <button
-          key={title}
-          type="button"
-          role="switch"
-          aria-checked={checked}
-          disabled={disabled}
-          onClick={toggle}
-        >
-          <Icon size={17} />
-          <span>{title}</span>
-          <span className="switch">
-            <i />
-          </span>
-        </button>
-      ))}
-      {errors.map((message) => (
-        <small role="status" key={message}>
-          {message}
-        </small>
-      ))}
-    </section>
+    <>
+      <button type="button" className="view-trigger tool" popoverTarget="view-options">
+        <Layers size={17} aria-hidden="true" /> Ebenen
+      </button>
+      <section id="view-options" popover="auto" className="view-options" aria-label="Ebenen">
+        {switches.map(({ title, icon: Icon, checked, toggle, disabled }) => (
+          <button
+            key={title}
+            type="button"
+            role="switch"
+            aria-checked={checked}
+            disabled={disabled}
+            onClick={toggle}
+          >
+            <Icon size={17} />
+            <span>{title}</span>
+            <span className="switch">
+              <i />
+            </span>
+          </button>
+        ))}
+      </section>
+    </>
   );
 }

@@ -20,18 +20,26 @@ for (const [id, name] of [
           (r.top + r.bottom - v.top - v.bottom) / 2,
         );
       });
-    const control = page.getByRole("button", { name: `${name} folgen` });
+    const control = page.getByRole("button", { name: new RegExp(`^${name} `) });
     await expect(control).toHaveAttribute("aria-pressed", "true");
     await expect.poll(centreError).toBeLessThan(3);
+    await page.getByRole("button", { name: "Ebenen" }).click();
     const motion = page.getByRole("switch", { name: "Leben auf der Karte" });
     await motion.click();
     await page.clock.fastForward(24_000);
     await motion.click();
     await expect.poll(centreError).toBeLessThan(4);
-    await page.getByRole("button", { name: "Verfolgung schließen" }).click();
-    await expect(control).toHaveCount(0);
+    const width = (await selected.boundingBox())?.width;
+    await page.mouse.move(160, 240);
+    await page.mouse.wheel(0, 88);
+    await expect.poll(async () => (await selected.boundingBox())?.width).toBeLessThan(width ?? 0);
+    await expect.poll(centreError).toBeLessThan(4);
+    await expect(control).toHaveAttribute("aria-pressed", "true");
+    await control.click();
+    await expect(control).toHaveAttribute("aria-pressed", "false");
     await expect(page).toHaveURL(/\?view=[^#]+$/);
     const map = page.locator(".leaflet-map-pane");
+    await page.getByRole("button", { name: "Ebenen" }).click();
     const camera = await map.getAttribute("style");
     await motion.click();
     await page.clock.fastForward(20_000);
@@ -52,10 +60,7 @@ test("the moving ICE camera advances on each display frame and closes in place",
   await page.clock.install({ time: epoch });
   await page.clock.pauseAt(new Date(+epoch + 1000));
   await page.goto("/#ice");
-  await expect(page.getByRole("button", { name: "ICE folgen" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(page.getByRole("button", { name: /^ICE / })).toHaveAttribute("aria-pressed", "true");
   await page.clock.fastForward(108000);
   await page.clock.runFor(64);
   const camera = page.locator(".leaflet-map-pane");
@@ -72,8 +77,9 @@ test("the moving ICE camera advances on each display frame and closes in place",
   const steps = points.slice(1).map(([x, y], i) => Math.hypot(x - points[i][0], y - points[i][1]));
   expect(Math.min(...steps)).toBeGreaterThan(0.1);
   expect(Math.max(...steps)).toBeLessThan(2 * Math.min(...steps));
-  await page.getByRole("button", { name: "Verfolgung schließen" }).dispatchEvent("click");
-  await expect(page.getByRole("button", { name: "ICE folgen" })).toHaveCount(0);
+  const control = page.getByRole("button", { name: /^ICE / });
+  await control.dispatchEvent("click");
+  await expect(control).toHaveAttribute("aria-pressed", "false");
   const still = await location();
   await page.clock.runFor(800);
   expect(await location()).toEqual(still);
@@ -120,7 +126,7 @@ test("holding the mouse keeps the drag origin fixed while a glider flies", async
   expect(end[0] - start[0]).toBeCloseTo(60, 0);
   expect(end[1] - start[1]).toBeCloseTo(0, 0);
   await page.mouse.up();
-  await expect(page.getByRole("button", { name: "Twin Astir II Acro folgen" })).toHaveAttribute(
+  await expect(page.getByRole("button", { name: /^Twin Astir II Acro / })).toHaveAttribute(
     "aria-pressed",
     "false",
   );

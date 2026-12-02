@@ -59,6 +59,7 @@ type Options = {
   initialView: MapView | null;
   pick: (id: PlaceId) => void;
   village: () => void;
+  manualPan: () => void;
   sceneError: (message: string, failed: boolean) => void;
   trackingChanged: (state: Tracking) => void;
   zoomChanged: (canIn: boolean, canOut: boolean) => void;
@@ -482,6 +483,7 @@ export function createMap(node: HTMLElement, options: Options) {
   // An intentional pan or a new destination starts sharing the map again.
   function startManualPan() {
     tracking.stop();
+    options.manualPan();
     if (locationView) panStart = map.getCenter();
   }
   map.on("dragstart", startManualPan);
@@ -531,15 +533,6 @@ export function createMap(node: HTMLElement, options: Options) {
     saveView: () => {
       tracking.stop();
       saveView();
-    },
-    toggleFollow: ({ train, pointAt }: MapActivity) => {
-      if (!pointAt) return;
-      if (tracking.active()) tracking.stop();
-      else {
-        window.clearTimeout(urlTimer);
-        if (train) revealTrain(train);
-        tracking.start(pointAt);
-      }
     },
     showTownOverview,
     zoom: (inward: boolean) => {

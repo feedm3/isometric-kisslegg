@@ -9,7 +9,6 @@ test("the guide finds each moving train after time away and preserves a paused j
   await page.goto("/");
   await page.getByRole("button", { name: "Szenen", exact: true }).click();
   const motion = page.getByRole("switch", { name: "Leben auf der Karte" });
-  const overview = page.getByRole("button", { name: "Ganze Region zeigen" });
 
   async function visit(id: string, title: string) {
     const row = page
@@ -42,16 +41,18 @@ test("the guide finds each moving train after time away and preserves a paused j
   }
 
   const start = await visit("ice", "ICE");
+  await page.getByRole("button", { name: "Ebenen" }).click();
   await motion.click();
-  await overview.click();
+  await page.getByRole("button", { name: "Kißlegg – zur Kartenübersicht" }).click();
   await expect(page.locator(".train-car").first()).toBeHidden();
   await page.clock.fastForward(43000);
+  await page.getByRole("button", { name: "Ebenen" }).click();
   await motion.click();
   await visit("arverio", "Arverio");
   await visit("bodo", "bodo-Regionalzug");
   const away = await visit("ice", "ICE");
   expect(away - start).toBeGreaterThan(400);
-  await overview.click();
+  await page.getByRole("button", { name: "Kißlegg – zur Kartenübersicht" }).click();
   await page.clock.fastForward(60000);
   await visit("arverio", "Arverio");
   await visit("bodo", "bodo-Regionalzug");
@@ -71,6 +72,7 @@ for (const [id, title, timeAtCloud, cars] of [
     await page.clock.install();
     await page.goto("/");
     const motion = page.getByRole("switch", { name: "Leben auf der Karte" });
+    await page.getByRole("button", { name: "Ebenen" }).click();
     await motion.click();
     await page.clock.fastForward(timeAtCloud * 1000);
     await motion.click();
@@ -89,6 +91,7 @@ for (const [id, title, timeAtCloud, cars] of [
     if (id === "bodo")
       expect(entry.x).toBeLessThan(-4000); // Reute branch
     else expect(entry.y).toBeGreaterThan(5000); // Wallmusried branch
+    await page.getByRole("button", { name: "Ebenen" }).click();
     await expect(motion).not.toBeChecked();
     const cloudAlpha = await formation.evaluateAll(async (nodes) => {
       const clouds = document.querySelector<HTMLImageElement>(".leaflet-clouds-pane img");
@@ -123,8 +126,9 @@ test("following the ICE keeps the countryside consist in view and releases the c
   await page.clock.install({ time: started });
   await page.goto("/#bahnhof");
   await expect(page.locator("canvas.train-car").first()).toBeVisible();
-  const follow = page.getByRole("button", { name: "ICE folgen" });
+  const follow = page.getByRole("button", { name: /^ICE / });
   await expect(follow).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Ebenen" }).click();
   await page.getByRole("switch", { name: "Leben auf der Karte" }).click();
   await page.clock.fastForward(108000);
   const remote = page.locator('.rural-coach[data-route="ice"]');

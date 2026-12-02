@@ -104,7 +104,10 @@ export function followCamera(
   }
   function ended(event: Event) {
     for (const contact of (event as TouchEvent).changedTouches) contacts.delete(contact.identifier);
-    if (!contacts.size) resetTouches();
+    if (!contacts.size) {
+      resetTouches();
+      if (!playing) update();
+    }
   }
   function started(event: TouchEvent) {
     if (!selected) return;
@@ -141,6 +144,7 @@ export function followCamera(
   };
   const zoomEnd = () => {
     zooming = false;
+    if (!playing) update();
   };
   map.on("zoomstart", zoomStart).on("zoomend", zoomEnd);
   function stop() {
