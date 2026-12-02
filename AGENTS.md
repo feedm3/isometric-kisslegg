@@ -10,3 +10,13 @@ and Biome for the browser application.
 - Keep source provenance, modification notices and licences current in [ATTRIBUTION.md](ATTRIBUTION.md). Store original survey archives and temporary screenshots in the ignored cache.
 - Register every watchable activity with its renderer, German title, location and camera view in `src/lib/map-activities.ts`. The scene list and shareable hash links come from these registrations.
 - For new models or scenes, follow the [asset delivery and verification guide](docs/rendering.md#adding-models-and-scenes). Use viewport bounds, a base representation, versioned asset URLs and a close-zoom browser witness.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
