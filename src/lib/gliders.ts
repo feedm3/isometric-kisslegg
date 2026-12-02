@@ -5,8 +5,7 @@ import { groundOrder, type StreetScene, type View } from "./street-sprites";
 type Vector = [number, number, number];
 type Model = { name: string; vertices: Vector[]; faces: [string, number[], (string | true)?][] };
 type Flight = {
-  step: number;
-  poses: number[][];
+  attitudes: number[][];
   camera: Vector[];
   models: Model[];
   grass: number[];
@@ -108,12 +107,17 @@ function airframe(pane: HTMLElement, model: Model, camera: Vector[]) {
   function draw(pose: ReturnType<typeof flightPose>, view: View) {
     const { x, y, groundY } = pose;
     const lift = groundY - y;
-    if (
-      x + size / 2 < view.left ||
-      x - size / 2 > view.right ||
-      y - size / 2 > view.bottom ||
-      y + size / 2 + Math.min(120, lift) < view.top
-    ) {
+    const nearGround = lift < 120;
+    const shadowX = x + lift * 0.28;
+    const shadowY = groundY + lift * 0.1;
+    const inView = (cx: number, cy: number) =>
+      cx + size / 2 >= view.left &&
+      cx - size / 2 <= view.right &&
+      cy + size / 2 >= view.top &&
+      cy - size / 2 <= view.bottom;
+    const planeVisible = inView(x, y);
+    const shadowVisible = nearGround && inView(shadowX, shadowY);
+    if (!planeVisible && !shadowVisible) {
       hide();
       return;
     }
@@ -122,11 +126,10 @@ function airframe(pane: HTMLElement, model: Model, camera: Vector[]) {
       pitch = Math.round(pose.pitch),
       bank = Math.round(pose.bank);
     const key = `${heading},${pitch},${bank},${density}`;
-    const nearGround = lift < 120;
-    if (key !== lastPose || (nearGround && shadow.canvas.hidden)) {
+    if (key !== lastPose || (shadowVisible && shadow.canvas.hidden)) {
       paintModel(heading, pitch, bank, density);
       // The ground silhouette is small and soft, even on a Retina display.
-      if (nearGround) {
+      if (shadowVisible) {
         const s = shadow.ctx;
         shadow.canvas.width = shadow.canvas.height = size;
         s.drawImage(canvas, 0, 0, size, size);
@@ -136,24 +139,20 @@ function airframe(pane: HTMLElement, model: Model, camera: Vector[]) {
       }
       lastPose = key;
     }
-    canvas.hidden = false;
+    canvas.hidden = !planeVisible;
     canvas.style.transform = `translate3d(${x - size / 2}px,${y - size / 2}px,0)`;
     canvas.style.zIndex = groundOrder(groundY + Math.max(1, lift));
-    shadow.canvas.hidden = !nearGround;
-    if (nearGround) {
+    shadow.canvas.hidden = !shadowVisible;
+    if (shadowVisible) {
       shadow.canvas.style.opacity = String(0.34 * (1 - lift / 120));
-      shadow.canvas.style.transform = `translate3d(${x - size / 2 + lift * 0.28}px,${groundY - size / 2 + lift * 0.1}px,0)`;
+      shadow.canvas.style.transform = `translate3d(${shadowX - size / 2}px,${shadowY - size / 2}px,0)`;
       shadow.canvas.style.zIndex = groundOrder(groundY);
     }
   }
   return { draw, hide };
 }
 
-export async function gliders(
-  pane: HTMLElement,
-  signal: AbortSignal,
-  ready: (point: (slot: number, elapsed: number) => number[]) => void,
-): Promise<StreetScene> {
+export async function gliders(pane: HTMLElement, signal: AbortSignal): Promise<StreetScene> {
   const response = await fetchMapAsset("gliders/flight.bin", { signal });
   if (!response.ok || !response.body) throw new Error("Missing glider circuit");
   const flight: Flight = await new Response(
@@ -170,12 +169,6 @@ export async function gliders(
   turf.style.height = `${height}px`;
   pane.append(turf);
   const actors = flight.models.map((model) => airframe(pane, model, flight.camera));
-  const poseAt = (slot: number, elapsed: number) =>
-    flightPose(flight.poses, flight.step, elapsed, slot);
-  ready((slot, elapsed) => {
-    const { x, y } = poseAt(slot, elapsed);
-    return [x, y];
-  });
   return Object.assign(
     (elapsed: number, view: View) => {
       turf.hidden =
@@ -184,7 +177,8 @@ export async function gliders(
         top + height < view.top ||
         top > view.bottom;
       if (!turf.hidden && !turf.hasAttribute("src")) turf.src = mapAsset("gliders/grass.svg");
-      for (const [i, actor] of actors.entries()) actor.draw(poseAt(i, elapsed), view);
+      for (const [i, actor] of actors.entries())
+        actor.draw(flightPose(flight.attitudes, elapsed, i), view);
     },
     {
       hide: () => {

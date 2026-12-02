@@ -2,6 +2,7 @@ import atlas from "../data/atlas.json";
 import airfield from "../data/gliders.json";
 import region from "../data/region.json";
 import station from "../data/station.json";
+import { flightSample } from "./glider-flight";
 import { lazyLoop } from "./lazy-loop";
 import type { StreetScene } from "./street-sprites";
 import { railBounds, trainMaskZoom, trains } from "./train-routes";
@@ -48,7 +49,6 @@ export type RegisteredActivity = MapActivity & {
 export function mapActivities(
   bounds: SceneBounds,
   railwayTime: (elapsed: number) => number,
-  refreshTracking: () => void,
 ): RegisteredActivity[] {
   const stationLayer: StreetLayer = {
     displayRate: true,
@@ -70,15 +70,8 @@ export function mapActivities(
     bounds: railBounds,
     error: "Die Züge auf der Strecke konnten nicht geladen werden.",
   };
-  // Until the first local load the airfield is the discovery camera.
-  // Once decoded, the camera reads exactly the same poses as the three actors.
-  let flightPoint: ((slot: number, elapsed: number) => number[]) | undefined;
   const airfieldLayer: StreetLayer = {
-    load: async (pane, signal) =>
-      (await import("./gliders")).gliders(pane, signal, (point) => {
-        flightPoint = point;
-        refreshTracking();
-      }),
+    load: async (pane, signal) => (await import("./gliders")).gliders(pane, signal),
     displayRate: true,
     minZoom: -1,
     bounds: airfield.bounds,
@@ -118,7 +111,10 @@ export function mapActivities(
       id,
       title: name,
       location: "Segelflug · Wallmusried",
-      pointAt: (elapsed: number) => flightPoint?.(slot, elapsed) ?? airfield.point,
+      pointAt: (elapsed: number) => {
+        const { x, y } = flightSample(elapsed, slot);
+        return [x, y];
+      },
       view: { point: airfield.point, zoom: 4 },
       layer: airfieldLayer,
     })),

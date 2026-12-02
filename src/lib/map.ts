@@ -86,7 +86,7 @@ export function createMap(node: HTMLElement, options: Options) {
   const coord = (pixel: number[]) => map.unproject(L.point(pixel[0], pixel[1]), atlas.nativeZoom);
   const trainSeconds = () => railwayTime(clock.seconds());
   const tracking = followCamera(map, clock.seconds, coord, abort.signal, options.trackingChanged);
-  const activities = mapActivities(options.sceneBounds, railwayTime, tracking.refresh);
+  const activities = mapActivities(options.sceneBounds, railwayTime);
   const bounds = L.latLngBounds(coord([0, atlas.height]), coord([atlas.width, 0]));
   const [west, north, east, south] = footprint.bounds;
   const extent = L.latLngBounds(coord([west, south]), coord([east, north]));

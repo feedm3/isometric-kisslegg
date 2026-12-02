@@ -78,3 +78,50 @@ test("the moving ICE camera advances on each display frame and closes in place",
   await page.clock.runFor(800);
   expect(await location()).toEqual(still);
 });
+
+test("a cold glider link frames the aircraft before its model arrives", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/map/gliders/flight.bin", async (route) => {
+    await gate;
+    await route.continue();
+  });
+  const request = page.waitForRequest("**/map/gliders/flight.bin");
+  await page.goto("/#segelflug-dg-300", { waitUntil: "domcontentloaded" });
+  await request;
+  const overview = page.locator('img[src$="/map/region-overview.webp"]');
+  const before = await overview.boundingBox();
+  release();
+  await expect(page.locator('.sailplane[data-model="DG 300"]')).toBeInViewport();
+  expect(await overview.boundingBox()).toEqual(before);
+});
+
+test("holding the mouse keeps the drag origin fixed while a glider flies", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/#segelflug-twin-astir-ii-acro");
+  await expect(page.locator('.sailplane[data-model="Twin Astir II Acro"]')).toBeInViewport();
+  const camera = page.locator(".leaflet-map-pane");
+  const point = () =>
+    camera.evaluate((n) => {
+      const t = new DOMMatrix(getComputedStyle(n).transform);
+      return [t.e, t.f];
+    });
+  await page.mouse.move(240, 450);
+  await page.mouse.down();
+  const start = await point();
+  await page.clock.runFor(350);
+  expect(await point()).toEqual(start);
+  await page.mouse.move(300, 450, { steps: 5 });
+  await page.clock.runFor(32);
+  const end = await point();
+  expect(end[0] - start[0]).toBeCloseTo(60, 0);
+  expect(end[1] - start[1]).toBeCloseTo(0, 0);
+  await page.mouse.up();
+  await expect(page.getByRole("button", { name: "Twin Astir II Acro folgen" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+});
