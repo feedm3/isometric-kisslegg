@@ -2,6 +2,7 @@ import atlas from "../data/atlas.json";
 import works from "../data/concrete-works-view.json";
 import airfield from "../data/gliders.json";
 import region from "../data/region.json";
+import shopping from "../data/shopping.json";
 import station from "../data/station.json";
 import { flightSample } from "./glider-flight";
 import { lazyLoop } from "./lazy-loop";
@@ -82,6 +83,27 @@ export function mapActivities(
     bounds: airfield.bounds,
     error: "Die Segelflugzeuge konnten nicht geladen werden.",
   };
+  const shops = [
+    [
+      "aldi",
+      "Einkauf bei ALDI SÜD",
+      "Siemensstraße 5 · Zaisenhofen",
+      () => import("../data/shopping-aldi.json"),
+    ],
+    [
+      "feneberg",
+      "Einkauf bei Feneberg",
+      "Pfarrer-Lohr-Straße 1",
+      () => import("../data/shopping-feneberg.json"),
+    ],
+    ["netto", "Einkauf bei Netto", "Erlenweg 3", () => import("../data/shopping-netto.json")],
+    [
+      "edeka",
+      "Einkauf bei EDEKA Hammer",
+      "Erlenweg 2 · früherer Standort",
+      () => import("../data/shopping-edeka.json"),
+    ],
+  ] as const;
   return [
     {
       id: "parkfest",
@@ -201,6 +223,21 @@ export function mapActivities(
         error: "Der Bikepark konnte nicht geladen werden.",
       },
     },
+    ...shops.map(([key, title, location, loadManifest]) => {
+      const folder = `shopping-${key}`;
+      return {
+        id: `einkauf-${key}`,
+        title,
+        location,
+        view: { point: shopping[key].point, zoom: 4.75 },
+        layer: {
+          load: lazyLoop(loadManifest, `${folder}/actors`, `${folder}/forecourt`, "shopping-actor"),
+          minZoom: 2,
+          bounds: [shopping[key].bounds],
+          error: `Die Szene „${title}“ konnte nicht geladen werden.`,
+        },
+      };
+    }),
     {
       id: "spaziergang",
       ambient: true,

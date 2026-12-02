@@ -22,6 +22,7 @@
       "!src/data/cycling-school.json",
       "!src/data/ducks.json",
       "!src/data/schoolyard.json",
+      "!src/data/shopping*.json",
       "!src/data/concrete-works.json",
       "!src/data/concrete-works-view.json",
       "!src/data/party.json"

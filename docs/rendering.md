@@ -527,3 +527,16 @@ Run `.venv/bin/python scripts/map/gliders.py` with the regional terrain archives
 ## Rinninger concrete works
 
 Run `.venv/bin/python scripts/map/concrete_yard.py` with the central regional survey tile in the source cache. The generator reconstructs the yard around the surveyed mixing tower. A transparent difference image replaces its simplified roof envelope with steelwork and open loading positions. Base and tiled close views share the same ground anchors. Each mixer backs under the outlet, waits for loading, then returns to Stolzenseeweg by the eastern gate. Occlusion samples include the illustrated stock, tower, neighbouring survey buildings and crowns. The scene link is `#betonwerk`. After building the export, run `node scripts/scene-previews.mjs betonwerk` and rebuild to publish its three thumbnail sizes.
+
+## Supermarket forecourts
+
+After building the town height and depth caches, prepare the regional survey
+archives and run `.venv/bin/python scripts/map/shopping.py`. The generator fits
+rows and entrances in local metres for Feneberg, Netto, EDEKA Hammer and ALDI
+SÜD. At Erlenweg it follows the building edition shown on the map. Survey depth
+clips the cars, shoppers and fittings against buildings and tree crowns.
+Each visiting car and driver share an arrival, walk, shopping stop and departure
+on the map clock. The ordinary forecourt image stays visible while close-zoom
+detail tiles load. Rebuild the export, run
+`node scripts/scene-previews.mjs einkauf-feneberg einkauf-netto einkauf-edeka einkauf-aldi`
+and build again to include the guide thumbnails.

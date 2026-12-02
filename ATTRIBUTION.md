@@ -50,3 +50,18 @@ The FSG Wangen-Kißlegg club photographs informed the liveries, registrations an
 ### Rinninger concrete works
 
 The Kißlegg works supplies ready-mixed concrete and precast elements. Rinninger’s product range includes reinforced pipes and shaft systems. The operator dates its nearly 40 m central mixing tower to 2014. The aggregate bin, bucket elevator, six binder silos and loading bay were illustrated from the operator's works photograph and the equipment manufacturer's account of delivery to truck mixers and the bucket conveyor. LGL DOP20, nDOM1 and LoD2 locate the tower at the west end of its production hall and the two yard accesses on Stolzenseeweg. The stock layout, workers' rounds and vehicle movements are illustrative. [Rinninger company history and works photograph](https://www.rinninger.de/unternehmen/) · [Liebherr Betomat IV-515 at Rinninger](https://www.liebherr.com/de-de/n/hans-rinninger-sohn-gmbh-co-kg-nimmt-neuen-liebherr-mischturm-zur-betonwaren-herstellung-in-betrieb-23144-3704916)
+
+### Supermarket forecourts
+
+The store names and services were checked on the branch pages on 2 December 2026.
+Feneberg lists a bakery and rapid charging. The Siemensstraße branch is ALDI SÜD.
+The older EDEKA building at Erlenweg 2 is labelled as the former site in the guide.
+The operator lists its new market at Erlenweg 1. The scenes follow the buildings
+visible in the atlas survey. [Feneberg](https://www.feneberg.de/maerkte-service/markt/feneberg-kisslegg/) · [Netto](https://www.netto-online.de/filialen/kisslegg/erlenweg-3/7949) · [ALDI SÜD](https://www.aldi-sued.de/filialen/l/kisslegg/siemensstrasse-5/bl91) · [EDEKA Hammer, Erlenweg 2](https://www.edeka.de/maerkte/038099/) · [EDEKA Hammer, Erlenweg 1](https://www.edeka.de/maerkte/035375/)
+
+The illustrated aisle positions and parking rows use the LGL DOP20, surveyed
+building edges and the town and regional OSM extracts. Doors, signs, fixtures,
+occupancy and journeys are illustrative. No retailer photography or logo artwork
+is included. The OSM-derived shopping routes are available under ODbL 1.0.
+© OpenStreetMap contributors · Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0
+(verändert). Original scene artwork is CC BY 4.0.
