@@ -36,17 +36,28 @@ copy of the dated PBF if the upstream archive rotates. See [the data licences](.
 
 ## Illustrated footprint
 
-The survey covers a wider area than the published atlas. The convex outline in
-`scripts/map/footprint.py` follows the marked area around Kißlegg in native
-town-camera pixels. It includes the farm cluster at Reute, the farms
-south of Wallmusried and the small eastern loop near Schattenhof. The browser uses that outline for land tiles, destinations and
-geolocation. The four village pins lie inside it.
+The survey covers a wider area than the published atlas. Twelve control points in
+`scripts/map/footprint.py` shape a closed cubic spline around Kißlegg. The rounded
+outline passes outside the farms at Reute, Bayums, Wallmusried and Schattenhof.
+Land tiles, the overview, destinations and geolocation share the same sampled curve.
 
-Run `.venv/bin/python scripts/map/footprint.py` to rebuild the cropped overview,
-the footprint manifest and the original cloud artwork from the committed regional
-tiles. The full regional build also runs this step. The cloud image uses a fixed
-noise seed and shares the land's projection, so the banks stay in place during
-pan and zoom.
+Run `.venv/bin/python scripts/map/footprint.py` to rebuild the footprint manifest,
+cropped overview and cloud artwork from the committed regional tiles and painted
+studies in `data/cloud-*.webp`. The regional build also runs this step. The wide
+sky painting covers portrait and landscape views. Four smaller cloud banks and a
+feathered mask overlap the fields at the edge. All are anchored in the land's
+coordinate system, so the opening follows the map as you pan. At close zoom a
+finer brush texture follows the same cloud mask. The production export fingerprints
+each image so the browser uses the artwork that matches its footprint coordinates.
+
+After changing the curve, run `.venv/bin/python scripts/map/vector_region.py --publish`
+to select the covered geometry cells, then `.venv/bin/python scripts/map/railway.py`
+and `.venv/bin/python scripts/map/rail_masks.py` to trim the tracks and rebuild
+their visibility masks at the new boundary.
+
+The oblique view, irregular spacing and common light direction draw on aircraft
+observations of shallow cumulus and an astronaut photograph of low clouds.
+[WMO International Cloud Atlas](https://cloudatlas.wmo.int/en/cumulus-humilis.html) · [NASA Earth Observatory](https://science.nasa.gov/earth/earth-observatory/sunglint-and-clouds-off-western-south-america-78107/)
 
 ## Reconciling building editions
 
@@ -84,8 +95,8 @@ settlement. For historical details, link the municipality, the operator or the
 regional tourism office. Rebuild the atlas to update projected positions and
 thumbnails.
 
-To include a village already covered by the regional survey, extend the
-clockwise convex `OUTLINE` in `scripts/map/footprint.py` and regenerate the
+To include a village already covered by the regional survey, adjust the
+clockwise spline controls in `scripts/map/footprint.py` and regenerate the
 [illustrated footprint](#illustrated-footprint). If the village lies beyond
 the survey, first extend `BOUNDS` in `scripts/map/region_sources.py`, use
 its `--record` option to pin the additional survey tiles, refresh the regional
@@ -183,7 +194,7 @@ location combines complex scenery with animated actors. Keep source archives
 and intermediate buffers in `.cache/`. Ship only spatially addressable public
 assets. The [coverage test](../tests/map-geometry.test.ts) checks footprint
 edges. [Browser checks](../tests/browser/cartography.spec.ts) exercise physical
-sample density, cold transfer size, zoom limits and raster fallback. The
+sample density, cold transfer size and raster fallback. The
 [edge regression](../scripts/map/test_inspection_tiles.py) compares independent
 32× survey reference samples with the actual zoom-6 WebPs and an enlarged
 zoom-5 parent. To update the references after an intentional survey or material
@@ -286,13 +297,10 @@ out-of-bounds readings and permission denial.
 
 The [renderer comparison](renderer-benchmark.md) measures the original raster, supersampled raster and live WebGL2 against identical survey geometry.
 
-Run `.venv/bin/python -m unittest discover -s scripts/map` for analytical projection, slope and occlusion checks. Run the browser suite after building the static site. It checks realistic
-stop-line contention and three surveyed-road poses: total building occlusion,
-partial building occlusion and partial tree occlusion. Inspect the screenshots
-in the ignored `test-results/` directory. The CPU profile prints its sample
-duration, observed sprite updates, frame interval and main-thread time. Chromium
-CPU throttling measures a test browser on its host hardware. Physical GPU,
-memory and thermal limits vary.
+Run `.venv/bin/python -m unittest discover -s scripts/map` for projection,
+slope and occlusion checks. Run `pnpm test` for traffic and train simulation
+and `pnpm test:e2e` against a fresh static export for the scene guide, painted
+close-ups and raster fallback. Playwright saves a screenshot on failure.
 
 A source or camera change can move a witness pose. Review both the scene and the
 source geometry when updating those samples. A camera rotation needs a fresh

@@ -28,12 +28,12 @@ for (const zoom of [2.5, 3]) {
     await page.goto(`/?view=-350,200,${zoom}`);
     await expect(page.locator(".rural-coach").first()).toBeAttached();
     await page.clock.fastForward(484000);
-    await page.clock.resume();
     // In this overlap, the model textures exceed the shared cache's retention
     // budget. The ICE and Arverio must each show actual multi-material artwork.
     await expect
-      .poll(() =>
-        page.locator(".rural-coach:visible").evaluateAll((nodes) => {
+      .poll(async () => {
+        await page.clock.runFor(32);
+        return page.locator(".rural-coach:visible").evaluateAll((nodes) => {
           const painted = new Set<string>();
           for (const node of nodes) {
             const c = node as HTMLCanvasElement;
@@ -50,16 +50,12 @@ for (const zoom of [2.5, 3]) {
               }
           }
           return [...painted].sort();
-        }),
-      )
+        });
+      })
       .toEqual(["arverio", "ice"]);
-    const downloads = await page.evaluate(async () => {
-      const start = performance.now();
-      while (performance.now() - start < 2000) await new Promise(requestAnimationFrame);
-      return window.ruralDecodes;
-    });
+    await page.clock.runFor(2000);
+    const downloads = await page.evaluate(() => window.ruralDecodes);
     const unique = new Set(downloads);
-    console.log("Two rural trains", { zoom, decodes: downloads.length, headings: unique.size });
     expect(unique.size).toBeGreaterThan(1);
     expect(downloads.length).toBeLessThan(unique.size + 6);
     expect(downloads.length).toBeLessThan(35);

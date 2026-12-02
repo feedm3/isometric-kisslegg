@@ -9,7 +9,7 @@ const compile = (route) => ({ ...route, pattern: new RegExp(`^(?:${route.src})$`
 const before = hosting.routes.slice(0, filesystem).map(compile);
 const after = hosting.routes.slice(filesystem + 1).map(compile);
 const serve = sirv("out", { dev: true, etag: true });
-createServer((req, res) => {
+const server = createServer((req, res) => {
   let path;
   try {
     path = new URL(req.url, "http://localhost").pathname;
@@ -27,4 +27,7 @@ createServer((req, res) => {
     const missing = after.find((route) => route.pattern.test(path));
     res.writeHead(missing?.status ?? 404, missing?.headers ?? { "Cache-Control": "no-store" }).end();
   });
-}).listen(port, "127.0.0.1", () => console.log(`Atlas preview at http://127.0.0.1:${port}`));
+});
+server.listen(port, "127.0.0.1", () => {
+  console.log(`Atlas preview at http://127.0.0.1:${server.address().port}`);
+});

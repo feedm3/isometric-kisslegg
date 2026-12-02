@@ -27,3 +27,34 @@ class CloudEdgeTests(unittest.TestCase):
                         int((py - north) * image.height / (south - north)),
                     )
                     self.assertGreaterEqual(alpha.getpixel(sample), 245, (px, py))
+
+    def test_clouds_leave_edge_farmyards_and_their_approaches_readable(self):
+        manifest = json.loads((ROOT / "src/data/footprint.json").read_text())
+        west, north, east, south = manifest["cloudBounds"]
+        settlements = {
+            site["name"]: site["point"]
+            for site in json.loads((ROOT / "src/data/settlements.json").read_text())
+        }
+        # Native-pixel windows checked against the regional imagery. These
+        # include the lakeside lane at Wuhrmühle, the detached eastern barn at
+        # Schattenhof, and the elongated group on both sides of the Bayums road.
+        farmyards = {
+            "Wuhrmühle": (-100, -45, 180, 180),
+            "Schattenhof": (-70, -48, 235, 150),
+            "Bayums": (-290, -225, 260, 125),
+        }
+        with Image.open(OUT / "clouds.webp") as image:
+            alpha = image.getchannel("A")
+            sx = image.width / (east - west)
+            sy = image.height / (south - north)
+            for name, (left, top, right, bottom) in farmyards.items():
+                with self.subTest(name=name):
+                    x, y = settlements[name]
+                    context = alpha.crop((
+                        math.floor((x + left - west) * sx),
+                        math.floor((y + top - north) * sy),
+                        math.ceil((x + right - west) * sx),
+                        math.ceil((y + bottom - north) * sy),
+                    ))
+                    # Allow faint mist over the approaches while preserving roof contrast.
+                    self.assertLessEqual(context.getextrema()[1], 32)

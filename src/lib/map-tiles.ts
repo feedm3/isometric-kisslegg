@@ -1,10 +1,11 @@
-import * as L from "leaflet";
+import type * as L from "leaflet";
 import atlas from "../data/atlas.json";
 import closeZoom from "../data/detail-zoom.json";
 import footprint from "../data/footprint.json";
 import townInspection from "../data/inspection.json";
 import regionalInspection from "../data/inspection-region.json";
 import region from "../data/region.json";
+import { BufferedGridLayer } from "./buffered-grid-layer";
 import { mapAsset, mapImage } from "./map-asset";
 import { tileCoverage } from "./map-footprint";
 import { checkMapRelease } from "./map-release";
@@ -61,7 +62,7 @@ function source({ x, y, z }: L.Coords): Tile {
 }
 
 // Native raster imagery and regional geometry share Leaflet’s tile queue and footprint.
-export class AtlasTiles extends L.GridLayer {
+export class AtlasTiles extends BufferedGridLayer {
   private renderer?: Promise<RegionalGeometry>;
   private regionTiles = new Map<HTMLElement, AbortController>();
   private releaseTimer?: number;
@@ -100,17 +101,6 @@ export class AtlasTiles extends L.GridLayer {
   protected _isValidTile({ x, y, z }: L.Coords) {
     const span = 256 * 2 ** (atlas.nativeZoom - z);
     return tileCoverage(x * span, y * span, (x + 1) * span, (y + 1) * span) !== "outside";
-  }
-
-  // Leaflet 1.9 uses this hook for both the initial queue and updates during a pan.
-  // Its type declarations omit the hook. Delegate zoom-animation math to Leaflet.
-  protected _getTiledPixelBounds(center: L.LatLng): L.Bounds {
-    const grid = L.GridLayer.prototype as L.GridLayer & {
-      _getTiledPixelBounds(center: L.LatLng): L.Bounds;
-    };
-    const view = grid._getTiledPixelBounds.call(this, center);
-    const margin = this.getTileSize().divideBy(2);
-    return L.bounds(view.getTopLeft().subtract(margin), view.getBottomRight().add(margin));
   }
 
   createTile(coords: L.Coords, done: L.DoneCallback) {

@@ -17,6 +17,10 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
+Codex worktrees use the setup in [.codex/environments/environment.toml](.codex/environments/environment.toml).
+It installs the locked dependencies into the new checkout and prefers packages
+already in the pnpm store. Browser binaries are only needed for browser tests.
+
 Open the URL printed by Next.js. The committed map is ready to explore on a
 fresh checkout. All tiles, fonts and traffic assets are served locally. A
 normal build needs neither geographic services nor API keys.
@@ -102,15 +106,16 @@ pnpm test:lint
 pnpm test:types
 pnpm test
 pnpm build
-pnpm exec playwright install chromium webkit
+pnpm exec playwright install --only-shell chromium webkit
 pnpm test:e2e
 ```
 
-Browser tests use the same static preview and cache headers as the exported site. Set `ATLAS_PREVIEW_PORT` to run a preview or test suite on a port other than 4186. For an
-installed Google Chrome, set `PLAYWRIGHT_CHROME_CHANNEL=chrome`. The rendering
-tests observe vehicles behind scenery, inspect junction progress and record
-a Chromium CPU-throttled profile. On a headless Linux machine, install the
-browser with `pnpm exec playwright install --with-deps chromium webkit`.
+Browser tests start their own static preview on an available port. Set
+`ATLAS_PREVIEW_PORT` to choose a specific port. The suite exercises navigation,
+shared views, location privacy, scene rendering and recovery from missing assets
+in the production export. Chromium runs the main flows and WebKit checks Retina
+iPhone close-ups. Set `PLAYWRIGHT_CHROME_CHANNEL=chrome` to use installed Chrome.
+On Linux, use `pnpm exec playwright install --with-deps --only-shell chromium webkit`.
 
 Code is [MIT licensed](LICENSE). Map data and artwork have their own
 [attribution and reuse terms](ATTRIBUTION.md).

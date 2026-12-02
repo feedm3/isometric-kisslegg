@@ -5,41 +5,44 @@ import math
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from cloud_detail import export_cloud_detail
+from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "public/map"
-# Clockwise, convex screen coordinates registered to the four guide villages.
-# The southwest edge clears the Bayums farmyards. The eastern edge passes
-# between farmyards and includes the small eastern loop near Schattenhof.
-OUTLINE = [
-    (1694, -5411),
-    (3357, -5049),
-    (6774, -4087),
-    (8075, -3578),
-    (9546, -2730),
-    (10428, -2096),
-    (10836, -1678),
-    (12135, -295),
-    (14480, 5450),
-    (14560, 6350),
-    (12544, 9297),
-    (11164, 10474),
-    (8539, 11967),
-    (6100, 12750),
-    (3500, 12930),
-    (-3400, 11050),
-    (-3750, 10900),
-    (-7878, 7657),
-    (-8138, 6955),
-    (-8217, 6005),
-    (-7920, 2330),
-    (-7750, 1750),
-    (-4900, -3000),
-    (-2968, -4382),
-    (-1146, -5479),
-    (-614, -5524),
-]
+
+
+def rounded_outline():
+    from scipy.interpolate import BSpline
+    from shapely.geometry import Polygon
+
+    # Clockwise control polygon in the town camera. The spline stays inside it,
+    # bending through the fields outside Reute, Bayums and Schattenhof.
+    controls = [
+        (-3750, -4850),
+        (1700, -5900),
+        (7050, -4050),
+        (11550, -1750),
+        (14350, 3650),
+        (14250, 8600),
+        (9000, 12050),
+        (4100, 13350),
+        (-1250, 11650),
+        (-6400, 9950),
+        (-9150, 4900),
+        (-6750, -200),
+    ]
+    n = len(controls)
+    # Repeating the first three controls closes the cubic with a smooth tangent.
+    curve = BSpline(np.arange(n + 7), controls + controls[:3], 3)
+    samples = curve(np.linspace(3, n + 3, n * 24, endpoint=False))
+    # Keep more vertices in the bends. Twelve native pixels are under half a
+    # CSS pixel on an 800 px overview, well within the painted transition.
+    ring = Polygon(samples).simplify(12).exterior.coords
+    return [(round(x), round(y)) for x, y in ring[:-1]]
+
+
+OUTLINE = rounded_outline()
 
 
 def outline_mask(bounds, step):
@@ -52,65 +55,100 @@ def outline_mask(bounds, step):
 
 
 def clouds(bounds):
-    from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
+    from scipy.ndimage import distance_transform_edt
+    from scipy.spatial import cKDTree
 
-    step = 16
+    step = 32
     mask = np.asarray(outline_mask(bounds, step)) > 0
-    distance = distance_transform_edt(~mask) - distance_transform_edt(mask)
+    inland, shore = distance_transform_edt(mask, return_indices=True)
     height, width = mask.shape
+    with Image.open(ROOT / "data/cloud-study.webp") as study:
+        painting = ImageOps.fit(
+            study, (width, height), Image.Resampling.LANCZOS
+        ).convert("RGBA")
+
+    # Let the light crowns reach farther over the fields than the blue gaps.
+    # A little variation at two scales breaks up the silhouette in the haze.
     rng = np.random.default_rng(815)
 
-    # Smooth noise at three scales breaks up the fog line and the lit cloud tops.
-    def noise(span):
-        coarse = rng.normal(0, 1, (height // span + 2, width // span + 2)).astype(
+    def variation(span):
+        coarse = rng.uniform(-1, 1, (height // span + 2, width // span + 2)).astype(
             "float32"
         )
         return np.asarray(
             Image.fromarray(coarse).resize((width, height), Image.Resampling.BICUBIC)
         )
 
-    texture = 0.62 * noise(35) + 0.28 * noise(12) + 0.10 * noise(4)
-    # Sunlit cumulus banks, with smaller lobes sharing a shadowed base.
-    relief = np.zeros(mask.shape, dtype=np.float32)
-    for _ in range(880):
-        cx, cy = rng.integers(width), rng.integers(height)
-        if not -12 < distance[cy, cx] < rng.uniform(75, 235):
-            continue
-        size = rng.uniform(16, 62)
-        for _ in range(rng.integers(3, 8)):
-            x, y = cx + rng.normal(0, size * 0.6), cy + rng.normal(0, size * 0.22)
-            rx = size * rng.uniform(0.55, 1.15)
-            ry = rx * rng.uniform(0.50, 0.83)
-            l, r = max(0, int(x - rx)), min(width, math.ceil(x + rx))
-            t, b = max(0, int(y - ry)), min(height, math.ceil(y + ry))
-            if l >= r or t >= b:
-                continue
-            yy, xx = np.ogrid[t:b, l:r]
-            dome = np.maximum(0, 1 - ((xx - x) / rx) ** 2 - ((yy - y) / ry) ** 2)
-            patch = relief[t:b, l:r]
-            np.maximum(patch, ry * dome**0.72, out=patch)
-    # Warp each bank before lighting it so the lobes curl into one another.
-    yy, xx = np.indices(mask.shape, dtype=np.float32)
-    relief = map_coordinates(
-        relief, [yy + 6 * texture, xx + 8 * noise(22)], order=1, mode="nearest"
-    )
-    relief = gaussian_filter(relief, 4) + 1.8 * texture * np.clip(relief / 12, 0, 1)
-    dy, dx = np.gradient(relief)
-    light = np.clip(0.63 + 0.19 * dx + 0.34 * dy + 0.06 * texture, 0, 1)
-    density = np.clip(relief / 11, 0, 1)
-    # Dissolve into the same clear sky used beyond the image's four edges.
-    density *= np.clip((240 - distance) / 85, 0, 1)
-    sky = np.array([202, 220, 227])
-    shade = np.array([167, 191, 207])
-    sun = np.array([255, 254, 245])
-    color = sky + density[..., None] * (shade + light[..., None] * (sun - shade) - sky)
-    # Vary the width inland, keeping the final two samples fully opaque so
-    # subpixel differences between the raster and tile polygon stay invisible.
-    feather = np.clip(13 + 5 * texture + 0.17 * relief, 8, 24)
-    inland = np.clip((-distance - 2) / feather, 0, 1)
-    alpha = 1 - inland**2 * (3 - 2 * inland)
-    rgba = np.dstack((color, 255 * alpha)).round().astype("uint8")
-    Image.fromarray(rgba).save(OUT / "clouds.webp", quality=89, method=6)
+    red = np.asarray(painting.getchannel("R"), dtype=np.float32)
+    light = np.clip((red - 155) / 85, 0, 1)
+    reach = np.clip(13 + 19 * light + 13 * variation(23) + 6 * variation(6), 8, 44)
+    # Let mist reach farther over open fields than over a hamlet. Measure
+    # clearance AT THE SHORE, then taper the whole bank from there inland.
+    # This keeps roads and farmyards clear without punching holes over roofs.
+    villages = json.loads((ROOT / "src/data/settlements.json").read_text())
+    centres = (np.array([v["point"] for v in villages]) - bounds[:2]) / step
+    centres = [
+        (x, y)
+        for x, y in centres
+        if 0 <= x < width and 0 <= y < height and mask[int(y), int(x)]
+    ]
+    near_edge = mask & (inland <= 46)
+    field_clearance = np.full(mask.shape, 44, dtype=np.float32)
+    if centres:
+        shore_points = np.column_stack((shore[1][near_edge], shore[0][near_edge]))
+        clearance = cKDTree(centres).query(shore_points)[0]
+        # Leave space for the buildings and approach roads around each name.
+        field_clearance[near_edge] = np.clip(clearance - 11, 3, 44)
+        reach = np.minimum(reach, field_clearance)
+    # Opaque coverage across the cut prevents raster/tile rounding seams.
+    t = np.clip((inland - 2) / reach, 0, 1)
+    alpha = 1 - t * t * (3 - 2 * t)
+
+    # At extreme aspect ratios, dissolve the ends of the painting into the map sky.
+    yy, xx = np.ogrid[:height, :width]
+    edge = np.minimum(np.minimum(xx, width - 1 - xx), np.minimum(yy, height - 1 - yy))
+    fade = np.clip(edge / 110, 0, 1)
+    alpha *= fade * fade * (3 - 2 * fade)
+    painting.putalpha(Image.fromarray((255 * alpha).round().astype("uint8")))
+    # Four foreground banks skim the clearings at different heights. Keep the
+    # embedded artwork world-anchored, just like the terrain underneath it.
+    with Image.open(ROOT / "data/cloud-banks.webp") as sheet:
+        half_w, half_h = sheet.width // 2, sheet.height // 2
+        for index, (x, y, span) in enumerate(
+            (
+                (-3250, -4800, 3850),
+                (15220, 4440, 3280),
+                (5760, 12720, 4680),
+                (-8350, 4160, 2590),
+            )
+        ):
+            left, top = index % 2 * half_w, index // 2 * half_h
+            cell = sheet.crop((left, top, left + half_w, top + half_h))
+            # Near-transparent sheet noise extends to the cell edges. Fit the
+            # painted body and retain a little room for wisps around its rim.
+            body = cell.getchannel("A").point(lambda a: 255 if a > 6 else 0).getbbox()
+            l, t, r, b = body
+            bank = cell.crop(
+                (max(0, l - 5), max(0, t - 5), min(half_w, r + 5), min(half_h, b + 5))
+            )
+            w = round(span / step)
+            bank = bank.resize(
+                (w, round(w * bank.height / bank.width)), Image.Resampling.LANCZOS
+            )
+            bx = round((x - bounds[0]) / step - bank.width / 2)
+            by = round((y - bounds[1]) / step - bank.height / 2)
+            rect = np.s_[by : by + bank.height, bx : bx + bank.width]
+            # Preserve the banks' painted silhouettes over open fields. Taper
+            # their last few samples before they reach a hamlet or its approach.
+            veil = np.clip((field_clearance[rect] + 2 - inland[rect]) / 5, 0, 1)
+            veil = veil * veil * (3 - 2 * veil)
+            bank.putalpha(
+                Image.fromarray(
+                    (np.asarray(bank.getchannel("A")) * veil).round().astype("uint8")
+                )
+            )
+            painting.alpha_composite(bank, (bx, by))
+    painting.save(OUT / "clouds.webp", quality=90, method=6)
 
 
 def export_footprint():
@@ -122,8 +160,9 @@ def export_footprint():
         math.ceil(max(ys) / 32) * 32,
     ]
     l, t, r, b = bounds
-    cloud_bounds = [l - 4096, t - 4096, r + 4096, b + 4096]
+    cloud_bounds = [l - 20480, t - 22528, r + 20480, b + 22528]
     clouds(cloud_bounds)
+    export_cloud_detail(OUT)
     preview = Image.new("RGB", ((r - l) // 32, (b - t) // 32))
     for x in range(l // 16384, math.ceil(r / 16384)):
         for y in range(t // 16384, math.ceil(b / 16384)):

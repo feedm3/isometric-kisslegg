@@ -1,0 +1,5 @@
+version = 1
+name = "Isometric Kißlegg"
+
+[setup]
+script = "mise exec -- pnpm install --frozen-lockfile --prefer-offline"
