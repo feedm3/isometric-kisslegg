@@ -16,22 +16,19 @@ import region from "../data/region.json";
 import station from "../data/station.json";
 import { lazyLoop } from "./lazy-loop";
 import type { StreetScene } from "./street-sprites";
-import { railBounds, trains } from "./train-routes";
+import { railBounds, trainMaskZoom, trains } from "./train-routes";
 
 export type MapActivity = {
   id: string;
   title: string;
   location: string;
   icon: LucideIcon;
-  subjects?: {
-    title: string;
-    readyLayer?: (elapsed: number) => string;
-    point: (elapsed: number) => number[];
-  }[];
+  train?: (typeof trains)[number];
   view: { bounds: number[] } | { point: number[]; zoom: number };
 };
 
 type StreetLayer = {
+  elapsed?: (elapsed: number) => number;
   displayRate?: boolean;
   load: (
     pane: HTMLElement,
@@ -59,7 +56,28 @@ export type RegisteredActivity = MapActivity & {
   ambient?: boolean;
 };
 
-export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
+export function mapActivities(
+  bounds: SceneBounds,
+  railwayTime: (elapsed: number) => number,
+): RegisteredActivity[] {
+  const stationLayer: StreetLayer = {
+    elapsed: railwayTime,
+    load: (pane, signal) =>
+      import("./station").then(({ stationTrains }) => stationTrains(pane, signal)),
+    minZoom: trainMaskZoom,
+    bounds: station.bounds,
+    error: "Die Züge konnten nicht geladen werden.",
+  };
+  const railwayLayer: StreetLayer = {
+    elapsed: railwayTime,
+    load: (pane, signal, refresh) =>
+      import("./regional-trains").then(({ regionalTrains }) =>
+        regionalTrains(pane, signal, refresh),
+      ),
+    minZoom: -5,
+    bounds: railBounds,
+    error: "Die Züge auf der Strecke konnten nicht geladen werden.",
+  };
   return [
     {
       id: "parkfest",
@@ -74,30 +92,16 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
         error: "Das Parkfest konnte nicht geladen werden.",
       },
     },
-    {
-      id: "bahnhof",
-      title: "Züge am Bahnsteig",
-      location: "Bahnhof Kißlegg",
+    ...trains.map((train) => ({
+      id: train.id,
+      title: train.title,
+      location: train.id === "bodo" ? "Reute · Bahnhof Kißlegg" : "Wallmusried · Bahnhof Kißlegg",
       icon: TrainFront,
-      subjects: trains,
-      routeLayer: {
-        load: (pane, signal, refresh) =>
-          import("./regional-trains").then(({ regionalTrains }) =>
-            regionalTrains(pane, signal, refresh),
-          ),
-        minZoom: -5,
-        bounds: railBounds,
-        error: "Die Züge auf der Strecke konnten nicht geladen werden.",
-      },
+      train,
       view: { point: station.point, zoom: 4 },
-      layer: {
-        load: (pane, signal) =>
-          import("./station").then(({ stationTrains }) => stationTrains(pane, signal)),
-        minZoom: 2,
-        bounds: station.bounds,
-        error: "Die Züge konnten nicht geladen werden.",
-      },
-    },
+      layer: stationLayer,
+      routeLayer: railwayLayer,
+    })),
     {
       id: "schlosspark-enten",
       title: "Enten auf dem Teich",

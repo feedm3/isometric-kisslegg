@@ -12,18 +12,16 @@ export function streetLife(
   signal: AbortSignal,
   reportFailure: (message: string, failed: boolean) => void,
   clock: MapClock,
-  onReady: (activity: string) => void,
 ) {
   const pane = atlasPane(map, "traffic", 450, signal);
-  const groups = activities.flatMap(({ id, layer, routeLayer }) => [
-    { id, ...layer },
-    ...(routeLayer ? [{ id: `${id}-route`, ...routeLayer }] : []),
-  ]);
-  const scenes = groups.map((group) => ({
+  // The three train scenes share one station renderer and one countryside renderer.
+  const groups = new Set(
+    activities.flatMap(({ layer, routeLayer }) => (routeLayer ? [layer, routeLayer] : [layer])),
+  );
+  const scenes = Array.from(groups, (group) => ({
     ...group,
     requested: false,
     failedLoad: false,
-    firstDraw: false,
     visible: false,
     paint: undefined as StreetScene | undefined,
     container: document.createElement("div"),
@@ -41,7 +39,6 @@ export function streetLife(
   function failed(scene: Scene) {
     scene.paint?.hide?.();
     scene.paint = undefined;
-    scene.firstDraw = false;
     scene.container.replaceChildren();
     scene.failedLoad = true;
     if (!scene.visible) scene.requested = false;
@@ -49,7 +46,7 @@ export function streetLife(
   }
   function draw(scene: Scene, elapsed: number) {
     try {
-      scene.paint?.(elapsed, view);
+      scene.paint?.(scene.elapsed?.(elapsed) ?? elapsed, view);
     } catch {
       failed(scene);
       queueMicrotask(sync);
@@ -142,13 +139,6 @@ export function streetLife(
         continue;
       }
       draw(scene, elapsed);
-      if (scene.firstDraw) {
-        scene.firstDraw = false;
-        // Finish calculating the current viewport before the guide repositions it.
-        queueMicrotask(() => {
-          if (!signal.aborted) onReady(scene.id);
-        });
-      }
       if (scene.requested) continue;
       scene.requested = true;
       scene
@@ -160,7 +150,6 @@ export function streetLife(
           scene.failedLoad = false;
           reportFailure(scene.error, false);
           scene.paint = paint;
-          scene.firstDraw = true;
           sync();
         })
         .catch(() => {

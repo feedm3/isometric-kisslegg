@@ -25,11 +25,11 @@ for (const zoom of [2.5, 3]) {
     const start = new Date("2026-01-01T10:00:00Z");
     await page.clock.install({ time: start });
     await page.clock.pauseAt(new Date(+start + 1000));
-    await page.goto(`/?view=-350,200,${zoom}`);
+    await page.goto(`/?view=-352,320,${zoom}`);
     await expect(page.locator(".rural-coach").first()).toBeAttached();
-    await page.clock.fastForward(484000);
+    await page.clock.fastForward(454000);
     // In this overlap, the model textures exceed the shared cache's retention
-    // budget. The ICE and Arverio must each show actual multi-material artwork.
+    // budget. The ICE and bodo must each show actual multi-material artwork.
     await expect
       .poll(async () => {
         await page.clock.runFor(32);
@@ -52,7 +52,7 @@ for (const zoom of [2.5, 3]) {
           return [...painted].sort();
         });
       })
-      .toEqual(["arverio", "ice"]);
+      .toEqual(["bodo", "ice"]);
     await page.clock.runFor(2000);
     const downloads = await page.evaluate(() => window.ruralDecodes);
     const unique = new Set(downloads);
@@ -63,3 +63,55 @@ for (const zoom of [2.5, 3]) {
     expect([...unique].every((path) => path.includes(tier))).toBe(true);
   });
 }
+
+test("zooming out keeps the ICE consist and livery at map scale", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const widths: number[] = [];
+  const masks: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/rail-masks/")) masks.push(request.url());
+  });
+  for (const zoom of [-1, -3]) {
+    await page.goto(`/?view=1034,-80,${zoom}`);
+    const cars = page.locator('.rural-coach[data-route="ice"]:visible');
+    await expect(cars).toHaveCount(4);
+    const bounds = await cars.evaluateAll((nodes) => {
+      let left = Infinity;
+      let right = -Infinity;
+      let redStripe = false;
+      let whiteBody = false;
+      for (const node of nodes) {
+        const rect = node.getBoundingClientRect();
+        left = Math.min(left, rect.left);
+        right = Math.max(right, rect.right);
+        const car = node as HTMLCanvasElement;
+        const pixels = car.getContext("2d")?.getImageData(0, 0, car.width, car.height).data;
+        if (!pixels) throw new Error("Missing coach pixels");
+        for (let i = 0; i < pixels.length; i += 4) {
+          if (pixels[i + 3] < 180) continue;
+          const [r, g, b] = [pixels[i], pixels[i + 1], pixels[i + 2]];
+          redStripe ||= r > g + 45 && r > b + 40;
+          whiteBody ||= Math.min(r, g, b) > 160 && Math.abs(r - b) < 40;
+        }
+      }
+      return { width: right - left, redStripe, whiteBody };
+    });
+    expect(bounds.redStripe && bounds.whiteBody).toBe(true);
+    widths.push(bounds.width);
+  }
+  expect(widths[0] / widths[1]).toBeCloseTo(4, 1);
+  expect(masks).toEqual([]);
+});
+
+test("a paused rural scene uses the same smaller carriage model if close-up art fails", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/vehicle-art/arverio-*.webp", (route) => route.abort());
+  const baseArt = page.waitForResponse(
+    (response) => response.url().includes("/railway-art/arverio-") && response.ok(),
+  );
+  await page.goto("/#arverio");
+  await baseArt;
+  await expect(page.locator('.rural-coach[data-route="arverio"]:visible')).toHaveCount(3);
+});

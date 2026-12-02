@@ -346,14 +346,14 @@ town height/depth cache, run `.venv/bin/python scripts/map/schoolyard.py`.
 
 ## Kißlegg station
 
-Open `#bahnhof` for the ICE. Repeated selections of the station scene frame the current ICE, Arverio and bodo positions in turn. The signed OSM way lists in
+The scene list has one entry per train. Open `#ice`, `#arverio` or `#bodo` to follow that formation. The legacy `#bahnhof` link opens the ICE. When a selected train is entering the cloud bank, the guide advances the shared railway timetable to its next clear passage. All three formations keep their relative spacing, and paused motion stays paused. The signed OSM way lists in
 `scripts/map/station.py` join at shared endpoints. The centre of each formation
 stops at its mapped stop position. The blue Arverio FLIRT has paired white doors and a swept white side marking.
 The other regional formation couples two white and yellow Regio-Shuttle cars
 with raked cab windows, yellow doors and diagonal window braces. Art references
 are the [Arverio FLIRT press photograph](https://www.arverio-by.de/unternehmen/presse)
 and the [DB photograph at Kißlegg station, page 9](https://bauprojekte.deutschebahn.com/media/projects/13759/docs/PR_abs48_deutschlandtakt_kisslegg_bf_20240911.pdf#page=9).
-Each train follows one connected line through the station. The ICE approaches from the south and departs northeast. The bodo service enters from the northeast and departs west. Arverio enters from the west and departs northeast. The signed ways at the switches are explicit in `scripts/map/railway.py`. Outside the yard the baker follows unambiguous connections in the regional OSM extract, projects the vertices onto the painted railway and clips the route beyond the illustrated boundary. All coaches clear the edge before the next wave. Service assignments, speeds, formations and timing are illustrative. The regional builds also export these paths and their foreground masks. To rebuild independently, run `.venv/bin/python scripts/map/railway.py` followed by `.venv/bin/python scripts/map/rail_masks.py` after rebuilding station assets.
+ICE and Arverio enter from Wangen via Wallmusried, call at different platforms and continue towards Leutkirch. Their arrivals are staggered by four minutes within an eight-minute circuit. Each formation clears the edge before reappearing on the Wangen approach. The bodo uses the Reute branch in both directions. Its centre remains at the third platform for 18 seconds before reversing along the same poses. The signed ways at the switches are explicit in `scripts/map/railway.py`. Outside the yard the baker follows unambiguous connections in the regional OSM extract, projects the vertices onto the painted railway and clips the route beyond the illustrated boundary. Service assignments, speeds, formations and timing are illustrative. The regional builds also export these paths and their foreground masks. To rebuild independently, run `.venv/bin/python scripts/map/railway.py` followed by `.venv/bin/python scripts/map/rail_masks.py` after rebuilding station assets.
 
 The regional build bakes the station. To rebuild it separately after the town
 depth cache is available, run `.venv/bin/python scripts/map/station.py`.
@@ -363,8 +363,7 @@ street sprite compositor and regional traffic’s packed visibility masks.
 Each formation has its own stacking context, ordered at the common platform
 cross section. A geometry test checks road-traffic clearance along all three routes. Recheck separation when changing
 the yard or traffic lanes. Foreground roofs and trees clip individual coaches
-inside each formation. Only a view intersecting the railway at detail zoom loads
-its artwork and pose pack. Lightweight camera anchors every 16 metres allow the
+inside each formation. Only views intersecting the station at zoom 0 and above load its artwork and pose pack. Here the station renderer clips passing carriages behind station buildings. Below zoom 0, the regional renderer draws the same carriages at map scale everywhere and skips the foreground mask downloads. Lightweight camera anchors every 16 metres allow the
 guide to locate a train before loading its sprites.
 
 The map keeps one in-memory clock for the lifetime of the page. A scene reads
@@ -375,7 +374,7 @@ crossing reservation and queue between visits.
 
 ### Exterior train visibility
 
-After rebuilding the through tracks with `.venv/bin/python scripts/map/railway.py`, run `.venv/bin/python scripts/map/rail_masks.py` against the same survey. The region generator can reuse its loaded terrain and object index. Each exterior cab and carriage is compared with the height of surveyed roofs and crowns at quarter-metre intervals along the projected track. The compositor uses the original station poses within the platform section.
+After rebuilding the through tracks with `.venv/bin/python scripts/map/railway.py`, run `.venv/bin/python scripts/map/rail_masks.py` against the same survey. The region generator can reuse its loaded terrain and object index. Each exterior cab and carriage is compared with the height of surveyed roofs and crowns at quarter-metre intervals along the projected track. From zoom 0, the compositor uses the original station poses within the platform section.
 
 A 128 m page holds three arrays of visibility indices followed by cropped, bit-packed cutouts. Clear and fully hidden poses take an index only. Completely clear pages need no file. The signed page number uses the station route's first pose as the distance origin. Each renderer calls `railMasks(signal, refresh).at(kind, part, distance)` on its visible coaches and repaints on a changed mask. Apply the returned function after drawing the centred coach, passing the context and both dimensions in native map pixels. The loader reuses one scratch canvas and up to eight recent pages. Call its `hide()` when leaving the scene. The source depth samples roofs and crowns at two samples per native pixel, so close-ups have finer vehicle edges than the underlying occlusion boundary. [Train mask generator](../scripts/map/rail_masks.py) · [Client lookup](../src/lib/rail-masks.ts)
 

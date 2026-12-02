@@ -7,13 +7,13 @@ import { CloudDetail } from "./cloud-detail";
 import { type MapActivity, mapActivities, type SceneBounds } from "./map-activities";
 import { mapAsset } from "./map-asset";
 import { mapClock } from "./map-clock";
-import { containsPoint, tileCoverage } from "./map-footprint";
+import { cloudMargin, containsPoint, tileCoverage } from "./map-footprint";
 import { AtlasTiles } from "./map-tiles";
 import { type MapView, maximumZoom, replaceMapView } from "./map-url";
 import { type PlaceId, places, points, type Section } from "./places";
 import { streetLife } from "./street-life";
 
-import { type Tracking, trainFollow } from "./train-follow";
+import { clearTrainTime, type Tracking, trainFollow } from "./train-follow";
 import { enableWheelZoom } from "./wheel-zoom";
 
 const villages = region.villages.filter(({ point: [x, y] }) => containsPoint(x, y));
@@ -65,7 +65,9 @@ type Options = {
   zoomChanged: (canIn: boolean, canOut: boolean) => void;
 };
 export function createMap(node: HTMLElement, options: Options) {
-  const activities = mapActivities(options.sceneBounds);
+  let railwayOffset = 0;
+  const railwayTime = (elapsed: number) => elapsed + railwayOffset;
+  const activities = mapActivities(options.sceneBounds, railwayTime);
   const abort = new AbortController();
   const clock = mapClock();
   const map = new AtlasViewport(node, {
@@ -84,7 +86,8 @@ export function createMap(node: HTMLElement, options: Options) {
     keyboard: true,
   });
   const coord = (pixel: number[]) => map.unproject(L.point(pixel[0], pixel[1]), atlas.nativeZoom);
-  const tracking = trainFollow(map, clock, coord, abort.signal, options.trackingChanged);
+  const trainSeconds = () => railwayTime(clock.seconds());
+  const tracking = trainFollow(map, trainSeconds, coord, abort.signal, options.trackingChanged);
   const bounds = L.latLngBounds(coord([0, atlas.height]), coord([atlas.width, 0]));
   const [west, north, east, south] = footprint.bounds;
   const extent = L.latLngBounds(coord([west, south]), coord([east, north]));
@@ -100,11 +103,6 @@ export function createMap(node: HTMLElement, options: Options) {
   let interactive = false;
   const cameraActions: Array<() => void> = [];
   let cameraFrame = 0;
-  let pendingSubject: { activity: string; point: (elapsed: number) => number[] } | undefined;
-  const cancelSubject = () => {
-    pendingSubject = undefined;
-  };
-  map.on("movestart zoomstart dragstart", cancelSubject);
   function scheduleView() {
     if (!cameraActions.length || cameraFrame) return;
     cameraFrame = requestAnimationFrame(() => {
@@ -115,7 +113,6 @@ export function createMap(node: HTMLElement, options: Options) {
     });
   }
   function queueMotion(action: () => void) {
-    cancelSubject();
     cameraActions.push(action);
     scheduleView();
   }
@@ -124,7 +121,6 @@ export function createMap(node: HTMLElement, options: Options) {
   let locationView = false;
   let panStart: L.LatLng | undefined;
   function saveView() {
-    cancelSubject();
     if (locationView || tracking.active()) return;
     const { x, y } = map.project(map.getCenter(), atlas.nativeZoom);
     replaceMapView({ x, y, zoom: map.getZoom() });
@@ -142,7 +138,6 @@ export function createMap(node: HTMLElement, options: Options) {
   }
   function navigate(action: () => void, keepUrl = false) {
     tracking.stop();
-    cancelSubject();
     window.clearTimeout(urlTimer);
     endWheelGesture();
     cameraActions.length = 0;
@@ -192,26 +187,19 @@ export function createMap(node: HTMLElement, options: Options) {
     overviewActive = false;
     window.clearTimeout(urlTimer);
   });
-  const lastSubject = new Map<string, number>();
-  function watch(activity: MapActivity, cycle = false) {
-    const subjects = activity.subjects;
-    const subject =
-      subjects && cycle ? ((lastSubject.get(activity.id) ?? -1) + 1) % subjects.length : 0;
-    if (subjects) lastSubject.set(activity.id, subject);
+  function revealTrain(train: NonNullable<MapActivity["train"]>) {
+    const elapsed = trainSeconds();
+    railwayOffset += clearTrainTime(train, elapsed) - elapsed;
+  }
+  function watch(activity: MapActivity) {
     navigate(() => {
-      const view = activity.view;
+      const { view, train } = activity;
       if ("point" in view) {
-        const selected = subjects?.[subject];
-        const cameraPoint = (elapsed: number) => {
-          const point = selected?.point(elapsed);
-          return point && containsPoint(point[0], point[1]) ? point : view.point;
-        };
-        map.setView(coord(cameraPoint(clock.seconds())), view.zoom, { animate: false });
-        if (selected)
-          pendingSubject = {
-            activity: selected.readyLayer?.(clock.seconds()) ?? activity.id,
-            point: cameraPoint,
-          };
+        if (train) revealTrain(train);
+        map.setView(coord(train ? train.point(trainSeconds()) : view.point), view.zoom, {
+          animate: false,
+        });
+        if (train) tracking.start(train);
       } else {
         const [l, t, r, b] = view.bounds;
         map.fitBounds(L.latLngBounds(coord([l, t]), coord([r, b])), {
@@ -221,7 +209,6 @@ export function createMap(node: HTMLElement, options: Options) {
         });
       }
     }, true);
-    return subjects?.[subject]?.title;
   }
   const initialActivity = activities.find((activity) => activity.id === options.initial);
   const initialPlace = places.find((place) => place.id === options.initial);
@@ -246,10 +233,9 @@ export function createMap(node: HTMLElement, options: Options) {
     L.latLngBounds(coord([cloudWest, cloudSouth]), coord([cloudEast, cloudNorth])),
     { pane: "clouds", interactive: false, alt: "" },
   );
-  const margin = 1536; // Covers the longest painted wisps at the land edge.
   const cloudLayers = L.layerGroup([
     clouds,
-    new CloudDetail(clouds, mapAsset("cloud-detail.webp"), margin),
+    new CloudDetail(clouds, mapAsset("cloud-detail.webp"), cloudMargin),
   ]);
   function updateClouds() {
     // Preload the feathered bank while approaching the edge. Keep its large image
@@ -258,7 +244,14 @@ export function createMap(node: HTMLElement, options: Options) {
     const view = map.getBounds().pad(1);
     const nw = map.project(view.getNorthWest(), atlas.nativeZoom);
     const se = map.project(view.getSouthEast(), atlas.nativeZoom);
-    if (tileCoverage(nw.x - margin, nw.y - margin, se.x + margin, se.y + margin) === "inside")
+    if (
+      tileCoverage(
+        nw.x - cloudMargin,
+        nw.y - cloudMargin,
+        se.x + cloudMargin,
+        se.y + cloudMargin,
+      ) === "inside"
+    )
       cloudLayers.remove();
     else if (!map.hasLayer(cloudLayers)) cloudLayers.addTo(map);
   }
@@ -482,23 +475,7 @@ export function createMap(node: HTMLElement, options: Options) {
   observer.observe(node);
   map.on("zoomend", limits).on("moveend resize", refreshNames).on("zoomend", refreshPins);
   limits();
-  const setStreetLife = streetLife(
-    map,
-    activities,
-    abort.signal,
-    options.sceneError,
-    clock,
-    (id) => {
-      if (pendingSubject?.activity !== id) return;
-      const target = coord(pendingSubject.point(clock.seconds()));
-      cancelSubject();
-      // A cold download may take longer than a train needs to cross a phone screen.
-      if (map.project(target).distanceTo(map.project(map.getCenter())) > 8) {
-        map.setView(target, map.getZoom(), { animate: false });
-        window.clearTimeout(urlTimer);
-      }
-    },
-  );
+  const setStreetLife = streetLife(map, activities, abort.signal, options.sceneError, clock);
   function leaveRoomForGuide() {
     if (window.matchMedia("(max-width:760px)").matches) {
       map.panBy([0, Math.round(map.getSize().y * 0.26)], { animate: false });
@@ -558,11 +535,12 @@ export function createMap(node: HTMLElement, options: Options) {
       tracking.stop();
       saveView();
     },
-    followTrain: (title: string) => {
+    followTrain: (train: NonNullable<MapActivity["train"]>) => {
       if (tracking.active()) tracking.stop();
       else {
         window.clearTimeout(urlTimer);
-        tracking.start(title);
+        revealTrain(train);
+        tracking.start(train);
       }
     },
     showTownOverview,

@@ -48,7 +48,7 @@ test("a temporarily missing scene retries on the same release", async ({ page, r
   const reload = page.getByRole("button", { name: "Karte neu laden" });
   await expect(reload).toHaveCount(0);
   await page.getByRole("button", { name: "Ganze Region zeigen" }).click();
-  await expect(page.locator(".rail-symbol:visible").first()).toBeInViewport();
+  await expect(page.locator("canvas.rural-coach:visible").first()).toBeInViewport();
   await page.unroute(level);
   await page.evaluate(() => {
     location.hash = "parkfest";

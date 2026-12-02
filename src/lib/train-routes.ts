@@ -1,34 +1,27 @@
+import atlas from "../data/atlas.json";
 import railway from "../data/railway.json";
 import station from "../data/station.json";
-import { trainService } from "./train-service";
+import { servicePeriod, trainService } from "./train-service";
+
+// At smaller scales a carriage occupies only a few CSS pixels.
+export const trainMaskZoom = 0;
+export const trainMaskScale = 2 ** (trainMaskZoom - atlas.nativeZoom);
 
 const timetable = [
-  { id: "ice", title: "ICE", cars: 4, speed: 11, dwell: 12, phase: 1, exitTime: 240 },
-  { id: "arverio", title: "Arverio", cars: 3, speed: 9, dwell: 14, phase: -8, exitTime: 272 },
-  {
-    id: "bodo",
-    title: "bodo-Regionalzug",
-    cars: 2,
-    speed: 10,
-    dwell: 10,
-    phase: -9,
-    exitTime: 258,
-  },
+  { id: "ice", title: "ICE", cars: 4, arrival: 0, dwell: 12 },
+  { id: "arverio", title: "Arverio", cars: 3, arrival: servicePeriod / 2, dwell: 14 },
+  { id: "bodo", title: "bodo-Regionalzug", cars: 2, arrival: 16, dwell: 18 },
 ] as const;
 
-export const trains = timetable.map(({ id, title, cars, speed, dwell, phase, exitTime }) => {
+export const trains = timetable.map(({ id, title, cars, arrival, dwell }) => {
   const routeIndex = station.services.findIndex((route) => route.id === id);
   const { stop, length, pitch, platformY, points } = station.services[routeIndex];
   const route = railway[id];
-  const position = trainService(
-    route[0][0],
-    stop,
-    route[route.length - 1][0],
-    speed,
-    dwell,
-    phase,
-    exitTime,
-  );
+  const exit = route[route.length - 1][0];
+  // The bodo's baked track is measured towards Reute. The same two coupled
+  // cabs run backwards into Kißlegg and forwards home without changing pose.
+  const entry = id === "bodo" ? exit : route[0][0];
+  const position = trainService(entry, stop, exit, arrival, dwell);
 
   function railPose(distance: number) {
     let low = 0,
@@ -45,7 +38,6 @@ export const trains = timetable.map(({ id, title, cars, speed, dwell, phase, exi
       x: x + fraction * (nx - x),
       y: y + fraction * (ny - y),
       heading,
-      bearing: Math.atan2(ny - y, nx - x),
     };
   }
   return {
@@ -58,10 +50,6 @@ export const trains = timetable.map(({ id, title, cars, speed, dwell, phase, exi
     length,
     position,
     railPose,
-    readyLayer(elapsed: number) {
-      const distance = position(elapsed);
-      return distance < 0 || distance > length ? "bahnhof-route" : "bahnhof";
-    },
     point(elapsed: number) {
       const distance = position(elapsed);
       if (distance < 0 || distance >= length) {

@@ -1,18 +1,42 @@
 import * as L from "leaflet";
-import type { MapClock } from "./map-clock";
-import { containsPoint } from "./map-footprint";
-import { trains } from "./train-routes";
+import { cloudMargin, containsPoint, tileCoverage } from "./map-footprint";
+import type { trains } from "./train-routes";
+import { servicePeriod } from "./train-service";
+
+type Train = (typeof trains)[number];
+
+export function clearTrainTime(train: Train, elapsed: number) {
+  // At the wrap a formation can be beyond the paper edge or under its clouds.
+  // Seek both ends of a short viewing window inland so the first frame lasts.
+  const halfLength = (train.cars * train.pitch) / 2;
+  const clear = (time: number) => {
+    const center = train.position(time);
+    const head = train.railPose(center + halfLength);
+    const tail = train.railPose(center - halfLength);
+    return (
+      tileCoverage(
+        Math.min(head.x, tail.x) - cloudMargin,
+        Math.min(head.y, tail.y) - cloudMargin,
+        Math.max(head.x, tail.x) + cloudMargin,
+        Math.max(head.y, tail.y) + cloudMargin,
+      ) === "inside"
+    );
+  };
+  for (let delay = 0; delay < servicePeriod; delay++)
+    if (clear(elapsed + delay) && clear(elapsed + delay + 5)) return elapsed + delay;
+  return elapsed;
+}
 
 export type Tracking = false | "following" | "waiting";
 
 export function trainFollow(
   map: L.Map,
-  clock: MapClock,
+  seconds: () => number,
   coordinate: (xy: number[]) => L.LatLng,
   signal: AbortSignal,
   changed: (state: Tracking) => void,
 ) {
-  let selected: (typeof trains)[number] | undefined;
+  let selected: Train | undefined;
   let timer: ReturnType<typeof setTimeout>;
   let playing = false;
   let zooming = false;
@@ -26,7 +50,7 @@ export function trainFollow(
   function update() {
     clearTimeout(timer);
     if (!selected || document.hidden || signal.aborted) return;
-    const elapsed = clock.seconds();
+    const elapsed = seconds();
     const point = selected.point(elapsed);
     const inside = containsPoint(point[0], point[1]);
     publish(inside ? "following" : "waiting");
@@ -112,10 +136,9 @@ export function trainFollow(
   );
   return {
     active: () => !!selected,
-    start(title: string) {
+    start(train: Train) {
       resetTouches();
-      selected = trains.find((train) => train.title === title);
-      if (!selected) publish(false);
+      selected = train;
       update();
     },
     stop,

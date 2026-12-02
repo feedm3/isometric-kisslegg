@@ -180,6 +180,10 @@ def bake(terrain, objects):
     (ROOT / "src/data/rail-masks.json").write_text(
         json.dumps(known, separators=(",", ":")) + "\n"
     )
+    pages = {f"{kind}-{page}.pack" for kind, pages in known.items() for page in pages}
+    for old in OUT.glob("*.pack"):
+        if old.name not in pages:
+            old.unlink()
 
 
 if __name__ == "__main__":

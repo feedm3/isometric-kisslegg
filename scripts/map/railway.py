@@ -1,9 +1,8 @@
-"""Project through services along connected OSM railways, past the atlas edges."""
+"""Project station services along connected OSM railways to the atlas edges."""
 
 import gzip
 import json
 import math
-from functools import cache
 
 import numpy as np
 from footprint import OUTLINE
@@ -18,15 +17,17 @@ from sources import CACHE, OSM, ROOT
 from station import TRACKS, track_line
 from vehicle_art import train_art
 
-# Signed ways connect each platform to the three lines leaving Kißlegg. Once
-# clear of the switches, require exactly one continuation in the regional extract.
-WEST = [270181247, 573574450, 573574440, 436798487]
-SOUTH = [-319179952, -847730114, -573574414, -573574426, -847730115]
-EAST = [-847730112, -847730111, -972066814]
+# Signed OSM ways through the switches. Both through services approach from
+# Wangen; the crossover after way 573574426 leads to Arverio's platform.
+WANGEN = [-319179952, -847730114, -573574414, -573574426]
+REUTE = [-436798487, -573574440, -573574450, -270181247]
+LEUTKIRCH = [-847730112, -847730111, -972066814]
 EXTENSIONS = {
-    "ice": (SOUTH, [-660915397, *EAST]),
-    "bodo": ([972066814, 847730111], [-i for i in reversed(WEST)]),
-    "arverio": (WEST, EAST),
+    "ice": ([*WANGEN, -847730115], [-660915397, *LEUTKIRCH]),
+    # Distance along the baked station track increases towards Reute. The
+    # shuttle uses the same poses in reverse order when arriving at Kißlegg.
+    "bodo": ([], REUTE),
+    "arverio": ([*WANGEN, -138139878, 436798487], LEUTKIRCH),
 }
 
 
@@ -54,8 +55,8 @@ def lines():
             if coords and coords[-1] != way[0]:
                 raise ValueError(f"{kind}: disconnected OSM way {i}")
             coords.extend(way[1:] if coords else way)
-        for _ in range(2):
-            while not beyond(*project(*coords[-1], 0), 1000):
+        for extension in (right, left):
+            while extension and not beyond(*project(*coords[-1], 0), 1000):
                 branches = [
                     segment
                     for way in regional
@@ -71,8 +72,7 @@ def lines():
         yield kind, LineString(coords), track_line(town, core, kind)
 
 
-@cache
-def exterior_art(kind, cab, heading):
+def overview_art(kind, cab, heading):
     train_art(kind, cab, heading)
     name = f"{kind}-{int(cab)}-{heading}.webp"
     root = ROOT / "public/map"
@@ -86,10 +86,14 @@ def exterior_art(kind, cab, heading):
             full, ((art.width - full.width) // 2, (art.height - full.height) // 2)
         )
         art.resize((w, h), Image.Resampling.LANCZOS).save(out / name, lossless=True)
+    return out / name
 
 
 def bake(terrain):
     town = np.load(CACHE / "town-height.npy", mmap_mode="r")
+    station_data = json.loads((ROOT / "src/data/station.json").read_text())
+    shuttle = next(s for s in station_data["services"] if s["id"] == "bodo")
+    artwork = set()
     result = {}
     for kind, path, station in lines():
         xy = np.array(path.coords)
@@ -105,7 +109,7 @@ def bake(terrain):
         x0, y0 = project(ex, ny, 0)
         x, y = np.where(np.isfinite(y), x, x0), np.where(np.isfinite(y), y, y0)
         # Clip on the same illustrated boundary as the browser. The invisible
-        # run-out accommodates a complete ICE and its zoomed-out cartographic symbol.
+        # run-out accommodates a complete ICE.
         screen = LineString(np.column_stack((x, y)))
         covered = screen.intersection(Polygon(OUTLINE).buffer(260))
         if covered.geom_type != "LineString" or covered.is_empty:
@@ -113,6 +117,11 @@ def bake(terrain):
         along = np.r_[0, np.cumsum(np.hypot(np.diff(x), np.diff(y)))]
         limits = [screen.project(Point(covered.coords[i])) for i in (0, -1)]
         distance = np.interp(limits, along, d)
+        if kind == "bodo":
+            # At the terminus the two-car train extends one pitch past its
+            # centre. Keep the bracketing OSM vertex for the cab and camera.
+            nose = start + shuttle["stop"] - shuttle["pitch"]
+            distance[0] = d[np.searchsorted(d, nose, side="right") - 1]
         subset = np.r_[
             distance[0], d[(d > distance[0]) & (d < distance[1])], distance[1]
         ]
@@ -131,16 +140,18 @@ def bake(terrain):
             ]
             for m, a, b, i in zip(subset, px, py, seg)
         ]
-        for j, (m, _, _, heading) in enumerate(result[kind][:-1]):
-            if 0 <= m and result[kind][j + 1][0] <= end - start:
-                continue
-            exterior_art(kind, True, heading)
-            exterior_art(kind, True, (heading + 128) % 256)
+        # Regional zoom draws the full consist, including inside the station.
+        for heading in {row[3] for row in result[kind][:-1]}:
+            artwork.add(overview_art(kind, True, heading))
+            artwork.add(overview_art(kind, True, (heading + 128) % 256))
             if kind != "bodo":
-                exterior_art(kind, False, heading)
+                artwork.add(overview_art(kind, False, heading))
     (ROOT / "src/data/railway.json").write_text(
         json.dumps(result, separators=(",", ":")) + "\n"
     )
+    for old in (ROOT / "public/map/railway-art").glob("*.webp"):
+        if old not in artwork:
+            old.unlink()
 
 
 if __name__ == "__main__":

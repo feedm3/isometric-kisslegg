@@ -36,8 +36,8 @@ export default function Atlas({ sceneBounds }: { sceneBounds: SceneBounds }) {
   const [sceneErrors, setSceneErrors] = useState<string[]>([]);
   const [activities, setActivities] = useState<MapActivity[] | null>(null);
   const [tracking, setTracking] = useState<Tracking>(false);
-  const [subject, setSubject] = useState<string>();
   const [watched, setWatched] = useState<string | null>(null);
+  const watchedTrain = activities?.find((activity) => activity.id === watched)?.train;
   const ready = activities !== null;
   const [failed, setFailed] = useState(false);
   const [releaseChanged, setReleaseChanged] = useState(false);
@@ -57,13 +57,13 @@ export default function Atlas({ sceneBounds }: { sceneBounds: SceneBounds }) {
     setDrawer(true);
     api.current?.focus(id);
   }, []);
-  const openActivity = useCallback((activity: MapActivity, cycle = true) => {
+  const openActivity = useCallback((activity: MapActivity, moveCamera = true) => {
     replaceMapTarget(activity.id);
     select(null);
     setWatched(activity.id);
     setSection("scenes");
     setDrawer(false);
-    setSubject(api.current?.watch(activity, cycle));
+    if (moveCamera) api.current?.watch(activity);
     if (window.matchMedia("(max-width:760px)").matches) {
       host.current?.focus({ preventScroll: true });
     }
@@ -84,11 +84,11 @@ export default function Atlas({ sceneBounds }: { sceneBounds: SceneBounds }) {
       setPlaying(!motion.matches);
       api.current?.motion(!motion.matches);
     }
-    function syncLocation() {
+    function syncLocation(moveCamera: boolean) {
       const { target, view } = readMapLink(new URL(window.location.href));
       const activity = api.current?.activities.find((entry) => entry.id === target);
       const id = places.find((p) => p.id === target)?.id;
-      if (activity) openActivity(activity, false);
+      if (activity) openActivity(activity, moveCamera);
       else if (target === "region") openRegion();
       else if (id) openPlace(id);
       else {
@@ -129,7 +129,8 @@ export default function Atlas({ sceneBounds }: { sceneBounds: SceneBounds }) {
         api.current = map;
         syncMotion();
         setActivities(map.activities.filter((activity) => !activity.ambient));
-        if (target) syncLocation();
+        // createMap has already framed and started following the linked train.
+        if (target) syncLocation(false);
       })
       .catch(() => {
         if (active) {
@@ -138,11 +139,12 @@ export default function Atlas({ sceneBounds }: { sceneBounds: SceneBounds }) {
         }
       });
     motion.addEventListener("change", syncMotion);
-    window.addEventListener("popstate", syncLocation);
+    const onPopState = () => syncLocation(true);
+    window.addEventListener("popstate", onPopState);
     return () => {
       active = false;
       motion.removeEventListener("change", syncMotion);
-      window.removeEventListener("popstate", syncLocation);
+      window.removeEventListener("popstate", onPopState);
       api.current?.destroy();
       api.current = null;
     };
@@ -265,14 +267,14 @@ export default function Atlas({ sceneBounds }: { sceneBounds: SceneBounds }) {
               }}
             />
           </div>
-          {watched === "bahnhof" && (
+          {watchedTrain && (
             <button
               type="button"
               className="follow-train"
               aria-pressed={!!tracking}
-              onClick={() => api.current?.followTrain(subject ?? "ICE")}
+              onClick={() => api.current?.followTrain(watchedTrain)}
             >
-              {subject ?? "ICE"} folgen{tracking === "waiting" ? " · wartet auf Einfahrt" : ""}
+              {watchedTrain.title} folgen{tracking === "waiting" ? " · wartet auf Einfahrt" : ""}
             </button>
           )}
           <div className="map-footer">
@@ -326,7 +328,6 @@ export default function Atlas({ sceneBounds }: { sceneBounds: SceneBounds }) {
             activities={activities ?? []}
             watch={openActivity}
             watched={watched}
-            subject={subject}
             browse={(value) => {
               setSection(value);
               list();

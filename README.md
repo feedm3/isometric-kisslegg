@@ -56,7 +56,7 @@ links directly to that place. **Ortsnamen** controls settlement labels down to
 hamlets and farmsteads. **Sehenswürdigkeiten & Lokale** independently controls
 the guide pins. **Leben auf der Karte** pauses or resumes walkers, drivers, mallards, park guests and bike-park riders. Open **Zum Parkfest** in the Neues Schloss or Schlosspark guide to see the 50-person gathering. Reduced-motion preferences start the map paused.
 
-Open `#bahnhof` for the ICE. Select **Züge am Bahnsteig** repeatedly to find the ICE, blue Arverio FLIRT and white/yellow bodo train at their current positions. The three services call at separate platforms, continue along connected railways and re-enter from another edge after clearing the atlas. The region overview shows a moving symbol for each train. Select **ICE folgen** (or the selected regional train) to keep it in view. Dragging the map releases the camera.
+Select **ICE**, **Arverio** or **bodo-Regionalzug** under **Szenen** to follow that train. The links `#ice`, `#arverio` and `#bodo` open the same views; `#bahnhof` also opens the ICE. ICE and Arverio enter from Wangen via Wallmusried, stop on separate tracks and continue towards Leutkirch four minutes apart. The bodo arrives from Reute, changes ends in Kißlegg and returns towards Aulendorf. The regional overview shows each formation at map scale. Drag the map to release the camera.
 
 Open **Szenen → Große Pause** or `#grundschule` for the climbing children in the primary school courtyard. **Leben auf der Karte** pauses their play.
 

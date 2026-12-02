@@ -10,7 +10,6 @@ type GuideProps = {
   village: string;
   activities: MapActivity[];
   watched: string | null;
-  subject?: string;
   watch: (activity: MapActivity) => void;
   changeVillage: (name: string) => void;
   section: Section;
@@ -28,7 +27,6 @@ export function PlaceGuide({
   changeVillage,
   activities,
   watched,
-  subject,
   watch,
 }: GuideProps) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -147,10 +145,7 @@ export function PlaceGuide({
                 </span>
                 <span>
                   <strong>{activity.title}</strong>
-                  <small>
-                    {activity.location}
-                    {activity.subjects && watched === activity.id && subject && ` · ${subject}`}
-                  </small>
+                  <small>{activity.location}</small>
                 </span>
                 {watched === activity.id ? (
                   <Eye size={16} aria-label="Ausgewählte Szene" />

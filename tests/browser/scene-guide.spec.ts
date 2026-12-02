@@ -14,7 +14,9 @@ test("scene rows frame their activity and keep the guide ready for the next pick
   ).toHaveCount(0);
   for (const [title, hash, actor] of [
     ["Parkfest mit Livemusik", "parkfest", ".party-guest"],
-    ["Züge am Bahnsteig", "bahnhof", ".train-car"],
+    ["ICE", "ice", '.train-car[data-route="ice"]'],
+    ["Arverio", "arverio", '.rural-coach[data-route="arverio"]'],
+    ["bodo-Regionalzug", "bodo", '.train-car[data-route="bodo"], .rural-coach[data-route="bodo"]'],
     ["Enten auf dem Teich", "schlosspark-enten", ".pond-duck"],
     ["Große Pause", "grundschule", ".schoolyard-person"],
     ["Radfahrstunde", "fahrradschule", ".cycling-lesson"],
@@ -71,9 +73,13 @@ test("choosing a scene on a phone reveals the map and preserves the scene list",
   const open = page.getByRole("button", { name: "Orte entdecken" });
   await open.click();
   await page.getByRole("button", { name: "Szenen", exact: true }).click();
-  const row = page.getByRole("button", { name: /Enten auf dem Teich/ });
+  const row = page.getByRole("list", { name: "Szenen" }).getByRole("button", { name: /^Arverio / });
   await row.click();
-  await expect(page.locator(".pond-duck").first()).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Arverio folgen" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.locator('.rural-coach[data-route="arverio"]:visible').first()).toBeInViewport();
   await expect(page.getByRole("complementary")).toBeHidden();
   await open.click();
   await expect(row).toHaveAttribute("aria-current", "location");

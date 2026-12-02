@@ -2,6 +2,9 @@ import footprint from "../data/footprint.json";
 
 const { outline } = footprint;
 
+// Native pixels covered by the longest painted wisps at the land edge.
+export const cloudMargin = 1536;
+
 const xs = outline.map(([x]) => x);
 const ys = outline.map(([, y]) => y);
 const west = Math.min(...xs);
