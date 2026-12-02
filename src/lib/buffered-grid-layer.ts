@@ -7,7 +7,23 @@ export class BufferedGridLayer extends L.GridLayer {
 
   private pinchTimer?: number;
 
+  override onAdd(map: L.Map) {
+    if (window.matchMedia("(any-pointer: coarse)").matches)
+      this.on("tileloadstart", this.positionTile, this);
+    return super.onAdd(map);
+  }
+
+  private positionTile({ tile }: L.TileEvent) {
+    // Leaflet positions each tile once, then pans and scales the whole level.
+    // A separate 3D transform per tile consumes the phone's raster budget.
+    const position = L.DomUtil.getPosition(tile);
+    tile.style.left = `${position.x}px`;
+    tile.style.top = `${position.y}px`;
+    tile.style.transform = "";
+  }
+
   override onRemove(map: L.Map) {
+    this.off("tileloadstart", this.positionTile, this);
     window.clearTimeout(this.pinchTimer);
     this.pinchTimer = undefined;
     return super.onRemove(map);

@@ -1,5 +1,52 @@
 import * as L from "leaflet";
 
+// Under graphics-memory pressure Chromium can present a frame with missing
+// raster tiles in several Leaflet panes at once, including the overview pane.
+// Keep one opaque, viewport-sized surface below those panes on touch screens.
+export function paintTouchBackdrop(map: L.Map, paintings: MapBackdrop[], signal: AbortSignal) {
+  if (!window.matchMedia("(any-pointer: coarse)").matches) return;
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d", { alpha: false });
+  if (!ctx) return;
+  canvas.setAttribute("aria-hidden", "true");
+  canvas.className = "touch-backdrop";
+  const container = map.getContainer();
+  const sky = getComputedStyle(container).backgroundColor;
+  container.prepend(canvas);
+
+  function paint() {
+    const { x: width, y: height } = map.getSize();
+    if (!ctx || !width || !height) return;
+    // This is the fallback beneath the Retina tiles. One sample per CSS pixel
+    // keeps its graphics allocation independent of the phone's pixel density.
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, width, height);
+    for (const layer of paintings) {
+      const image = layer.getElement();
+      if (!image?.naturalWidth || !map.hasLayer(layer)) continue;
+      const bounds = layer.getBounds();
+      const nw = map.latLngToContainerPoint(bounds.getNorthWest());
+      const se = map.latLngToContainerPoint(bounds.getSouthEast());
+      ctx.drawImage(image, nw.x, nw.y, se.x - nw.x, se.y - nw.y);
+    }
+  }
+  map.on("move resize", paint);
+  for (const layer of paintings) layer.on("load add remove", paint);
+  canvas.addEventListener("contextrestored", paint, { signal });
+  paint();
+  signal.addEventListener(
+    "abort",
+    () => {
+      map.off("move resize", paint);
+      for (const layer of paintings) layer.off("load add remove", paint);
+      canvas.remove();
+    },
+    { once: true },
+  );
+}
+
 // Keep the overview and cloud paintings at their decoded size. Resizing a
 // map-wide image at every pinch frame makes mobile browsers repaint the land
 // behind the tiles just when it is needed to cover newly exposed ground.

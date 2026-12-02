@@ -6,7 +6,7 @@ import settlements from "../data/settlements.json";
 import { CloudDetail } from "./cloud-detail";
 import { type MapActivity, mapActivities, type SceneBounds } from "./map-activities";
 import { mapAsset } from "./map-asset";
-import { MapBackdrop } from "./map-backdrop";
+import { MapBackdrop, paintTouchBackdrop } from "./map-backdrop";
 import { mapClock } from "./map-clock";
 import { clearTrainTime, followCamera, type Tracking } from "./map-follow";
 import { cloudMargin, containsPoint, tileCoverage } from "./map-footprint";
@@ -222,7 +222,7 @@ export function createMap(node: HTMLElement, options: Options) {
   else home();
   fitPanBounds(map.getZoom());
   map.createPane("overview").style.zIndex = "150";
-  new MapBackdrop(mapAsset("region-overview.webp"), extent, {
+  const regionPreview = new MapBackdrop(mapAsset("region-overview.webp"), extent, {
     pane: "overview",
     interactive: false,
     alt: "",
@@ -272,6 +272,7 @@ export function createMap(node: HTMLElement, options: Options) {
   }
   map.on("moveend", warmTownPreview);
   warmTownPreview();
+  paintTouchBackdrop(map, [regionPreview, townPreview, clouds], abort.signal);
   new AtlasTiles({
     bounds: extent,
     noWrap: true,
