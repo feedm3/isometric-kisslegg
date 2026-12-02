@@ -13,19 +13,12 @@ test("each shop frames its own customers and loads its close-up forecourt on dem
   await expect(page.locator(".schoolyard-person").first()).toBeAttached();
   expect(sceneRequests).toHaveLength(0);
 
-  for (const [key, name] of [
-    ["aldi", "ALDI SÜD"],
-    ["feneberg", "Feneberg"],
-    ["edeka", "EDEKA Hammer"],
-    ["netto", "Netto"],
-  ] as const) {
-    const row = page.getByRole("button", { name: new RegExp(`Einkauf bei ${name}`) });
-    await row.click();
-    await expect(page).toHaveURL(new RegExp(`#einkauf-${key}$`));
-    await expect(row.locator("img")).toHaveJSProperty("complete", true);
-    await expect
-      .poll(() => row.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth))
-      .toBeGreaterThan(0);
+  const scenes = page.getByRole("list", { name: "Szenen" });
+  await expect(scenes).toBeVisible();
+  await expect(scenes.getByRole("button", { name: /ALDI|Feneberg|Netto|EDEKA/i })).toHaveCount(0);
+
+  for (const key of ["aldi", "feneberg", "edeka", "netto"] as const) {
+    await page.goto(`/#einkauf-${key}`);
     const driver = page.locator(`[data-route="${key}-driver"]`);
     await expect(driver).toBeInViewport();
     await page.goto(`/?view=${shopping[key].point.join(",")},6`);

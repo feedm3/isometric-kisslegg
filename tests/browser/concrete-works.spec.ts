@@ -10,7 +10,10 @@ test("the loading bay keeps its base while detail arrives and the shift follows 
   });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  const scene = page.getByRole("button", { name: "Betonwerk Rinninger Zum Ort", exact: true });
+  const scene = page.getByRole("button", {
+    name: "Betonwerk Rinninger Stolzenseeweg 9 Zum Ort",
+    exact: true,
+  });
   await expect(scene).toBeVisible();
   expect(requests).toEqual([]);
 

@@ -120,7 +120,7 @@ export function mapActivities(
     {
       id: "betonwerk",
       title: "Betonwerk Rinninger",
-      location: "Betonwerk Rinninger",
+      location: "Stolzenseeweg 9",
       view: { point: works.point, zoom: 4 },
       layer: {
         load: lazyLoop(
@@ -227,6 +227,7 @@ export function mapActivities(
       const folder = `shopping-${key}`;
       return {
         id: `einkauf-${key}`,
+        ambient: true,
         title,
         location,
         view: { point: shopping[key].point, zoom: 4.75 },
