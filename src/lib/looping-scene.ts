@@ -168,7 +168,7 @@ export function loopingScene<M extends LoopManifest>(
     signal.throwIfAborted();
     if (decor && decorName && manifest.decor) {
       decor.alt = "";
-      decor.className = decorName;
+      decor.className = `scene-base-decor ${decorName}`;
       for (const [key, value] of Object.entries(manifest.decor)) {
         decor.style.setProperty(key, `${value}px`);
       }

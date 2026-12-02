@@ -23,6 +23,7 @@ test("scene rows frame their activity and keep the guide ready for the next pick
     scenes.getByRole("list", { name: "Bahnhof Kißlegg" }).getByRole("button"),
   ).toHaveCount(3);
   for (const [title, hash, actor] of [
+    ["Fahrmischer am Mischturm", "betonwerk", ".works-actor"],
     ["Parkfest mit Livemusik", "parkfest", ".party-guest"],
     ["ICE", "ice", '.train-car[data-route="ice"]'],
     ["Arverio", "arverio", '.rural-coach[data-route="arverio"]'],

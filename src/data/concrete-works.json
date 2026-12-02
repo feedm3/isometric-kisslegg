@@ -1,0 +1,121 @@
+{
+  "decor": {
+    "left": 585.0,
+    "top": -477.0,
+    "width": 186.5,
+    "height": 232.5
+  },
+  "decorTiles": [
+    {
+      "path": "concrete-works/585_-349.webp",
+      "left": 608.6666666666666,
+      "top": -318.0416666666667,
+      "width": 40.333333333333336,
+      "height": 26.041666666666668
+    },
+    {
+      "path": "concrete-works/585_-285.webp",
+      "left": 585.2083333333334,
+      "top": -281.5833333333333,
+      "width": 63.791666666666664,
+      "height": 37.041666666666664
+    },
+    {
+      "path": "concrete-works/649_-477.webp",
+      "left": 703.25,
+      "top": -477.0,
+      "width": 9.75,
+      "height": 64.0
+    },
+    {
+      "path": "concrete-works/649_-413.webp",
+      "left": 703.25,
+      "top": -413.0,
+      "width": 9.75,
+      "height": 64.0
+    },
+    {
+      "path": "concrete-works/649_-349.webp",
+      "left": 649.0,
+      "top": -349.0,
+      "width": 64.0,
+      "height": 50.125
+    },
+    {
+      "path": "concrete-works/649_-285.webp",
+      "left": 649.0,
+      "top": -264.0833333333333,
+      "width": 2.0416666666666665,
+      "height": 7.416666666666667
+    },
+    {
+      "path": "concrete-works/713_-477.webp",
+      "left": 713.0,
+      "top": -476.9166666666667,
+      "width": 53.458333333333336,
+      "height": 63.916666666666664
+    },
+    {
+      "path": "concrete-works/713_-413.webp",
+      "left": 713.0,
+      "top": -413.0,
+      "width": 58.291666666666664,
+      "height": 64.0
+    },
+    {
+      "path": "concrete-works/713_-349.webp",
+      "left": 713.0,
+      "top": -349.0,
+      "width": 58.291666666666664,
+      "height": 36.458333333333336
+    }
+  ],
+  "cell": 76,
+  "columns": 16,
+  "density": 2,
+  "anchorX": 38,
+  "anchorY": 38,
+  "positionScale": 4,
+  "routes": [
+    {
+      "id": "fahrmischer",
+      "offset": 0,
+      "length": 1280,
+      "period": 160,
+      "phase": 0.34
+    },
+    {
+      "id": "fahrmischer-2",
+      "offset": 0,
+      "length": 1280,
+      "period": 160,
+      "phase": 0.84
+    },
+    {
+      "id": "worker-1",
+      "offset": 1280,
+      "length": 264,
+      "period": 33,
+      "phase": 0.19
+    },
+    {
+      "id": "worker-2",
+      "offset": 1544,
+      "length": 336,
+      "period": 42,
+      "phase": 0.38
+    },
+    {
+      "id": "worker-3",
+      "offset": 1880,
+      "length": 200,
+      "period": 25,
+      "phase": 0.57
+    }
+  ],
+  "models": {
+    "folder": "concrete-works/models",
+    "columns": 1,
+    "density": 24
+  }
+}

@@ -10,9 +10,10 @@ test.use({
   hasTouch,
   userAgent,
 });
-test("maximum zoom paints Retina park guests and detailed train carriages", async ({ page }) => {
+test("maximum zoom paints Retina park guests, mixers and train carriages", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   for (const [view, selector, minimumWidth] of [
+    ["693,-343,6", '.works-actor[data-route="fahrmischer"]', 180],
     ["1936,1007,6", ".party-guest", 200],
     ["1046,-89,6", '.train-car[data-route="ice"]', 600],
   ] as const) {
@@ -24,7 +25,17 @@ test("maximum zoom paints Retina park guests and detailed train carriages", asyn
           return nodes.some((n) => {
             const c = n as HTMLCanvasElement;
             const r = c.getBoundingClientRect();
+            const style = getComputedStyle(c);
+            const contentWidth =
+              ((c.offsetWidth -
+                Number.parseFloat(style.paddingLeft) -
+                Number.parseFloat(style.paddingRight)) *
+                r.width) /
+              c.offsetWidth;
+            const mixerIsSharp =
+              !c.matches(".works-actor") || c.width >= contentWidth * devicePixelRatio * 0.95;
             return (
+              mixerIsSharp &&
               !c.hidden &&
               c.width >= minWidth &&
               r.right > 0 &&
@@ -40,6 +51,8 @@ test("maximum zoom paints Retina park guests and detailed train carriages", asyn
         }, minimumWidth),
       )
       .toBe(true);
+    if (selector.includes("fahrmischer"))
+      await page.screenshot({ path: test.info().outputPath("fahrmischer-retina.png") });
   }
 });
 

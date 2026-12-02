@@ -1,4 +1,5 @@
 import atlas from "../data/atlas.json";
+import works from "../data/concrete-works-view.json";
 import airfield from "../data/gliders.json";
 import region from "../data/region.json";
 import station from "../data/station.json";
@@ -92,6 +93,23 @@ export function mapActivities(
         minZoom: 2.5,
         bounds: [bounds.parkfest],
         error: "Das Parkfest konnte nicht geladen werden.",
+      },
+    },
+    {
+      id: "betonwerk",
+      title: "Fahrmischer am Mischturm",
+      location: "Betonwerk Rinninger · Stolzenseeweg",
+      view: { point: works.point, zoom: 4.25 },
+      layer: {
+        load: lazyLoop(
+          () => import("../data/concrete-works.json"),
+          "concrete-works/actors",
+          "concrete-works/plant-decor",
+          "works-actor",
+        ),
+        minZoom: 1.5,
+        bounds: [works.bounds],
+        error: "Das Betonwerk konnte nicht geladen werden.",
       },
     },
     ...trains.map((train) => ({
