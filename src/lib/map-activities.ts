@@ -85,7 +85,7 @@ export function mapActivities(
     {
       id: "parkfest",
       title: "Parkfest mit Livemusik",
-      location: "Schlosspark · Schlossterrasse",
+      location: "Schlosspark",
       view: { bounds: bounds.parkfest },
       layer: {
         load: lazyLoop(() => import("../data/party.json"), "party", "party-decor", "party-guest"),
@@ -109,7 +109,7 @@ export function mapActivities(
       id: "segelflug",
       section: "landmark",
       title: "Segelflug am Windenstart",
-      location: "Wallmusried · Segelfluggelände",
+      location: "Wallmusried",
       view: { point: airfield.point, zoom: 2 },
       layer: airfieldLayer,
     },
@@ -140,7 +140,7 @@ export function mapActivities(
     {
       id: "grundschule",
       title: "Große Pause",
-      location: "Grundschule · Schulhof",
+      location: "Grundschule",
       view: { bounds: bounds.schoolyard.focus },
       layer: {
         load: lazyLoop(

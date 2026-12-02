@@ -2,8 +2,6 @@ import {
   ArrowLeft,
   ArrowUpRight,
   ChevronRight,
-  Clapperboard,
-  Landmark,
   LocateFixed,
   MapPin,
   Pause,
@@ -179,7 +177,7 @@ export function PlaceGuide({
     <section className="place-index" ref={index}>
       <fieldset className="sections" aria-label="Kategorie">
         <button type="button" aria-pressed={section === "scenes"} onClick={() => browse("scenes")}>
-          <Clapperboard size={15} /> Szenen
+          Szenen
         </button>
         <button
           id="places-filter"
@@ -187,7 +185,7 @@ export function PlaceGuide({
           aria-pressed={section === "landmark"}
           onClick={() => browse("landmark")}
         >
-          <Landmark size={15} /> Orte
+          Orte
         </button>
       </fieldset>
       {section === "scenes" ? (

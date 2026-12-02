@@ -39,6 +39,46 @@ button {
   border: 0;
   background: transparent;
 }
+/* Keep the hit area still while the pressed surface fades on release. */
+:where(.atlas button, .info-dialog button) {
+  position: relative;
+}
+:where(.atlas button, .info-dialog button)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentColor;
+  pointer-events: none;
+  opacity: 0;
+}
+@media (hover: hover) {
+  :where(.atlas button, .info-dialog button):enabled:hover::after {
+    opacity: 0.06;
+  }
+}
+.view-trigger:has(+ :where(.view-options):popover-open)::after {
+  opacity: 0.12;
+}
+:where(.atlas button, .info-dialog button):enabled:active::after {
+  opacity: 0.2;
+  transition-duration: 0s;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(.atlas button, .info-dialog button)::after {
+    transition: opacity 140ms ease-out;
+  }
+  :where(.atlas button, .info-dialog button) > svg {
+    transition: transform 140ms ease-out;
+  }
+  :where(.atlas button, .info-dialog button):enabled:active > svg {
+    transform: scale(0.88);
+    transition-duration: 0s;
+  }
+  .switch i {
+    transition: transform 140ms ease-out;
+  }
+}
 a {
   color: var(--green);
 }
@@ -244,6 +284,7 @@ button svg {
   clip-path: polygon(50% 0, 100% 100%, 50% 78%, 0 100%);
 }
 .map-tools {
+  color: #202020;
   position: absolute;
   z-index: 500;
   bottom: 32px;
@@ -265,6 +306,12 @@ button svg {
   height: 42px;
   display: grid;
   place-items: center;
+}
+.zoom-tools button:where(:first-child) {
+  border-radius: 7px 0 0 7px;
+}
+.zoom-tools button:where(:last-child) {
+  border-radius: 0 7px 7px 0;
 }
 :where(.zoom-tools button + button) {
   border-left: 1px solid var(--line);
@@ -409,7 +456,7 @@ button svg {
   left: anchor(--view-trigger left);
   margin: 0;
   width: min(230px, calc(100vw - 24px));
-  padding: 5px 12px;
+  padding: 5px;
   border: 1px solid #bbc6b6;
   border-radius: 8px;
   color: var(--ink);
@@ -439,7 +486,8 @@ button svg {
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 8px 0;
+  padding: 8px 10px;
+  border-radius: 5px;
   font-size: 13px;
   min-height: 44px;
 }
@@ -697,13 +745,35 @@ button svg {
   mix-blend-mode: normal;
 }
 .sections {
+  --inset: 3px;
+  position: relative;
   display: flex;
-  gap: 3px;
-  padding: 3px;
+  padding: var(--inset);
   margin: 0 0 12px;
   border: 1px solid #d5ddcf;
   background: #eef2e8;
   border-radius: 8px;
+}
+.sections::before {
+  content: "";
+  position: absolute;
+  inset: var(--inset) auto var(--inset) var(--inset);
+  width: calc(50% - var(--inset));
+  border-radius: 5px;
+  background: var(--paper);
+  box-shadow: 0 1px 3px #29442d29;
+  pointer-events: none;
+}
+.sections:has(button:last-child[aria-pressed="true"])::before {
+  transform: translateX(100%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sections::before {
+    transition: transform 160ms ease-out;
+  }
+}
+.sections button::after {
+  content: none;
 }
 .place-index .sections button {
   display: flex;
@@ -717,10 +787,13 @@ button svg {
   border-radius: 5px;
 }
 .sections button[aria-pressed="true"] {
-  background: var(--paper);
   color: #244e3e;
   font-weight: 600;
-  box-shadow: 0 1px 3px #29442d29;
+}
+@media (forced-colors: active) {
+  .sections::before {
+    border: 1px solid Highlight;
+  }
 }
 .scene-row[aria-current="location"] strong {
   color: var(--green);
@@ -774,9 +847,6 @@ button svg {
   }
 }
 
-.location-tool {
-  color: #226b95;
-}
 .location-message:not(:empty) {
   position: absolute;
   bottom: calc(100% + 10px);
@@ -868,11 +938,13 @@ button svg {
   border-left: 2px solid var(--accent);
 }
 .scene-list .scene-group li {
+  isolation: isolate;
   border: 0;
   position: relative;
 }
 .scene-list .scene-group li::before {
   content: "";
+  z-index: 1;
   position: absolute;
   left: -5px;
   top: calc(50% - 5px);
