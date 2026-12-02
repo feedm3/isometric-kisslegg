@@ -40,8 +40,10 @@ function actors(
     ...route,
     draw: streetSprite(book, pane, className, route.id, style),
   }));
+  let previousView: View | undefined;
   function draw(elapsed: number, view: View) {
     for (const actor of troupe) {
+      if (actor.length === 1 && previousView === view) continue;
       const position = ((elapsed / actor.period + actor.phase) % 1) * actor.length;
       const pose = Math.floor(position);
       actor.draw(
@@ -52,9 +54,11 @@ function actors(
         position - pose,
       );
     }
+    previousView = view;
   }
   return Object.assign(draw, {
     hide() {
+      previousView = undefined;
       for (const actor of troupe) actor.draw.hide();
     },
   });
@@ -248,6 +252,7 @@ export function loopingScene<M extends LoopManifest>(
       setDecor(baseDecor);
     }
     signal.addEventListener("abort", hide, { once: true });
-    return Object.assign(paint, { hide });
+    const animated = manifest.routes.some((route) => route.length > 1);
+    return Object.assign(paint, { hide, active: () => animated });
   };
 }

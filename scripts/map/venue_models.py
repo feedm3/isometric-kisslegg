@@ -1,0 +1,390 @@
+"""Original metre-scale miniature people, equipment and vehicles for local activities."""
+
+import itertools
+import math
+from functools import lru_cache
+
+import numpy as np
+from raster import SCALE, A, B, C, D, triangle
+from traffic import car
+
+SIZE = 32
+BASE, DETAIL = 2, 16
+PAINT = ["a74d3e", "41877e", "5b779b", "d59a50", "97799b", "dcd9c8"]
+SKIN = ["d9a47e", "b77a57", "efbd94", "bd8b6a"]
+WOOD, STEEL = "a47547", "9eaead"
+
+
+class Miniature:
+    def __init__(self, heading, density):
+        self.density = density
+        n = SIZE * density
+        self.rgb = np.zeros((n, n, 3), np.uint8)
+        self.z = np.full((n, n), -100, np.float32)
+        h = heading * math.tau / 32
+        self.co, self.si = math.cos(h), math.sin(h)
+
+    def face(self, points, colour, light=1):
+        lng, side, z = np.array(points, float).T
+        x, y = self.co * lng - self.si * side, self.si * lng + self.co * side
+        u = SIZE / 2 + SCALE * (A * x - B * y)
+        v = SIZE / 2 - SCALE * (C * (B * x + A * y) + D * z)
+        q = np.column_stack((u * self.density, v * self.density, z, lng))
+        ink = np.minimum(255, np.array(tuple(bytes.fromhex(colour))) * light)
+        for i in range(1, len(q) - 1):
+            triangle(self.rgb, self.z, q[[0, i, i + 1]], ink)
+
+    def box(self, x, y, z, w, d, h, colour):
+        ring = [
+            (x - w / 2, y - d / 2),
+            (x + w / 2, y - d / 2),
+            (x + w / 2, y + d / 2),
+            (x - w / 2, y + d / 2),
+        ]
+        for i, (a, b) in enumerate(zip(ring, ring[1:] + ring[:1])):
+            self.face(
+                [(*a, z), (*b, z), (*b, z + h), (*a, z + h)], colour, 0.72 + 0.07 * i
+            )
+        self.face([(*p, z + h) for p in ring], colour)
+
+    def rod(self, a, b, r, colour):
+        a, b = np.array(a), np.array(b)
+        axis = b - a
+        axis = axis / np.linalg.norm(axis)
+        side = np.cross(axis, [1, 0, 0] if abs(axis[0]) < 0.8 else [0, 1, 0])
+        side /= np.linalg.norm(side)
+        up = np.cross(axis, side)
+        ring = [
+            r * (side * math.cos(t) + up * math.sin(t))
+            for t in np.arange(8) * math.tau / 8
+        ]
+        for i, (p, q) in enumerate(zip(ring, ring[1:] + ring[:1])):
+            self.face(
+                [a + p, b + p, b + q, a + q],
+                colour,
+                0.84 + 0.15 * math.cos(i * math.tau / 8),
+            )
+        self.face([b + p for p in ring], colour)
+
+    def oval(self, centre, radii, colour):
+        rings = []
+        for lat in np.linspace(-1.54, 1.54, 6):
+            rings.append(
+                [
+                    np.array(centre)
+                    + np.array(radii)
+                    * [
+                        math.cos(lat) * math.cos(t),
+                        math.cos(lat) * math.sin(t),
+                        math.sin(lat),
+                    ]
+                    for t in np.arange(8) * math.tau / 8
+                ]
+            )
+        for j, (low, high) in enumerate(itertools.pairwise(rings)):
+            for i in range(8):
+                k = (i + 1) % 8
+                self.face(
+                    [low[i], low[k], high[k], high[i]],
+                    colour,
+                    0.74 + 0.05 * j + 0.05 * math.cos(i),
+                )
+
+
+def figure(m, role, shade, t):
+    skin, shirt = SKIN[shade % 4], PAINT[shade % 6]
+    hair = ["5b4438", "755438", "4c3a31", "a67c4f"][shade % 4]
+    stride = math.sin(t)
+    if role == "swim":
+        # The water hides the lower body. Alternating elbows break the surface,
+        # with a cap and a widening wake behind the shoulders.
+        for side in (-1, 1):
+            m.rod(
+                (0.27, side * 0.26, 0.025), (-0.34, side * 0.31, 0.025), 0.037, "bfded6"
+            )
+            m.rod(
+                (-0.40, side * 0.32, 0.025),
+                (-0.89, side * 0.43, 0.025),
+                0.030,
+                "a3d3d0",
+            )
+            reach = side * stride
+            elbow = (0.28 + 0.19 * reach, side * 0.36, 0.12 + 0.17 * max(0, reach))
+            m.rod((0.22, side * 0.15, 0.12), elbow, 0.084, skin)
+            m.rod(elbow, (0.35 + 0.40 * reach, side * 0.26, 0.055), 0.062, skin)
+        m.oval((0, 0, 0.07), (0.41, 0.21, 0.115), skin)
+        m.oval((0.41, 0, 0.17), (0.16, 0.14, 0.15), skin)
+        m.oval((0.39, 0, 0.24), (0.16, 0.15, 0.13), shirt)
+        m.rod((0.52, -0.095, 0.20), (0.52, 0.095, 0.20), 0.027, "465b62")
+        return
+    if role == "sunbathe":
+        m.box(0, 0, 0, 2.1, 0.94, 0.035, shirt)
+        m.box(-0.74, 0, 0.036, 0.12, 0.94, 0.025, "f6ebcf")
+        m.oval((0.2, 0, 0.16), (0.42, 0.22, 0.14), skin)
+        m.oval((-0.18, 0, 0.17), (0.23, 0.21, 0.13), PAINT[(shade + 2) % 6])
+        for side in (-1, 1):
+            m.rod((-0.30, side * 0.11, 0.14), (-0.83, side * 0.15, 0.10), 0.075, skin)
+            m.rod((0.39, side * 0.17, 0.19), (0.04, side * 0.33, 0.23), 0.065, skin)
+        m.oval((0.65, 0, 0.24), (0.17, 0.15, 0.17), skin)
+        m.oval((0.64, 0, 0.34), (0.165, 0.15, 0.12), hair)
+        return
+    small = role in ("swing", "slide", "child")
+    scale = 0.72 if small else 1
+
+    def p(x, y, z):
+        return np.array([x, y, z]) * scale
+
+    seated = role in ("swing", "slide", "fries")
+    squat = 0.24 * (1 - math.cos(t)) if role == "yoga" else 0
+    hip = 0.6 if seated else 0.90 - squat
+    top = hip + 0.52
+    if role == "yoga":
+        m.box(0, 0, 0, 1.95, 0.76, 0.045, PAINT[(shade + 2) % 6])
+    for s in (-1, 1):
+        step = (
+            s * stride * 0.31
+            if role in ("worker", "courier", "boxes", "shopper", "basket", "child")
+            else 0
+        )
+        knee = p(0.39 if seated else 0.13 + squat * 0.4, s * 0.13, hip - 0.36)
+        foot = p(0.40 if seated else step, s * (0.33 if role == "yoga" else 0.13), 0.10)
+        m.rod(p(0, s * 0.11, hip), knee, 0.099 * scale, "394c57")
+        m.rod(knee, foot, 0.078 * scale, "435664")
+        m.oval(foot, [0.15 * scale, 0.09 * scale, 0.075 * scale], "574d42")
+    m.oval(
+        p(0, 0, hip + 0.26),
+        p(0.18, 0.25, 0.36),
+        "d38432" if role in ("worker", "sample") else shirt,
+    )
+    if role in ("worker", "sample"):
+        m.oval(p(0, 0, hip + 0.25), p(0.184, 0.254, 0.067), "e9dfa2")
+    m.oval(p(0.02, 0, top + 0.24), p(0.148, 0.15, 0.19), skin)
+    helmet = role in ("worker", "sample")
+    m.oval(
+        p(0, 0, top + 0.345),
+        p(0.177 if helmet else 0.151, 0.162, 0.117),
+        "edc758" if helmet else hair,
+    )
+    for s in (-1, 1):
+        elbow = p(0.13, s * 0.29, top - 0.24)
+        hand = p(0.13 - s * 0.17 * stride, s * 0.29, top - 0.48)
+        if role == "yoga":
+            lift = (1 + math.cos(t)) * 0.5
+            elbow = p(0.05, s * (0.40 + 0.17 * (1 - lift)), top + 0.23 * lift)
+            hand = p(0.06, s * (0.47 - 0.30 * lift), top + 0.15 + 0.50 * lift)
+        if role in ("boxes", "fries", "sample", "swing", "slide"):
+            hand = p(0.31, s * 0.20, top - (0.13 if role != "swing" else -0.18))
+        if role == "fries" and s == 1:
+            hand = p(0.20, s * 0.11, top + 0.12 * stride)
+        m.rod(
+            p(0, s * 0.19, top), elbow, 0.087 * scale, shirt if not helmet else "e5a944"
+        )
+        m.rod(elbow, hand, 0.066 * scale, skin)
+    if role == "boxes":
+        for i in range(3):
+            m.box(
+                0.39,
+                0,
+                top - 0.20 + i * 0.075,
+                0.43,
+                0.43,
+                0.065,
+                "e6bf86" if i % 2 else "edd3a1",
+            )
+            m.box(0.39, 0, top - 0.134 + i * 0.075, 0.15, 0.15, 0.009, "a14d37")
+    if role == "sample":
+        # A sample case stands just back from the lip of the basin.
+        m.box(-0.67, 0.27, 0, 0.49, 0.32, 0.26, "5f796e")
+        m.box(-0.67, 0.27, 0.26, 0.50, 0.33, 0.06, "e2ddba")
+        for i in (-1, 1):
+            m.oval((-0.67 + i * 0.11, 0.27, 0.38), (0.053, 0.053, 0.085), "97b7ad")
+            m.box(-0.67 + i * 0.11, 0.27, 0.445, 0.07, 0.07, 0.035, "e7dfc7")
+        m.rod(
+            (0.30, -0.20, top - 0.17),
+            (0.73, -0.22, 0.11 + 0.12 * (1 + stride)),
+            0.028,
+            STEEL,
+        )
+        m.oval((0.73, -0.22, 0.13 + 0.12 * (1 + stride)), (0.12, 0.12, 0.08), "7199a1")
+    if role == "basket":
+        m.oval((0.02, 0.35, 0.81), (0.065, 0.065, 0.22), "d8a85c")
+        m.oval((0.14, 0.36, 0.83), (0.061, 0.061, 0.24), "e4b770")
+        m.box(0.10, 0.31, 0.39, 0.39, 0.22, 0.35, "bb915d")
+        m.oval((0.13, 0.31, 0.76), (0.11, 0.08, 0.08), "74934c")
+        m.rod((0.02, 0.31, 0.67), (0.02, 0.31, 0.83), 0.022, "785b3d")
+    if role == "fries":
+        hand_z = top + 0.12 * stride
+        m.rod((0.20, 0.11, hand_z), (0.16, 0.09, hand_z + 0.095), 0.019, "f5c55b")
+        m.box(0.28, -0.09, 1, 0.21, 0.17, 0.17, "bc4638")
+        for i in range(5):
+            m.box(
+                0.21 + i * 0.032,
+                -0.10 + (i % 2) * 0.05,
+                1.17,
+                0.029,
+                0.03,
+                0.095 + 0.02 * (i % 3),
+                "f6cc58",
+            )
+
+
+def playground(m, role, t):
+    if role == "slide-tower":
+        m.box(0.55, 0, 0, 5.75, 2.85, 0.055, "c7a77b")
+        m.box(0.55, 0, 0.055, 5.60, 2.70, 0.022, "ddc598")
+        for x in (-0.58, 0.58):
+            for y in (-0.56, 0.56):
+                m.box(x, y, 0, 0.14, 0.14, 2.6, WOOD)
+        m.box(0, 0, 1.25, 1.38, 1.31, 0.16, "ab7547")
+        for side in (-1, 1):
+            m.face(
+                [
+                    (-0.84, side * 0.83, 2.57),
+                    (0.84, side * 0.83, 2.57),
+                    (0.84, 0, 3.04),
+                    (-0.84, 0, 3.04),
+                ],
+                "aa6042",
+            )
+            m.rod((-0.63, side * 0.47, 1.4), (-1.34, side * 0.47, 0.11), 0.06, WOOD)
+        for i in range(5):
+            k = i / 5
+            m.rod(
+                (-1.34 + k * 0.71, -0.47, 0.11 + 1.29 * k),
+                (-1.34 + k * 0.71, 0.47, 0.11 + 1.29 * k),
+                0.045,
+                STEEL,
+            )
+        m.face(
+            [
+                (0.65, -0.42, 1.4),
+                (0.65, 0.42, 1.4),
+                (2.65, 0.42, 0.18),
+                (3.1, 0.42, 0.17),
+                (3.1, -0.42, 0.17),
+                (2.65, -0.42, 0.18),
+            ],
+            "88babe",
+        )
+        for y in (-0.44, 0.44):
+            m.rod((0.65, y, 1.47), (2.66, y, 0.23), 0.065, "4c909a")
+    elif role == "swing-set":
+        m.box(0, 0, 0, 3.8, 4.0, 0.045, "c8af85")
+        m.box(0, 0, 0.045, 3.64, 3.84, 0.022, "dac49c")
+        for y in (-1.6, 1.6):
+            for x in (-1, 1):
+                m.rod((x, y, 0.04), (0, y, 2.75), 0.092, WOOD)
+        m.rod((0, -1.8, 2.74), (0, 1.8, 2.74), 0.103, "956843")
+        ang = 0.43 * math.sin(t)
+        x, z = 2.16 * math.sin(ang), 2.74 - 2.16 * math.cos(ang)
+        for y in (-0.24, 0.24):
+            m.rod((0, y, 2.74), (x, y, z), 0.027, "66716e")
+        # A shallow basket seat with a braided rim and a web of ropes.
+        rim = [
+            (x + 0.54 * math.cos(a), 0.48 * math.sin(a), z + 0.04)
+            for a in np.arange(12) * math.tau / 12
+        ]
+        for a, b in itertools.pairwise([*rim, rim[0]]):
+            m.rod(a, b, 0.055, "477c83")
+            m.rod(a, (x, 0, z - 0.12), 0.022, "566967")
+        return x, z
+
+
+def artwork(role, shade, heading, phase, density):
+    m = Miniature(heading, density)
+    t = phase * math.tau / 12
+    if role in ("parked", "punto", "tour-car"):
+        rgb, z = car(
+            heading * math.tau / 32,
+            tuple(bytes.fromhex(PAINT[shade])),
+            shade == 5,
+            density,
+            punto=role == "punto",
+            open_hatch=role == "punto" and phase == 1,
+        )
+        pad = (len(m.z) - len(z)) // 2
+        m.z[pad : pad + len(z), pad : pad + len(z)] = z
+        m.rgb[pad : pad + len(z), pad : pad + len(z)] = rgb
+    elif role in ("slide-tower", "swing-set"):
+        seat = playground(m, role, t)
+        if seat:
+            x, z = seat
+            east, north, lift = m.co * x, m.si * x, z - 0.60 * 0.72
+            child_role, child_heading = "swing", heading
+        else:
+            # One depth-tested model keeps the child in front of the slide
+            # and behind the appropriate posts throughout the circuit.
+            keys = np.array(
+                [
+                    (0, -1.36, 0, 0),
+                    (14, -0.58, 0, 1.39),
+                    (22, 0.65, 0, 1.39),
+                    (30, 2.8, 0, 0.12),
+                    (35, 3.15, -1, 0),
+                    (54, -1.36, -1, 0),
+                    (60, -1.36, 0, 0),
+                ]
+            )
+            east, north, lift = (
+                np.interp(phase, keys[:, 0], axis) for axis in keys[:, 1:].T
+            )
+            child_role = "slide" if 22 <= phase < 30 else "child"
+            child_heading = (
+                0 if phase < 30 else 24 if phase < 35 else 16 if phase < 54 else 8
+            )
+        child = Miniature(child_heading, density)
+        figure(child, child_role, shade, t)
+        dx = round(SCALE * (A * east - B * north) * density)
+        dy = round(-SCALE * (C * (B * east + A * north) + D * lift) * density)
+        depth = np.roll(child.z, (dy, dx), (0, 1))
+        visible = (depth > -99) & (depth + lift >= m.z)
+        m.z[visible] = depth[visible] + lift
+        m.rgb[visible] = np.roll(child.rgb, (dy, dx), (0, 1))[visible]
+    elif role == "parasol":
+        m.rod((0, 0, 0.03), (0, 0, 2.4), 0.045, WOOD)
+        m.box(0, 0, 0.71, 0.74, 0.72, 0.07, "aa8f68")
+        for i in range(8):
+            a, b = i * math.tau / 8, (i + 1) * math.tau / 8
+            m.face(
+                [
+                    (1.47 * math.cos(a), 1.47 * math.sin(a), 1.97),
+                    (1.47 * math.cos(b), 1.47 * math.sin(b), 1.97),
+                    (0, 0, 2.48),
+                ],
+                "e8dfbc" if i % 2 else "f4ecd0",
+            )
+    elif role == "picnic":
+        m.box(0, 0, 0.75, 1.85, 0.72, 0.10, "bc915c")
+        for y in (-0.67, 0.67):
+            m.box(0, y, 0.42, 1.85, 0.29, 0.12, WOOD)
+        for x in (-0.66, 0.66):
+            for s in (-1, 1):
+                m.rod((x, s * 0.62, 0.02), (x, -s * 0.25, 0.75), 0.065, "78694e")
+    else:
+        figure(m, role, shade, t)
+    alpha = np.uint8(m.z > -99) * 255
+    if role != "swim":
+        # Cast each opaque sample onto the ground along the atlas light.
+        ys, xs = np.nonzero(alpha)
+        heights = m.z[ys, xs].clip(0)
+        cols = (
+            np.rint(xs + 0.85 * density * heights).astype(int).clip(0, len(alpha) - 1)
+        )
+        rows = (
+            np.rint(ys + SCALE * D * density * heights)
+            .astype(int)
+            .clip(0, len(alpha) - 1)
+        )
+        clear = alpha[rows, cols] == 0
+        cols, rows = cols[clear], rows[clear]
+        m.rgb[rows, cols] = [80, 73, 58]
+        m.z[rows, cols] = 0.025
+        alpha[rows, cols] = 56
+    return np.dstack((m.rgb, alpha)), m.z
+
+
+# Many road samples reuse a base pose. Close models are baked once per strip
+# and released immediately to keep the contributor build small in memory.
+@lru_cache(maxsize=256)
+def base_art(role, shade, heading, phase):
+    return artwork(role, shade, heading, phase, BASE)

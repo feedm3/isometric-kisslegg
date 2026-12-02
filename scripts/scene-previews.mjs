@@ -11,6 +11,12 @@ const shots = [
   ...["feneberg", "netto", "edeka", "aldi"].map((key) => [
     `einkauf-${key}`, `.shopping-actor[data-route="${key}-driver"]`, 190,
   ]),
+  ["hotel-yoga", '.venue-actor[data-route^="yoga-"]', 200],
+  ["klaeranlage", '.venue-actor[data-route="sample-bottle"]', 155],
+  ["strandbad", '.venue-actor[data-route^="swimmer-"]', 130],
+  ["schlosspark-spielplatz", '.venue-actor[data-route="swing"]', 165],
+  ["pizza-express", '.venue-actor[data-route="punto"]', 148],
+  ["einkaufsfahrt", '.venue-actor[data-route="tour-car"]', 165],
   ["parkfest", '.party-guest[data-route="guitar-3"]', 280],
   ["ice", ':nth-child(1 of .train-car[data-route="ice"])', 220],
   ["arverio", ':nth-child(1 of .rural-coach[data-route="arverio"])', 175],

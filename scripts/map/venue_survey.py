@@ -1,0 +1,131 @@
+"""Sample height and foreground geometry from the published regional survey cells."""
+
+import base64
+import gzip
+import json
+import math
+from functools import cache, lru_cache
+
+import numpy as np
+from raster import SCALE, A, B, C, D, project, triangle
+from region_sources import inverse
+from shapely import STRtree, LineString, box
+from shapely.affinity import rotate, translate
+from sources import ROOT
+
+PACKS = ROOT / "public/map/regional-geometry"
+SPAN = json.loads((ROOT / "src/data/geometry.json").read_text())["span"]
+
+
+@cache
+def cell(col, row):
+    _paths, _shade, _light, faces, trees, (low, extent, raw) = json.loads(
+        gzip.decompress((PACKS / str(col) / f"{row}.pack").read_bytes())
+    )
+    grid = np.frombuffer(base64.b64decode(raw), np.uint8).reshape(33, 33)
+    return faces, trees, low + grid.astype(float) * (extent / 255)
+
+
+def elevation(u, v):
+    col, row = math.floor(u / SPAN), math.floor(v / SPAN)
+    z = cell(col, row)[2]
+    x, y = (u / SPAN - col) * 32, (v / SPAN - row) * 32
+    i, j = int(x), int(y)
+    a, b = x - i, y - j
+    return (1 - b) * ((1 - a) * z[j, i] + a * z[j, i + 1]) + b * (
+        (1 - a) * z[j + 1, i] + a * z[j + 1, i + 1]
+    )
+
+
+def world(uv):
+    return np.array(inverse(*uv, elevation(*uv)))
+
+
+def pixel(xy):
+    z = 0
+    for _ in range(4):
+        u, v = project(*xy, z)
+        z = elevation(u, v)
+    return project(*xy, z)
+
+
+@cache
+def tree_models():
+    return json.loads(gzip.decompress((PACKS / "trees.pack").read_bytes()))
+
+
+@lru_cache(maxsize=32)
+def depth_tile(col, row):
+    # A two-density sample of the same projected roof, wall and crown triangles
+    # as RegionalGeometry. Terrain is the support plane, not a foreground mask.
+    depth = np.full((2 * SPAN, 2 * SPAN), -10000, np.float32)
+    rgb = np.zeros((*depth.shape, 3), np.uint8)
+    colour = np.zeros(3)
+
+    def paint(points, indices):
+        points[:, :2] *= 2
+        for ids in np.array(indices).reshape(-1, 3):
+            triangle(rgb, depth, points[ids], colour)
+
+    faces, trees, _ = cell(col, row)
+    for coords, indices, *_ in faces:
+        paint(np.array(coords, float).reshape(-1, 4), indices)
+    for u, v, base, height, radius, seed in trees:
+        for i, (coords, indices, _) in enumerate(tree_models()[seed]):
+            x, y, z = np.array(coords).reshape(-1, 3).T
+            factor = radius if i else 1
+            paint(
+                np.column_stack(
+                    [
+                        u + SCALE * factor * (A * x - B * y),
+                        v - SCALE * (C * factor * (B * x + A * y) + D * z * height),
+                        base + z * height,
+                        np.zeros_like(z),
+                    ]
+                ),
+                indices,
+            )
+    return depth
+
+
+def foreground(u, v, axis, vertical=None):
+    xs = np.floor(2 * (u + axis)).astype(int)
+    ys = np.floor(2 * (v + (axis if vertical is None else vertical))).astype(int)
+    size = 2 * SPAN
+    result = np.empty((len(ys), len(xs)), np.float32)
+    for col in np.unique(xs // size):
+        for row in np.unique(ys // size):
+            ix, iy = xs // size == col, ys // size == row
+            result[np.ix_(iy, ix)] = depth_tile(col, row)[
+                np.ix_(ys[iy] % size, xs[ix] % size)
+            ]
+    return result
+
+
+@cache
+def through_roads():
+    features = json.loads(
+        gzip.decompress((ROOT / "data/osm/region.json.gz").read_bytes())
+    )
+    return STRtree(
+        [
+            LineString(paths[0])
+            for tags, paths in features
+            if tags.get("highway") in ("primary", "secondary", "tertiary")
+        ]
+    )
+
+
+def check_parked_spaces(venue, sites):
+    roads = through_roads()
+    footprints = []
+    for u, v, _, heading in sites:
+        car = rotate(box(-2.2, -0.92, 2.2, 0.92), heading * 360 / 32)
+        footprint = translate(car, *world((u, v)))
+        if any(footprint.intersects(other) for other in footprints):
+            raise ValueError(f"{venue}: overlapping parked cars at {u}, {v}")
+        if footprint.distance(roads.geometries[roads.nearest(footprint)]) < 3:
+            raise ValueError(
+                f"{venue}: parked car encroaches on a through road at {u}, {v}"
+            )
+        footprints.append(footprint)

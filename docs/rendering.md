@@ -571,3 +571,9 @@ on the map clock. The ordinary forecourt image stays visible while close-zoom
 detail tiles load. Rebuild the export, run
 `node scripts/scene-previews.mjs einkauf-feneberg einkauf-netto einkauf-edeka einkauf-aldi`
 and build again to include the guide thumbnails.
+
+## Venue activities and driving tours
+
+Run `.venv/bin/python scripts/map/venue_life.py` from the checkout. The generator uses the committed projected survey cells for ground height and building/tree depth, and the OSM street extract for directed driving routes. Ground anchors are fitted to the visible atlas edition. Each trip shares a single timetable between car, driver and follow camera. A simplified time-indexed camera track keeps stationary stops during loading, shopping and handover. The hotel trip repeats every two Feneberg customer visits so the drivers clear the shared aisle. The generator checks parked footprints for overlap and clearance from through roads. Parked cars have one pose. Their shared parking layer needs no animation tick.
+
+Each activity ships its own cropped base sprite book, delta-coded poses and small close-view model strips. After exporting, run `node scripts/scene-previews.mjs hotel-yoga klaeranlage strandbad schlosspark-spielplatz pizza-express einkaufsfahrt`, then build again to publish the guide images.

@@ -92,7 +92,7 @@ def path(graph, start, end):
     return np.array(points[::-1])
 
 
-def car(angle, body, wagon=False, density=DENSITY):
+def car(angle, body, wagon=False, density=DENSITY, *, punto=False, open_hatch=False):
     """Render a 4.4 × 1.8 m silhouette and the world height at each pixel."""
     co, si = math.cos(angle), math.sin(angle)
     cell = CELL * density // DENSITY
@@ -103,6 +103,8 @@ def car(angle, body, wagon=False, density=DENSITY):
 
     def face(points, colour):
         lng, side, z = np.asarray(points).T
+        if punto:
+            lng, side = lng * 0.88, side * 0.94
         x, y = lng * co - side * si, lng * si + side * co
         u = cell / 2 + density * SCALE * (A * x - B * y)
         v = cell / 2 - density * SCALE * (C * (B * x + A * y) + D * z)
@@ -158,6 +160,8 @@ def car(angle, body, wagon=False, density=DENSITY):
     roof_z = 1.54 if wagon else 1.45
     base_front, roof_front = 1.03, 0.34
     wb, wt, zb = 0.79, 0.65, 0.88
+    if punto:
+        base_rear, roof_rear, roof_front, roof_z = -1.91, -1.49, 0.35, 1.53
     # Sloped windshields, split side glass and a painted roof.
     for end, top, glass in [
         (base_front, roof_front, [119, 151, 154]),
@@ -192,6 +196,86 @@ def car(angle, body, wagon=False, density=DENSITY):
         ],
         np.minimum(249, paint * 1.04 + 4),
     )
+
+    if open_hatch:
+        # The liftgate pivots from the roof. Two pizza cartons sit on the
+        # exposed boot floor during loading and unloading.
+        face(
+            [
+                (-1.93, -0.75, 0.90),
+                (-1.93, 0.75, 0.90),
+                (-1.49, 0.62, 1.51),
+                (-1.49, -0.62, 1.51),
+            ],
+            [53, 58, 56],
+        )
+        for z in (0.91, 0.995):
+            face(
+                [
+                    (-1.99, -0.48, z),
+                    (-1.99, 0.23, z),
+                    (-1.99, 0.23, z + 0.07),
+                    (-1.99, -0.48, z + 0.07),
+                ],
+                [183, 137, 84],
+            )
+            face(
+                [
+                    (-1.99, -0.48, z + 0.07),
+                    (-1.99, 0.23, z + 0.07),
+                    (-1.62, 0.23, z + 0.07),
+                    (-1.62, -0.48, z + 0.07),
+                ],
+                [237, 210, 161],
+            )
+        face(
+            [
+                (-1.49, -0.65, 1.54),
+                (-1.49, 0.65, 1.54),
+                (-2.51, 0.73, 1.89),
+                (-2.51, -0.73, 1.89),
+            ],
+            [92, 117, 118],
+        )
+        face(
+            [
+                (-2.48, -0.73, 1.88),
+                (-2.48, 0.73, 1.88),
+                (-2.74, 0.71, 1.96),
+                (-2.74, -0.71, 1.96),
+            ],
+            paint,
+        )
+
+    if punto:
+        # Tall rear pillar lamps and the little illuminated delivery roof sign.
+        for side in (-1, 1):
+            face(
+                [
+                    (-1.91, side * 0.78, 0.89),
+                    (-1.80, side * 0.78, 0.89),
+                    (-1.40, side * 0.65, 1.48),
+                    (-1.51, side * 0.65, 1.48),
+                ],
+                [202, 66, 47],
+            )
+            face(
+                [
+                    (-0.79, side * 0.29, 1.54),
+                    (0.16, side * 0.29, 1.54),
+                    (0.07, 0, 1.83),
+                    (-0.71, 0, 1.83),
+                ],
+                [247, 218, 162],
+            )
+            face(
+                [
+                    (-0.49, side * 0.22, 1.60),
+                    (-0.24, side * 0.22, 1.60),
+                    (-0.36, side * 0.04, 1.79),
+                ],
+                [178, 63, 38],
+            )
 
     if density > DENSITY:
         for side in (-1, 1):

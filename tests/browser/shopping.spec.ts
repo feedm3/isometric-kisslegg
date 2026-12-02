@@ -1,6 +1,14 @@
 import { expect, test } from "@playwright/test";
 import shopping from "../../src/data/shopping.json";
 
+// Native map centres checked against each forecourt's painted bays.
+const parkingCentres = {
+  aldi: [7216.7, 4155.5],
+  feneberg: [2585.6, 2205.3],
+  edeka: [4746.4, 1097.5],
+  netto: [5055.6, 1208.2],
+};
+
 test("each shop frames its own customers and loads its close-up forecourt on demand", async ({
   page,
 }) => {
@@ -15,7 +23,9 @@ test("each shop frames its own customers and loads its close-up forecourt on dem
 
   const scenes = page.getByRole("list", { name: "Szenen" });
   await expect(scenes).toBeVisible();
-  await expect(scenes.getByRole("button", { name: /ALDI|Feneberg|Netto|EDEKA/i })).toHaveCount(0);
+  await expect(
+    scenes.getByRole("button", { name: /^Einkauf bei (ALDI|Feneberg|Netto|EDEKA)/i }),
+  ).toHaveCount(0);
 
   for (const key of ["aldi", "feneberg", "edeka", "netto"] as const) {
     await page.goto(`/#einkauf-${key}`);
@@ -36,6 +46,14 @@ test("each shop frames its own customers and loads its close-up forecourt on dem
         )
         .toBe(true);
     }
+    const bayError = await page
+      .locator(`[data-route="${key}-customer-car"]`)
+      .evaluate((car: HTMLCanvasElement, [x, y]) => {
+        const { e, f } = new DOMMatrix(car.style.transform);
+        const anchor = Number.parseFloat(car.style.width) / 2;
+        return Math.hypot(e + anchor - x, f + anchor - y);
+      }, parkingCentres[key]);
+    expect(bayError).toBeLessThan(1);
     await expect(
       page.locator(`.scene-decor-tile[src*="/shopping-${key}/"]`).first(),
     ).toHaveJSProperty("complete", true);

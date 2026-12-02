@@ -4,6 +4,7 @@ import airfield from "../data/gliders.json";
 import region from "../data/region.json";
 import shopping from "../data/shopping.json";
 import station from "../data/station.json";
+import venues from "../data/venues/venue-views.json";
 import { flightSample } from "./glider-flight";
 import { lazyLoop } from "./lazy-loop";
 import type { Section } from "./places";
@@ -50,6 +51,22 @@ export type RegisteredActivity = MapActivity & {
   routeLayer?: StreetLayer;
   ambient?: boolean;
 };
+
+function driveCamera(track: number[][], elapsed: number) {
+  const end = track.length - 1;
+  const time = elapsed % track[end][0];
+  let low = 0;
+  let high = end;
+  while (high - low > 1) {
+    const mid = (low + high) >>> 1;
+    if (track[mid][0] <= time) low = mid;
+    else high = mid;
+  }
+  const [a, x, y] = track[low];
+  const [b, nx, ny] = track[high];
+  const mix = (time - a) / (b - a);
+  return [x + (nx - x) * mix, y + (ny - y) * mix];
+}
 
 export function mapActivities(
   bounds: SceneBounds,
@@ -102,6 +119,57 @@ export function mapActivities(
       "Einkauf bei EDEKA Hammer",
       "Erlenweg 2 · früherer Standort",
       () => import("../data/shopping-edeka.json"),
+    ],
+  ] as const;
+  const venuesAndTrips = [
+    [
+      "hotel-yoga",
+      "Yoga im Hotelgarten",
+      "Hotel Sonnenstrahl",
+      5.25,
+      () => import("../data/venues/hotel-yoga.json"),
+    ],
+    [
+      "klaeranlage",
+      "Kontrollgang an den Klärbecken",
+      "Kläranlage Kißlegg · Löhle 4",
+      4.75,
+      () => import("../data/venues/klaeranlage.json"),
+    ],
+    [
+      "strandbad",
+      "Badetag mit Pommes",
+      "Strandbad am Obersee",
+      4.5,
+      () => import("../data/venues/strandbad.json"),
+    ],
+    [
+      "schlosspark-spielplatz",
+      "Schaukeln und Rutschen",
+      "Spielplatz im Schlosspark",
+      5.5,
+      () => import("../data/venues/schlosspark-spielplatz.json"),
+    ],
+    [
+      "pizza-express",
+      "Pizzatour im Fiat Punto",
+      "Da Salvatore · Steinbeisstraße 7/1",
+      5.25,
+      () => import("../data/venues/pizza-express.json"),
+    ],
+    [
+      "einkaufsfahrt",
+      "Vom Hotel zum Einkauf",
+      "Sonnenstrahl · Feneberg",
+      5,
+      () => import("../data/venues/einkaufsfahrt.json"),
+    ],
+    [
+      "venue-parking",
+      "Parkende Autos",
+      "Besucherparkplätze",
+      4,
+      () => import("../data/venues/venue-parking.json"),
     ],
   ] as const;
   return [
@@ -223,6 +291,27 @@ export function mapActivities(
         error: "Der Bikepark konnte nicht geladen werden.",
       },
     },
+    ...venuesAndTrips.map(([id, title, location, zoom, manifest]) => {
+      const site = venues[id];
+      return {
+        id,
+        title,
+        location,
+        ambient: id === "venue-parking",
+        pointAt:
+          "camera" in site ? (elapsed: number) => driveCamera(site.camera, elapsed) : undefined,
+        view: { point: site.point, zoom },
+        layer: {
+          load:
+            id === "strandbad" || id === "klaeranlage"
+              ? lazyLoop(manifest, `${id}/actors`, `${id}/forecourt`, "venue-actor")
+              : lazyLoop(manifest, `${id}/actors`, undefined, "venue-actor"),
+          minZoom: 2.5,
+          bounds: site.bounds,
+          error: `Die Szene „${title}“ konnte nicht geladen werden.`,
+        },
+      };
+    }),
     ...shops.map(([key, title, location, loadManifest]) => {
       const folder = `shopping-${key}`;
       return {

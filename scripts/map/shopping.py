@@ -12,7 +12,7 @@ from pose_stream import write_poses
 from raster import WIDTH, draw_face
 from region_scene import SpatialIndex, Terrain, add_survey
 from regional_traffic import BLOCK, road_surface, survey_depth
-from shapely import LineString
+from shapely import LineString, box
 from sources import CACHE, ROOT
 from traffic import car
 from walkers import ANCHOR_X, ANCHOR_Y, MATERIALS, person
@@ -35,7 +35,8 @@ SITES = {
             (-15, 49, "013012"),
             (1.3, 49, "100310"),
         ],
-        "arrival": [(-31, 39.5), (-8.1, 39.5), (-8.1, 22.55), (-4.2, 22.55)],
+        "arrival": [(-31, 39.5), (-8.1, 39.5), (-8.1, 22.55)],
+        "visitor_bays": {"customer": (1, 3), "hotel": (0, 2)},
         "walk": [(-4.2, 21.3), (-7.35, 21.3), (-7.35, 7.3), (0, 3), (0, -0.5)],
         "other": [(14, 15.3), (10.4, 15.3), (10.4, 6), (0, 3), (0, -0.5)],
         "station": (15, 10),
@@ -55,7 +56,8 @@ SITES = {
             (8.5, -64, "01200140301000200"),
             (15.2, -64, "20301000000200102"),
         ],
-        "arrival": [(28, -11.6), (2.8, -11.6), (2.8, -38.35), (8.5, -38.35)],
+        "arrival": [(28, -11.6), (2.8, -11.6), (2.8, -38.35)],
+        "visitor_bays": {"customer": (2, 9)},
         "walk": [(8.5, -37.1), (3.8, -37.1), (3.8, -11), (0, -4), (0, 0.5)],
         "other": [(-3.8, -19.7), (0.2, -19.7), (0.2, -10), (0, -4), (0, 0.5)],
         "focus": (2, -21),
@@ -69,12 +71,20 @@ SITES = {
         "sign": (-2.0, 10),
         "carts": (-1.6, 5),
         "rows": [
-            (-16.4, -22, "1003102003010"),
+            (-10.3, -22, "1003102003010"),
             (-20.9, -22, "2030140010201"),
         ],
-        "arrival": [(-56, 20.8), (-9.8, 20.8), (-9.8, 0.8), (-16.4, 0.8)],
-        "walk": [(-16.4, 2.05), (-10.9, 2.05), (-4, 2.05), (0.7, 0)],
-        "other": [(-16.4, -20.7), (-11.6, -20.7), (-5.1, -8), (-3.4, -2), (0.7, 0)],
+        "arrival": [(-56, 20.8), (-27.3, 20.8), (-27.3, -13.45)],
+        "visitor_bays": {"customer": (1, 3)},
+        "walk": [
+            (-20.9, -12.15),
+            (-17.5, -12.15),
+            (-16.4, -9.0),
+            (-6.5, -9.0),
+            (-4, -2.0),
+            (0.7, 0),
+        ],
+        "other": [(-10.3, -20.7), (-6.3, -20.7), (-5.1, -8), (-3.4, -2), (0.7, 0)],
         "focus": (-15, -1),
     },
     "edeka": {
@@ -86,7 +96,8 @@ SITES = {
         "carts": (2, 4),
         "flowers": (-1.8, 3.2),
         "rows": [(-1.5, 10, "1200301"), (-13.4, 10, "3102010"), (-29, 9.5, "0210320")],
-        "arrival": [(-7, 34), (-7, 18.55), (-1.5, 18.55)],
+        "arrival": [(-7, 34), (-7, 18.55)],
+        "visitor_bays": {"customer": (0, 3)},
         "walk": [(-1.5, 17.3), (-4.6, 17.3), (-4.6, 5), (0, 2), (0, -0.5)],
         "other": [(-13.4, 11.3), (-10, 11.3), (-10, 4), (0, 2), (0, -0.5)],
         "focus": (-8, 14),
@@ -98,13 +109,28 @@ ACTOR_DENSITY = 6
 FPS = 8
 
 
+def parking_bay(site, visitor):
+    reservations = site["visitor_bays"]
+    row, slot = reservations[visitor]
+    x, y, occupancy = site["rows"][row]
+    if occupancy[slot] != "0" or list(reservations.values()).count((row, slot)) != 1:
+        raise ValueError(
+            f"{site['name']}: parking bay {row}/{slot} is already occupied"
+        )
+    return x, round(y + slot * 2.85, 2)
+
+
+def arrival_route(site):
+    return [*site["arrival"], parking_bay(site, "customer")]
+
+
 class Court:
     def __init__(self, site, terrain, height, town, tile):
         self.site = site
         a = math.radians(site["angle"])
         self.axes = np.array([[math.cos(a), math.sin(a)], [-math.sin(a), math.cos(a)]])
         self.terrain, self.height = terrain, height
-        pts = [site["sign"], *site["walk"], *site["arrival"], *site["other"]]
+        pts = [site["sign"], *site["walk"], *arrival_route(site), *site["other"]]
         for x, y, mask in site["rows"]:
             pts.extend([(x, y), (x, y + len(mask) * 2.85)])
         u, v, _ = self.surface(pts)
@@ -304,34 +330,40 @@ class Court:
         alpha = np.uint8(self.rgb.any(axis=2)) * 255
         alpha[np.all(self.rgb == [88, 84, 73], axis=2)] = 62
         rgba = Image.fromarray(np.dstack((self.rgb, alpha)))
-        rgba.resize((self.width * 2, self.tall * 2), Image.Resampling.LANCZOS).save(
-            folder / "forecourt.png", optimize=True
+        return save_decor_tiles(
+            folder, rgba, self.left, self.top, self.width, self.tall
         )
-        tiles = []
-        d = DECOR_DENSITY
-        for x in range(0, self.width, 64):
-            for y in range(0, self.tall, 64):
-                part = rgba.crop(
-                    (
-                        x * d,
-                        y * d,
-                        min(x + 64, self.width) * d,
-                        min(y + 64, self.tall) * d,
-                    )
+
+
+def save_decor_tiles(folder, rgba, left, top, width, height):
+    rgba.resize((width * 2, height * 2), Image.Resampling.LANCZOS).save(
+        folder / "forecourt.png", optimize=True
+    )
+    tiles = []
+    d = DECOR_DENSITY
+    for x in range(0, width, 64):
+        for y in range(0, height, 64):
+            part = rgba.crop(
+                (
+                    x * d,
+                    y * d,
+                    min(x + 64, width) * d,
+                    min(y + 64, height) * d,
                 )
-                if rect := part.getbbox():
-                    name = f"detail-{x}-{y}.webp"
-                    part.crop(rect).save(folder / name, lossless=True)
-                    tiles.append(
-                        {
-                            "path": f"{folder.name}/{name}",
-                            "left": self.left + x + rect[0] / d,
-                            "top": self.top + y + rect[1] / d,
-                            "width": (rect[2] - rect[0]) / d,
-                            "height": (rect[3] - rect[1]) / d,
-                        }
-                    )
-        return tiles
+            )
+            if rect := part.getbbox():
+                name = f"detail-{x}-{y}.webp"
+                part.crop(rect).save(folder / name, lossless=True)
+                tiles.append(
+                    {
+                        "path": f"{folder.name}/{name}",
+                        "left": left + x + rect[0] / d,
+                        "top": top + y + rect[1] / d,
+                        "width": (rect[2] - rect[0]) / d,
+                        "height": (rect[3] - rect[1]) / d,
+                    }
+                )
+    return tiles
 
 
 def rounded(points, radius):
@@ -373,7 +405,7 @@ def art(role, heading, stride):
 
 
 def bake(site, court, folder):
-    arrival = np.array(site["arrival"], float)
+    arrival = np.array(arrival_route(site), float)
     entry = rounded(arrival, 3.8)
     # Back out into the far side of the aisle, then leave forwards.
     aisle = arrival[-2]
@@ -381,6 +413,23 @@ def bake(site, court, folder):
     reverse = rounded([arrival[-1], aisle, aisle + direction * 4.3], 2.7)
     exit_lane = rounded([aisle + direction * 4.3, *arrival[-3::-1]], 3.8)
     walk, other = (rounded(site[key], 0.7) for key in ("walk", "other"))
+    for x, y, mask in site["rows"]:
+        for slot, occupied in enumerate(mask):
+            if occupied == "0":
+                continue
+            cy = y + slot * 2.85
+            parked = box(x - 2.2, cy - 0.92, x + 2.2, cy + 0.92)
+            for path, clearance in [
+                (walk, 0.22),
+                (other, 0.22),
+                (entry, 0.95),
+                (reverse, 0.95),
+                (exit_lane, 0.95),
+            ]:
+                if path.distance(parked) < clearance:
+                    raise ValueError(
+                        f"{site['name']}: route crosses occupied bay at {x}, {cy}"
+                    )
     drive_time, back_time, out_time = (
         entry.length / 2.5,
         reverse.length / 1.6,

@@ -68,3 +68,9 @@ occupancy and journeys are illustrative. No retailer photography or logo artwork
 is included. The OSM-derived shopping routes are available under ODbL 1.0.
 © OpenStreetMap contributors · Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0
 (verändert). Original scene artwork is CC BY 4.0.
+
+### Venue activities and driving tours
+
+The Hotel Sonnenstrahl garden scene draws on the municipality's [venue description](https://www.kisslegg.de/buerger/gemeindeinfo-wirtschaft/wirtschaft-handel/tagungslocation) and the [Ulm yoga programme](https://www.vh-ulm.de/fileadmin/content/programm/2026/vhUlm-Programmheft-Fruejahr-Sommer-2026.pdf#page=62). The [municipal Strandbad guide](https://www.kisslegg.de/gaeste/erleben-entdecken/ausflugsziele/strandbad-obersee) identifies the swimming area, kiosk and car park. Basin positions, foreground objects, parking approaches and public streets use the LGL and OpenStreetMap editions credited above. The Schlosspark playground uses the coordinates supplied by the contributor (47.7907058 N, 9.8836633 E).
+
+The [Kißlegg directory](https://www.kisslegg.app/restaurants/salvatore) identifies Da Salvatore at Steinbeisstraße 7/1. The LGL house-coordinate service identifies the hall at 7/1, and its DOP20 terrace is the reference for the loading spot. The contributor identified the Fiat Punto. See the [venue research notes](docs/venue-research.md) for aerial crop bounds, image checksums, the restaurant’s Pizzataxi advertisement and the other operator references. The delivery destination, purchase, vehicle colours, poses, equipment, visitor parking and timing are original illustrations. No third-party photos or map imagery are redistributed in these activities.
