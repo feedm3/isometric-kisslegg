@@ -53,7 +53,7 @@ each image so the browser uses the artwork that matches its footprint coordinate
 After changing the curve, run `.venv/bin/python scripts/map/vector_region.py --publish`
 to select the covered geometry cells, then `.venv/bin/python scripts/map/railway.py`
 and `.venv/bin/python scripts/map/rail_masks.py` to trim the tracks and rebuild
-their visibility masks at the new boundary.
+their visibility masks at the new boundary. Run `.venv/bin/python scripts/map/gliders.py` to validate the flight path against the new outline and regenerate the camera track, bounds and flight assets.
 
 The oblique view, irregular spacing and common light direction draw on aircraft
 observations of shallow cumulus and an astronaut photograph of low clouds.
@@ -438,4 +438,4 @@ a clear or partially occluded pose at the highest zoom in a browser test.
 
 At `#segelflug`, the ASK 13, DG 300 and Twin Astir II Acro share one 204-second circuit, launching 68 seconds apart. The club's sketch and the DOP20 locate the NW launch and the approach from beyond the railway to runway 25. The northern excursion and the return to the start on the grass are authored for the atlas.
 
-Run `.venv/bin/python scripts/map/gliders.py` with the regional terrain archives available to rebuild the scene bounds, mown grass and flight pack. The generator samples position, ground projection, heading, pitch and bank every half-second. The lazy renderer interpolates from the common map clock. Only visible aircraft allocate full-size canvases, and translation reuses painted artwork until the attitude or display density changes. The same vector model supplies the base and close views. After building, `node scripts/scene-previews.mjs` refreshes the flight thumbnails from the export. Each aircraft has a shareable follow view (`#segelflug-ask-13`, `#segelflug-dg-300` and `#segelflug-twin-astir-ii-acro`). The train and glider cameras sample the map clock on display frames. Closing the follow control preserves the current view.
+Run `.venv/bin/python scripts/map/gliders.py` with the regional terrain archives available to rebuild the scene bounds, mown grass and flight pack. The generator samples position, ground projection, heading, pitch and bank every half-second. The camera track is available before artwork loads. The lazy renderer uses the same samples and interpolates attitude from the flight pack on the common map clock. Only visible aircraft allocate full-size canvases, and translation reuses painted artwork until the attitude or display density changes. The same vector model supplies the base and close views. After building, `node scripts/scene-previews.mjs` refreshes the flight thumbnails from the export. Each aircraft has a shareable follow view (`#segelflug-ask-13`, `#segelflug-dg-300` and `#segelflug-twin-astir-ii-acro`). The train and glider cameras sample the map clock on display frames. Closing the follow control preserves the current view.

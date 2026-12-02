@@ -45,6 +45,7 @@ export function followCamera(
   const mapPane = pane;
   let playing = false;
   let zooming = false;
+  let mouseDown = false;
   const contacts = new Set<number>();
   let gesture: AbortController | undefined;
   let state: Tracking = false;
@@ -65,7 +66,7 @@ export function followCamera(
     const point = selected(elapsed);
     const inside = containsPoint(point[0], point[1]);
     publish(inside ? "following" : "waiting");
-    if (inside && !zooming && !contacts.size) {
+    if (inside && !zooming && !contacts.size && !mouseDown) {
       const target = map.project(coordinate(point));
       const bounds = map.options.maxBounds;
       if (bounds instanceof L.LatLngBounds) {
@@ -121,6 +122,19 @@ export function followCamera(
     }
   }
   const node = map.getContainer();
+  // Leaflet captures its drag origin on mousedown, before dragstart.
+  node.addEventListener(
+    "mousedown",
+    (event) => {
+      if (selected && event.button === 0) mouseDown = true;
+    },
+    { capture: true, signal },
+  );
+  const releaseMouse = () => {
+    mouseDown = false;
+  };
+  window.addEventListener("mouseup", releaseMouse, { capture: true, signal });
+  window.addEventListener("blur", releaseMouse, { signal });
   node.addEventListener("touchstart", started, { capture: true, passive: true, signal });
   const zoomStart = () => {
     zooming = true;
@@ -132,12 +146,14 @@ export function followCamera(
   function stop() {
     if (!selected) return;
     selected = undefined;
+    mouseDown = false;
     resetTouches();
     cancelAnimationFrame(frame);
     settle();
     publish(false);
   }
   const visible = () => {
+    mouseDown = false;
     resetTouches();
     update();
   };
@@ -153,7 +169,6 @@ export function followCamera(
   );
   return {
     active: () => !!selected,
-    refresh: update,
     start(point: (elapsed: number) => number[]) {
       resetTouches();
       selected = point;

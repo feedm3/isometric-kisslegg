@@ -157,8 +157,7 @@ def bake():
     directory = ROOT / "public/map/gliders"
     directory.mkdir(exist_ok=True)
     pack = {
-        "step": STEP,
-        "poses": poses.round(2).tolist(),
+        "attitudes": poses[:, 2:].round(2).tolist(),
         "camera": camera,
         "models": fleet(),
         "grass": mowing(terrain),
@@ -178,6 +177,8 @@ def bake():
             ]
         )
     manifest = {
+        "step": STEP,
+        "track": poses[:, :2].round(2).tolist(),
         "fleet": [
             {
                 "id": "segelflug-" + m["name"].lower().replace(" ", "-"),
