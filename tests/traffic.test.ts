@@ -3,12 +3,39 @@ import { expect, test } from "vitest";
 import atlas from "../src/data/atlas.json";
 import { Traffic, vehicleOpacity } from "../src/lib/traffic";
 
+test("moving town cars advance on every lane sample without pixel-sized steering jolts", () => {
+  const { routes } = atlas.traffic;
+  const scale = atlas.traffic.positionScale;
+  const file = readFileSync(new URL("../public/map/traffic.bin", import.meta.url));
+  const poses = new DataView(file.buffer, file.byteOffset, file.byteLength);
+  for (const { offset, length } of routes) {
+    let shortestStep = Infinity;
+    let largestChange = 0;
+    let lastDx = 0;
+    let lastDy = 0;
+    for (let i = 1; i < length; i++) {
+      const at = (offset + i) * 6;
+      const dx = (poses.getInt16(at, true) - poses.getInt16(at - 6, true)) / scale;
+      const dy = (poses.getInt16(at + 2, true) - poses.getInt16(at - 4, true)) / scale;
+      shortestStep = Math.min(shortestStep, Math.hypot(dx, dy));
+      if (i > 1) largestChange = Math.max(largestChange, Math.hypot(dx - lastDx, dy - lastDy));
+      lastDx = dx;
+      lastDy = dy;
+    }
+    expect(shortestStep).toBeGreaterThan(0);
+    expect(largestChange).toBeLessThan(0.65);
+  }
+});
+
 test("the county road fades while the complete car still clears both L 265 lanes", () => {
   const { routes, step } = atlas.traffic;
   const binary = readFileSync(new URL("../public/map/traffic.bin", import.meta.url));
   function centre(lane: number, pose: number) {
     const offset = (routes[lane].offset + pose) * 6;
-    return { x: binary.readInt16LE(offset), y: binary.readInt16LE(offset + 2) };
+    return {
+      x: binary.readInt16LE(offset) / atlas.traffic.positionScale,
+      y: binary.readInt16LE(offset + 2) / atlas.traffic.positionScale,
+    };
   }
   const throughCars = [0, 1].flatMap((lane) =>
     Array.from({ length: routes[lane].length }, (_, pose) => centre(lane, pose)),

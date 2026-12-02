@@ -24,6 +24,7 @@ export async function vehicleLayer(
   const sprites = model.cars.map((car, index) =>
     streetSprite(book, pane, "vehicle", String(car.route), {
       density: atlas.traffic.density,
+      positionScale: atlas.traffic.positionScale,
       glaze: glazes[index % glazes.length],
     }),
   );
@@ -36,8 +37,9 @@ export async function vehicleLayer(
     model.cars.forEach((car, index) => {
       const route = routes[car.route];
       const pose = Math.floor(car.pose);
-      const alpha = vehicleOpacity(car.route, pose, route.length, step);
-      sprites[index](route.offset + pose, alpha, view);
+      const alpha = vehicleOpacity(car.route, car.pose, route.length, step);
+      const next = Math.min(pose + 1, route.length - 1);
+      sprites[index](route.offset + pose, alpha, view, route.offset + next, car.pose - pose);
     });
   };
   paint.hide = () => {

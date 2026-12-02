@@ -32,6 +32,7 @@ export type MapActivity = {
 };
 
 type StreetLayer = {
+  displayRate?: boolean;
   load: (
     pane: HTMLElement,
     signal: AbortSignal,
@@ -182,6 +183,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       icon: CarFront,
       view: { point: atlas.points.junction, zoom: 4 },
       layer: {
+        displayRate: true,
         load: async (pane, signal, refresh) =>
           (await import("./vehicle-layer")).vehicleLayer(pane, signal, refresh),
         minZoom: 0,
@@ -197,6 +199,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       icon: Truck,
       view: { point: region.points.salvatore, zoom: 3 },
       layer: {
+        displayRate: true,
         load: async (...args) => (await import("./regional-traffic")).regionalTraffic(...args),
         minZoom: 1.5,
         bounds: [footprint.bounds],

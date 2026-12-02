@@ -22,7 +22,7 @@ from region_sources import BOUNDS, inverse
 from road_lanes import road_lanes
 from scipy.spatial import cKDTree
 from sources import CACHE, ROOT
-from traffic import car
+from traffic import POSITION_SCALE, car
 from vehicle_art import road_art
 
 HEADINGS = 32
@@ -133,9 +133,10 @@ def write_assets(terrain, objects, out):
     sprites = templates(out)
     # All legacy cars are within ten native pixels of their ground anchor.
     # Measure each regional silhouette, then allow four pixels for filtering
-    # and movement between the two adjacent quarter-pixel placement records.
+    # and movement between the two adjacent placement records.
     legacy = np.fromfile(ROOT / "public/map/traffic.bin", dtype="<i2").reshape(-1, 3)
-    core = cKDTree(legacy[:, :2])
+    town = json.loads((ROOT / "src/data/atlas.json").read_text())["traffic"]
+    core = cKDTree(legacy[:, :2] / town.get("positionScale", 1))
     clearance = {}
     for family, kind in enumerate(KINDS):
         samples = sprites[family * HEADINGS : (family + 1) * HEADINGS]
@@ -249,8 +250,8 @@ def write_assets(terrain, objects, out):
                 records.extend(
                     struct.pack(
                         "<hhH",
-                        round((sx - origin[0]) * 4),
-                        round((sy - origin[1]) * 4),
+                        round((sx - origin[0]) * POSITION_SCALE),
+                        round((sy - origin[1]) * POSITION_SCALE),
                         frame,
                     )
                 )
@@ -279,6 +280,7 @@ def write_assets(terrain, objects, out):
                 "headings": HEADINGS,
                 "kinds": KINDS,
                 "step": STEP,
+                "positionScale": POSITION_SCALE,
                 "patches": index,
             },
             separators=(",", ":"),

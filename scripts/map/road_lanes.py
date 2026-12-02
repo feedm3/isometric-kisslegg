@@ -7,7 +7,7 @@ from collections import defaultdict
 
 import numpy as np
 from raster import HEIGHT, TOWN_MARGIN, WIDTH, project
-from roads import ROAD, main_road_ref, official_corridors
+from roads import ROAD, main_road_ref, official_corridors, right_hand_samples
 from shapely import (
     LineString,
     MultiLineString,
@@ -195,6 +195,13 @@ def continuous_roads(features, outline, occupied):
             groups[key].extend(
                 (p, name or ref or "Ortsstraße") for p in pieces(line) if p.length > 0.5
             )
+    # Different lane widths and access rules are merged separately. Retain the
+    # shared junctions so an incoming island arm cannot turn back up its sibling.
+    endpoint_groups = defaultdict(set)
+    for key, source in groups.items():
+        for way, _ in source:
+            endpoint_groups[way.coords[0]].add(key)
+            endpoint_groups[way.coords[-1]].add(key)
     for key, source in sorted(groups.items()):
         # GEOS line_merge retains the input vertices. Carry the original street
         # name on each undirected edge, including the unnamed rural sections.
@@ -206,26 +213,23 @@ def continuous_roads(features, outline, occupied):
             MultiLineString([way for way, _ in source]), directed=not key[2]
         )
         for line in pieces(merged):
-            if not line.is_ring and line.length > 24:
-                labels = [edge_names[a, b] for a, b in itertools.pairwise(line.coords)]
-                yield key, line, labels
-
-
-def right_hand_samples(line, offset):
-    side = (
-        line.offset_curve(-offset, quad_segs=3, join_style="round") if offset else line
-    )
-    for lane in pieces(side):
-        if lane.length < 20:
-            continue
-        # Interpolate on the offset's own arc so both directions keep a
-        # constant ground speed around a bend.
-        coords = np.asarray(lane.coords)
-        cumulative = np.r_[
-            0, np.cumsum(np.linalg.norm(np.diff(coords, axis=0), axis=1))
-        ]
-        samples = np.arange(0, cumulative[-1], STEP)
-        yield np.column_stack([np.interp(samples, cumulative, col) for col in coords.T])
+            if line.is_ring or line.length <= 24:
+                continue
+            coords = list(line.coords)
+            cuts = [0]
+            for i, (a, b, c) in enumerate(zip(coords, coords[1:], coords[2:]), 1):
+                if len(endpoint_groups.get(b, ())) > 1:
+                    incoming = np.subtract(b, a)
+                    outgoing = np.subtract(c, b)
+                    if np.dot(incoming, outgoing) < 0:
+                        cuts.append(i)
+            cuts.append(len(coords) - 1)
+            for first, last in itertools.pairwise(cuts):
+                section = coords[first : last + 1]
+                road = LineString(section)
+                if road.length > 24:
+                    labels = [edge_names[a, b] for a, b in itertools.pairwise(section)]
+                    yield key, road, labels
 
 
 def road_lanes(features, terrain=None, town_height=None):
@@ -288,7 +292,7 @@ def road_lanes(features, terrain=None, town_height=None):
                 depot or ref and (direction == 0 if show_mixer else seed % 11 == 0)
             )
             kind = "truck" if truck else "wagon" if seed % 3 == 0 else "car"
-            for xy in right_hand_samples(physical, width * (0.22 if ref else 0.20)):
+            for xy in right_hand_samples(physical, width / 4, STEP):
                 directed_labels = labels[::-1] if direction else labels
                 names = np.full(len(xy), directed_labels[0], dtype=object)
                 for edge in range(1, len(directed_labels)):

@@ -7,21 +7,37 @@ import struct
 
 import numpy as np
 from PIL import Image
-from raster import HEIGHT, SCALE, TOWN_MARGIN, WIDTH, A, B, C, D, project, triangle
+from raster import (
+    HEIGHT,
+    SCALE,
+    TOWN_MARGIN,
+    WIDTH,
+    A,
+    B,
+    C,
+    D,
+    ground,
+    project,
+    triangle,
+)
+from roads import ROAD, right_hand_samples
+from shapely import LineString
 from vehicle_art import road_art
 
 STEP = 0.32  # metres per sampled pose; below two map pixels
+POSITION_SCALE = 8  # signed int16 across the 4096 px town
 DENSITY = 2
 CELL = 36
 WITNESS_AREA = (2400, 1040, 3400, 1200)  # building/tree checks east of Herrenstraße
 JUNCTION = (150.1, 86.9)
+ROAD_CLASS = {"L 265": "secondary", "K 8043": "tertiary", "residential": "residential"}
 
 
 def street_graph(features, network="L 265"):
     graph = {}
     for tags, points, _ in features:
         if network != "residential":
-            road_class = "secondary" if network == "L 265" else "tertiary"
+            road_class = ROAD_CLASS[network]
             if tags.get("ref") != network or tags.get("highway") != road_class:
                 continue
         elif (
@@ -244,18 +260,17 @@ def bake(features, height, world, world_density, buildings_depth, out):
     samples = {}
     witnesses = {}
     bounds = []
-    offsets = np.floor(
-        ((np.arange(CELL) + 0.5 - CELL / 2) / DENSITY) * world_density
-    ).astype(int)
+    offsets = ((np.arange(CELL) + 0.5 - CELL / 2) / DENSITY) * world_density
     for ri, (start, end) in enumerate(routes):
         road = path(street_graph(features, networks[ri]), start, end)
-        segments = []
-        for a, b in itertools.pairwise(road):
-            if np.linalg.norm(b - a) > 0.05:
-                segments.append((a, b))
-        ds = np.array([np.linalg.norm(b - a) for a, b in segments])
-        tangents = np.array([(b - a) / length for (a, b), length in zip(segments, ds)])
-        lengths = np.r_[0, np.cumsum(ds)]
+        width = ROAD[ROAD_CLASS[networks[ri]]]
+        lanes = list(right_hand_samples(LineString(road), width / 4, STEP))
+        if len(lanes) != 1:
+            raise ValueError(
+                f"{networks[ri]} route {ri} needs one lane, got {len(lanes)}"
+            )
+        lane = lanes[0]
+        directions = np.gradient(lane, axis=0)
         sprites = []
         for i in range(48):
             rgb, z = car(i * math.tau / 48, bodies[ri], ri in (1, 3))
@@ -272,29 +287,12 @@ def bake(features, height, world, world_density, buildings_depth, out):
         start_frame = len(binary) // 6
         near = []
         ended = False
-        for s in np.arange(0, lengths[-1], STEP):
-            k = min(len(ds) - 1, np.searchsorted(lengths, s, side="right") - 1)
-            a, b = segments[k]
-            direction = (b - a) / ds[k]
-            p = a + direction * (s - lengths[k])
-
-            # Right-hand lane. Blend directions around nodes so the lane follows bends.
-            blend = min(3, ds[k] / 2)
-            before = s - lengths[k]
-            after = lengths[k + 1] - s
-            if before < blend:
-                direction = direction * (0.5 + 0.5 * before / blend) + tangents[
-                    max(0, k - 1)
-                ] * (0.5 - 0.5 * before / blend)
-            elif after < blend:
-                direction = direction * (0.5 + 0.5 * after / blend) + tangents[
-                    min(k + 1, len(ds) - 1)
-                ] * (0.5 - 0.5 * after / blend)
-            direction = direction / np.linalg.norm(direction)
-            x, y = p + np.array([direction[1], -direction[0]]) * 1.52
-            h = height[int(np.clip(y + 1000, 0, 1999)), int(np.clip(x + 1000, 0, 1999))]
+        for (x, y), direction in zip(lane, directions):
+            # Use the same cell-centred terrain interpolation as the street surface.
+            h = ground(height, np.clip(x, -999.5, 999.49), np.clip(y, -999.5, 999.49))
             sx, sy = project(x, y, h)
-            sx, sy = round(sx), round(sy)
+            px, py = round(sx * POSITION_SCALE), round(sy * POSITION_SCALE)
+            sx, sy = px / POSITION_SCALE, py / POSITION_SCALE
             heading = round(math.atan2(direction[1], direction[0]) * 48 / math.tau) % 48
             pixels, z = sprites[heading]
             # Preserve the original 32 px route envelope at the town seam.
@@ -313,10 +311,11 @@ def bake(features, height, world, world_density, buildings_depth, out):
                 raise ValueError(
                     f"Route {ri} leaves and re-enters the town; split it into continuous lanes"
                 )
-            if math.dist(p, JUNCTION) < 10:
+            if math.dist((x, y), JUNCTION) < 10:
                 near.append(index)
             centres.append((sx, sy))
-            cols, rows = sx * world_density + offsets, sy * world_density + offsets
+            cols = np.floor(sx * world_density + offsets).astype(int)
+            rows = np.floor(sy * world_density + offsets).astype(int)
             foreground = world[np.ix_(rows, cols)]
             mask = visible_pixels(z, h, foreground)
             state = (
@@ -377,7 +376,7 @@ def bake(features, height, world, world_density, buildings_depth, out):
                         48,
                         tuple(bodies[ri]),
                     )
-            binary.extend(struct.pack("<hhH", sx, sy, frame))
+            binary.extend(struct.pack("<hhH", px, py, frame))
         if ri < 3 and not near:
             raise ValueError(f"Route {ri} missed junction")
         # Visibility bounds for ~80 m lane sections, padded for the entire sprite.
@@ -420,6 +419,7 @@ def bake(features, height, world, world_density, buildings_depth, out):
         "routes": meta,
         "bounds": bounds,
         "density": DENSITY,
+        "positionScale": POSITION_SCALE,
         "step": STEP,
         "cell": CELL,
         "columns": columns,

@@ -10,6 +10,7 @@ type RoadIndex = {
   headings: number;
   kinds: string[];
   step: number;
+  positionScale: number;
   patches: Patch[];
 };
 type Lane = {
@@ -119,6 +120,8 @@ async function roadPatch(
         undefined,
         (ctx, frame) => templates.draw(ctx, variants[frame - 1 - templates.count].base, 0, 0),
       );
+      let lastOrder = "";
+      let lastOpacity = Number.NaN;
       return (time: number, view: View) => {
         const pose = flow.position(time, slot);
         if (pose >= lane.length - 1) {
@@ -131,8 +134,11 @@ async function roadPatch(
         const frac = pose - whole;
         const x0 = data.getInt16(offset, true),
           y0 = data.getInt16(offset + 2, true);
-        const x = header.origin[0] + (x0 + frac * (data.getInt16(next, true) - x0)) / 4;
-        const y = header.origin[1] + (y0 + frac * (data.getInt16(next + 2, true) - y0)) / 4;
+        const x =
+          header.origin[0] + (x0 + frac * (data.getInt16(next, true) - x0)) / index.positionScale;
+        const y =
+          header.origin[1] +
+          (y0 + frac * (data.getInt16(next + 2, true) - y0)) / index.positionScale;
         const frame = data.getUint16(frac < 0.5 ? offset + 4 : next + 4, true);
         const hidden =
           !frame ||
@@ -147,8 +153,16 @@ async function roadPatch(
           return;
         }
         canvas.style.transform = `translate(${x - index.cell / 4}px,${y - index.cell / 4}px)`;
-        canvas.style.zIndex = groundOrder(y);
-        canvas.style.opacity = String(flow.opacity(pose));
+        const order = groundOrder(y);
+        if (order !== lastOrder) {
+          canvas.style.zIndex = order;
+          lastOrder = order;
+        }
+        const alpha = flow.opacity(pose);
+        if (alpha !== lastOpacity) {
+          canvas.style.opacity = String(alpha);
+          lastOpacity = alpha;
+        }
         paint(frame, view.density ?? 2);
       };
     });

@@ -81,7 +81,9 @@ class PlatformSeparation(unittest.TestCase):
 
         rail_radius = radius(station / "trains.png", index["cell"], **index["frame"])
         traffic = json.loads((ROOT / "src/data/atlas.json").read_text())["traffic"]
-        town_cars = np.fromfile(root / "traffic.bin", "<i2").reshape(-1, 3)[:, :2]
+        town_cars = (
+            np.fromfile(root / "traffic.bin", "<i2").reshape(-1, 3)[:, :2] / traffic["positionScale"]
+        )
         town_clearance = rail_radius + radius(
             root / "cars.png",
             traffic["cell"],
@@ -102,5 +104,5 @@ class PlatformSeparation(unittest.TestCase):
             poses = np.frombuffer(
                 raw, "<i2", count=3 * header["poses"], offset=start
             ).reshape(-1, 3)
-            road_xy = header["origin"] + poses[:, :2] / 4
+            road_xy = header["origin"] + poses[:, :2] / road_index["positionScale"]
             self.assertGreater(float(anchors.query(road_xy)[0].min()), clearance, name)

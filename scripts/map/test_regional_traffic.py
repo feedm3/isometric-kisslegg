@@ -31,7 +31,8 @@ class RegionalTrafficTests(unittest.TestCase):
         legacy = np.fromfile(ROOT / "public/map/traffic.bin", dtype="<i2").reshape(
             -1, 3
         )
-        tree = cKDTree(legacy[:, :2])
+        town = json.loads((ROOT / "src/data/atlas.json").read_text())["traffic"]
+        tree = cKDTree(legacy[:, :2] / town["positionScale"])
         closest = defaultdict(lambda: float("inf"))
         for name, *_ in index["patches"]:
             raw = gzip.decompress((OUT / f"{name}.pack").read_bytes())
@@ -41,7 +42,7 @@ class RegionalTrafficTests(unittest.TestCase):
             poses = np.frombuffer(
                 raw, dtype="<i2", count=header["poses"] * 3, offset=start
             ).reshape(-1, 3)
-            xy = poses[:, :2].astype(float) / 4 + header["origin"]
+            xy = poses[:, :2].astype(float) / index["positionScale"] + header["origin"]
             clipped = [None, *((i, None) for i in range(len(frames)))]
             cursor = start + len(poses) * 6
             while cursor < len(raw):

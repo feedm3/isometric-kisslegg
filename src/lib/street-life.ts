@@ -32,6 +32,7 @@ export function streetLife(
   let timer: ReturnType<typeof setTimeout> | undefined;
   let cameraFrame = 0;
   let cameraDirty = false;
+  let trafficFrame = 0;
   let playing = false;
   let view: View;
   let transition: { view: View; zoom: number } | undefined;
@@ -61,8 +62,19 @@ export function streetLife(
       return;
     }
     const elapsed = clock.seconds();
-    for (const scene of scenes) if (scene.visible) draw(scene, elapsed);
+    for (const scene of scenes) if (scene.visible && !scene.displayRate) draw(scene, elapsed);
     timer = setTimeout(tick, 1000 / 24);
+  }
+  function tickTraffic() {
+    // When other scenes are active, their 24 Hz tick owns camera culling during a drag.
+    if (cameraDirty && timer === undefined) {
+      trafficFrame = 0;
+      sync();
+      return;
+    }
+    const elapsed = clock.seconds();
+    for (const scene of scenes) if (scene.visible && scene.displayRate) draw(scene, elapsed);
+    trafficFrame = requestAnimationFrame(tickTraffic);
   }
   function viewport(center: L.LatLng, zoom: number): View {
     const scale = 2 ** (zoom - atlas.nativeZoom);
@@ -108,6 +120,8 @@ export function streetLife(
     if (document.hidden || signal.aborted) {
       clearTimeout(timer);
       timer = undefined;
+      cancelAnimationFrame(trafficFrame);
+      trafficFrame = 0;
       return;
     }
     const zoom = map.getZoom();
@@ -157,10 +171,15 @@ export function streetLife(
         });
     }
     pane.style.visibility = scenes.some((scene) => scene.visible) ? "visible" : "hidden";
-    if (
-      playing &&
-      scenes.some((scene) => scene.visible && scene.paint && (scene.paint.active?.() ?? true))
-    ) {
+    const active = (scene: Scene) =>
+      scene.visible && scene.paint && (scene.paint.active?.() ?? true);
+    if (playing && scenes.some((scene) => scene.displayRate && active(scene))) {
+      if (!trafficFrame) trafficFrame = requestAnimationFrame(tickTraffic);
+    } else {
+      cancelAnimationFrame(trafficFrame);
+      trafficFrame = 0;
+    }
+    if (playing && scenes.some((scene) => !scene.displayRate && active(scene))) {
       if (timer === undefined) {
         timer = setTimeout(tick, 1000 / 24);
       }
@@ -172,7 +191,7 @@ export function streetLife(
   function cameraMoved() {
     // Leaflet moves the whole pane during a drag. Cull and repaint its sprites
     // on the next animation tick so panning doesn't schedule a second draw.
-    if (timer !== undefined) cameraDirty = true;
+    if (trafficFrame || timer !== undefined) cameraDirty = true;
     else if (!cameraFrame) cameraFrame = requestAnimationFrame(sync);
   }
   map
@@ -186,6 +205,7 @@ export function streetLife(
     () => {
       clearTimeout(timer);
       cancelAnimationFrame(cameraFrame);
+      cancelAnimationFrame(trafficFrame);
       map
         .off("move", cameraMoved)
         .off("moveend resize", sync)

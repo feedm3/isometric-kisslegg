@@ -87,6 +87,37 @@ def main_road_ref(tags, points):
     return matches[0] if len(matches) == 1 else None
 
 
+def right_hand_samples(line, offset, step):
+    """Round the corners of the offset lane, then sample its own arc in metres."""
+    side = (
+        line.offset_curve(-offset, quad_segs=8, join_style="round") if offset else line
+    )
+    for lane in getattr(side, "geoms", (side,)):
+        if lane.length < 20:
+            continue
+        coords = np.asarray(lane.coords)
+        coords = coords[np.r_[True, np.any(np.diff(coords, axis=0) != 0, axis=1)]]
+        delta = np.diff(coords, axis=0)
+        lengths = np.linalg.norm(delta, axis=1)
+        tangent = delta / lengths[:, None]
+        # A quadratic joins the two straight tangents within 2 m of each corner.
+        # Short neighbouring edges share the available turning distance.
+        trim = np.minimum(2, np.minimum(lengths[:-1], lengths[1:]) / 2)[:, None]
+        vertex = coords[1:-1]
+        before = vertex - trim * tangent[:-1]
+        after = vertex + trim * tangent[1:]
+        t = np.linspace(0, 1, 9)[None, :, None]
+        curves = (
+            (1 - t) ** 2 * before[:, None]
+            + 2 * t * (1 - t) * vertex[:, None]
+            + t**2 * after[:, None]
+        )
+        path = np.vstack((coords[0], curves.reshape(-1, 2), coords[-1]))
+        arc = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]
+        samples = np.arange(0, arc[-1], step)
+        yield np.column_stack([np.interp(samples, arc, axis) for axis in path.T])
+
+
 def sidewalk_sides(tags):
     sides = []
     for side in ("left", "right"):
