@@ -16,6 +16,7 @@ test("an outer village retains its native raster when WebGL is unavailable", asy
   });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/#burgermoos-stueble");
+  await expect(page.getByRole("list", { name: "Szenen" })).toBeVisible();
   const inward = page.getByRole("button", { name: "Vergrößern", exact: true });
   for (let i = 0; i < 6; i++) await inward.click();
   await expect(inward).toBeDisabled();

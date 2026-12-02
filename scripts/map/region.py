@@ -12,6 +12,7 @@ from footprint import export_footprint
 from geolocation import export_location
 from landscape import PALETTE
 from PIL import Image, ImageDraw, ImageFilter
+from previews import guide_previews
 from raster import HEIGHT, SCALE, TOWN_MARGIN, WIDTH, project, stamp_surface
 from region_scene import SpatialIndex, Terrain, add_survey, read_ground
 from region_sources import BOUNDS, cells, inverse, prepare
@@ -346,6 +347,7 @@ def main():
                 (340, 240), Image.Resampling.LANCZOS
             )
         image.save(OUT.parent / f"{key}.webp", quality=89)
+    guide_previews(OUT.parent)
     data = {
         "bounds": BOUNDS,
         "points": points,

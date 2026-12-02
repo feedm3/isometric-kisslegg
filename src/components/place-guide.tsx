@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowUpRight, ChevronRight, Eye, Landmark, Utensils } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, ChevronRight, Clapperboard, Eye, Landmark } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useRef } from "react";
 import type { MapActivity } from "../lib/map-activities";
@@ -6,25 +6,29 @@ import { mapAsset } from "../lib/map-asset";
 import { type PlaceId, places, type Section } from "../lib/places";
 
 type GuideProps = {
-  mapLoading: boolean;
-  village: string;
   activities: MapActivity[];
   watched: string | null;
   watch: (activity: MapActivity) => void;
-  changeVillage: (name: string) => void;
   section: Section;
   selected: PlaceId | null;
   pick: (id: PlaceId) => void;
   browse: (section: Section) => void;
 };
+function GuideThumbnail({ id }: { id: string }) {
+  const preview = (density: number) => mapAsset(`guide/${id}-${density}.webp`);
+  return (
+    <picture>
+      <source srcSet={[1, 2, 3].map((density) => `${preview(density)} ${density}x`).join(", ")} />
+      <Image unoptimized src={preview(1)} alt="" width={68} height={48} />
+    </picture>
+  );
+}
+
 export function PlaceGuide({
-  mapLoading,
   section,
   selected,
   pick,
   browse,
-  village,
-  changeVillage,
   activities,
   watched,
   watch,
@@ -48,12 +52,13 @@ export function PlaceGuide({
           type="button"
           className="back"
           onClick={() => {
-            returnTo.current = `[data-place="${place.id}"]`;
+            returnTo.current =
+              place.listed === false ? "#places-filter" : `[data-place="${place.id}"]`;
             browse(section);
           }}
         >
           <ArrowLeft size={16} />
-          {section === "food" ? "Alle Lokale" : "Alle Orte"}
+          Alle Orte
         </button>
         <Image
           unoptimized
@@ -66,13 +71,11 @@ export function PlaceGuide({
         <h1 ref={heading} tabIndex={-1}>
           {place.name}
         </h1>
-        <p>{place.note || place.address}</p>
+        <p>{place.note}</p>
         <a href={place.url} target="_blank" rel="noreferrer">
-          {place.group === "food"
-            ? "Öffnungszeiten in der Kißlegg App"
-            : place.url.startsWith("https://www.kisslegg.de/")
-              ? "Bei der Gemeinde weiterlesen"
-              : "Zur Geschichte des Ortes"}
+          {place.url.startsWith("https://www.kisslegg.de/")
+            ? "Bei der Gemeinde weiterlesen"
+            : "Zur Geschichte des Ortes"}
           <ArrowUpRight size={15} />
         </a>
         {party && (place.id === "palace" || place.id === "park") && (
@@ -86,50 +89,19 @@ export function PlaceGuide({
   return (
     <section className="place-index" ref={index}>
       <h1>Orte entdecken</h1>
-      <fieldset className="sections" aria-label="Orte auswählen">
-        <button type="button" aria-pressed={section !== "food"} onClick={() => browse("landmark")}>
-          <Landmark size={15} /> Sehenswertes
+      <fieldset className="sections" aria-label="Ortsverzeichnis">
+        <button type="button" aria-pressed={section === "scenes"} onClick={() => browse("scenes")}>
+          <Clapperboard size={15} /> Szenen
         </button>
-        <button type="button" aria-pressed={section === "food"} onClick={() => browse("food")}>
-          <Utensils size={15} /> Einkehren
+        <button
+          id="places-filter"
+          type="button"
+          aria-pressed={section === "landmark"}
+          onClick={() => browse("landmark")}
+        >
+          <Landmark size={15} /> Orte
         </button>
       </fieldset>
-      {section !== "food" && (
-        <fieldset className="discovery-filter" aria-label="Sehenswertes durchstöbern">
-          <button
-            type="button"
-            aria-pressed={section === "landmark"}
-            onClick={() => browse("landmark")}
-          >
-            Orte
-          </button>
-          <button
-            type="button"
-            disabled={!activities.length}
-            aria-pressed={section === "scenes"}
-            onClick={() => browse("scenes")}
-          >
-            Szenen
-          </button>
-        </fieldset>
-      )}
-      {section === "food" && (
-        <div className="village-choice">
-          <label htmlFor="food-village">Ort</label>
-          <select
-            id="food-village"
-            disabled={mapLoading}
-            value={village}
-            onChange={(e) => changeVillage(e.target.value)}
-          >
-            {Array.from(new Set(places.filter((p) => p.group === "food").map((p) => p.village)))
-              .sort((a, b) => (a ?? "").localeCompare(b ?? "", "de"))
-              .map((name) => (
-                <option key={name}>{name}</option>
-              ))}
-          </select>
-        </div>
-      )}
       {section === "scenes" ? (
         <ul aria-label="Szenen">
           {activities.map((activity) => (
@@ -140,9 +112,7 @@ export function PlaceGuide({
                 aria-current={watched === activity.id ? "location" : undefined}
                 onClick={() => watch(activity)}
               >
-                <span className="scene-symbol">
-                  <activity.icon size={21} strokeWidth={1.6} />
-                </span>
+                <GuideThumbnail id={activity.id} />
                 <span>
                   <strong>{activity.title}</strong>
                   <small>{activity.location}</small>
@@ -157,13 +127,9 @@ export function PlaceGuide({
           ))}
         </ul>
       ) : (
-        <ul>
+        <ul aria-label="Orte">
           {places
-            .filter((p) =>
-              section === "food"
-                ? p.group === "food" && p.village === village
-                : p.group === "landmark" || p.group === "story",
-            )
+            .filter((p) => p.listed !== false)
             .map((p) => (
               <li key={p.id}>
                 <button
@@ -172,15 +138,7 @@ export function PlaceGuide({
                   data-place={p.id}
                   onClick={() => pick(p.id)}
                 >
-                  {section === "landmark" && (
-                    <Image
-                      unoptimized
-                      src={mapAsset(`${p.id}.webp`)}
-                      alt=""
-                      width={72}
-                      height={56}
-                    />
-                  )}
+                  <GuideThumbnail id={p.id} />
                   <span>
                     <strong>{p.name}</strong>
                     <small>{p.kind}</small>

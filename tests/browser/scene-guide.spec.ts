@@ -5,7 +5,10 @@ test("scene rows frame their activity and keep the guide ready for the next pick
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await page.getByRole("button", { name: "Szenen", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Szenen", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   const scenes = page.getByRole("list", { name: "Szenen" });
   await expect(
     scenes.getByRole("button", {
@@ -23,6 +26,9 @@ test("scene rows frame their activity and keep the guide ready for the next pick
     ["Runden im Bikepark", "bikepark-runden", ".bike-rider"],
   ]) {
     const row = scenes.getByRole("button", { name: new RegExp(title) });
+    await expect
+      .poll(() => row.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
     await row.click();
     await expect(page).toHaveURL(new RegExp(`#${hash}$`));
     await expect(row).toHaveAttribute("aria-current", "location");
@@ -62,6 +68,11 @@ test("scene rows frame their activity and keep the guide ready for the next pick
     "location",
   );
   await page.getByRole("button", { name: "Orte", exact: true }).click();
+  await expect(
+    page
+      .getByRole("complementary")
+      .getByRole("button", { name: /Friedhof St. Anna|Kino Weiland|Mariensäule|Bikepark/ }),
+  ).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Altes Schloss Schloss am See" })).toBeVisible();
 });
 
@@ -72,7 +83,10 @@ test("choosing a scene on a phone reveals the map and preserves the scene list",
   await page.goto("/");
   const open = page.getByRole("button", { name: "Orte entdecken" });
   await open.click();
-  await page.getByRole("button", { name: "Szenen", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Szenen", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   const row = page.getByRole("list", { name: "Szenen" }).getByRole("button", { name: /^Arverio / });
   await row.click();
   await expect(page.getByRole("button", { name: "Arverio folgen" })).toHaveAttribute(

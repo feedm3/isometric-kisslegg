@@ -95,6 +95,14 @@ settlement. For historical details, link the municipality, the operator or the
 regional tourism office. Rebuild the atlas to update projected positions and
 thumbnails.
 
+The directory omits food venues and entries with `"listed": false`. Hidden
+landmarks retain their coordinates for existing links and map artwork. For
+scene thumbnails, add each listed activity’s ID, actor selector and crop width
+to `scripts/scene-previews.mjs`. Build the atlas, then run that script with Node.js
+and Playwright Chromium installed (or set `PLAYWRIGHT_CHROME_CHANNEL=chrome`).
+It photographs each paused activity from the local export and writes three
+WebP sizes into `public/map/guide`. Rebuild to include the new images.
+
 To include a village already covered by the regional survey, adjust the
 clockwise spline controls in `scripts/map/footprint.py` and regenerate the
 [illustrated footprint](#illustrated-footprint). If the village lies beyond

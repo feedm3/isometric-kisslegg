@@ -1,7 +1,9 @@
+import catalog from "../../data/places.json";
 import footprint from "../data/footprint.json";
 
 import region from "../data/region.json";
 import { containsPoint } from "./map-footprint";
+import { points } from "./places";
 
 export const maximumZoom = 6;
 
@@ -15,9 +17,12 @@ export function readMapLink(url: URL): { target: string; view: MapView | null } 
   const target = url.hash.slice(1);
   if (target === "bahnhof") return { target: "ice", view: null };
   if (target === "immenried-verkehr") return { target: "region", view: null };
-  if (Object.hasOwn(region.points, target)) {
-    const [x, y] = region.points[target as keyof typeof region.points];
+  if (Object.hasOwn(points, target)) {
+    const [x, y] = points[target as keyof typeof points];
     if (!containsPoint(x, y)) return { target: "region", view: null };
+    // Old restaurant links still frame the building after the directory was retired.
+    if (catalog.some((place) => place.id === target && place.group === "food"))
+      return { target: "", view: { x, y, zoom: 3 } };
   }
 
   const values = url.searchParams.get("view")?.split(",");

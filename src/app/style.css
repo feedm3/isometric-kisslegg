@@ -367,6 +367,9 @@ button svg {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.place-index picture {
+  display: flex;
+}
 .place-index img {
   width: 60px;
   height: 47px;
@@ -667,25 +670,6 @@ button svg {
 .map-canvas.leaflet-container img.leaflet-tile {
   mix-blend-mode: normal;
 }
-.discovery-filter {
-  display: flex;
-  gap: 20px;
-  padding: 0;
-  border: 0;
-  margin: 0;
-}
-.discovery-filter button {
-  min-height: 40px;
-  padding: 4px 2px;
-  border-bottom: 2px solid transparent;
-  color: var(--muted);
-  font-size: 14px;
-}
-.discovery-filter button[aria-pressed="true"] {
-  border-color: var(--green);
-  color: var(--green);
-  font-weight: 700;
-}
 .sections {
   display: flex;
   gap: 3px;
@@ -712,20 +696,6 @@ button svg {
   font-weight: 600;
   box-shadow: 0 1px 3px #29442d29;
 }
-.scene-symbol {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  color: var(--green);
-  background: #eaf0e4;
-}
-.scene-row[aria-current="location"] .scene-symbol {
-  background: var(--green);
-  color: var(--paper);
-}
 .scene-row[aria-current="location"] strong {
   color: var(--green);
 }
@@ -744,23 +714,6 @@ button svg {
 }
 .related-scene span {
   margin-right: auto;
-}
-.village-choice {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 18px 0 8px;
-  font-size: 13px;
-}
-.village-choice select {
-  flex: 1;
-  min-width: 0;
-  color: var(--ink);
-  background: var(--paper);
-  border: 1px solid var(--line);
-  padding: 7px;
-  border-radius: 5px;
-  font: inherit;
 }
 .map-tools .region-tool {
   display: flex;
@@ -800,10 +753,6 @@ button svg {
     padding: 0 6px;
   }
 }
-.food-pin span {
-  background: #a44c30;
-}
-
 @media (max-width: 760px) {
   .map-tools {
     inset: 12px 12px 35px;

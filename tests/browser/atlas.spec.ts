@@ -9,6 +9,7 @@ test("desktop atlas, place links, controls and attribution", async ({ page }) =>
   await page.goto("/");
   await expect(page.locator(".leaflet-tile-loaded").first()).toBeVisible();
   await expect(page.locator("canvas.vehicle").first()).toBeAttached();
+  await page.getByRole("button", { name: "Orte", exact: true }).click();
   await page.getByRole("button", { name: "Neues Schloss Barockschloss" }).click();
   await expect(page).toHaveURL(/#palace$/);
   await expect(page.getByRole("heading", { name: "Neues Schloss" })).toBeVisible();
@@ -16,7 +17,7 @@ test("desktop atlas, place links, controls and attribution", async ({ page }) =>
   await expect(page.getByRole("heading", { name: "Neues Schloss" })).toBeVisible();
   await page.getByRole("switch", { name: "Ortsnamen" }).click();
   await expect(page.locator(".atlas-label").first()).toBeVisible();
-  await page.getByRole("switch", { name: "Sehenswürdigkeiten & Lokale" }).click();
+  await page.getByRole("switch", { name: "Sehenswürdigkeiten" }).click();
   await expect(page.locator(".atlas-label")).toHaveCount(0);
   await page.getByRole("button", { name: "Über die Karte" }).click();
   await expect(page.getByRole("dialog")).toContainText("OpenStreetMap");
@@ -34,6 +35,7 @@ test("desktop atlas, place links, controls and attribution", async ({ page }) =>
 
 test("keyboard markers open a focused detail and return to the guide entry", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Orte", exact: true }).click();
   const pin = page.locator('.atlas-pin[title="Altes Schloss"]');
   await pin.focus();
   await page.keyboard.press("Enter");
@@ -44,19 +46,14 @@ test("keyboard markers open a focused detail and return to the guide entry", asy
   await expect(page.getByRole("switch", { name: "Leben auf der Karte" })).not.toBeChecked();
 });
 
-test("the regional overview opens the selected village and its restaurant", async ({ page }) => {
+test("the regional overview zooms into the selected village", async ({ page }) => {
   await page.goto("/#region");
   const village = page.locator('.village-pin[title="Bärenweiler"]');
   await expect(village).toBeInViewport();
   await village.click();
-  await expect(page.getByLabel("Ort", { exact: true })).toHaveValue("Bärenweiler");
-  await page
-    .getByRole("complementary")
-    .getByRole("button", { name: /Café Heimat/ })
-    .click();
-  await expect(page.getByRole("heading", { name: "Café Heimat" })).toBeVisible();
+  await expect(page).toHaveURL(/view=/);
   await expect(
-    page.getByRole("link", { name: "Öffnungszeiten in der Kißlegg App" }),
-  ).toHaveAttribute("href", "https://www.kisslegg.app/restaurants/cafe-heimat");
-  await expect(page.locator('.food-pin[title="Café Heimat"]')).toBeInViewport();
+    page.locator(".settlement-name").filter({ hasText: "Bärenweiler" }).first(),
+  ).toBeInViewport();
+  await expect(page.getByRole("list", { name: "Szenen" })).toBeVisible();
 });

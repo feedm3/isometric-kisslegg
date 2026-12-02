@@ -1,15 +1,3 @@
-import {
-  Bike,
-  Bird,
-  CarFront,
-  Footprints,
-  GraduationCap,
-  Guitar,
-  type LucideIcon,
-  School,
-  TrainFront,
-  Truck,
-} from "lucide-react";
 import atlas from "../data/atlas.json";
 import footprint from "../data/footprint.json";
 import region from "../data/region.json";
@@ -22,7 +10,6 @@ export type MapActivity = {
   id: string;
   title: string;
   location: string;
-  icon: LucideIcon;
   train?: (typeof trains)[number];
   view: { bounds: number[] } | { point: number[]; zoom: number };
 };
@@ -83,7 +70,6 @@ export function mapActivities(
       id: "parkfest",
       title: "Parkfest mit Livemusik",
       location: "Schlosspark · Schlossterrasse",
-      icon: Guitar,
       view: { bounds: bounds.parkfest },
       layer: {
         load: lazyLoop(() => import("../data/party.json"), "party", "party-decor", "party-guest"),
@@ -96,7 +82,6 @@ export function mapActivities(
       id: train.id,
       title: train.title,
       location: train.id === "bodo" ? "Reute · Bahnhof Kißlegg" : "Wallmusried · Bahnhof Kißlegg",
-      icon: TrainFront,
       train,
       view: { point: station.point, zoom: 4 },
       layer: stationLayer,
@@ -106,7 +91,6 @@ export function mapActivities(
       id: "schlosspark-enten",
       title: "Enten auf dem Teich",
       location: "Schlosspark",
-      icon: Bird,
       view: { bounds: bounds.ducks },
       layer: {
         load: lazyLoop(() => import("../data/ducks.json"), "ducks", undefined, "pond-duck"),
@@ -119,7 +103,6 @@ export function mapActivities(
       id: "grundschule",
       title: "Große Pause",
       location: "Grundschule · Schulhof",
-      icon: School,
       view: { bounds: bounds.schoolyard.focus },
       layer: {
         load: lazyLoop(
@@ -137,7 +120,6 @@ export function mapActivities(
       id: "fahrradschule",
       title: "Radfahrstunde",
       location: "Jugendverkehrsschule",
-      icon: GraduationCap,
       view: { bounds: bounds.cyclingSchool },
       layer: {
         load: lazyLoop(
@@ -155,7 +137,6 @@ export function mapActivities(
       id: "bikepark-runden",
       title: "Runden im Bikepark",
       location: "Bikepark Kißlegg",
-      icon: Bike,
       view: { point: region.points.bikepark, zoom: 4 },
       layer: {
         load: async (pane) => (await import("./bike-riders")).bikeRiders(pane),
@@ -169,7 +150,6 @@ export function mapActivities(
       ambient: true,
       title: "Zu Fuß durchs Dorf",
       location: "Herrenstraße",
-      icon: Footprints,
       view: { point: atlas.points.ochsen, zoom: 4 },
       layer: {
         load: async (pane, signal, refresh) =>
@@ -184,7 +164,6 @@ export function mapActivities(
       ambient: true,
       title: "Autos an der Kreuzung",
       location: "Herrenstraße",
-      icon: CarFront,
       view: { point: atlas.points.junction, zoom: 4 },
       layer: {
         displayRate: true,
@@ -200,7 +179,6 @@ export function mapActivities(
       ambient: true,
       title: "Verkehr in Zaisenhofen",
       location: "Siemensstraße und Steinbeisstraße",
-      icon: Truck,
       view: { point: region.points.salvatore, zoom: 3 },
       layer: {
         displayRate: true,

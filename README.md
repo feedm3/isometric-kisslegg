@@ -53,7 +53,7 @@ The map opens in the town centre. Drag, pinch, scroll or use the keyboard and zo
 The guide can be closed and reopened with **Orte entdecken**. Select a place on
 the map or in the guide to open its details. The fragment in the address bar
 links directly to that place. **Ortsnamen** controls settlement labels down to
-hamlets and farmsteads. **Sehenswürdigkeiten & Lokale** independently controls
+hamlets and farmsteads. **Sehenswürdigkeiten** independently controls
 the guide pins. **Leben auf der Karte** pauses or resumes walkers, drivers, mallards, park guests and bike-park riders. Open **Zum Parkfest** in the Neues Schloss or Schlosspark guide to see the 50-person gathering. Reduced-motion preferences start the map paused.
 
 Select **ICE**, **Arverio** or **bodo-Regionalzug** under **Szenen** to follow that train. The links `#ice`, `#arverio` and `#bodo` open the same views; `#bahnhof` also opens the ICE. ICE and Arverio enter from Wangen via Wallmusried, stop on separate tracks and continue towards Leutkirch four minutes apart. The bodo arrives from Reute, changes ends in Kißlegg and returns towards Aulendorf. The regional overview shows each formation at map scale. Drag the map to release the camera.
@@ -66,9 +66,8 @@ the address shares the new map center. Browser location access requires HTTPS or
 
 **Region** fits the entire atlas on screen. Its `#region` link opens directly
 to Kißlegg, Oberriedgarten, Bärenweiler and Zaisenhofen. Select a village pin to visit it.
-**Einkehren** lists the 23 food and drink venues in this part of the Kißlegg App directory. Choose
-a settlement and then a venue to zoom to its building.
-Hours and menus stay with the source. Under **Sehenswertes**, **Orte** lists landmarks and local stories. **Szenen** opens a close-up of each activity and gives it a shareable link.
+The guide opens on **Szenen**. Select a thumbnail to watch the activity and share its link.
+**Orte** lists landmarks and local stories.
 
 ## How it works
 

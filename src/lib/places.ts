@@ -6,21 +6,20 @@ import { containsPoint } from "./map-footprint";
 
 export const points = { ...region.points, ...atlas.points };
 export type PlaceId = Exclude<keyof typeof points, "junction">;
-export type Section = "landmark" | "scenes" | "food";
+export type Section = "landmark" | "scenes";
 export type Place = {
   id: string;
   name: string;
   kind: string;
   group: string;
+  listed?: boolean;
   url: string;
   note?: string;
-  address?: string;
-  village?: string;
 };
 export function isMapped(place: Place): place is Place & { id: PlaceId } {
   return place.id !== "junction" && Object.hasOwn(points, place.id);
 }
-export const places = (catalog as Place[]).filter(isMapped).filter(({ id }) => {
+export const places = (catalog as Place[]).filter(isMapped).filter(({ id, group }) => {
   const [x, y] = points[id];
-  return containsPoint(x, y);
+  return group !== "food" && containsPoint(x, y);
 });

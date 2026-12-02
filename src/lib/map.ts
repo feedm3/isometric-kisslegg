@@ -10,7 +10,7 @@ import { mapClock } from "./map-clock";
 import { cloudMargin, containsPoint, tileCoverage } from "./map-footprint";
 import { AtlasTiles } from "./map-tiles";
 import { type MapView, maximumZoom, replaceMapView } from "./map-url";
-import { type PlaceId, places, points, type Section } from "./places";
+import { type PlaceId, places, points } from "./places";
 import { streetLife } from "./street-life";
 
 import { clearTrainTime, type Tracking, trainFollow } from "./train-follow";
@@ -59,7 +59,7 @@ type Options = {
   initial: string;
   initialView: MapView | null;
   pick: (id: PlaceId) => void;
-  village: (name: string) => void;
+  village: () => void;
   sceneError: (message: string, failed: boolean) => void;
   trackingChanged: (state: Tracking) => void;
   zoomChanged: (canIn: boolean, canOut: boolean) => void;
@@ -281,8 +281,7 @@ export function createMap(node: HTMLElement, options: Options) {
   const labels = L.layerGroup().addTo(map);
   const pins = L.layerGroup().addTo(map);
   const major = new Set(villages.map((v) => v.name));
-  let section: Section = "landmark",
-    selected: PlaceId | null = null,
+  let selected: PlaceId | null = null,
     namesEnabled = true,
     pinsEnabled = true;
   function activate(layer: L.LayerGroup, marker: L.Marker, callback: () => void) {
@@ -336,7 +335,7 @@ export function createMap(node: HTMLElement, options: Options) {
         });
         activate(labels, marker, () => {
           navigate(() => map.setView(anchor, 2, { animate: false }));
-          options.village(village.name);
+          options.village();
           node.focus({ preventScroll: true });
         });
         // The font and padding determine the actual space this label occupies.
@@ -417,14 +416,13 @@ export function createMap(node: HTMLElement, options: Options) {
     const zoom = map.getZoom();
     const visiblePins: L.Point[] = [];
     for (const place of places) {
-      if (place.group !== section && place.id !== selected) continue;
+      if (place.group !== "landmark" && place.id !== selected) continue;
       const at = coord(points[place.id]);
       if (zoom < 0.75) {
         const p = map.latLngToContainerPoint(at);
         if (visiblePins.some((v) => v.distanceTo(p) < 34)) continue;
         visiblePins.push(p);
       }
-      const isFood = place.group === "food";
       const tooltip = document.createElement("span");
       tooltip.textContent = place.name;
       const marker = L.marker(at, {
@@ -432,13 +430,13 @@ export function createMap(node: HTMLElement, options: Options) {
         alt: place.name,
         keyboard: true,
         icon: L.divIcon({
-          className: isFood ? "atlas-pin food-pin" : "atlas-pin",
+          className: "atlas-pin",
           html: "<span></span>",
           iconSize: [20, 20],
           iconAnchor: [10, 10],
         }),
       }).bindTooltip(tooltip, {
-        permanent: zoom >= 0.75 && (!isFood || selected === place.id),
+        permanent: zoom >= 0.75,
         direction: place.id === "park" ? "right" : "top",
         offset: place.id === "park" ? [7, 0] : [0, -6],
         className: "atlas-label",
@@ -558,21 +556,7 @@ export function createMap(node: HTMLElement, options: Options) {
     showRegion,
     activities,
     watch,
-    focusVillage: (name: string) =>
-      navigate(() => {
-        const village = villages.find((v) => v.name === name);
-        if (village) {
-          map.setView(coord(village.point), 2, { animate: false });
-          leaveRoomForGuide();
-        }
-      }),
-    showPlaces: (
-      nextSection: Section,
-      nextSelected: PlaceId | null,
-      names: boolean,
-      pins: boolean,
-    ) => {
-      section = nextSection;
+    showPlaces: (nextSelected: PlaceId | null, names: boolean, pins: boolean) => {
       selected = nextSelected;
       if (namesEnabled !== names) nameCenter = undefined;
       namesEnabled = names;

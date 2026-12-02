@@ -15,6 +15,7 @@ from landscape import (
 )
 from party import bake_party
 from PIL import Image
+from previews import guide_previews
 from raster import HEIGHT, WIDTH, project
 from schoolyard import bake_schoolyard
 from sources import CACHE, ORIGIN, OSM, ROOT, TRANSFORM, rasters
@@ -93,6 +94,7 @@ def main():
         scene.crop(
             ((cx - 170) * 2, (cy - 140) * 2, (cx + 170) * 2, (cy + 100) * 2)
         ).resize((340, 240)).save(out / f"{key}.webp", quality=89)
+    guide_previews(out)
     x, y = JUNCTION
     points["junction"] = [
         round(v) for v in project(x, y, height[int(y + 1000), int(x + 1000)])

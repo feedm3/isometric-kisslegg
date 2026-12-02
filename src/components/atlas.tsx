@@ -43,16 +43,12 @@ export default function Atlas({ sceneBounds }: { sceneBounds: SceneBounds }) {
   const [releaseChanged, setReleaseChanged] = useState(false);
   useEffect(() => onMapUpdate(() => setReleaseChanged(true)), []);
   const [zoom, setZoom] = useState([true, true]);
-  const [village, setVillage] = useState("Kißlegg");
-  const [section, setSection] = useState<Section>("landmark");
+  const [section, setSection] = useState<Section>("scenes");
   const openPlace = useCallback((id: PlaceId) => {
-    const place = places.find((p) => p.id === id);
-    if (!place) return;
     replaceMapTarget(id);
     select(id);
     setWatched(null);
-    if (place.village) setVillage(place.village);
-    setSection(place.group === "food" ? "food" : "landmark");
+    setSection("landmark");
     setSidebarHidden(false);
     setDrawer(true);
     api.current?.focus(id);
@@ -108,12 +104,10 @@ export default function Atlas({ sceneBounds }: { sceneBounds: SceneBounds }) {
           initial: target,
           initialView: view,
           pick: openPlace,
-          village: (name) => {
+          village: () => {
             replaceMapTarget("");
             select(null);
             setWatched(null);
-            setVillage(name);
-            setSection("food");
             setDrawer(false);
           },
           sceneError: (message, failed) =>
@@ -150,15 +144,14 @@ export default function Atlas({ sceneBounds }: { sceneBounds: SceneBounds }) {
     };
   }, [openActivity, openPlace, openRegion, sceneBounds]);
   useEffect(() => {
-    if (ready) api.current?.showPlaces(section, selected, labels, poi);
-  }, [ready, section, selected, labels, poi]);
+    if (ready) api.current?.showPlaces(selected, labels, poi && !watched);
+  }, [ready, watched, selected, labels, poi]);
   function overview() {
     replaceMapTarget("");
     select(null);
     setWatched(null);
     setDrawer(false);
-    setSection("landmark");
-    setVillage("Kißlegg");
+    setSection("scenes");
     api.current?.showTownOverview();
   }
   function list() {
@@ -316,12 +309,6 @@ export default function Atlas({ sceneBounds }: { sceneBounds: SceneBounds }) {
             </button>
           </div>
           <PlaceGuide
-            mapLoading={!ready && !failed}
-            village={village}
-            changeVillage={(name) => {
-              setVillage(name);
-              api.current?.focusVillage(name);
-            }}
             section={section}
             selected={selected}
             pick={openPlace}

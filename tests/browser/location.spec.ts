@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import footprint from "../../src/data/footprint.json";
+import { points } from "../../src/lib/places";
 
 test("location is opt-in and aligns with surveyed buildings in town and in Bärenweiler", async ({
   page,
@@ -12,11 +14,9 @@ test("location is opt-in and aligns with surveyed buildings in town and in Bäre
   await expect(button).toBeEnabled();
   expect(requests.some((url) => url.includes("location-terrain"))).toBe(false);
   for (const [name, longitude, latitude] of [
-    ["Neues Schloss", 9.881945, 47.788673],
-    ["Café Heimat", 9.867241, 47.775249],
+    ["palace", 9.881945, 47.788673],
+    ["cafe-heimat", 9.867241, 47.775249],
   ] as const) {
-    if (name === "Café Heimat")
-      await page.getByRole("button", { name: "Einkehren", exact: true }).click();
     await context.setGeolocation({ longitude, latitude, accuracy: 8 });
     await button.click();
     await expect(page.getByRole("status")).toHaveText("Dein ungefährer Standort ist markiert.");
@@ -24,12 +24,15 @@ test("location is opt-in and aligns with surveyed buildings in town and in Bäre
     await expect(dot).toHaveCount(1);
     await expect(dot).toBeInViewport();
     const position = await dot.boundingBox();
-    const venue = await page.locator(`.atlas-pin[title="${name}"]`).boundingBox();
-    if (!position || !venue) throw Error("Location or reference marker is missing");
+    const art = await page.locator('img[src$="/map/region-overview.webp"]').boundingBox();
+    if (!position || !art) throw Error("Location or regional overview is missing");
+    const [west, north, east] = footprint.bounds;
+    const scale = art.width / (east - west);
+    const [x, y] = points[name];
     expect(
       Math.hypot(
-        position.x + position.width / 2 - venue.x - venue.width / 2,
-        position.y + position.height / 2 - venue.y - venue.height / 2,
+        position.x + position.width / 2 - (art.x + (x - west) * scale),
+        position.y + position.height / 2 - (art.y + (y - north) * scale),
       ),
     ).toBeLessThan(12);
   }

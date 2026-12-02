@@ -23,7 +23,7 @@ export function ViewOptions({
 }: Props) {
   const switches = [
     { title: "Ortsnamen", icon: Tags, checked: labels, toggle: toggleLabels },
-    { title: "Sehenswürdigkeiten & Lokale", icon: MapPin, checked: poi, toggle: togglePoi },
+    { title: "Sehenswürdigkeiten", icon: MapPin, checked: poi, toggle: togglePoi },
     {
       title: "Leben auf der Karte",
       icon: Footprints,

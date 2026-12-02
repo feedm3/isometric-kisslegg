@@ -61,6 +61,7 @@
   },
   {
     "id": "friedhof-st-anna",
+    "listed": false,
     "name": "Friedhof St. Anna",
     "kind": "Friedhof",
     "note": "Zum Friedhof gehört die Kapelle St. Anna. Informationen zu den Grabfeldern und zur Friedhofsverwaltung gibt es bei der Gemeinde Kißlegg.",
@@ -73,6 +74,7 @@
   },
   {
     "id": "bikepark",
+    "listed": false,
     "name": "Bikepark Kißlegg",
     "kind": "Dirt- und Pumptrack",
     "note": "Neben dem Schützenhaus führen rund 270 Meter Dirt-Track und 115 Meter Pumptrack über Wellen und durch Kurven. Die Strecken sind aus Naturmaterialien gebaut.",
@@ -449,6 +451,7 @@
   },
   {
     "id": "cinema",
+    "listed": false,
     "name": "Kino Weiland",
     "kind": "Filmgeschichte",
     "group": "story",
@@ -462,6 +465,7 @@
   },
   {
     "id": "column",
+    "listed": false,
     "name": "Mariensäule",
     "kind": "Rathausplatz",
     "group": "story",

@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   other: process.env.ATLAS_RELEASE ? { "atlas-release": process.env.ATLAS_RELEASE } : {},
   title: "Kißlegg · Isometrischer Ortsatlas",
   description:
-    "Kißlegg im Allgäu als interaktive isometrische Karte. Vom Zellersee bis in die Dörfer reisen, Lokale finden und Ortsgeschichten entdecken.",
+    "Kißlegg im Allgäu als interaktive isometrische Karte. Vom Zellersee bis in die Dörfer reisen, Szenen beobachten und Ortsgeschichten entdecken.",
 };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
