@@ -175,6 +175,12 @@ button svg {
   inset: 0;
   background: transparent;
 }
+.opening-map {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
 .map-canvas.leaflet-container {
   background: #c9dce4;
   font-family: inherit;

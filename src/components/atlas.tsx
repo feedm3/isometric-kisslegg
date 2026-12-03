@@ -82,7 +82,6 @@ export default function Atlas({
   useEffect(() => {
     const node = host.current;
     if (!node) return;
-    let active = true;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     function syncMotion() {
       setPlaying(!motion.matches);
@@ -103,52 +102,47 @@ export default function Atlas({
         else api.current?.home();
       }
     }
-    import("../lib/map")
-      .then(({ createMap }) => {
-        if (!active) return;
-        const { target, view } = readMapLink(new URL(window.location.href));
-        const map = createMap(node, {
-          sceneBounds,
-          initial: target,
-          initialView: view,
-          pick: openPlace,
-          village: () => {
-            replaceMapTarget("");
-            select(null);
-            setWatched(null);
-            setDrawer(false);
-          },
-          manualPan: () => {
-            select(null);
-            setWatched(null);
-          },
-          sceneError: (message, failed) =>
-            setSceneErrors((previous) => {
-              if (previous.includes(message) === failed) return previous;
-              return failed
-                ? [...previous, message]
-                : previous.filter((entry) => entry !== message);
-            }),
-          trackingChanged: setTracking,
-          zoomChanged: (a, b) => setZoom([a, b]),
-        });
-        api.current = map;
-        syncMotion();
-        setActivities(map.activities.filter((activity) => !activity.ambient));
-        // createMap has already framed and started following the linked activity.
-        if (target) syncLocation(false);
-      })
-      .catch(() => {
-        if (active) {
-          checkMapRelease();
-          setFailed(true);
-        }
+    // Include the map in the initial script requests, but evaluate Leaflet only
+    // in the browser. The static export also renders this component on Node.
+    try {
+      const { createMap } = require("../lib/map") as typeof import("../lib/map");
+      const { target, view } = readMapLink(new URL(window.location.href));
+      const map = createMap(node, {
+        sceneBounds,
+        initial: target,
+        initialView: view,
+        pick: openPlace,
+        village: () => {
+          replaceMapTarget("");
+          select(null);
+          setWatched(null);
+          setDrawer(false);
+        },
+        manualPan: () => {
+          select(null);
+          setWatched(null);
+        },
+        sceneError: (message, failed) =>
+          setSceneErrors((previous) => {
+            if (previous.includes(message) === failed) return previous;
+            return failed ? [...previous, message] : previous.filter((entry) => entry !== message);
+          }),
+        trackingChanged: setTracking,
+        zoomChanged: (a, b) => setZoom([a, b]),
       });
+      api.current = map;
+      syncMotion();
+      setActivities(map.activities.filter((activity) => !activity.ambient));
+      // createMap has already framed and started following the linked activity.
+      if (target) syncLocation(false);
+    } catch {
+      checkMapRelease();
+      setFailed(true);
+    }
     motion.addEventListener("change", syncMotion);
     const onPopState = () => syncLocation(true);
     window.addEventListener("popstate", onPopState);
     return () => {
-      active = false;
       motion.removeEventListener("change", syncMotion);
       window.removeEventListener("popstate", onPopState);
       api.current?.destroy();
@@ -205,7 +199,9 @@ export default function Atlas({
             ref={host}
             className="map-canvas"
             aria-label="Ortskarte, mit Pfeiltasten verschieben"
-          />
+          >
+            <div className="opening-map" aria-hidden="true" />
+          </section>
           {!ready && (
             <div role="status" className={failed ? "loading failed" : "loading"}>
               {failed

@@ -1,5 +1,6 @@
 import { fetchMapAsset, mapAsset, mapImage } from "./map-asset";
 import { maskedSprites } from "./masked-sprites";
+import { restorePoseBytes } from "./sprite-poses";
 import { groundOrder, type StreetScene, streetSprite, type View } from "./street-sprites";
 import { trains } from "./train-routes";
 
@@ -56,6 +57,7 @@ export async function stationTrains(pane: HTMLElement, signal: AbortSignal): Pro
   )
     throw new Error("Train timetable and poses belong to different exports");
   const data = new DataView(raw, 4, poses);
+  restorePoseBytes(bytes.subarray(4, 4 + poses));
   const frame = index.frame;
   if (
     sheet.naturalWidth !== index.columns * frame.width ||
@@ -69,20 +71,20 @@ export async function stationTrains(pane: HTMLElement, signal: AbortSignal): Pro
     frame.height,
     index.maskBytes.length,
   );
-  const variants: { base: number; mask?: Uint8Array }[] = [];
-  for (let cursor = 4 + poses; cursor < raw.byteLength; ) {
-    const base = header.getUint16(cursor, true);
-    const size = header.getUint16(cursor + 2, true);
-    cursor += 4;
-    if (
-      base >= templates.count ||
-      (size && size !== index.maskBytes[base]) ||
-      cursor + size > raw.byteLength
-    )
-      throw new Error("Invalid train mask");
-    variants.push({ base, mask: size ? bytes.subarray(cursor, cursor + size) : undefined });
-    cursor += size;
+  const variants: { base: number; mask?: Uint8Array; column: number; stride: number }[] = [];
+  let cursor = 4 + poses;
+  for (const [base, size] of index.maskBytes.entries()) {
+    const count = header.getUint16(cursor, true);
+    cursor += 2;
+    variants.push({ base, column: 0, stride: 1 });
+    const length = count * size;
+    if (cursor + length > raw.byteLength) throw new Error("Incomplete train masks");
+    const mask = bytes.subarray(cursor, cursor + length);
+    for (let column = 0; column < count; column++)
+      variants.push({ base, mask, column, stride: count });
+    cursor += length;
   }
+  if (cursor !== raw.byteLength) throw new Error("Unexpected train mask data");
   const book = {
     ...index,
     data,
@@ -97,8 +99,8 @@ export async function stationTrains(pane: HTMLElement, signal: AbortSignal): Pro
       return { path: `vehicle-art/${index.models[base]}.webp`, clipped: !!mask };
     },
     paintFrame(ctx: CanvasRenderingContext2D, i: number) {
-      const { base, mask } = variants[i];
-      templates.draw(ctx, base, frame.left, frame.top, mask);
+      const { base, mask, column, stride } = variants[i];
+      templates.draw(ctx, base, frame.left, frame.top, mask, column, stride);
     },
   };
   const tracks = new Map<string, HTMLImageElement>();

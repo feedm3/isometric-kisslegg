@@ -308,8 +308,10 @@ views `?view=2106,1530,6` (K 8043), `?view=2922,1504,6` (Espanweg) and
 
 The map opens at zoom 3.75 near the Neues Schloss. At zoom 6, one native
 town pixel spans eight CSS pixels. Pinch, wheel, buttons, keyboard controls and
-shared `?view=x,y,6` links use the same camera limit. Each tile queue includes
-a half-tile margin for dragging.
+shared `?view=x,y,6` links use the same camera limit. The opening view paints its visible central tiles from the static HTML while the
+interactive map loads. Shared links start directly at their destination. From
+zoom 3, the half-tile drag margin starts on map contact or keyboard interaction.
+Regional overviews warm their margin once visible tiles have loaded.
 
 | View | Scenery | Display and storage |
 | --- | --- | --- |
@@ -553,7 +555,7 @@ street sprite compositor and regional traffic’s packed visibility masks.
 Each formation has its own stacking context, ordered at the common platform
 cross section. A geometry test checks road-traffic clearance along all three routes. Recheck separation when changing
 the yard or traffic lanes. Foreground roofs and trees clip individual coaches
-inside each formation. Only views intersecting the station at zoom 0 and above load its artwork and pose pack. Here the station renderer clips passing carriages behind station buildings. Below zoom 0, the regional renderer draws the same carriages at map scale everywhere and skips the foreground mask downloads. Lightweight camera anchors every 16 metres allow the
+inside each formation. Only views intersecting the station at zoom 0 and above load its artwork and pose pack. The pack delta-codes six-byte poses and groups visibility masks by carriage heading. Within a group it stores each mask byte across all variants consecutively, so the painter can read one column directly from the decompressed bytes. Below zoom 0, the regional renderer draws the same carriages at map scale everywhere and skips the foreground mask downloads. Lightweight camera anchors every 16 metres allow the
 guide to locate a train before loading its sprites.
 
 The map keeps one in-memory clock for the lifetime of the page. A scene reads

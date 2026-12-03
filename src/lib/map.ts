@@ -4,6 +4,7 @@ import footprint from "../data/footprint.json";
 import region from "../data/region.json";
 import settlements from "../data/settlements.json";
 import { CloudDetail } from "./cloud-detail";
+import { homeView } from "./home-view";
 import { type MapActivity, mapActivities, type SceneBounds } from "./map-activities";
 import { mapAsset } from "./map-asset";
 import { MapBackdrop, paintTouchBackdrop } from "./map-backdrop";
@@ -164,7 +165,10 @@ export function createMap(node: HTMLElement, options: Options) {
   map.on("zoomend", scheduleView);
   abort.signal.addEventListener("abort", () => cancelAnimationFrame(cameraFrame), { once: true });
   const home = () =>
-    navigate(() => map.setView(coord([1838.51, 1016.47]), 3.75, { animate: false }), true);
+    navigate(
+      () => map.setView(coord([homeView.x, homeView.y]), homeView.zoom, { animate: false }),
+      true,
+    );
   const restore = (view: MapView) =>
     navigate(() => {
       map.sharedView = view;
@@ -273,7 +277,7 @@ export function createMap(node: HTMLElement, options: Options) {
   map.on("moveend", warmTownPreview);
   warmTownPreview();
   paintTouchBackdrop(map, [regionPreview, townPreview, clouds], abort.signal);
-  new AtlasTiles({
+  const tiles = new AtlasTiles({
     bounds: extent,
     noWrap: true,
     minZoom: -5,
@@ -282,6 +286,17 @@ export function createMap(node: HTMLElement, options: Options) {
     keepBuffer: 1,
     updateWhenIdle: false,
   }).addTo(map);
+  // Drop the opening patch once the real grid paints or the camera leaves it.
+  const opening = node.querySelector(".opening-map")?.shadowRoot;
+  if (opening) {
+    const clearOpening = () => {
+      opening.replaceChildren();
+      tiles.off("load", clearOpening);
+      map.off("movestart resize", clearOpening);
+    };
+    tiles.on("load", clearOpening);
+    map.on("movestart resize", clearOpening);
+  }
   new NetworkTracks().addTo(map);
   const labels = L.layerGroup().addTo(map);
   const pins = L.layerGroup().addTo(map);

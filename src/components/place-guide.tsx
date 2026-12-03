@@ -8,7 +8,6 @@ import {
   Plane,
   TrainFront,
 } from "lucide-react";
-import Image from "next/image";
 import { useEffect, useRef } from "react";
 import type { MapActivity } from "../lib/map-activities";
 import { mapAsset } from "../lib/map-asset";
@@ -30,7 +29,7 @@ function GuideThumbnail({ id }: { id: string }) {
   return (
     <picture>
       <source srcSet={[1, 2, 3].map((density) => `${preview(density)} ${density}x`).join(", ")} />
-      <Image unoptimized src={preview(1)} alt="" width={68} height={48} />
+      <img loading="lazy" decoding="async" src={preview(1)} alt="" width={68} height={48} />
     </picture>
   );
 }
@@ -154,8 +153,9 @@ export function PlaceGuide({
           <ArrowLeft size={16} />
           Alle Orte
         </button>
-        <Image
-          unoptimized
+        {/* biome-ignore lint/performance/noImgElement: This thumbnail is generated at its display size for the static export. */}
+        <img
+          decoding="async"
           src={mapAsset(`${place.id}.webp`)}
           width={340}
           height={240}

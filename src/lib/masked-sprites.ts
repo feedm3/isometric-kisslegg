@@ -50,6 +50,7 @@ export function maskedSprites(
       y: number,
       bytes?: Uint8Array,
       offset = 0,
+      stride = 1,
     ) {
       if (!bytes) {
         copy(context, base, x, y);
@@ -59,7 +60,7 @@ export function maskedSprites(
       scratch ??= new ImageData(width, height);
       scratch.data.set(image.data);
       for (let j = 0; j < pixels.length; j++)
-        if (!(bytes[offset + (j >> 3)] & (1 << (j & 7)))) scratch.data[pixels[j]] = 0;
+        if (!(bytes[offset + (j >> 3) * stride] & (1 << (j & 7)))) scratch.data[pixels[j]] = 0;
       context.putImageData(scratch, x, y);
     },
   };

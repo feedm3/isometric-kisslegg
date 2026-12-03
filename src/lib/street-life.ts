@@ -37,6 +37,8 @@ export function streetLife(
   let startingDensity = 0;
 
   type Scene = (typeof scenes)[number];
+  const animatedScenes: Scene[] = [];
+  const trafficScenes: Scene[] = [];
   function failed(scene: Scene) {
     scene.paint?.hide?.();
     scene.paint = undefined;
@@ -60,7 +62,7 @@ export function streetLife(
       return;
     }
     const elapsed = clock.seconds();
-    for (const scene of scenes) if (scene.visible && !scene.displayRate) draw(scene, elapsed);
+    for (const scene of animatedScenes) draw(scene, elapsed);
     timer = setTimeout(tick, 1000 / 24);
   }
   function tickTraffic() {
@@ -71,7 +73,7 @@ export function streetLife(
       return;
     }
     const elapsed = clock.seconds();
-    for (const scene of scenes) if (scene.visible && scene.displayRate) draw(scene, elapsed);
+    for (const scene of trafficScenes) draw(scene, elapsed);
     trafficFrame = requestAnimationFrame(tickTraffic);
   }
   function viewport(center: L.LatLng, zoom: number): View {
@@ -130,6 +132,7 @@ export function streetLife(
     view = transition?.view ?? viewport(map.getCenter(), zoom);
     const visibleZoom = transition?.zoom ?? zoom;
     const elapsed = clock.seconds();
+    animatedScenes.length = trafficScenes.length = 0;
     for (const scene of scenes) {
       scene.visible =
         visibleZoom >= scene.minZoom &&
@@ -144,6 +147,9 @@ export function streetLife(
         continue;
       }
       draw(scene, elapsed);
+      if (scene.paint && (scene.paint.active?.() ?? true)) {
+        (scene.displayRate ? trafficScenes : animatedScenes).push(scene);
+      }
       if (scene.requested) continue;
       scene.requested = true;
       scene
@@ -165,15 +171,13 @@ export function streetLife(
         });
     }
     pane.style.visibility = scenes.some((scene) => scene.visible) ? "visible" : "hidden";
-    const active = (scene: Scene) =>
-      scene.visible && scene.paint && (scene.paint.active?.() ?? true);
-    if (playing && scenes.some((scene) => scene.displayRate && active(scene))) {
+    if (playing && trafficScenes.length) {
       if (!trafficFrame) trafficFrame = requestAnimationFrame(tickTraffic);
     } else {
       cancelAnimationFrame(trafficFrame);
       trafficFrame = 0;
     }
-    if (playing && scenes.some((scene) => !scene.displayRate && active(scene))) {
+    if (playing && animatedScenes.length) {
       if (timer === undefined) {
         timer = setTimeout(tick, 1000 / 24);
       }

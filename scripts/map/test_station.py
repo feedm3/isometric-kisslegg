@@ -14,6 +14,13 @@ from sources import OSM, ROOT
 from station import TRACKS, track_line
 
 
+def station_poses(assets):
+    raw = gzip.decompress((assets / "trains.pack").read_bytes())
+    length = struct.unpack_from("<I", raw)[0]
+    deltas = np.frombuffer(raw, np.uint8, count=length, offset=4).reshape(-1, 6)
+    return deltas.cumsum(axis=0, dtype=np.uint8).view("<i2")
+
+
 class PlatformSeparation(unittest.TestCase):
     def test_formations_stay_on_separate_non_crossing_lines(self):
         ways = {
@@ -29,11 +36,7 @@ class PlatformSeparation(unittest.TestCase):
     def test_platform_order_holds_along_the_baked_approaches(self):
         assets = ROOT / "public/map/station"
         manifest = json.loads((assets / "index.json").read_text())
-        data = gzip.decompress((assets / "trains.pack").read_bytes())
-        length = struct.unpack_from("<I", data)[0]
-        poses = np.frombuffer(data, dtype="<i2", count=length // 2, offset=4).reshape(
-            -1, 3
-        )
+        poses = station_poses(assets)
         paths = []
         for i, service in enumerate(
             json.loads((ROOT / "src/data/station.json").read_text())["services"]
@@ -61,9 +64,7 @@ class PlatformSeparation(unittest.TestCase):
         root = ROOT / "public/map"
         station = root / "station"
         index = json.loads((station / "index.json").read_text())
-        data = gzip.decompress((station / "trains.pack").read_bytes())
-        count = struct.unpack_from("<I", data)[0] // 2
-        xy = np.frombuffer(data, "<i2", count=count, offset=4).reshape(-1, 3)[:, :2] / 4
+        xy = station_poses(station)[:, :2] / 4
         anchors = cKDTree(xy)
         roads = root / "road-life"
         road_index = json.loads((roads / "index.json").read_text())

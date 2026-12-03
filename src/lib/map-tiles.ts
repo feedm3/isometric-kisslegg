@@ -70,6 +70,8 @@ const grid = L.GridLayer.prototype as L.GridLayer & {
 // Native raster imagery and regional geometry share Leaflet’s tile queue and footprint.
 export class AtlasTiles extends BufferedGridLayer {
   declare protected _update: () => void;
+  private panStarted = false;
+  private restingCenter?: L.Point;
   private previousView?: { center: L.Point; zoom: number };
   private lead = L.point(0, 0);
   private lastLevel?: number;
@@ -134,14 +136,24 @@ export class AtlasTiles extends BufferedGridLayer {
     if (zoom === undefined) return view;
     const center = view.getCenter();
     const previous = this.previousView;
-    if (!previous || previous.zoom !== zoom) this.lead = L.point(0, 0);
-    else if (!center.equals(previous.center)) {
+    if (!previous || previous.zoom !== zoom) {
+      this.lead = L.point(0, 0);
+      this.restingCenter = center;
+    } else if (!center.equals(previous.center)) {
       const delta = center.subtract(previous.center);
       this.lead = delta.multiplyBy(
         this.getTileSize().x / (4 * Math.max(Math.abs(delta.x), Math.abs(delta.y))),
       );
     }
     this.previousView = { center, zoom };
+    // A stationary close-up already has a painted overview beneath it. Fetch
+    // the drag margin on contact, before the first movement of the camera.
+    if (zoom >= 3 && !this.panStarted) {
+      // A following camera can move without an input event. Ignore the small
+      // layout adjustment when the guide first gains its scrollbar.
+      if (!this.restingCenter || center.distanceTo(this.restingCenter) < 16) return view;
+      this.panStarted = true;
+    }
     const size = this.getTileSize();
     const first = view.getTopLeft().unscaleBy(size).floor();
     const end = view.getBottomRight().unscaleBy(size).ceil();
@@ -159,7 +171,16 @@ export class AtlasTiles extends BufferedGridLayer {
     if (this._tileZoom === Math.round(this._map.getZoom())) this._update();
   }
 
+  private preparePan = () => {
+    if (this.panStarted) return;
+    this.panStarted = true;
+    this.fillFringe();
+  };
+
   override onAdd(map: L.Map) {
+    const node = map.getContainer();
+    node.addEventListener("pointerdown", this.preparePan);
+    node.addEventListener("keydown", this.preparePan);
     this.on("load", this.fillFringe, this).on("tileunload", this.unload, this);
     return super.onAdd(map);
   }
@@ -171,6 +192,10 @@ export class AtlasTiles extends BufferedGridLayer {
     this.renderer = undefined;
   }
   override onRemove(map: L.Map) {
+    const node = map.getContainer();
+    node.removeEventListener("pointerdown", this.preparePan);
+    node.removeEventListener("keydown", this.preparePan);
+    this.panStarted = false;
     window.clearTimeout(this.pruneTimer);
     this.previousView = undefined;
     this.lastLevel = this.warmLevel = undefined;

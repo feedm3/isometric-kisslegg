@@ -8,6 +8,7 @@ import struct
 import numpy as np
 from PIL import Image, ImageDraw
 from platform_models import save_platform_models, station_geometry
+from pose_stream import pose_deltas
 from raster import HEIGHT, TOWN_MARGIN, WIDTH
 from region_scene import SpatialIndex, Terrain, add_survey
 from region_sources import inverse
@@ -237,6 +238,36 @@ def track_art(features, ways, project_xy, foreground, fine_depth, out):
     return decor
 
 
+def pack_formations(poses, variants, template_count):
+    # Consecutive cuts through the same carriage agree over most of its
+    # silhouette. Store each mask byte across all cuts before the next byte.
+    groups = [[] for _ in range(template_count)]
+    for old_id, (base, mask) in enumerate(variants):
+        groups[base].append((old_id, mask))
+    remap = np.empty(len(variants), dtype="<u2")
+    records = bytearray()
+    clear_id = 0
+    for group in groups:
+        masks = []
+        for old_id, mask in group:
+            if mask:
+                masks.append(mask)
+            new_id = clear_id + len(masks) if mask else clear_id
+            if new_id > 65535:
+                raise ValueError("Too many train visibility variants")
+            remap[old_id] = new_id
+        records.extend(struct.pack("<H", len(masks)))
+        if masks:
+            matrix = np.frombuffer(b"".join(masks), np.uint8).reshape(len(masks), -1)
+            records.extend(matrix.T.tobytes())
+        clear_id += 1 + len(masks)
+    rows = np.frombuffer(poses, "<u2").reshape(-1, 3).copy()
+    rows[:, 2] = remap[rows[:, 2]]
+    return gzip.compress(
+        struct.pack("<I", rows.nbytes) + pose_deltas(rows) + records, mtime=0
+    )
+
+
 def bake_formations(fine_depth, ways, stops, project_xy, foreground, decor, out):
     # Store reusable unoccluded carriage images plus the occasional foreground
     # mask separately so a moving train never needs a full scene-sized canvas.
@@ -354,12 +385,7 @@ def bake_formations(fine_depth, ways, stops, project_xy, foreground, decor, out)
     indexed.save(
         out / "trains.png", transparency=palette[:, 3].tobytes(), optimize=True
     )
-    records = bytearray(struct.pack("<I", len(poses)))
-    records.extend(poses)
-    for base, mask in variants:
-        records.extend(struct.pack("<HH", base, len(mask)))
-        records.extend(mask)
-    (out / "trains.pack").write_bytes(gzip.compress(records, mtime=0))
+    (out / "trains.pack").write_bytes(pack_formations(poses, variants, len(frames)))
     manifest = {
         "step": STEP,
         "cell": CELL,
