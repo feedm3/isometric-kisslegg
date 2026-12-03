@@ -9,19 +9,28 @@ from landscape import GroundWindow, ground_art, ground_shadows
 from PIL import Image, ImageChops
 from region_scene import SpatialIndex
 from region_sources import inverse
+from terrain_relief import relief_material, terrain_relief
+
+MESH_STEP = 4
+LIGHT_DENSITY = 2
+
+
+def sample_ground(height, east, north):
+    fi = np.clip(east + 999.5, 0, 1998.999)
+    fj = np.clip(north + 999.5, 0, 1998.999)
+    i, j = fi.astype(int), fj.astype(int)
+    dx, dy = fi - i, fj - j
+    z = ((1 - dx) * height[j, i] + dx * height[j, i + 1]) * (1 - dy) + (
+        (1 - dx) * height[j + 1, i] + dx * height[j + 1, i + 1]
+    ) * dy
+    return z, i, j
 
 
 def project_ground(x, y, height):
     z = 8.0
     for _ in range(4):
         east, north = inverse(x, y, z)
-        fi = np.clip(east + 999.5, 0, 1998.999)
-        fj = np.clip(north + 999.5, 0, 1998.999)
-        i, j = fi.astype(int), fj.astype(int)
-        dx, dy = fi - i, fj - j
-        z = ((1 - dx) * height[j, i] + dx * height[j, i + 1]) * (1 - dy) + (
-            (1 - dx) * height[j + 1, i] + dx * height[j + 1, i + 1]
-        ) * dy
+        z, i, j = sample_ground(height, east, north)
     light = 1 + np.clip((height[j, np.minimum(i + 3, 1999)] - z) * 0.04, -0.055, 0.055)
     return east, north, z, light
 
@@ -58,8 +67,9 @@ def textured_mesh(source, window, east, north, span, density):
 
 
 class TownGround:
-    def __init__(self, height, features, buildings, trees):
+    def __init__(self, height, features, buildings, trees, fine_height=None):
         self.height = height
+        self.fine_height = fine_height
         self.decks = town_decks(features, height)
         self.features, self.models, self.trees = (
             SpatialIndex(),
@@ -89,9 +99,16 @@ class TownGround:
                 tree,
             )
 
-    def render(self, x, y, span, density):
+    def render(self, x, y, span, density, relief_bounds=None):
+        # A mesh-cell gutter gives adjacent blocks the same light samples
+        # across their shared edge, including the final interpolation.
+        origin = x, y
+        fine = self.fine_height if relief_bounds is not None else None
+        gutter = MESH_STEP if fine is not None else 0
+        x, y, span = x - gutter, y - gutter, span + 2 * gutter
         sx, sy = np.meshgrid(
-            np.arange(x, x + span + 1, 4), np.arange(y, y + span + 1, 4)
+            np.arange(x, x + span + 1, MESH_STEP),
+            np.arange(y, y + span + 1, MESH_STEP),
         )
         east, north, z, _ = project_ground(sx, sy, self.height)
         window = GroundWindow(
@@ -114,15 +131,27 @@ class TownGround:
             self.trees.query(*bounds),
             coarse,
         )
-        shade = np.asarray(textured_mesh(shadow, coarse, east, north, span, 2)) / 255
-        sx, sy = np.meshgrid(
-            x + (np.arange(span * 2) + 0.5) / 2, y + (np.arange(span * 2) + 0.5) / 2
+        shade = (
+            np.asarray(textured_mesh(shadow, coarse, east, north, span, LIGHT_DENSITY))
+            / 255
         )
+        light_span = span * LIGHT_DENSITY
+        offsets = (np.arange(light_span) + 0.5) / LIGHT_DENSITY
+        sx, sy = np.meshgrid(x + offsets, y + offsets)
         e, n, _, slope = project_ground(sx, sy, self.height)
-        water = np.asarray(art.resize((span * 2,) * 2, Image.Resampling.BOX)).astype(
+        material = np.asarray(art.resize((light_span,) * 2, Image.Resampling.BOX)).astype(
             int
         )
-        ripple = (water[:, :, 2] > water[:, :, 0] + 20) * (
+        if fine is not None:
+            detail = terrain_relief(
+                fine, lambda x, y: sample_ground(self.height, x, y)[0], e, n
+            )
+            left, top, right, bottom = relief_bounds
+            edge = np.minimum(
+                np.minimum(sx - left, right - sx), np.minimum(sy - top, bottom - sy)
+            )
+            slope += detail * relief_material(material) * np.clip(edge / 32, 0, 1)
+        ripple = (material[:, :, 2] > material[:, :, 0] + 20) * (
             np.sin(n * 1.6 + np.sin(e * 0.19)) * 2.2 + np.sin(e * 0.09 + n * 0.64) * 2.5
         )
         light = (1 - shade) * slope + ripple / 185
@@ -139,11 +168,17 @@ class TownGround:
             .resize(art.size, Image.Resampling.BILINEAR)
             .convert("RGB")
         )
-        rgb = np.array(ImageChops.add(lit, ImageChops.multiply(art, bright)))
-        depth = np.array(
-            Image.fromarray(z.astype(np.float32)).resize(
-                art.size, Image.Resampling.BILINEAR
-            )
+        colour = ImageChops.add(lit, ImageChops.multiply(art, bright))
+        if gutter:
+            low, high = gutter * density, (span - gutter) * density
+            colour = colour.crop((low, low, high, high))
+            spacing = gutter // MESH_STEP
+            # Keep the original depth interpolation at the block edge. The
+            # lighting gutter must never change how a surveyed face is clipped.
+            z = z[spacing:-spacing, spacing:-spacing]
+        heights = Image.fromarray(z.astype(np.float32)).resize(
+            colour.size, Image.Resampling.BILINEAR
         )
-        paint_decks(rgb, depth, self.decks, (x, y), density)
+        rgb, depth = np.array(colour), np.array(heights)
+        paint_decks(rgb, depth, self.decks, origin, density)
         return rgb, depth

@@ -263,3 +263,23 @@ inventory would still help with low saplings, overlapping crowns and
 the trees planted after August 2025.
 [LGL source imagery](https://opengeodata.lgl-bw.de/data/dop20/dop20rgb_32_565_5292_2_bw.zip) ·
 [Atlas tree method](rendering.md#trees)
+
+## DGM025 in the atlas
+
+The four central GeoTIFFs use EPSG:25832 horizontal coordinates and
+DHHN2016 heights. Their source records list the same acquisition and
+revision dates as DGM1 in this area. Across four million co-located DGM1
+posts the mean absolute difference was 0.66 cm. The useful differences
+occur across narrow changes in grade.
+
+| Witness | EPSG:25832 east, north | Measured profile |
+| --- | --- | --- |
+| Western drainage ditch | 565547.328, 5292937.078 | The lowest point in an 8 m cross-section drops by 26 cm. |
+| Zellersee shore path | 565877.234, 5293029.565 | The steepest sampled part of a 14 m profile changes from 0.55 to 1.13 m/m. |
+| Grass verge below Altes Schloss | 565994.045, 5292840.111 | The surface is 39 cm lower at the break in slope. |
+
+These are local profile measurements. The land survey predates the 2025
+Schlosspark renovation. Water surfaces keep their existing mapped bounds
+and colour. Elevations inside water are unsuitable for mapping depth.
+[Survey archive](https://opengeodata.lgl-bw.de/data/dgm025/dgm025_32_565_5292_2_bw.zip) ·
+[Atlas method](rendering.md#close-zoom)

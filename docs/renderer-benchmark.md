@@ -180,3 +180,36 @@ image decodes at each zoom. Before visible coaches retained their own heading,
 the same test measured 2,289 and 2,358 decodes respectively. The test samples
 the coaches’ canvas pixels to verify that both services display artwork during
 the overlap. [Two-train cache regression](../tests/browser/rural-model-cache.spec.ts)
+
+## DGM025 at town inspection zoom
+
+On 3 December 2026, cold Chromium runs against local static exports compared
+atlas 0.7.3 with 0.7.4. Each view opened in a fresh context. The desktop
+viewport was 1440 × 900 at DPR 1 and the emulated phone was 390 × 844 at
+DPR 3. The 30 visits per export covered the opening, palace and rural views
+and six terrain sites. Request counts matched in every paired view.
+
+| Phone view | 0.7.3 encoded body bytes | 0.7.4 encoded body bytes |
+| --- | ---: | ---: |
+| Opening town view | 1,968,649 | 1,968,657 |
+| Palace at zoom 6 | 1,529,651 | 1,528,559 |
+| Rural detail at zoom 6 | 1,007,510 | 1,007,518 |
+| Western stream bank at zoom 6 | 1,179,121 | 1,182,743 |
+| Paul-Moser-Straße at zoom 6 | 1,177,995 | 1,175,403 |
+
+The bake used the same WebP quality setting with the encoder's most
+thorough compression method. The town inspection group went from
+34,515,570 to 33,266,658 bytes as coverage grew from 2,191 to 2,197 cells.
+The whole export went from 225,981,092 to 224,732,188 bytes. All other map
+asset fingerprints matched the baseline. The six phone tiles at the stream
+bank transferred 75,992 bytes, within the 78,000-byte regression limit.
+
+In an additional three alternating trials per export, the phone profile
+repeated zooms 5 and 6 at the stream bank. Chromium used 4× CPU throttling,
+a 64 MB GPU memory limit, 100 ms network latency and a 375,000 B/s download
+limit. The 95th-percentile frame interval was 16.7–16.8 ms in both exports.
+The median from the first zoom action to decoding the selected cold tile
+was 350 ms in 0.7.3 and 397 ms in 0.7.4.
+
+[Town close-up browser budget](../tests/browser/cartography.spec.ts)
+· [Measured terrain profiles](geodata-research.md#dgm025-in-the-atlas)

@@ -42,7 +42,7 @@ export function AtlasInfo({ dialogRef }: { dialogRef: RefObject<HTMLDialogElemen
             <a href="https://www.govdata.de/dl-de/by-2-0">dl-de/by-2-0</a> (verändert)
           </div>
           <a href="https://opengeodata.lgl-bw.de/">
-            ALKIS-Hausumringe, LoD2, DGM1, nDOM1 und DOP20
+            ALKIS-Hausumringe, LoD2, DGM1, DGM025, nDOM1 und DOP20
           </a>
         </li>
         <li>

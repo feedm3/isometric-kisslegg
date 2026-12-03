@@ -315,7 +315,7 @@ a half-tile margin for dragging.
 | --- | --- | --- |
 | Regional and town overview through zoom 3 | Pre-rendered WebP pyramid with an illustrated overview behind it | 512 samples across a 256 CSS px tile. The countryside uses the closest available regional parent. |
 | Town at zoom 4 or 5 | Survey meshes, land cover and ways from the close-zoom generator | 512 × 512 WebP for each visible 128 or 64 native px square. |
-| Town at zoom 6 | Roofs, façades, tree crowns and ground artwork from the original sources | The baker samples triangles at 20×, paints ground at 64 samples/metre and filters to 16×. A 1024 × 1024 WebP covers a 64 native px square (512 CSS px). Flat cells with low colour variation can reuse their zoom-5 tile. |
+| Town at zoom 6 | Roofs, façades, tree crowns and ground artwork with DGM025 relief | The baker samples triangles at 20×, paints ground at 64 samples/metre and filters to 16×. A 1024 × 1024 WebP covers a 64 native px square (512 CSS px). Flat cells with low colour variation can reuse their zoom-5 tile. |
 | Railway, cycling school, bike park and town boundary at zooms 4–6 | Patches painted from the regional roads, terrain and original building and tree surfaces | Each zoom loads its own WebPs. The border interpolates regional and town survey samples over 64 native px, matching the motion masks. |
 | Rest of the illustrated region at zooms 4–6 | Camera-projected survey geometry and land-cover paths | Each 512 native px cell is an independent gzip pack, reused across zooms. The browser paints a visible 256 CSS px tile at up to two samples per CSS pixel. |
 
@@ -328,6 +328,25 @@ which reads its unblended town-border cache and the activity geometry. Baked
 tiles keep the busiest animated views usable on a browser with WebGL disabled.
 Tile coordinates are signed. Always derive parent coordinates with floor
 division. Register coverage in native atlas pixels.
+
+The town inspection baker adds relief from the 25 cm DGM025 raster.
+It registers the four GeoTIFFs by their pixel centres and compares
+short slopes with the existing broad hillshade. A small deadband
+suppresses weak variation. The painted water and road colours mask
+the relief.
+The existing DGM1 surface supplies projection, depth and actor
+placement. Relief tapers out before the town-to-region blend. The
+regional inspection tiles, geometry packs and ordinary town zooms
+use DGM1.
+
+Run `.venv/bin/python scripts/map/inspection_tiles.py` to rebuild the
+town imagery. It checks the LGL archive against
+`data/dgm025-sources.json` and mosaics its heights in the ignored source
+cache. Run `.venv/bin/python scripts/map/inspection_region.py` afterward
+when rebuilding the region or changing the town border artwork. The
+static export serves the same WebP tile format and needs only the baked
+assets.
+[Measured terrain profiles](geodata-research.md#dgm025-in-the-atlas)
 
 [The regional packer](../scripts/map/vector_region.py) crops OSM land-cover,
 roads and shadows to each cell, stores roof and wall meshes with their material

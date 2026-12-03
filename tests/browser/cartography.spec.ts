@@ -45,13 +45,36 @@ test("an outer village retains its native raster when WebGL is unavailable", asy
   expect(failures).toEqual([]);
 });
 
-test.describe("retina regional detail", () => {
+test.describe("retina map detail", () => {
   test.use({
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 3,
     isMobile: true,
     hasTouch: true,
   });
+  test("a shared town close-up stays within a phone inspection transfer budget", async ({
+    page,
+  }) => {
+    await page.goto("/?view=662,1035,6");
+    const bank = page.locator('img[src$="/map/inspection/10/16.webp"]').first();
+    await expect
+      .poll(() => bank.evaluate((image: HTMLImageElement) => image.naturalWidth))
+      .toBe(1024);
+    await page.waitForLoadState("networkidle");
+    const bytes = await page.evaluate(() =>
+      performance
+        .getEntriesByType("resource")
+        .filter(
+          (entry): entry is PerformanceResourceTiming =>
+            entry instanceof PerformanceResourceTiming && entry.name.includes("/map/inspection/"),
+        )
+        .reduce((sum, entry) => sum + entry.encodedBodySize, 0),
+    );
+    expect(bytes).toBeGreaterThan(0);
+    // The DGM1 export transferred 72,378 bytes at this stream bank.
+    expect(bytes).toBeLessThan(78_000);
+  });
+
   test("a shared rural close-up paints local geometry within a phone transfer budget", async ({
     page,
   }) => {

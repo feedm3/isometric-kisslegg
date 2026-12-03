@@ -6,6 +6,7 @@ import json
 from building_supplement import models as supplementary_models
 from detail_zoom import BOUNDS as TOWN_DETAIL
 from detail_zoom import geometry
+from dgm025 import load as fine_terrain
 from inspection_ground import TownGround
 from landscape import buildings
 from PIL import Image
@@ -33,13 +34,17 @@ def town():
     )
     trees = town_trees(canopy, height, models)
     faces = geometry(models, trees, (0, 0, WIDTH, HEIGHT))
-    ground = TownGround(height, json.loads(OSM.read_text()), models, trees)
+    ground = TownGround(
+        height, json.loads(OSM.read_text()), models, trees, fine_terrain()
+    )
     cells = set()
     # Render four adjacent children together. Region blending consumes a separate
     # cache of unblended town-border samples in the following generation step.
+    west, north, east, south = TOWN_DETAIL
     for y in range(0, HEIGHT, SPAN * 2):
         for x in range(0, WIDTH, SPAN * 2):
-            rgb, depth = ground.render(x, y, SPAN * 2, DENSITY)
+            relief = TOWN_DETAIL if west <= x < east and north <= y < south else None
+            rgb, depth = ground.render(x, y, SPAN * 2, DENSITY, relief)
             for face in faces.query(x, y, x + SPAN * 2, y + SPAN * 2):
                 draw_face(rgb, depth, *face, offset=(x, y), density=DENSITY)
             picture = Image.fromarray(rgb)
@@ -47,10 +52,7 @@ def town():
                 for ty in range(2):
                     left = x + tx * SPAN
                     top = y + ty * SPAN
-                    inside = (
-                        TOWN_DETAIL[0] <= left < TOWN_DETAIL[2]
-                        and TOWN_DETAIL[1] <= top < TOWN_DETAIL[3]
-                    )
+                    inside = west <= left < east and north <= top < south
                     source = picture.crop(
                         (
                             tx * SPAN * DENSITY,
@@ -76,7 +78,7 @@ def town():
                     folder.mkdir(parents=True, exist_ok=True)
                     img = source.resize((OUTPUT, OUTPUT), Image.Resampling.LANCZOS)
                     if inside:
-                        img.save(folder / f"{top // SPAN}.webp", quality=87, method=3)
+                        img.save(folder / f"{top // SPAN}.webp", quality=87, method=6)
                         cells.add((left // SPAN, top // SPAN))
                     else:
                         img.save(folder / f"{top // SPAN}.png", compress_level=1)
