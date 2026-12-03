@@ -70,15 +70,15 @@ def depth_tile(col, row):
     faces, trees, _ = cell(col, row)
     for coords, indices, *_ in faces:
         paint(np.array(coords, float).reshape(-1, 4), indices)
-    for u, v, base, height, radius, seed in trees:
-        for i, (coords, indices, _) in enumerate(tree_models()[seed]):
+    for u, v, base, height, radius_x, radius_y, variant in trees:
+        for coords, indices, _ in tree_models()[variant]:
             x, y, z = np.array(coords).reshape(-1, 3).T
-            factor = radius if i else 1
+            x, y = x * radius_x, y * radius_y
             paint(
                 np.column_stack(
                     [
-                        u + SCALE * factor * (A * x - B * y),
-                        v - SCALE * (C * factor * (B * x + A * y) + D * z * height),
+                        u + SCALE * (A * x - B * y),
+                        v - SCALE * (C * (B * x + A * y) + D * z * height),
                         base + z * height,
                         np.zeros_like(z),
                     ]

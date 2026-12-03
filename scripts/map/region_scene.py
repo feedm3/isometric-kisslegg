@@ -1,27 +1,27 @@
 """Build an indexed regional scene in the town's camera coordinates."""
 
 import gzip
-import io
 import json
 import math
-import re
 import zipfile
+from tempfile import NamedTemporaryFile
 from collections import defaultdict
 from functools import lru_cache
 from itertools import chain
+from pathlib import Path
 
 import ground_surfaces
 import numpy as np
 from bridges import Deck, SurveyDeck, draw_faces, is_span
 from building_supplement import models as supplementary_models
-from landscape import draw_buildings, draw_trees, material, survey_models
-from PIL import Image, ImageDraw
-from raster import HEIGHT, SCALE, WIDTH, D, project
+from landscape import draw_buildings, material, survey_models
+from raster import project
 from region_osm import OUTPUT
 from region_sources import BOUNDS, filepath
 from roads import ROAD, surfaces
-from scipy.ndimage import maximum_filter
-from sources import ORIGIN, cemetery_paths
+from sources import CACHE, ORIGIN, canopy_grid, cemetery_paths, terrain_grid
+from tree_mesh import Tree, draw_trees, screen_bounds
+from tree_scene import merge_boundary_trees, sample_ground, survey_trees
 
 STRIDE = 10
 BLOCK = 2048
@@ -63,17 +63,12 @@ class Terrain:
         self.data = np.full((extent[1], extent[0]), np.nan, np.float32)
 
     def add(self, e, n):
-        with zipfile.ZipFile(filepath("terrain", e, n)) as z:
-            for name in z.namelist():
-                if not name.endswith(".xyz"):
-                    continue
-                xyz = np.loadtxt(z.open(name))
-                i = (xyz[:, 0] - ORIGIN[0] - self.x).astype(int)
-                j = (xyz[:, 1] - ORIGIN[1] - self.y).astype(int)
-                sample = (i % STRIDE == 0) & (j % STRIDE == 0)
-                self.data[j[sample] // STRIDE, i[sample] // STRIDE] = (
-                    xyz[sample, 2] - ORIGIN[2]
-                )
+        i = (e * 1000 - ORIGIN[0] - self.x) // STRIDE
+        j = (n * 1000 - ORIGIN[1] - self.y) // STRIDE
+        grid = detailed_terrain(e, n)
+        share = grid[::STRIDE, ::STRIDE]
+        height, width = share.shape
+        self.data[j : j + height, i : i + width] = share
 
     def at(self, x, y):
         i = np.clip((x - self.x - 0.5) / STRIDE, 0, self.data.shape[1] - 1.001)
@@ -83,6 +78,21 @@ class Terrain:
         return (self.data[b, a] * (1 - dx) + self.data[b, a + 1] * dx) * (1 - dy) + (
             self.data[b + 1, a] * (1 - dx) + self.data[b + 1, a + 1] * dx
         ) * dy
+
+
+def detailed_terrain(e, n):
+    source = filepath("terrain", e, n)
+    cache = CACHE / "terrain-grid"
+    stamp = source.stat()
+    path = cache / f"{e}-{n}-{stamp.st_size}-{stamp.st_mtime_ns}.npy"
+    if not path.exists():
+        cache.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(source) as archive:
+            height = terrain_grid(archive, e, n)
+        with NamedTemporaryFile(dir=cache, delete=False) as temporary:
+            np.save(temporary, height)
+        Path(temporary.name).replace(path)
+    return np.load(path, mmap_mode="r")
 
 
 def building_sprite(model):
@@ -97,111 +107,90 @@ def building_sprite(model):
     return (l, t, r, b), (rgb, depth)
 
 
-@lru_cache(maxsize=2048)
-def tree_sprite(height, radius, variant):
-    # A reusable 3D crown with relative world heights. A regional tile adds
-    # the surveyed ground elevation when testing it against walls and roofs.
-    half = math.ceil(radius * SCALE * 1.25) + 2
-    rise = math.ceil((height * D + radius) * SCALE) + 2
-    w, h = 2 * half + 1, rise + 3
-    rgb = np.zeros((h * 2, w * 2, 3), np.uint8)
-    depth = np.full((h * 2, w * 2), -10000.0, np.float32)
+@lru_cache(maxsize=512)
+def tree_sprite(height, radius_x, radius_y, variant, fraction_x, fraction_y):
+    """Reuse cropped depth and colour for crowns on the regional half-pixel grid."""
+    model = Tree(0, 0, 0, height, radius_x, radius_y, variant)
+    x, y = project(0, 0, 0)
+    l, t, r, b = screen_bounds(model)
+    left = math.floor(l - x + fraction_x)
+    top = math.floor(t - y + fraction_y)
+    right = math.ceil(r - x + fraction_x)
+    bottom = math.ceil(b - y + fraction_y)
+    rgb = np.zeros(((bottom - top) * 2, (right - left) * 2, 3), np.uint8)
+    depth = np.full(rgb.shape[:2], -10000.0, np.float32)
     draw_trees(
-        rgb,
-        depth,
-        [(0.0, 0.0, 0.0, height, radius)],
-        offset=(WIDTH // 2 - half, HEIGHT // 2 - rise),
-        seed=variant,
-        density=2,
+        rgb, depth, [model], offset=(x + left - fraction_x, y + top - fraction_y), density=2
     )
-    return half, rise, rgb, depth
+    return left, top, rgb, depth
+
+
+def survey_sprites(items):
+    for item in items:
+        if not isinstance(item, Tree):
+            yield item
+            continue
+        sx, sy = project(item.x, item.y, item.z)
+        sx, sy = round(sx * 2) / 2, round(sy * 2) / 2
+        col, row = math.floor(sx), math.floor(sy)
+        x, y, rgb, depth = tree_sprite(
+            item.height, item.radius_x, item.radius_y, item.variant, sx - col, sy - row
+        )
+        yield col + x, row + y, item.z, rgb, depth
 
 
 def visit_survey(terrain, shadows, tiles, add_building, add_tree):
-    """Use identical surveyed roofs and deterministic crowns at every density."""
+    """Visit one shared crown catalogue alongside the surveyed buildings."""
     count = 0
-    crowns = 0
+    crowns = []
+    angles = np.arange(12) * math.tau / 12
+    cos, sin = np.cos(angles), np.sin(angles)
     for k, (e, n) in enumerate(tiles):
-        mask = Image.new("1", (2000, 2000))
-        md = ImageDraw.Draw(mask)
         ox, oy = e * 1000 - ORIGIN[0], n * 1000 - ORIGIN[1]
+        height = detailed_terrain(e, n)
+
+        def elevation(x, y):
+            return sample_ground(height, x, y, ox, oy)
+
         with zipfile.ZipFile(filepath("buildings", e, n)) as source:
-            for model in chain(
+            models = list(chain(
                 survey_models(source, BOUNDS),
                 supplementary_models((e, n), terrain.at, BOUNDS),
-            ):
-                add_building(model)
-                count += 1
-                for kind, rings in model[1]:
-                    if kind != 2:
-                        continue
-                    p = rings[0]
-                    x, y, z = p.T
-                    md.polygon(
-                        [(int(i - ox), int(j - oy)) for i, j in p[:, :2]], fill=1
-                    )
-                    if isinstance(model[1], SurveyDeck):
-                        continue
-                    h = z - model[2]
-                    sx, sy = project(x + h * 0.55, y + h * 0.35, model[2])
-                    poly = np.column_stack([sx, sy])
-                    shadows.add((sx.min(), sy.min(), sx.max(), sy.max()), poly)
-        cn = np.zeros((2000, 2000), np.float32)
+            ))
+        for model in models:
+            add_building(model)
+            for kind, rings in model[1]:
+                if kind != 2 or isinstance(model[1], SurveyDeck):
+                    continue
+                x, y, z = rings[0].T
+                h = z - model[2]
+                sx, sy = project(x + h * 0.55, y + h * 0.35, model[2])
+                poly = np.column_stack([sx, sy])
+                shadows.add((sx.min(), sy.min(), sx.max(), sy.max()), poly)
+        count += len(models)
         with zipfile.ZipFile(filepath("canopy", e, n)) as source:
-            for name in source.namelist():
-                if not name.endswith(".tif"):
-                    continue
-                ex, ny = map(int, re.search(r"_32_(\d+)_(\d+)_1_bw.tif", name).groups())
-                i, j = (ex - e) * 1000, (ny - n) * 1000
-                cn[j : j + 1000, i : i + 1000] = np.asarray(
-                    Image.open(io.BytesIO(source.read(name)))
-                )[::-1]
-        clean = np.where(maximum_filter(np.asarray(mask), size=9), 0, cn)
-        # 2 m candidate grid; one crown for each local maximum and 6 m cell.
-        h = clean[::2, ::2]
-        peaks = (h >= maximum_filter(h, size=7)) & (h > 3.5) & (h < 43)
-        jj, ii = np.where(peaks)
-        if len(ii):
-            _, unique = np.unique((jj // 3) * 1000 + ii // 3, return_index=True)
-            jj, ii = jj[unique], ii[unique]
-            x, y = ox + ii * 2, oy + jj * 2
-            ground_z = terrain.at(x, y)
-            sx, sy = project(x, y, ground_z)
-            for i, j, px, py, ht, elevation in zip(ii, jj, sx, sy, h[jj, ii], ground_z):
-                if not np.isfinite(py):
-                    continue
-                if not (
-                    BOUNDS[0] - 100 < px < BOUNDS[2] + 100
-                    and BOUNDS[1] - 100 < py < BOUNDS[3] + 180
-                ):
-                    continue
-                radius = round(np.clip(ht * 0.31, 1.7, 7.5) * 2) / 2
-                add_tree(
-                    round(px),
-                    round(py),
-                    elevation,
-                    round(ht),
-                    radius,
-                    int((i * 73 + j * 59) % 12),
-                )
-                # Ground footprint cast by the crown in the same sunlight as the roofs.
-                dx, dy = project(ht * 0.55, ht * 0.35, 0)
-                cx, cy = px + dx - WIDTH / 2, py + dy - HEIGHT / 2
-                angle = np.arange(8) * math.pi / 4
-                shade = np.column_stack(
-                    [
-                        cx + radius * SCALE * np.cos(angle),
-                        cy + radius * SCALE * 0.62 * np.sin(angle),
-                    ]
-                )
-                shadows.add((*shade.min(axis=0), *shade.max(axis=0)), shade)
-                crowns += 1
+            canopy = canopy_grid(source, e, n)
+        for tree in survey_trees((e, n), canopy, elevation, models):
+            l, t, r, b = screen_bounds(tree)
+            if r < BOUNDS[0] - 160 or l > BOUNDS[2] + 160 or b < BOUNDS[1] - 160 or t > BOUNDS[3] + 160:
+                continue
+            crowns.append(tree)
         if k % 8 == 0:
             print(
-                f"Survey {k + 1}/{len(tiles)} · {count} buildings · {crowns} crowns",
+                f"Survey {k + 1}/{len(tiles)} · {count} buildings · {len(crowns)} crowns",
                 flush=True,
             )
-    return count, crowns
+    crowns = merge_boundary_trees(crowns)
+    for tree in crowns:
+        add_tree(tree)
+        sx, sy = project(
+            tree.x + tree.height * 0.45 + cos * tree.radius_x,
+            tree.y + tree.height * 0.32 + sin * tree.radius_y * 0.72,
+            tree.z,
+        )
+        shade = np.column_stack([sx, sy])
+        shadows.add((sx.min(), sy.min(), sx.max(), sy.max()), shade)
+    return count, len(crowns)
 
 
 def add_survey(terrain, objects, shadows, tiles):
@@ -210,13 +199,9 @@ def add_survey(terrain, objects, shadows, tiles):
         l, t = bounds[:2]
         objects.add(bounds, (l, t, 0.0, *sprite))
 
-    def add_tree(px, py, elevation, height, radius, variant):
-        half, rise, rgb, heights = tree_sprite(height, radius, variant)
-        left, top = px - half, py - rise
-        h, w = np.array(heights.shape) // 2
-        objects.add(
-            (left, top, left + w, top + h), (left, top, elevation, rgb, heights)
-        )
+    def add_tree(tree):
+        left, top, right, bottom = screen_bounds(tree)
+        objects.add((left - 1, top - 1, right + 1, bottom + 1), tree)
 
     return visit_survey(terrain, shadows, tiles, add_building, add_tree)
 

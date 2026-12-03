@@ -7,10 +7,12 @@ import json
 import struct
 
 import numpy as np
-from landscape import buildings, draw_buildings, draw_trees, find_trees
+from landscape import buildings, draw_buildings
 from PIL import Image
 from raster import project, triangle
 from sources import ROOT, rasters
+from tree_mesh import draw_trees
+from tree_scene import town_trees
 
 OUT = ROOT / ".cache/renderer-benchmark"
 LEFT, TOP, W, H = 950, 560, 2048, 1536
@@ -20,7 +22,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     ground, canopy = rasters()
     models = buildings()
-    trees = find_trees(canopy, ground, models)
+    trees = town_trees(canopy, ground, models)
     positions = []
     colors = []
 

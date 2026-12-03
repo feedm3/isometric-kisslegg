@@ -7,10 +7,11 @@ from building_supplement import models as supplementary_models
 from detail_zoom import BOUNDS as TOWN_DETAIL
 from detail_zoom import geometry
 from inspection_ground import TownGround
-from landscape import buildings, find_trees
+from landscape import buildings
 from PIL import Image
 from raster import HEIGHT, WIDTH, draw_face
 from sources import CACHE, OSM, ROOT, rasters
+from tree_scene import town_trees
 
 SPAN = 64  # one physical file spans four Leaflet cells at zoom 6
 OUTPUT = 1024  # 2 samples per CSS pixel at zoom 6
@@ -30,7 +31,7 @@ def town():
             (0, 0, WIDTH, HEIGHT),
         )
     )
-    trees = find_trees(canopy, height, models)
+    trees = town_trees(canopy, height, models)
     faces = geometry(models, trees, (0, 0, WIDTH, HEIGHT))
     ground = TownGround(height, json.loads(OSM.read_text()), models, trees)
     cells = set()

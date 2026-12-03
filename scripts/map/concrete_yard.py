@@ -14,18 +14,18 @@ from concrete_plant import (
     retained_faces,
 )
 from figures import SHADES, figure
-from landscape import draw_buildings, draw_trees
+from landscape import draw_buildings
 from lorry import truck
 from PIL import Image
 from pose_stream import write_poses
 from raster import project
 from region import Scene
 from region_scene import SpatialIndex, Terrain, read_ground, visit_survey
-from region_sources import inverse
 from scene_tiles import save_tile
 from scipy.interpolate import PchipInterpolator
 from sources import ROOT
 from traffic import visible_pixels
+from tree_mesh import draw_trees, screen_bounds
 
 OUT = ROOT / "public/map/concrete-works"
 # Region in native camera pixels covering both gates and the tower crown.
@@ -94,9 +94,10 @@ def local_survey():
         if nearby(*project(*xyz.T)):
             models.append(model)
 
-    def tree(px, py, z, h, r, seed):
-        if LEFT - 48 < px < LEFT + WIDTH + 48 and TOP - 10 < py < TOP + HEIGHT + 155:
-            trees.append(([*inverse(px, py, z), z, h, r], seed))
+    def tree(crown):
+        l, t, r, b = screen_bounds(crown)
+        if l < LEFT + WIDTH and r >= LEFT and t < TOP + HEIGHT and b >= TOP:
+            trees.append(crown)
 
     visit_survey(terrain, shadows, [(565, 5292)], building, tree)
     return terrain, models, trees, Scene(terrain, read_ground(terrain), None, shadows)
@@ -110,8 +111,7 @@ def scenery(terrain, models, trees, scene, density, rect):
     # actual hall behind openings in the tower's former LoD2 envelope.
     for model in models:
         draw_buildings(rgb, depth, retained_faces(model), **args)
-    for tree, seed in trees:
-        draw_trees(rgb, depth, [tree], seed=seed, **args)
+    draw_trees(rgb, depth, trees, **args)
     old, old_depth = rgb.copy(), depth.copy()
     for model in models:
         if model[0] in (ELEVATOR, SILO_HALL):

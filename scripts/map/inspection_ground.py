@@ -78,13 +78,13 @@ class TownGround:
                 (*(xy.min(axis=0) - 4), *(xy.max(axis=0) + rise * 0.55 + 4)), model
             )
         for tree in trees:
-            x, y, _z, height, r = tree
+            x, y, _z, height, rx, ry, _ = tree
             self.trees.add(
                 (
-                    x - r - 4,
-                    y - r - 4,
-                    x + height * 0.45 + r + 4,
-                    y + height * 0.32 + r + 4,
+                    x - rx - 4,
+                    y - ry - 4,
+                    x + height * 0.45 + rx + 4,
+                    y + height * 0.32 + ry + 4,
                 ),
                 tree,
             )

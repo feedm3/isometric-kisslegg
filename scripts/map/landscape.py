@@ -1,4 +1,4 @@
-"""Cartographic ground, survey meshes and height-derived tree crowns."""
+"""Cartographic ground and survey meshes."""
 
 import io
 import itertools
@@ -17,7 +17,6 @@ from roads import COLORS, ORDER, ROAD, surfaces
 from roof_arrays import array_meshes
 from roof_materials import PALETTE as ROOF_TONES
 from roof_materials import PATCH_COLOR, assignments
-from scipy.ndimage import maximum_filter
 from sources import ORIGIN, archive, cemetery_paths
 
 PALETTE = {
@@ -183,43 +182,6 @@ def triangulate(rings):
     return p, indices, normal / max(1e-8, np.linalg.norm(normal))
 
 
-def find_trees(canopy, height, models):
-    mask = Image.new("1", (2000, 2000))
-    d = ImageDraw.Draw(mask)
-    for _, faces, _, _ in models:
-        for kind, rings in faces:
-            if kind == 2:
-                d.polygon(
-                    [(round(x + 1000), round(y + 1000)) for x, y, z in rings[0]], fill=1
-                )
-    near = maximum_filter(np.asarray(mask), size=7)
-    h = np.where(near, 0, canopy)
-    peaks = (h >= maximum_filter(h, size=9)) & (h > 3.5) & (h < 41)
-    candidates = np.argwhere(peaks)
-    placed = set()
-    trees = []
-    for j, i in sorted(candidates, key=lambda p: -float(h[tuple(p)])):
-        x, y = i - 1000, j - 1000
-        if any(
-            (i + dx, j + dy) in placed for dx in range(-4, 5) for dy in range(-4, 5)
-        ):
-            continue
-        sx, sy = project(x, y, height[j, i])
-        ht = float(h[j, i])
-        if -120 < sx < WIDTH + 120 and -30 < sy < HEIGHT + 140:
-            placed.add((i, j))
-            trees.append(
-                (
-                    float(x),
-                    float(y),
-                    float(height[j, i]),
-                    ht,
-                    min(7.5, max(1.7, ht * 0.31)),
-                )
-            )
-    return trees
-
-
 def ground_shadows(size, models, trees, window):
     g = window.resolution
     shadow = Image.new("L", size)
@@ -239,10 +201,10 @@ def ground_shadows(size, models, trees, window):
             d.polygon(b, fill=67)
             for i in range(len(p)):
                 d.polygon([a[i - 1], a[i], b[i], b[i - 1]], fill=67)
-    for x, y, z, h, r in trees:
-        cx, cy = window.point(x + h * 0.45, y + h * 0.32)
-        s = r * g
-        d.ellipse((cx - s, cy - s * 0.72, cx + s, cy + s * 0.72), fill=56)
+    for tree in trees:
+        cx, cy = window.point(tree.x + tree.height * 0.45, tree.y + tree.height * 0.32)
+        sx, sy = tree.radius_x * g, tree.radius_y * g * 0.72
+        d.ellipse((cx - sx, cy - sy, cx + sx, cy + sy), fill=56)
     return shadow.filter(ImageFilter.GaussianBlur(0.4 * g))
 
 
@@ -409,89 +371,3 @@ def draw_buildings(rgb, depth, models, offset=(0, 0), density=1, emit=draw_face)
                 offset=offset,
                 density=density,
             )
-
-
-def draw_trees(
-    rgb, depth, trees, *, offset=(0, 0), seed=512, density=1, emit=draw_face
-):
-    rng = np.random.default_rng(seed)
-    foliage = np.array(
-        [
-            [101, 143, 80],
-            [111, 150, 76],
-            [94, 135, 81],
-            [125, 156, 79],
-            [88, 132, 88],
-            [137, 157, 83],
-        ]
-    )
-    for x, y, z, h, r in trees:
-        pine = rng.random() < 0.14
-        col = foliage[rng.integers(len(foliage))].copy()
-        if pine:
-            col = np.array([78, 122, 93])
-        trunk = np.array(
-            [
-                [x - 0.35, y, z],
-                [x + 0.35, y, z],
-                [x + 0.35, y, z + h * 0.5],
-                [x - 0.35, y, z + h * 0.5],
-            ]
-        )
-        emit(
-            rgb,
-            depth,
-            trunk,
-            [[0, 1, 2], [0, 2, 3]],
-            np.array([105, 94, 68]),
-            offset=offset,
-            density=density,
-        )
-        phase = rng.random() * 6.28
-        rings = []
-        for k, (fraction, rad) in enumerate(
-            [(0.25, 0.25), (0.40, 1), (0.67, 0.89), (0.86, 0.67), (0.99, 0.16)]
-        ):
-            if pine:
-                rad = [0.1, 0.9, 0.66, 0.42, 0.04][k]
-            ang = np.arange(8) * math.pi / 4 + phase + (k % 2) * 0.24
-            variation = rng.uniform(0.85, 1.12, 8) * r * rad
-            rings.append(
-                np.column_stack(
-                    [
-                        x + np.cos(ang) * variation,
-                        y + np.sin(ang) * variation,
-                        z + h * (fraction + rng.uniform(-0.027, 0.027, 8)),
-                    ]
-                )
-            )
-        for k in range(4):
-            for i in range(8):
-                j = (i + 1) % 8
-                pts = np.array(
-                    [rings[k][i], rings[k][j], rings[k + 1][j], rings[k + 1][i]]
-                )
-                light = (
-                    0.79
-                    + k * 0.055
-                    + 0.16 * math.cos(phase + i * math.pi / 4 + 2.35)
-                    + rng.uniform(-0.045, 0.045)
-                )
-                emit(
-                    rgb,
-                    depth,
-                    pts,
-                    [[0, 1, 2], [0, 2, 3]],
-                    np.clip(col * light, 0, 255),
-                    offset=offset,
-                    density=density,
-                )
-        emit(
-            rgb,
-            depth,
-            rings[-1],
-            [[0, i, i + 1] for i in range(1, 7)],
-            col * 1.09,
-            offset=offset,
-            density=density,
-        )

@@ -19,7 +19,7 @@ from PIL import Image
 from pose_stream import read_poses
 from raster import HEIGHT, TOWN_MARGIN, WIDTH, project
 from region_osm import OUTPUT
-from region_scene import road_bridge_blockers
+from region_scene import road_bridge_blockers, survey_sprites
 from region_sources import BOUNDS, inverse
 from road_lanes import road_lanes
 from scipy.spatial import cKDTree
@@ -86,7 +86,7 @@ def survey_depth(terrain, objects, *, objects_only=False):
             )
         bounds = (left, top, left + size, top + size)
         for l, t, h, _, heights in itertools.chain(
-            objects.query(*bounds), bridges.query(*bounds)
+            survey_sprites(objects.query(*bounds)), bridges.query(*bounds)
         ):
             x0, y0 = (l - left) * 2, (t - top) * 2
             x, y = max(x0, 0), max(y0, 0)

@@ -149,13 +149,15 @@ edge witnesses per cell. The [browser checks](../tests/browser/cartography.spec.
 measure the displayed sample density and how many compressed geometry bytes
 a cold phone-sized rural view fetches.
 
-At `?view=-4905,4740,6` the 390 × 844 phone profile at device pixel ratio 3
+Before the individual-tree data update, at `?view=-4905,4740,6` the 390 × 844 phone profile at device pixel ratio 3
 painted 15 visible and overscan tiles at two samples per CSS pixel. It fetched
 22,817 bytes of geometry in two requests, one local cell and the shared crown
 models. The same browser suite held a cell response open, navigated to the
 regional overview, and verified that the pending scene never requested crown
 models. The entire clipped region uses 1,276 static geometry cells. Its files
-and the shared model pack total 8,783,407 bytes on disk.
+and the shared model pack totalled 8,783,407 bytes on disk in that run.
+The updated tree survey publishes 1,279 geometry cells and a shared
+template pack totalling 12,667,788 bytes.
 
 ## Cold visits and repeat visits
 

@@ -53,6 +53,20 @@ export function AtlasInfo({ dialogRef }: { dialogRef: RefObject<HTMLDialogElemen
           </div>
         </li>
         <li>
+          <strong>Baumkronen und Einzelbäume</strong>
+          <div>
+            <a href="https://doi.org/10.11588/DATA/MKZPUY">Grinblat et al., HeiGIT (2026)</a> ·{" "}
+            <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> (verändert)
+          </div>
+          <div>
+            Ergänzt mit LGL, OpenStreetMap und Naturdenkmalen. Grundlage: Daten aus dem{" "}
+            <a href="https://www.lubw.baden-wuerttemberg.de/umweltinformationssystem">
+              Umweltinformationssystem (UIS)
+            </a>{" "}
+            der LUBW Landesanstalt für Umwelt Baden-Württemberg.
+          </div>
+        </li>
+        <li>
           <strong>Straßenklassifizierung</strong>
           <div>
             Straßendaten:{" "}

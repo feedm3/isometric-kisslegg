@@ -9,12 +9,13 @@ from math import ceil, floor
 import numpy as np
 from building_supplement import models as supplementary_models
 from detail_zoom import geometry
-from landscape import GroundWindow, buildings, find_trees, ground_art, shade_ground
+from landscape import GroundWindow, buildings, ground_art, shade_ground
 from PIL import Image
 from raster import HEIGHT, WIDTH, draw_face
 from region_sources import inverse
 from scipy.ndimage import maximum_filter, minimum_filter
 from sources import OSM, ROOT, rasters
+from tree_scene import town_trees
 
 
 def main():
@@ -28,7 +29,7 @@ def main():
             (0, 0, WIDTH, HEIGHT),
         )
     )
-    trees = find_trees(canopy, height, models)
+    trees = town_trees(canopy, height, models)
     faces = geometry(models, trees)
     records = []
     for col, row in [(29, 15), (30, 16), (35, 19)]:

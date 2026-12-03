@@ -1,10 +1,10 @@
 {
   "sheetPath": "ducks.webp",
   "bounds": [
-    1589,
-    718,
-    1791,
-    808
+    1591,
+    730,
+    1778,
+    805
   ],
   "models": {
     "folder": "duck-art",
@@ -41,22 +41,22 @@
     {
       "id": "mallard-3",
       "offset": 440,
-      "length": 274,
-      "period": 63.054,
+      "length": 164,
+      "period": 37.756,
       "phase": 0.17
     },
     {
       "id": "mallard-4",
-      "offset": 714,
-      "length": 274,
-      "period": 63.054,
+      "offset": 604,
+      "length": 164,
+      "period": 37.756,
       "phase": 0.5
     },
     {
       "id": "mallard-5",
       "offset": 440,
-      "length": 274,
-      "period": 63.054,
+      "length": 164,
+      "period": 37.756,
       "phase": 0.84
     }
   ]

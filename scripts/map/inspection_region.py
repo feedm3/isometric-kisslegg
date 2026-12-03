@@ -5,13 +5,14 @@ from math import ceil, floor
 
 import numpy as np
 from bikepark import park_geometry
-from landscape import draw_buildings, draw_trees
+from landscape import draw_buildings
 from PIL import Image
 from raster import HEIGHT, TOWN_MARGIN, WIDTH, draw_face, project
 from region import Scene
 from region import blocks as region_blocks
 from region_scene import SpatialIndex, Terrain, read_ground, visit_survey
 from region_sources import cells, inverse, prepare
+from tree_mesh import draw_trees, screen_bounds
 from sources import CACHE, ROOT
 
 BLOCK = 128
@@ -98,13 +99,9 @@ def main():
         ):
             draw_buildings(None, None, [model], emit=collect)
 
-    def tree(px, py, z, height, radius, seed):
-        if any(
-            cell in selected
-            for cell in blocks((px - 48, py - 180, px + 48, py + 48), BLOCK)
-        ):
-            x, y = inverse(px, py, z)
-            draw_trees(None, None, [(x, y, z, height, radius)], seed=seed, emit=collect)
+    def tree(crown):
+        if any(cell in selected for cell in blocks(screen_bounds(crown), BLOCK)):
+            draw_trees(None, None, [crown], emit=collect)
 
     visit_survey(terrain, shadows, sorted(candidates), building, tree)
     scene = Scene(terrain, ground, None, shadows)

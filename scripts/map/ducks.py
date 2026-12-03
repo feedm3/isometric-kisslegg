@@ -109,7 +109,8 @@ def schlosspark_pond(features):
 
 def bake_ducks(features, height, scene, scene_density, out):
     pond = schlosspark_pond(features)
-    swims = [swim_route(26, 328.5, 6, 1.8, 0.36), swim_route(73, 336, 7.5, 2.2, -0.09)]
+    # Keep both loops in the open water between foreground crowns.
+    swims = [swim_route(27, 329.5, 6, 1.8, 0.36), swim_route(71, 333, 4.5, 1.3, -0.09)]
     # Members of each group share a pace and keep their spacing around the loop.
     flock = [
         (0, True, 0.07),

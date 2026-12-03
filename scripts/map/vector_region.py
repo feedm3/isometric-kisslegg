@@ -9,7 +9,7 @@ from shutil import copyfile
 
 import numpy as np
 from bikepark import park_geometry
-from landscape import PALETTE, draw_buildings, draw_trees
+from landscape import PALETTE, draw_buildings
 from raster import SCALE, A, B, C, D, project
 from region import LAND
 from region_scene import SpatialIndex, Terrain, read_ground, visit_survey
@@ -20,6 +20,7 @@ from shapely.geometry import LineString, Polygon
 from shapely.geometry.polygon import orient
 from shapely.prepared import prep
 from sources import ROOT
+from tree_mesh import VARIANT_COUNT, screen_bounds, tree_faces
 
 OUT = ROOT / "public/map/regional-geometry"
 STORE = ROOT / ".cache/regional-geometry"
@@ -154,22 +155,17 @@ def building_faces(model):
 
 
 def tree_templates():
-    result = []
-    for seed in range(12):
-        faces = []
-
-        def capture(_im, _z, points, indices, color, destination=faces, **_):
-            destination.append(
-                [
-                    np.round(points, 5).ravel().tolist(),
-                    np.asarray(indices).ravel().tolist(),
-                    np.clip(color, 0, 255).astype(int).tolist(),
-                ]
-            )
-
-        draw_trees(None, None, [(0.0, 0.0, 0.0, 1.0, 1.0)], seed=seed, emit=capture)
-        result.append(faces)
-    return result
+    return [
+        [
+            [
+                np.round(points, 5).ravel().tolist(),
+                np.asarray(indices).ravel().tolist(),
+                color.tolist(),
+            ]
+            for points, indices, color in tree_faces(variant)
+        ]
+        for variant in range(VARIANT_COUNT)
+    ]
 
 
 def tile_coords(bounds):
@@ -233,10 +229,19 @@ def main():
         bounds = (sx.min(), sy.min(), sx.max(), sy.max())
         models.add(bounds, building_faces(model))
 
-    def tree(px, py, elev, height, radius, seed):
+    def tree(crown):
+        px, py = project(crown.x, crown.y, crown.z)
         trees.add(
-            (px - 48, py - height * 4 - 36, px + 48, py + 4),
-            (px, py, rounded(elev), int(height), float(radius), int(seed)),
+            screen_bounds(crown),
+            (
+                px,
+                py,
+                rounded(crown.z),
+                crown.height,
+                crown.radius_x,
+                crown.radius_y,
+                crown.variant,
+            ),
         )
 
     visit_survey(terrain, shadows, tiles, building, tree)
@@ -263,7 +268,10 @@ def main():
                         phase,
                     ]
                 )
-        crowns = [[px - x, py - y, *rest] for px, py, *rest in trees.query(*rect)]
+        crowns = [
+            [rounded(px - x), rounded(py - y), *rest]
+            for px, py, *rest in trees.query(*rect)
+        ]
         u, v = np.meshgrid(np.linspace(x, x + SPAN, 33), np.linspace(y, y + SPAN, 33))
         z = 0.0
         for _ in range(4):

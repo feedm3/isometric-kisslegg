@@ -52,26 +52,38 @@ def archive(name):
     return zipfile.ZipFile(path)
 
 
-def rasters():
+def terrain_grid(source, e, n):
     height = np.full((2000, 2000), np.nan, dtype=np.float32)
-    canopy = np.zeros_like(height)
-    with archive("terrain") as z:
-        for name in z.namelist():
-            if name.endswith(".xyz"):
-                xyz = np.loadtxt(z.open(name), dtype=np.float64)
-                height[
-                    (xyz[:, 1] - 5292000).astype(int), (xyz[:, 0] - 565000).astype(int)
-                ] = xyz[:, 2] - 640
-    with archive("canopy") as z:
-        for name in z.namelist():
-            if name.endswith(".tif"):
-                e, n = map(int, re.search(r"_32_(\d+)_(\d+)_1_bw.tif", name).groups())
-                i, j = (e - 565) * 1000, (n - 5292) * 1000
-                canopy[j : j + 1000, i : i + 1000] = np.asarray(
-                    Image.open(io.BytesIO(z.read(name)))
-                )[::-1]
+    for name in source.namelist():
+        if not name.endswith(".xyz"):
+            continue
+        with source.open(name) as text:
+            xyz = np.loadtxt(text, dtype=np.float64)
+        i = (xyz[:, 0] - e * 1000).astype(int)
+        j = (xyz[:, 1] - n * 1000).astype(int)
+        height[j, i] = xyz[:, 2] - ORIGIN[2]
+    return height
+
+
+def canopy_grid(source, e, n):
+    canopy = np.zeros((2000, 2000), np.float32)
+    for name in source.namelist():
+        if not name.endswith(".tif"):
+            continue
+        ex, ny = map(int, re.search(r"_32_(\d+)_(\d+)_1_bw.tif", name).groups())
+        i, j = (ex - e) * 1000, (ny - n) * 1000
+        with Image.open(io.BytesIO(source.read(name))) as data:
+            canopy[j : j + 1000, i : i + 1000] = np.asarray(data)[::-1]
+    return canopy
+
+
+def rasters():
+    with archive("terrain") as source:
+        height = terrain_grid(source, 565, 5292)
     if not np.isfinite(height).all():
-        raise ValueError("Incomplete terrain grid")
+        raise ValueError("Incomplete town terrain grid")
+    with archive("canopy") as source:
+        canopy = canopy_grid(source, 565, 5292)
     return height, canopy
 
 

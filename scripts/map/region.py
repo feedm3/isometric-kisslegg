@@ -16,7 +16,7 @@ from landscape import PALETTE
 from PIL import Image, ImageDraw, ImageFilter
 from previews import guide_previews
 from raster import HEIGHT, SCALE, TOWN_MARGIN, WIDTH, project, stamp_surface
-from region_scene import SpatialIndex, Terrain, add_survey, read_ground
+from region_scene import SpatialIndex, Terrain, add_survey, read_ground, survey_sprites
 from region_sources import BOUNDS, cells, inverse, prepare
 from roads import COLORS, ORDER
 from sources import CACHE, ORIGIN, ROOT, TRANSFORM
@@ -171,7 +171,9 @@ class Scene:
 
     def paint(self, l, t, w, h, density=1):
         rgb, depth = self.ground_surface(l, t, w, h, density)
-        for left, top, elevation, colors, heights in self.objects.query(l, t, l + w, t + h):
+        for left, top, elevation, colors, heights in survey_sprites(
+            self.objects.query(l, t, l + w, t + h)
+        ):
             if density == 1:
                 colors, heights = colors[1::2, 1::2], heights[1::2, 1::2]
             stamp_surface(

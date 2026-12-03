@@ -573,10 +573,6 @@ def courtyard_image(height, scene, model, corrected, bounds, density):
     replaced = (old > -99) & (np.abs(old - background) < 0.01)
     y, x = np.ogrid[: yard.depth.shape[0], : yard.depth.shape[1]]
     east, north = inverse(l + (x + 0.5) / density, t + (y + 0.5) / density, background)
-    # These two low nDOM peaks are the metal canopy, classified as crowns
-    # in the general town survey. Keep unrelated foreground silhouettes.
-    for e, n in [(356, 114), (355, 130)]:
-        replaced |= ((east - e) ** 2 + (north - n) ** 2 < 2.1**2) & (background < 13.45)
     # Restore exposed lawn and the shadow formerly cast by the removed bay.
     # Shade it with the same terrain, light and roof projection as the town.
     window = GroundWindow(324, 81, 418, 171, resolution=8)

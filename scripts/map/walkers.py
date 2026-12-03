@@ -118,7 +118,14 @@ def walking_routes(features, definitions, buildings=None):
         section = longest_clear_section(
             line, union_all([obstacles, *stops]) if stops else obstacles
         )
-        yield route["id"], (section.reverse() if route.get("reverse") else section)
+        if route.get("reverse"):
+            section = section.reverse()
+        if limits := route.get("sectionMetres"):
+            start, end = limits
+            if not (0 <= start < end <= section.length):
+                raise ValueError(f"Walk {route['id']} has invalid section limits")
+            section = substring(section, start, end)
+        yield route["id"], section
 
 
 @lru_cache(maxsize=384)

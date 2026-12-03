@@ -6,7 +6,7 @@ import { fetchMapAsset } from "./map-asset";
 const cellSize = geometry.span;
 type Surface = [string, number, string];
 type Face = [number[], number[], number[], number, number, number];
-type Crown = [number, number, number, number, number, number];
+type Crown = [number, number, number, number, number, number, number];
 type Elevations = [number, number, string];
 type Pack = [Surface[], string, string, Face[], Crown[], Elevations];
 type TreeFace = [number[], number[], number[]];
@@ -25,27 +25,24 @@ async function unpack<T>(path: string, signal: AbortSignal): Promise<T> {
   return new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json();
 }
 
-// There are twelve deterministic foliage models. Each instance contributes a
-// surveyed foot position, height, radius and seed. Trunk width is fixed.
-function appendTrees(vertices: number[], trees: Crown[], models: TreeFace[][]) {
+const vertexStride = 10;
+
+// Each instance scales one shared tree model to its observed crown dimensions.
+function writeTrees(vertices: Float32Array, start: number, trees: Crown[], models: TreeFace[][]) {
   const [a, b, c, d, metresToPixels] = geometry.camera;
-  for (const [px, py, base, height, radius, seed] of trees) {
-    for (const [index, [points, indices, color]] of models[seed].entries()) {
-      const scale = index === 0 ? 1 : radius;
+  for (const [px, py, base, height, radiusX, radiusY, variant] of trees) {
+    for (const [points, indices, color] of models[variant]) {
       for (const id of indices) {
-        const x = points[id * 3] * scale,
-          y = points[id * 3 + 1] * scale,
-          z = points[id * 3 + 2] * height;
-        vertices.push(
-          px + metresToPixels * (a * x - b * y),
-          py - metresToPixels * (c * (b * x + a * y) + d * z),
-          base + z,
-          0,
-          0,
-          0,
-          0,
-          ...color,
-        );
+        const x = points[id * 3] * radiusX;
+        const y = points[id * 3 + 1] * radiusY;
+        const z = points[id * 3 + 2] * height;
+        vertices[start] = px + metresToPixels * (a * x - b * y);
+        vertices[start + 1] = py - metresToPixels * (c * (b * x + a * y) + d * z);
+        vertices[start + 2] = base + z;
+        vertices[start + 7] = color[0];
+        vertices[start + 8] = color[1];
+        vertices[start + 9] = color[2];
+        start += vertexStride;
       }
     }
   }
@@ -55,23 +52,30 @@ function decodeCell(
   [paths, shadows, light, faces, trees, [offset, range, values]]: Pack,
   models: TreeFace[][],
 ): Cell {
-  const vertices: number[] = [];
+  const treeSizes = models.map((model) =>
+    model.reduce((total, [, indices]) => total + indices.length, 0),
+  );
+  const faceVertices = faces.reduce((total, [, indices]) => total + indices.length, 0);
+  const crownVertices = trees.reduce((total, tree) => total + treeSizes[tree[6]], 0);
+  const vertices = new Float32Array((faceVertices + crownVertices) * vertexStride);
+  let cursor = 0;
   for (const [points, indices, color, kind, base, phase] of faces) {
     for (const id of indices) {
       const start = id * 4;
-      vertices.push(
-        points[start],
-        points[start + 1],
-        points[start + 2],
-        points[start + 3],
-        kind,
-        base,
-        phase,
-        ...color,
-      );
+      vertices[cursor] = points[start];
+      vertices[cursor + 1] = points[start + 1];
+      vertices[cursor + 2] = points[start + 2];
+      vertices[cursor + 3] = points[start + 3];
+      vertices[cursor + 4] = kind;
+      vertices[cursor + 5] = base;
+      vertices[cursor + 6] = phase;
+      vertices[cursor + 7] = color[0];
+      vertices[cursor + 8] = color[1];
+      vertices[cursor + 9] = color[2];
+      cursor += vertexStride;
     }
   }
-  appendTrees(vertices, trees, models);
+  writeTrees(vertices, cursor, trees, models);
   // The regional rasterizer adds a signed terrain illumination value per RGB
   // channel. Two tiny interpolated grayscale images reproduce that operation.
   const illumination = atob(light);
@@ -93,7 +97,7 @@ function decodeCell(
     shadows: new Path2D(shadows),
     light: lighting(1),
     dark: lighting(-1),
-    vertices: new Float32Array(vertices),
+    vertices,
     ground: { offset, range, values: Uint8Array.from(atob(values), (c) => c.charCodeAt(0)) },
   };
 }
@@ -207,7 +211,7 @@ function createPainter() {
     gl.viewport(0, 0, side, side);
     gl.uniform3f(view, x, y, span);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.drawArrays(gl.TRIANGLES, 0, vertices.length / 10);
+    gl.drawArrays(gl.TRIANGLES, 0, vertices.length / vertexStride);
     if (gl.isContextLost()) throw Error("Survey context lost");
     return canvas;
   };

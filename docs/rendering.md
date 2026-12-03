@@ -202,11 +202,10 @@ detail and cloud edge in the exported atlas.
    elevation) from EPSG:25832 coordinates. The camera has a fixed azimuth
    and elevation. The town camera spans 4096 × 3072 logical pixels at 3.8 pixels per horizontal
    metre along the screen's horizontal axis.
-2. **Landscape.** Build a ground texture from mapped polygons and ways, sample
-   the 1 m terrain, rasterize real LoD2 roof and wall polygons and place tree
-   crowns at peaks of the normalized surface model. The steeple cap and
-   façade patterns are illustrated. Canopy inference can merge adjacent
-   crowns or include other elevated objects.
+2. **Landscape.** Build the ground from mapped polygons and ways, sample the
+   1 m terrain, and rasterize LoD2 roof and wall polygons. Place the same
+   reconciled tree crowns in the town and regional survey. The steeple cap
+   and façade patterns are illustrated.
 3. **Visibility.** For each triangle sample, interpolate world height. At a
    fixed screen pixel, greater height lies closer along the orthographic
    viewing ray. Keep the highest sample as well as its colour. Project cars
@@ -237,6 +236,54 @@ detail and cloud edge in the exported atlas.
    off-scene for 90 seconds between local trips. These are illustrative
    frequencies. Open routes fade at the ends. The K 8043 cars disappear before the L 265 conflict area, with 13 m reserved for clearance. Cars on the K 8043 stream bridge (OSM way 215456212) follow the same bank-to-bank grade as the carriageway. The foreground mask includes the parapet. Visible road traffic updates on display frames. Other street scenes target 24 updates per second. Hidden tabs and
    offscreen scenes skip painting. Scheduled journeys follow the page clock. Pan and zoom remain available when paused.
+
+## Trees
+
+The shared [tree survey](../scripts/map/tree_scene.py) combines HeiGIT 2024
+non-forest crown predictions with LGL nDOM1 from the 2025 flights. The
+HeiGIT polygons are estimated crown bounding boxes. Their centres and
+widths guide crown placement and footprint. Verified positions and
+planting measurements take precedence. Building footprints, water and
+reviewed false detections constrain placement. The traced metal roof of
+the primary-school walkway also excludes crown candidates. The LGL 20 cm
+RGBI scenes add a vegetation check at 1 m in 58 footprint cells.
+A bright lawn alone cannot confirm a predicted tall tree. Tall predictions
+with little height in the newer data are discarded. Supported height
+peaks add more recent crowns, including low crowns where RGBI supports
+vegetation and the peak rises above its surroundings. Regional and town
+tree roots sample the same DGM1 pixel centres. The regional visitor
+reconciles close inferred crowns across survey tile edges.
+
+Trees in mapped woodland interiors use a wider peak window and simplified
+models. Individual crowns and verified locations still appear along edges.
+The [tree geometry](../scripts/map/tree_mesh.py) provides reusable crowns
+with two horizontal radii and height. Both raster painters and the regional
+geometry pack use these models. Colours, silhouettes and trunk positions
+under canopy centres are illustrated. Named genera require individual
+evidence. Crown detection and foliage change with survey date, canopy
+overlap and image quality.
+
+The committed `data/tree-inventory.json.gz` and
+`data/tree-vegetation.json.gz` are sufficient to rebuild the tree survey
+with the atlas's normal LGL archives. Original archives stay in the
+ignored cache. To refresh the data:
+
+1. Run `.venv/bin/python scripts/map/tree_inventory.py` to verify the
+   pinned HeiGIT archive and clip it to the 41 survey tiles. The original
+   GeoPackage is about 4.93 GB.
+2. Run `.venv/bin/python scripts/map/tree_vegetation.py` to verify the LGL
+   RGBI tile archives and recreate the footprint's vegetation mask. Use
+   `--record` after inspecting an updated edition. Review
+   `data/tree-anchors.json` against current evidence when individual
+   plantings, removals or false detections change.
+3. Run the full town and regional builds and all three close-zoom
+   generators, then publish the regional geometry packs. Rebuild
+   `concrete_yard.py`, `shopping.py` and `venue_life.py` for their
+   foreground geometry, followed by the scene previews if needed.
+   The town and regional builds also refresh road, railway and walking
+   occlusion data.
+
+See [source credits](../ATTRIBUTION.md) and [geodata research](geodata-research.md).
 
 ## Bridges
 
@@ -284,9 +331,10 @@ division. Register coverage in native atlas pixels.
 
 [The regional packer](../scripts/map/vector_region.py) crops OSM land-cover,
 roads and shadows to each cell, stores roof and wall meshes with their material
-parameters, and records the local height and illumination grids. All forest
-instances share twelve small crown models. An instance stores its screen
-position, elevation, height, radius and model index. The packer reads the
+parameters, and records the local height and illumination grids. Tree
+instances share a small library of woodland and individual crown models.
+An instance stores screen position, elevation, height, both horizontal
+radii and a model index. The packer reads the
 same survey visitor as the raster generator. Rebuild the packs whenever the
 terrain, survey or regional artwork changes. For a footprint-only change,
 `.venv/bin/python scripts/map/vector_region.py --publish` selects the visible
@@ -365,7 +413,7 @@ walkers or cars on these residential ways.
 
 The fifteen walks in `data/walks.json` each use a single mapped footway or the
 centre of a sided sidewalk as painted by the road generator. The importer keeps
-walking access and barrier/crossing tags. The baker cuts the path at roads, railways and mapped stops and excludes the surveyed and supplementary building footprints with 0.4 m of shoulder clearance, then trims the ends. Each walker takes a short break
+walking access and barrier/crossing tags. The baker cuts the path at roads, railways and mapped stops and excludes the surveyed and supplementary building footprints with 0.4 m of shoulder clearance, then trims the ends. An optional `sectionMetres` range follows the walk's direction along the resulting footpath. The palace and eastern Schlosspark walks use shorter visible stretches beside the updated crown silhouettes. Each walker takes a short break
 before retracing the same ground with a separately drawn return heading.
 Clothing, stride, speed and the number of people are illustrative.
 

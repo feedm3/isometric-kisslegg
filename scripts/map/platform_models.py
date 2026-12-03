@@ -1,12 +1,12 @@
 """Station dwell artwork clipped against the same fine survey surfaces as the platform map."""
 
 import numpy as np
-from landscape import draw_buildings, draw_trees
+from landscape import draw_buildings
 from PIL import Image
 from raster import project
 from region_scene import SpatialIndex, visit_survey
-from region_sources import inverse
 from train_models import CELL, render_carriage
+from tree_mesh import draw_trees, screen_bounds
 from vehicle_art import DENSITY, save_heading
 
 
@@ -19,11 +19,8 @@ def station_geometry(terrain):
         x, y = project(*points.T)
         houses.add((x.min(), y.min(), x.max(), y.max()), model)
 
-    def tree(u, v, base, height, radius, seed):
-        x, y = inverse(u, v, base)
-        crowns.add(
-            (u - 50, v - 180, u + 50, v + 50), ((x, y, base, height, radius), seed)
-        )
+    def tree(crown):
+        crowns.add(screen_bounds(crown), crown)
 
     visit_survey(terrain, SpatialIndex(), [(565, 5292)], building, tree)
 
@@ -36,8 +33,7 @@ def station_geometry(terrain):
         draw_buildings(
             rgb, z, houses.query(*bounds), offset=(left, top), density=DENSITY
         )
-        for crown, seed in crowns.query(*bounds):
-            draw_trees(rgb, z, [crown], offset=(left, top), density=DENSITY, seed=seed)
+        draw_trees(rgb, z, crowns.query(*bounds), offset=(left, top), density=DENSITY)
         return z
 
     return depth

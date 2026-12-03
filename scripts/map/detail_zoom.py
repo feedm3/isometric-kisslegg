@@ -9,8 +9,6 @@ from landscape import (
     GroundWindow,
     buildings,
     draw_buildings,
-    draw_trees,
-    find_trees,
     ground_art,
     shade_ground,
 )
@@ -19,6 +17,8 @@ from raster import HEIGHT, WIDTH, draw_face, project
 from region_scene import SpatialIndex
 from region_sources import inverse
 from sources import OSM, ROOT, rasters
+from tree_mesh import draw_trees
+from tree_scene import town_trees
 
 MANIFEST = ROOT / "src/data/detail-zoom.json"
 TILE = 128  # zoom-3 logical pixels per zoom-4 tile
@@ -87,7 +87,7 @@ def main():
             (0, 0, WIDTH, HEIGHT),
         )
     )
-    trees = find_trees(canopy, height, models)
+    trees = town_trees(canopy, height, models)
     faces = geometry(models, trees)
     elevations = (min(float(height.min()), 8.0), max(float(height.max()), 8.0))
     left, top, right, bottom = BOUNDS

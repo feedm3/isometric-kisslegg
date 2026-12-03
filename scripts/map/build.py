@@ -10,8 +10,6 @@ from ducks import bake_ducks
 from landscape import (
     buildings,
     draw_buildings,
-    draw_trees,
-    find_trees,
     ground_art,
     shade_ground,
 )
@@ -21,6 +19,8 @@ from previews import guide_previews, town_preview
 from raster import HEIGHT, WIDTH, project
 from schoolyard import bake_schoolyard
 from sources import CACHE, ORIGIN, OSM, ROOT, TRANSFORM, rasters
+from tree_mesh import draw_trees
+from tree_scene import town_trees
 from traffic import JUNCTION, WITNESS_AREA, bake
 from walkers import bake_walks
 
@@ -54,7 +54,7 @@ def main(*, scenery_only=False):
             (0, 0, WIDTH, HEIGHT),
         )
     )
-    trees = find_trees(canopy, height, models)
+    trees = town_trees(canopy, height, models)
     print(f"Drawing {len(models)} buildings and {len(trees)} crowns", flush=True)
     density = 3
     rgb, depth = shade_ground(ground_art(features), height, models, trees, density)
