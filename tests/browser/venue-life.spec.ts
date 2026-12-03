@@ -43,7 +43,7 @@ test("venue art loads at its location and paints recognizable close-up actors", 
     await expect
       .poll(() =>
         [...requests].some((url) =>
-          new RegExp(`/_atlas/[a-f0-9]+/map/${id}/models/[0-9]+\\.png$`).test(url),
+          new RegExp(`/_atlas/[a-f0-9]+/map/${id}/models/[0-9]+\\.rgba\\.webp$`).test(url),
         ),
       )
       .toBe(true);
@@ -69,7 +69,7 @@ test("venue art loads at its location and paints recognizable close-up actors", 
 
 test("the playground stays visible while close artwork is unavailable", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.route("**/schlosspark-spielplatz/models/*.png", (route) => route.abort());
+  await page.route("**/schlosspark-spielplatz/models/*.webp", (route) => route.abort());
   await page.goto(`/?view=${venues["schlosspark-spielplatz"].point.join(",")},6`);
   const swing = page.locator('[data-route="swing"]');
   const tower = page.locator('[data-route="tower"]');
@@ -78,9 +78,10 @@ test("the playground stays visible while close artwork is unavailable", async ({
   await expect.poll(() => painted(page.locator('[data-route="decks"]'))).toBeGreaterThan(30);
   await page.goto("/#hotel-yoga");
   await expect(page.locator('[data-route="yoga-0"]')).toBeInViewport();
-  await page.unroute("**/schlosspark-spielplatz/models/*.png");
+  await page.unroute("**/schlosspark-spielplatz/models/*.webp");
   const strip = page.waitForResponse(
-    (response) => response.ok() && /schlosspark-spielplatz\/models\/\d+\.png$/.test(response.url()),
+    (response) =>
+      response.ok() && /schlosspark-spielplatz\/models\/\d+\.rgba\.webp$/.test(response.url()),
   );
   await page.goto(`/?view=${venues["schlosspark-spielplatz"].point.join(",")},6`);
   await strip;

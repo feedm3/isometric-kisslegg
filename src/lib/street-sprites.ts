@@ -1,5 +1,6 @@
 import region from "../data/region.json";
-import { fetchMapAsset, mapAsset, mapImage } from "./map-asset";
+import { fetchMapAsset } from "./map-asset";
+import { loadMapTexture } from "./map-texture";
 import { type DetailModel, modelPainter } from "./model-art";
 import { spritePoses } from "./sprite-poses";
 
@@ -36,11 +37,9 @@ export async function loadSprites(
   artwork: string,
   signal: AbortSignal,
 ) {
-  const sheet = mapImage();
-  sheet.src = mapAsset(artwork);
-  const [buffer] = await Promise.all([
+  const [buffer, sheet] = await Promise.all([
     fetchMapAsset(positions, { signal }).then(spritePoses),
-    sheet.decode(),
+    loadMapTexture(artwork, signal),
   ]);
   signal.throwIfAborted();
   const lastEntry = Math.max(

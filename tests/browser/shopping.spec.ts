@@ -96,3 +96,38 @@ test("the ALDI driver enters the shop and comes back before the car leaves its b
   await expect.poll(carPosition).not.toBe(bay);
   expect(await driverPainted()).toBe(false);
 });
+
+test("the forecourt preserves translucent edges when scaled over the map", async ({ page }) => {
+  // Identical 2×2 artwork with an opaque pixel, a transparent pixel and two translucent colours.
+  const webp =
+    "UklGRkQAAABXRUJQVlA4TDcAAAAvAUAAEB9AIEARjtji/yBTxDREAH28+k8pgQBxIMKZfBcCAUKYOG/GYsjF9rmgJEAAFGUkov/BAA==";
+  const png =
+    "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAGklEQVR4nGN0tDKwsVd4eZjlFMenI1zMiQ0ANiAGbqHc0GUAAAAASUVORK5CYII=";
+  await page.route("**/map/shopping-aldi/forecourt.rgba.webp", (route) =>
+    route.fulfill({ contentType: "image/webp", body: Buffer.from(webp, "base64") }),
+  );
+  await page.goto("/#einkauf-aldi");
+  const forecourt = page.locator('.scene-base-decor[class*="shopping-aldi/forecourt"]');
+  const equal = await forecourt.evaluate(
+    async (art: HTMLImageElement | HTMLCanvasElement, original) => {
+      const reference = new Image();
+      reference.src = `data:image/png;base64,${original}`;
+      await reference.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 7;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      if (!ctx) throw Error("Canvas unavailable");
+      const paint = (image: CanvasImageSource) => {
+        ctx.fillStyle = "#ede6db";
+        ctx.fillRect(0, 0, 7, 7);
+        ctx.drawImage(image, 0, 0, 7, 7);
+        return ctx.getImageData(0, 0, 7, 7).data;
+      };
+      const before = paint(reference),
+        after = paint(art);
+      return before.every((value, i) => value === after[i]);
+    },
+    png,
+  );
+  expect(equal).toBe(true);
+});

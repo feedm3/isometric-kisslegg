@@ -1,4 +1,5 @@
-import { mapAsset, mapImage } from "./map-asset";
+import { mapAsset } from "./map-asset";
+import { loadMapTexture } from "./map-texture";
 import { detailCodes } from "./model-art";
 import { type DecorTile, sceneDecor } from "./scene-decor";
 import { loadSprites, type StreetScene, streetSprite, type View } from "./street-sprites";
@@ -95,26 +96,24 @@ function detailGroup(
   );
   for (let pose = 0; pose < data.byteLength / 6; pose++) data.setUint16(pose * 6 + 4, pose, true);
   let current: Detail | undefined;
-  let image: HTMLImageElement | undefined;
+  let loading: AbortController | undefined;
   let paint = preview;
   function select(detail?: Detail) {
     if (current === detail) return;
     current = detail;
-    image?.removeAttribute("src");
-    image = undefined;
+    loading?.abort();
+    loading = undefined;
     if (!detail) {
       paint = preview;
       slot.replaceChildren(base);
       return;
     }
-    const target = mapImage();
-    image = target;
+    const controller = new AbortController();
+    loading = controller;
     const group = detail.groups[index];
-    target.src = mapAsset(group.art);
-    target
-      .decode()
-      .then(() => {
-        if (target !== image || signal.aborted) return;
+    loadMapTexture(group.art, AbortSignal.any([signal, controller.signal]))
+      .then((target) => {
+        if (controller.signal.aborted || signal.aborted) return;
         const container = document.createElement("div");
         const { scale } = detail;
         const style = {
@@ -166,16 +165,15 @@ export function loopingScene<M extends LoopManifest>(
     signal: AbortSignal,
     refresh: () => void,
   ): Promise<StreetScene> => {
-    const decor = decorName ? mapImage() : undefined;
-    const baseDecor = decorName ? mapAsset(`${decorName}.png`) : "";
-    if (decor) decor.src = baseDecor;
-    const [base] = await Promise.all([
-      loadSprites(manifest, `/map/${name}.bin`, manifest.sheetPath ?? `${name}.png`, signal),
-      decor?.decode(),
+    const decorPath = decorName && `${decorName}.webp`;
+    const baseDecor = decorPath ? mapAsset(decorPath) : "";
+    const [base, decor] = await Promise.all([
+      loadSprites(manifest, `/map/${name}.bin`, manifest.sheetPath ?? `${name}.rgba.webp`, signal),
+      decorPath ? loadMapTexture(decorPath, signal) : undefined,
     ]);
     signal.throwIfAborted();
     if (decor && decorName && manifest.decor) {
-      decor.alt = "";
+      decor.setAttribute("aria-hidden", "true");
       decor.className = `scene-base-decor ${decorName}`;
       for (const [key, value] of Object.entries(manifest.decor)) {
         decor.style.setProperty(key, `${value}px`);
@@ -193,7 +191,7 @@ export function loopingScene<M extends LoopManifest>(
               if (!code) return;
               const idx = Math.abs(code) - 1;
               return {
-                path: `${models.folder}/${Math.floor(idx / models.columns)}.png`,
+                path: `${models.folder}/${Math.floor(idx / models.columns)}.rgba.webp`,
                 columns: models.columns,
                 column: idx % models.columns,
                 density: models.density,
@@ -216,7 +214,7 @@ export function loopingScene<M extends LoopManifest>(
     let previous: View | undefined;
     let decorSource = baseDecor;
     function setDecor(src: string) {
-      if (!decor || decorSource === src) return;
+      if (!(decor instanceof HTMLImageElement) || decorSource === src) return;
       decorSource = src;
       decor.src = src;
     }

@@ -81,7 +81,7 @@ class EntranceTest(unittest.TestCase):
         # Compare with the open southern bay to allow future material changes.
         manifest = json.loads((ROOT / "src/data/schoolyard.json").read_text())
         decor = manifest["decor"]
-        with Image.open(ROOT / "public/map/schoolyard-decor.png") as image:
+        with Image.open(ROOT / "public/map/schoolyard-decor.webp") as image:
             scale = image.width / decor["width"]
 
             def roof_sample(north):

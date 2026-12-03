@@ -7,6 +7,7 @@ from functools import cache
 
 import numpy as np
 from figures import SHADES
+from lossless_webp import save_lossless_webp
 from PIL import Image, ImageDraw, ImageFont
 from pose_stream import write_poses
 from raster import WIDTH, draw_face
@@ -336,8 +337,9 @@ class Court:
 
 
 def save_decor_tiles(folder, rgba, left, top, width, height):
-    rgba.resize((width * 2, height * 2), Image.Resampling.LANCZOS).save(
-        folder / "forecourt.png", optimize=True
+    save_lossless_webp(
+        rgba.resize((width * 2, height * 2), Image.Resampling.LANCZOS),
+        folder / "forecourt.rgba.webp",
     )
     tiles = []
     d = DECOR_DENSITY
@@ -560,7 +562,7 @@ def bake(site, court, folder):
             Image.frombytes("RGBA", (cell, cell), raw).crop(crop),
             ((index % columns) * w, (index // columns) * h),
         )
-    sheet.save(folder / "actors.png", optimize=True)
+    save_lossless_webp(sheet, folder / "actors.rgba.webp")
     write_poses(folder / "actors.bin", binary)
     print(folder.name, len(frames), "frames", flush=True)
     return {

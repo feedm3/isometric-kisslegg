@@ -3,6 +3,7 @@
 import json
 
 import numpy as np
+from lossless_webp import save_lossless_webp
 from PIL import Image
 from raster import SCALE, D, project
 from region_sources import BOUNDS, cells, inverse
@@ -44,8 +45,8 @@ def export_location(terrain):
     values = np.where(
         np.isfinite(elevation), np.rint((elevation - offset) / step), 255
     ).astype(np.uint8)
-    Image.fromarray(values).save(
-        ROOT / "public/map/location-terrain.png", optimize=True
+    save_lossless_webp(
+        Image.fromarray(values), ROOT / "public/map/location-terrain.webp"
     )
     metadata = {
         "west": west,

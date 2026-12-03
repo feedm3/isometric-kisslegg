@@ -1,15 +1,17 @@
+import type { MapTexture } from "./map-texture";
+
 // The surveyed foreground is sampled on the original sprite grid. Extend its
 // classification two samples beyond the silhouette so fine exterior pixels can
 // survive on the clear side of a roof and remain hidden on the blocked side.
 type Index = Uint16Array | Uint32Array;
-const outlines = new WeakMap<HTMLImageElement, Map<string, Index>>();
+const outlines = new WeakMap<MapTexture, Map<string, Index>>();
 const neighbours = [-2, -1, 0, 1, 2]
   .flatMap((y) => [-2, -1, 0, 1, 2].map((x) => ({ x, y, d: x * x + y * y })))
   .sort((a, b) => a.d - b.d);
 
 export function blockSprite(
   target: CanvasRenderingContext2D,
-  image: HTMLImageElement,
+  image: MapTexture,
   column: number,
   columns: number,
   cell: number,
@@ -23,8 +25,8 @@ export function blockSprite(
   outlines.set(image, shape);
   const key = `${column}/${cell}/${baseDensity}`;
   let nearest = shape.get(key);
-  const w = image.naturalWidth / columns;
-  const h = image.naturalHeight;
+  const w = image.width / columns;
+  const h = image.height;
   const rw = (w * baseDensity) / artDensity,
     rh = (h * baseDensity) / artDensity;
   const left = (cell - rw) / 2,

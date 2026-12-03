@@ -81,7 +81,7 @@ class PlatformSeparation(unittest.TestCase):
                 + 1
             )
 
-        rail_radius = radius(station / "trains.png", index["cell"], **index["frame"])
+        rail_radius = radius(station / "trains.webp", index["cell"], **index["frame"])
         traffic = json.loads((ROOT / "src/data/atlas.json").read_text())["traffic"]
         town_cars = (
             read_poses(root / "traffic.bin", "<i2")[:, :2] / traffic["positionScale"]

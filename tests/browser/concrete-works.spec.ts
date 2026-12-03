@@ -17,12 +17,12 @@ test("the loading bay keeps its base while detail arrives and the shift follows 
   await expect(scene).toBeVisible();
   expect(requests).toEqual([]);
 
-  const details = "**/map/concrete-works/*.webp";
+  const details = /\/map\/concrete-works\/-?\d+_-?\d+\.webp$/;
   await page.route(details, (route) => route.abort());
   await scene.click();
   await page.getByRole("button", { name: "Vergrößern" }).click();
-  await expect.poll(() => requests.some((url) => url.endsWith(".webp"))).toBe(true);
-  const base = page.locator('img[src$="/map/concrete-works/plant-decor.png"]');
+  await expect.poll(() => requests.some((url) => details.test(url))).toBe(true);
+  const base = page.locator('img[src$="/map/concrete-works/plant-decor.webp"]');
   await expect(base).toBeInViewport();
   await expect
     .poll(() => base.evaluate((el: HTMLImageElement) => el.naturalWidth))
@@ -42,7 +42,7 @@ test("the loading bay keeps its base while detail arrives and the shift follows 
   await expect
     .poll(() =>
       requests.some((url) =>
-        /\/_atlas\/[a-f0-9]+\/map\/concrete-works\/models\/\d+\.png/.test(url),
+        /\/_atlas\/[a-f0-9]+\/map\/concrete-works\/models\/\d+\.rgba\.webp/.test(url),
       ),
     )
     .toBe(true);

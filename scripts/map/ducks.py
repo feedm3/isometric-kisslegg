@@ -184,7 +184,7 @@ def bake_ducks(features, height, scene, scene_density, out):
     for drake in (False, True):
         for first in range(0, HEADINGS, 8):
             poses = [mallard(drake, i, scale=3)[0] for i in range(first, first + 8)]
-            file = folder / f"{(int(drake) * HEADINGS + first) // 8}.png"
+            file = folder / f"{(int(drake) * HEADINGS + first) // 8}.rgba.webp"
             save_model_strip(poses, 8, file, PAINT, (208, 235, 219, 112))
     routes = [
         {"id": f"mallard-{i + 1}", **tracks[group, drake], "phase": phase}

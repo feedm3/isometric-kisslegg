@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from figures import figure, save_figure_sheet
+from lossless_webp import save_lossless_webp
 from PIL import Image
 from pose_stream import write_poses
 from raster import draw_face, ground, project
@@ -356,7 +357,7 @@ def decorations(height, scene, scene_density, path, density):
     visible = (relief > -99) & (relief + 0.05 >= scene[np.ix_(rows, cols)])
     rgba = np.dstack((rgb, visible.astype(np.uint8) * 255))
     rgba[~visible] = 0
-    Image.fromarray(rgba).save(path, optimize=True)
+    save_lossless_webp(Image.fromarray(rgba), path)
     return {"left": int(left), "top": int(top), "width": w, "height": h}, relief
 
 
@@ -384,7 +385,7 @@ def bake_party(features, height, scene, scene_density, models, out):
 def bake_cast(guests, park, clearance, height, scene, scene_density, out, scale):
     detail = scale > 1
     cell, density = CELL * scale, DENSITY * scale
-    decor_file = f"party-detail/decor-{scale}.png" if detail else "party-decor.png"
+    decor_file = f"party-detail/decor-{scale}.webp" if detail else "party-decor.webp"
     decor, relief = decorations(height, scene, scene_density, out / decor_file, density)
     level = deck_level(height)
     anchors = []
@@ -455,7 +456,7 @@ def bake_cast(guests, park, clearance, height, scene, scene_density, out, scale)
         if detail and ((i + 1) % 4 == 0 or i == len(guests) - 1):
             first = (i // 4) * 4
             points = np.array(anchors[first * FRAMES :])
-            name = f"party-detail/{first}-{scale}.png"
+            name = f"party-detail/{first}-{scale}.rgba.webp"
             frame = save_figure_sheet(detail_frames, out / name, cell, 8, PAINT)
             groups.append(
                 {

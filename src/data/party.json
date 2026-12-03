@@ -434,7 +434,7 @@
     {
       "scale": 2,
       "columns": 8,
-      "decor": "party-detail/decor-2.png",
+      "decor": "party-detail/decor-2.webp",
       "groups": [
         {
           "first": 0,
@@ -445,7 +445,7 @@
             1934,
             1017
           ],
-          "art": "party-detail/0-2.png",
+          "art": "party-detail/0-2.rgba.webp",
           "frame": {
             "left": 25,
             "top": 11,
@@ -462,7 +462,7 @@
             1884,
             1002
           ],
-          "art": "party-detail/4-2.png",
+          "art": "party-detail/4-2.rgba.webp",
           "frame": {
             "left": 35,
             "top": 19,
@@ -479,7 +479,7 @@
             1896,
             998
           ],
-          "art": "party-detail/8-2.png",
+          "art": "party-detail/8-2.rgba.webp",
           "frame": {
             "left": 35,
             "top": 9,
@@ -496,7 +496,7 @@
             1910,
             989
           ],
-          "art": "party-detail/12-2.png",
+          "art": "party-detail/12-2.rgba.webp",
           "frame": {
             "left": 35,
             "top": 12,
@@ -513,7 +513,7 @@
             1865,
             1004
           ],
-          "art": "party-detail/16-2.png",
+          "art": "party-detail/16-2.rgba.webp",
           "frame": {
             "left": 35,
             "top": 18,
@@ -530,7 +530,7 @@
             1877,
             998
           ],
-          "art": "party-detail/20-2.png",
+          "art": "party-detail/20-2.rgba.webp",
           "frame": {
             "left": 35,
             "top": 19,
@@ -547,7 +547,7 @@
             1892,
             994
           ],
-          "art": "party-detail/24-2.png",
+          "art": "party-detail/24-2.rgba.webp",
           "frame": {
             "left": 35,
             "top": 9,
@@ -564,7 +564,7 @@
             1904,
             985
           ],
-          "art": "party-detail/28-2.png",
+          "art": "party-detail/28-2.rgba.webp",
           "frame": {
             "left": 35,
             "top": 19,
@@ -581,7 +581,7 @@
             1907,
             997
           ],
-          "art": "party-detail/32-2.png",
+          "art": "party-detail/32-2.rgba.webp",
           "frame": {
             "left": 32,
             "top": 16,
@@ -598,7 +598,7 @@
             1861,
             997
           ],
-          "art": "party-detail/36-2.png",
+          "art": "party-detail/36-2.rgba.webp",
           "frame": {
             "left": 35,
             "top": 4,
@@ -615,7 +615,7 @@
             1876,
             988
           ],
-          "art": "party-detail/40-2.png",
+          "art": "party-detail/40-2.rgba.webp",
           "frame": {
             "left": 35,
             "top": 11,
@@ -632,7 +632,7 @@
             1890,
             977
           ],
-          "art": "party-detail/44-2.png",
+          "art": "party-detail/44-2.rgba.webp",
           "frame": {
             "left": 35,
             "top": 19,
@@ -649,7 +649,7 @@
             1894,
             968
           ],
-          "art": "party-detail/48-2.png",
+          "art": "party-detail/48-2.rgba.webp",
           "frame": {
             "left": 35,
             "top": 12,
@@ -662,7 +662,7 @@
     {
       "scale": 4,
       "columns": 8,
-      "decor": "party-detail/decor-4.png",
+      "decor": "party-detail/decor-4.webp",
       "groups": [
         {
           "first": 0,
@@ -673,7 +673,7 @@
             1934,
             1017
           ],
-          "art": "party-detail/0-4.png",
+          "art": "party-detail/0-4.rgba.webp",
           "frame": {
             "left": 49,
             "top": 23,
@@ -690,7 +690,7 @@
             1884,
             1002
           ],
-          "art": "party-detail/4-4.png",
+          "art": "party-detail/4-4.rgba.webp",
           "frame": {
             "left": 70,
             "top": 38,
@@ -707,7 +707,7 @@
             1896,
             998
           ],
-          "art": "party-detail/8-4.png",
+          "art": "party-detail/8-4.rgba.webp",
           "frame": {
             "left": 70,
             "top": 18,
@@ -724,7 +724,7 @@
             1910,
             989
           ],
-          "art": "party-detail/12-4.png",
+          "art": "party-detail/12-4.rgba.webp",
           "frame": {
             "left": 70,
             "top": 25,
@@ -741,7 +741,7 @@
             1865,
             1004
           ],
-          "art": "party-detail/16-4.png",
+          "art": "party-detail/16-4.rgba.webp",
           "frame": {
             "left": 70,
             "top": 37,
@@ -758,7 +758,7 @@
             1877,
             998
           ],
-          "art": "party-detail/20-4.png",
+          "art": "party-detail/20-4.rgba.webp",
           "frame": {
             "left": 70,
             "top": 38,
@@ -775,7 +775,7 @@
             1892,
             994
           ],
-          "art": "party-detail/24-4.png",
+          "art": "party-detail/24-4.rgba.webp",
           "frame": {
             "left": 70,
             "top": 18,
@@ -792,7 +792,7 @@
             1904,
             985
           ],
-          "art": "party-detail/28-4.png",
+          "art": "party-detail/28-4.rgba.webp",
           "frame": {
             "left": 70,
             "top": 38,
@@ -809,7 +809,7 @@
             1907,
             997
           ],
-          "art": "party-detail/32-4.png",
+          "art": "party-detail/32-4.rgba.webp",
           "frame": {
             "left": 63,
             "top": 32,
@@ -826,7 +826,7 @@
             1861,
             997
           ],
-          "art": "party-detail/36-4.png",
+          "art": "party-detail/36-4.rgba.webp",
           "frame": {
             "left": 70,
             "top": 9,
@@ -843,7 +843,7 @@
             1876,
             988
           ],
-          "art": "party-detail/40-4.png",
+          "art": "party-detail/40-4.rgba.webp",
           "frame": {
             "left": 70,
             "top": 22,
@@ -860,7 +860,7 @@
             1890,
             977
           ],
-          "art": "party-detail/44-4.png",
+          "art": "party-detail/44-4.rgba.webp",
           "frame": {
             "left": 70,
             "top": 38,
@@ -877,7 +877,7 @@
             1894,
             968
           ],
-          "art": "party-detail/48-4.png",
+          "art": "party-detail/48-4.rgba.webp",
           "frame": {
             "left": 70,
             "top": 24,

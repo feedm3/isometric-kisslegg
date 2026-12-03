@@ -5,6 +5,7 @@ import math
 import struct
 
 import numpy as np
+from lossless_webp import save_lossless_webp
 from PIL import Image
 from pose_stream import write_poses
 from raster import SCALE, D
@@ -121,7 +122,7 @@ class Scene:
             strip = Image.new("RGBA", ((n - 2 * l) * COLUMNS, n - 2 * t))
             for j, im in enumerate(images):
                 strip.paste(im.crop((l, t, n - l, n - t)), (j * (n - 2 * l), 0))
-            strip.save(details / f"{i // COLUMNS}.png", optimize=True)
+            save_lossless_webp(strip, details / f"{i // COLUMNS}.rgba.webp")
         write(
             ROOT / f"src/data/venues/{self.key}.json",
             {

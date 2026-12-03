@@ -25,7 +25,7 @@ function interpolate(
 let terrain: Promise<ImageData> | undefined;
 async function readTerrain() {
   const image = mapImage();
-  image.src = mapAsset("location-terrain.png");
+  image.src = mapAsset("location-terrain.webp");
   await image.decode();
   const canvas = document.createElement("canvas");
   canvas.width = image.naturalWidth;

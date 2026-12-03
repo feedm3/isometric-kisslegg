@@ -53,7 +53,7 @@ class MixerJourney(unittest.TestCase):
         np.testing.assert_array_equal(
             track[START_LOADING * 8, :2], track[(START_DEPARTURE - 1) * 8, :2]
         )
-        with Image.open(OUT / "actors.png") as sheet:
+        with Image.open(OUT / "actors.rgba.webp") as sheet:
 
             def coverage(second):
                 frame = track[second * 8, 2]

@@ -182,7 +182,7 @@ def close_gait(wardrobe, heading, out):
     poses = [person(wardrobe, heading, stride, scale)[0] for stride in range(-1, 10)]
     folder = out / "walker-art"
     folder.mkdir(exist_ok=True)
-    save_model_strip(poses, len(poses), folder / f"{wardrobe}-{heading}.png", MATERIALS)
+    save_model_strip(poses, len(poses), folder / f"{wardrobe}-{heading}.rgba.webp", MATERIALS)
 
 
 def ground_poses(name, line, height):

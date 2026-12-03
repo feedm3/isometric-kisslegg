@@ -325,7 +325,7 @@ export function mapActivities(
         layer: {
           load:
             id === "strandbad" || id === "klaeranlage"
-              ? lazyLoop(manifest, `${id}/actors`, `${id}/forecourt`, "venue-actor")
+              ? lazyLoop(manifest, `${id}/actors`, `${id}/forecourt.rgba`, "venue-actor")
               : lazyLoop(manifest, `${id}/actors`, undefined, "venue-actor"),
           minZoom: 2.5,
           bounds: site.bounds,
@@ -342,7 +342,12 @@ export function mapActivities(
         location,
         view: { point: shopping[key].point, zoom: 4.75 },
         layer: {
-          load: lazyLoop(loadManifest, `${folder}/actors`, `${folder}/forecourt`, "shopping-actor"),
+          load: lazyLoop(
+            loadManifest,
+            `${folder}/actors`,
+            `${folder}/forecourt.rgba`,
+            "shopping-actor",
+          ),
           minZoom: 2,
           bounds: [shopping[key].bounds],
           error: `Die Szene „${title}“ konnte nicht geladen werden.`,

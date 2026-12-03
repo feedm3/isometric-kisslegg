@@ -15,6 +15,7 @@ from landscape import (
     shade_ground,
     triangulate,
 )
+from lossless_webp import save_lossless_webp
 from PIL import Image
 from pose_stream import write_poses
 from raster import WIDTH, draw_face, ground, project
@@ -604,7 +605,7 @@ def bake_schoolyard(height, scene, models, out):
     image, visible_depth = courtyard_image(
         height, scene, model, corrected, BOUNDS, DENSITY
     )
-    image.save(out / "schoolyard-decor.png", optimize=True)
+    save_lossless_webp(image, out / "schoolyard-decor.webp")
     l, t, r, b = BOUNDS
     # Limit temporary survey arrays and mobile textures to one 48-native-pixel block.
     tiles = []
@@ -707,7 +708,7 @@ def bake_schoolyard(height, scene, models, out):
                     "<hhH", px, py, frames.setdefault(sprite.tobytes(), len(frames))
                 )
             )
-        file = f"schoolyard-close/actor-{i}.png"
+        file = f"schoolyard-close/actor-{i}.rgba.webp"
         # Keep duplicate frames in their temporal slots so the base pose offsets still apply.
         picture = save_figure_sheet(
             [p.tobytes() for p in high], out / file, CELL * scale, 4, PAINT
@@ -725,7 +726,7 @@ def bake_schoolyard(height, scene, models, out):
             }
         )
     columns = 16
-    frame = save_figure_sheet(frames, out / "schoolyard.png", CELL, columns, PAINT)
+    frame = save_figure_sheet(frames, out / "schoolyard.rgba.webp", CELL, columns, PAINT)
     write_poses(out / "schoolyard.bin", poses)
     manifest = {
         "bounds": list(BOUNDS),

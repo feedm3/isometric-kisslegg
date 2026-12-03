@@ -16,6 +16,7 @@ from concrete_plant import (
 from figures import SHADES, figure
 from landscape import draw_buildings
 from lorry import truck
+from lossless_webp import save_lossless_webp
 from PIL import Image
 from pose_stream import write_poses
 from raster import project
@@ -314,7 +315,7 @@ def bake_actors(terrain, depth):
             Image.frombytes("RGBA", (pixels, pixels), art),
             ((idx % 16) * pixels, (idx // 16) * pixels),
         )
-    sheet.save(OUT / "actors.png", optimize=True)
+    save_lossless_webp(sheet, OUT / "actors.rgba.webp")
     write_poses(OUT / "actors.bin", raw)
     folder = OUT / "models"
     folder.mkdir(exist_ok=True)
@@ -327,8 +328,9 @@ def bake_actors(terrain, depth):
         w = max(mid - xx.min(), xx.max() + 1 - mid)
         h = max(mid - yy.min(), yy.max() + 1 - mid)
         crop = np.s_[mid - h : mid + h, mid - w : mid + w]
-        Image.fromarray(np.dstack((rgb[crop], mask[crop] * 255)).astype(np.uint8)).save(
-            folder / f"{idx}.png", optimize=True
+        save_lossless_webp(
+            Image.fromarray(np.dstack((rgb[crop], mask[crop] * 255)).astype(np.uint8)),
+            folder / f"{idx}.rgba.webp",
         )
     return routes
 
@@ -338,7 +340,7 @@ def main():
     survey = local_survey()
     base, depth = scenery(*survey, BASE, (LEFT, TOP, WIDTH, HEIGHT))
     x, y, r, b = base.getbbox()
-    base.crop((x, y, r, b)).save(OUT / "plant-decor.png")
+    save_lossless_webp(base.crop((x, y, r, b)), OUT / "plant-decor.webp")
     decor = {
         "left": LEFT + x / BASE,
         "top": TOP + y / BASE,

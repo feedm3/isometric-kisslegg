@@ -3,7 +3,7 @@ import type { View } from "./street-sprites";
 
 export type DecorTile = { path: string; left: number; top: number; width: number; height: number };
 
-export function sceneDecor(base: HTMLImageElement, tiles: DecorTile[], baseDensity: number) {
+export function sceneDecor(base: HTMLElement, tiles: DecorTile[], baseDensity: number) {
   const active = new Map<string, HTMLImageElement>();
   function ready() {
     base.hidden =

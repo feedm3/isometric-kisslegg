@@ -17,7 +17,7 @@ export async function walkers(
       const id = Math.abs(code) - 1;
       const gait = Math.floor(id / 11);
       return {
-        path: `walker-art/${Math.floor(gait / 16)}-${gait % 16}.png`,
+        path: `walker-art/${Math.floor(gait / 16)}-${gait % 16}.rgba.webp`,
         column: id % 11,
         columns: 11,
         density: 24,

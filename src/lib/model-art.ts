@@ -1,4 +1,5 @@
-import { fetchMapAsset, mapAsset, mapImage } from "./map-asset";
+import { fetchMapAsset } from "./map-asset";
+import { loadMapTexture, type MapTexture } from "./map-texture";
 import { blockSprite } from "./sprite-occlusion";
 
 // The baker centres each tight crop on its ground anchor at this sample density.
@@ -12,7 +13,7 @@ export type DetailModel = {
 };
 
 type ModelImage = {
-  image: HTMLImageElement;
+  image?: MapTexture;
   ready: Promise<void>;
   pixels: number;
   failedAt?: number;
@@ -28,13 +29,12 @@ export function modelImage(key: string) {
     headings.set(key, cached);
     return cached;
   }
-  const image = mapImage();
-  image.src = mapAsset(key);
-  const heading: ModelImage = { image, pixels: 0, ready: Promise.resolve() };
+  const heading: ModelImage = { pixels: 0, ready: Promise.resolve() };
   headings.set(key, heading);
-  heading.ready = image.decode().then(
-    () => {
-      heading.pixels = image.naturalWidth * image.naturalHeight;
+  heading.ready = loadMapTexture(key).then(
+    (image) => {
+      heading.image = image;
+      heading.pixels = image.width * image.height;
       cachedPixels += heading.pixels;
       for (const [id, entry] of headings) {
         if (cachedPixels <= pixelBudget) break;
@@ -130,12 +130,12 @@ export function modelPainter(
     }
     const heading = currentImage ?? modelImage(detail.path);
     if (!heading.failedAt) currentImage = heading;
-    function draw(image: HTMLImageElement) {
+    function draw(image: MapTexture) {
       // CSS padding keeps the original ground anchor and hit box. Only the
       // rectangle occupied by this heading allocates a high-resolution canvas.
-      const sourceWidth = image.naturalWidth / (detail?.columns ?? 1);
+      const sourceWidth = image.width / (detail?.columns ?? 1);
       const width = sourceWidth / artDensity;
-      const height = image.naturalHeight / artDensity;
+      const height = image.height / artDensity;
       const size = cell / baseDensity;
       const pw = Math.ceil(width * density);
       const ph = Math.ceil(height * density);
@@ -152,7 +152,7 @@ export function modelPainter(
         (detail?.column ?? 0) * sourceWidth,
         0,
         sourceWidth,
-        image.naturalHeight,
+        image.height,
         0,
         0,
         pw,
@@ -178,14 +178,14 @@ export function modelPainter(
       }
       tint();
     }
-    if (heading.pixels) {
+    if (heading.image) {
       draw(heading.image);
     } else {
       base(frame);
       tint();
       if (!heading.failedAt)
         void heading.ready.then(() => {
-          if (generation === revision && heading.pixels && !canvas.hidden && canvas.isConnected)
+          if (generation === revision && heading.image && !canvas.hidden && canvas.isConnected)
             draw(heading.image);
           else if (generation === revision) {
             currentImage = undefined;

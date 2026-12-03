@@ -32,7 +32,7 @@ async function asset(name: string, signal: AbortSignal) {
 
 export async function stationTrains(pane: HTMLElement, signal: AbortSignal): Promise<StreetScene> {
   const sheet = mapImage();
-  sheet.src = mapAsset("station/trains.png");
+  sheet.src = mapAsset("station/trains.webp");
   const [index, raw] = await Promise.all([
     asset("index.json", signal).then((r) => r.json() as Promise<Index>),
     asset("trains.pack", signal).then((r) => {

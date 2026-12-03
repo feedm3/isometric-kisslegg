@@ -3,6 +3,7 @@
 import math
 
 import numpy as np
+from lossless_webp import save_lossless_webp
 from PIL import Image
 from raster import SCALE, A, B, C, D
 
@@ -90,10 +91,7 @@ def save_palette(sheet, path, materials, underlay=(65, 58, 48, 60)):
             )
     sheet.putpalette(palette)
     sheet.info["transparency"] = bytes([0, underlay[3]])
-    if path.suffix == ".webp":
-        sheet.convert("RGBA").save(path, lossless=True, exact=True, method=6)
-    else:
-        sheet.save(path, optimize=True)
+    save_lossless_webp(sheet, path)
 
 
 def save_model_strip(frames, columns, path, materials, underlay=(65, 58, 48, 60)):

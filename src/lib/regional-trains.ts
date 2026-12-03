@@ -80,7 +80,7 @@ function ruralCoach(
       }
       const loaded = requested.pixels ? requested : fallback?.pixels ? fallback : undefined;
       const model = loaded ?? painted;
-      if (!model) return;
+      if (!model?.image) return;
       const modelSamples = loaded ? (loaded === requested ? sourceDensity : 2) : paintedSamples;
       const density = Math.max(1, Math.min(16, Math.ceil(view.density ?? 1)));
       const mask = masked ? masks.at(train.id, part, distance) : undefined;
@@ -92,8 +92,8 @@ function ruralCoach(
       paintedSamples = modelSamples;
       previousMask = mask;
       previousDensity = density;
-      const w = model.image.naturalWidth / modelSamples;
-      const h = model.image.naturalHeight / modelSamples;
+      const w = model.image.width / modelSamples;
+      const h = model.image.height / modelSamples;
       const width = Math.ceil(w * density),
         height = Math.ceil(h * density);
       if (canvas.width !== width || canvas.height !== height) {

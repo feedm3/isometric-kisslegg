@@ -6,6 +6,7 @@ import math
 import struct
 
 import numpy as np
+from lossless_webp import save_lossless_webp
 from PIL import Image, ImageDraw
 from platform_models import save_platform_models, station_geometry
 from pose_stream import pose_deltas
@@ -144,7 +145,7 @@ def station_track_limits():
 
 def track_art(features, ways, project_xy, foreground, fine_depth, out):
     # Render static detail into cropped strips. Only the painted pixels enter
-    # the depth test, keeping both the PNGs and their decoded textures small.
+    # the depth test, keeping both the strips and their decoded textures small.
     shapes = []
 
     def shape(points, colour, polygon=False, width=1):
@@ -221,10 +222,15 @@ def track_art(features, ways, project_xy, foreground, fine_depth, out):
             crop = im.getbbox()
             if crop:
                 file = (
-                    f"track-{left}.png" if density == 2 else f"track-detail-{left}.webp"
+                    f"track-{left}.webp"
+                    if density == 2
+                    else f"track-detail-{left}.webp"
                 )
-                options = {"optimize": True} if density == 2 else {"lossless": True}
-                im.crop(crop).save(out / file, **options)
+                strip = im.crop(crop)
+                if density == 2:
+                    save_lossless_webp(strip, out / file)
+                else:
+                    strip.save(out / file, lossless=True)
                 decor.append(
                     {
                         "file": file,
@@ -373,18 +379,7 @@ def bake_formations(fine_depth, ways, stops, project_xy, foreground, decor, out)
         frame[py - t, px - l, :3] = rgb
         frame[py - t, px - l, 3] = 255
         sheet.paste(Image.fromarray(frame), ((idx % columns) * w, (idx // columns) * h))
-    # The models use flat materials. Keep every RGBA value exactly while
-    # encoding one palette index per pixel, like the town vehicle book.
-    pixels = np.asarray(sheet)
-    colours, indices = np.unique(pixels.reshape(-1, 4).view("<u4"), return_inverse=True)
-    if len(colours) > 256:
-        raise ValueError("Train materials exceed the PNG palette")
-    palette = colours.view(np.uint8).reshape(-1, 4)
-    indexed = Image.frombytes("P", sheet.size, indices.astype(np.uint8).tobytes())
-    indexed.putpalette(palette[:, :3].tobytes())
-    indexed.save(
-        out / "trains.png", transparency=palette[:, 3].tobytes(), optimize=True
-    )
+    save_lossless_webp(sheet, out / "trains.webp")
     (out / "trains.pack").write_bytes(pack_formations(poses, variants, len(frames)))
     manifest = {
         "step": STEP,

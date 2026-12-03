@@ -36,7 +36,7 @@ test("location is opt-in and aligns with surveyed buildings in town and in Bäre
       ),
     ).toBeLessThan(12);
   }
-  expect(requests.filter((url) => url.includes("location-terrain.png"))).toHaveLength(1);
+  expect(requests.filter((url) => url.includes("location-terrain.webp"))).toHaveLength(1);
   const scene = page.locator(".leaflet-tile-container").first();
   const before = await scene.getAttribute("style");
   await context.setGeolocation({ latitude: 48.7758, longitude: 9.1829 });

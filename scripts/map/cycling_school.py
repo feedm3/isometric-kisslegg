@@ -7,6 +7,7 @@ from functools import lru_cache
 
 import numpy as np
 from figures import SHADES, figure, save_figure_sheet, save_model_strip
+from lossless_webp import save_lossless_webp
 from PIL import Image, ImageDraw, ImageFilter
 from pose_stream import write_poses
 from raster import TOWN_MARGIN, WIDTH
@@ -180,8 +181,8 @@ def bake_pavement(surface, features, shadows, out, density=DENSITY):
                 if saved:
                     tiles.append(saved)
         return tiles
-    decor.crop((left, top, right, bottom)).save(
-        out / "cycling-school-markings.png", optimize=True
+    save_lossless_webp(
+        decor.crop((left, top, right, bottom)), out / "cycling-school-markings.webp"
     )
     return {
         "left": int(surface.origin[0] + left // density),
@@ -491,9 +492,9 @@ def bake_school(terrain, objects, shadows):
                 first = 2 + PAINT.index(HELMETS[0]) * len(SHADES)
                 pixels[pixels >= first] += colour * len(SHADES)
             images.append(pixels)
-        save_model_strip(images, 8, folder / f"{idx}.png", PAINT)
+        save_model_strip(images, 8, folder / f"{idx}.rgba.webp", PAINT)
     columns = 64
-    frame = save_figure_sheet(frames, out / "cycling-school.png", CELL, columns, PAINT)
+    frame = save_figure_sheet(frames, out / "cycling-school.rgba.webp", CELL, columns, PAINT)
     write_poses(out / "cycling-school.bin", binary)
     left, top = decor["left"], decor["top"]
     manifest = {

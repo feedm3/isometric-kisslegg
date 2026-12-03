@@ -473,7 +473,7 @@ The region build projects the original vector artwork through the terrain and cl
 ## Browser geolocation
 
 The regional build also exports a small geographic calibration grid and a
-grayscale terrain PNG. The client interpolates unraised camera coordinates and
+lossless grayscale terrain WebP. The client interpolates unraised camera coordinates and
 local ground elevation, then checks the projected point against the illustrated
 footprint. It loads the terrain on the first relevant location request. Browser
 tests compare the blue dot with independently surveyed buildings and exercise
@@ -598,7 +598,13 @@ frame index maps existing base frames onto these models. Zero means invisible,
 the magnitude minus one is the strip and column index, and a negative value
 applies the terrain mask. Register a `models` entry in a looping scene's
 manifest with the folder, column count and artwork density. A `frames.bin`
-index and numbered PNG pages in that folder are sufficient.
+index and numbered lossless WebP pages in that folder are sufficient.
+
+Save new transparent artwork with `save_lossless_webp` to preserve the original
+RGB and alpha samples, including RGB under transparent pixels. Use the
+`.rgba.webp` suffix for sprite textures or scenery with translucent edges and
+load them through `loadMapTexture`. A one-pixel comparison selects straight-alpha
+decoding on browsers that round native WebP shadows differently from PNG shadows.
 
 The school courtyard and cycle-training course also have static high-detail
 scenery. Split transparent artwork into native-pixel blocks with

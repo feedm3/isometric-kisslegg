@@ -9,7 +9,7 @@ test("a stale open map offers a reload at the same scene after an asset disappea
     checks++;
     return route.fulfill({ json: { release: "027c9bc8-4097-4879-b3f3-76e39897c45b" } });
   });
-  const missing = "**/map/party*.{png,webp,bin}";
+  const missing = "**/map/party*.{webp,bin}";
   await page.route(missing, (route) => route.fulfill({ status: 404, body: "" }));
   await page.goto("/#region");
   await expect(page.locator(".village-pin").first()).toBeVisible();
