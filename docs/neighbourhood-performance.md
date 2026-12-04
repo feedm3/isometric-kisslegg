@@ -2,6 +2,26 @@
 
 The benchmark compares the same locations on the pre-feature 0.7.6 export and the neighbourhood export. It keeps existing road traffic, terrain, other activities, the guide and the map camera enabled. Residents in the measurements are visible **scene canvases**. A garden party can paint several people and props in one canvas.
 
+## Atlas-wide households and wildlife in 0.9.0
+
+The complete atlas has residents at **1,223 of 1,747 eligible houses (70.0%)**, including the original neighbourhood. It adds 80 wildlife encounters. The export stores **30,005 bytes** of placement data in 512 occupied cells and **134,980 bytes** of shared artwork in 33 files. A visitor downloads cells around the current camera and artwork for the styles seen there. The complete base sprite sheet is 23,656 bytes.
+
+The table compares the same cameras on production exports 0.8.0 (`ec6fc299`) and 0.9.0 (`cd940868`). Each Chrome row uses three cold Pixel 7 emulation runs with 4× CPU throttling. “Actors” counts visible canvases from the new layer. Main-thread work is the median across six-second samples. The town and village runs include four native touch drags. Their start points are occupied residential blocks at native (1190, 354) and (7693, 3134), both at zoom 4.
+
+| Phone view | Visible new actors | Cold transfer, 0.8.0 → 0.9.0 | Cold requests | Display p95 | Main-thread time / 6 s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Normal atlas opening | 4 | 1,772,959 → 1,847,414 B | 60 → 67 | 16.8 → 16.7 ms | 979 → 1,234 ms |
+| Dense Kißlegg block | 13 | 1,560,996 → 1,671,210 B | 38 → 54 | 16.7 → 16.7 ms | 606 → 629 ms |
+| Zaisenhofen village block | 3 | 1,132,745 → 1,205,281 B | 34 → 42 | 16.8 → 16.7 ms | 507 → 604 ms |
+
+At 1,000 all-cold visits, the incremental local transfer for these three entry points would be **74.5 MB**, **110.2 MB** and **72.5 MB**, respectively. All three repeat visits transferred 600 estimated header bytes. At the end of the village drags, total DOM canvas backing was **22.64 MB**, versus **22.57 MB** before the new layer. The existing village view accounted for over 99% of this memory proxy. The dense town view went from **1.57 MB to 1.84 MB**.
+
+With **6× CPU slowdown, a 64 MB GPU budget flag and a 375 kB/s network**, one cold dense-town trial transferred 1,710,034 B including the two early touch drags. Its last cold resource arrived at **5.40 s**. Cold display p95 was **16.8 ms**, p99 **83.3 ms**, and the longest interval **116.6 ms**. Four intervals exceeded 50 ms. The matched 0.8.0 trial also had four such intervals, with a 166.7 ms maximum and last response at 5.47 s. These single-run extremes vary. One additional village trial on iPhone 13 WebKit emulation measured **17 ms p95 on both versions**. Device inventory still showed an unavailable paired iPhone and no connected Android handset. These results establish neither physical older-phone frame rates nor battery use.
+
+Seven browser tests visit surveyed anchors in Kißlegg, Zaisenhofen, Schönenberg, Rempertshofen and Schattenhof. They check painted people and changing poses, a garden and a pair of lake birds opened by tapping and reloading their share links, camera-history traversal, failed-cell recovery while paused, low-detail artwork during a high-detail outage, and canvas and cell limits in a wide view. The complete regional overview requested no assets from the new layer.
+
+To repeat, use the commands in [Reproducing the measurements](#reproducing-the-measurements) with `opening`, `town` and `village` on both exports. For the constrained run use `BENCH_LOW_END=1 BENCH_REPEAT=1` with `town`. For the iPhone run use `BENCH_REPEAT=1` with `village webkit`.
+
 ## District cost
 
 | Build | Cold transfer | Cold requests | Transfer after four drags | Display p95 | Main-thread time / 6 s | Canvas backing after drags |

@@ -1,0 +1,212 @@
+import { devices, expect, type Page, test } from "@playwright/test";
+import atlasResidents from "../../src/data/atlas-residents.json";
+import discoveries from "../../src/data/resident-discoveries.json";
+import { painted, stopTime, toggleMotion } from "./neighbourhood-helpers";
+
+test.use({ ...devices["Pixel 7"], reducedMotion: "reduce" });
+
+const actors = "canvas.atlas-resident";
+const { witnesses, cellSize } = atlasResidents;
+const towns = ["Kißlegg", "Zaisenhofen", "Schönenberg", "Rempertshofen", "Schattenhof"];
+
+function witness(name: string) {
+  const town = witnesses.find(({ location }) => location === name);
+  if (!town) throw Error(`Missing occupied settlement witness: ${name}`);
+  return town;
+}
+
+function view(point: number[], zoom = 5) {
+  return `/?view=${point.join(",")},${zoom}`;
+}
+
+function cell(point: number[]) {
+  return point.map((n) => Math.floor(n / cellSize)).join("_");
+}
+
+async function visibleArt(page: Page, point: number[]) {
+  const actor = page.locator(`${actors}[data-x="${point[0]}"][data-y="${point[1]}"]`);
+  await expect.poll(() => painted(actor), { message: `Drawn residents near ${point}` }).toBe(true);
+}
+
+test("actual household artwork loads locally across the town, outer village and hamlet", async ({
+  page,
+}, testInfo) => {
+  const resources: string[] = [];
+  page.on("request", (req) => resources.push(new URL(req.url()).pathname));
+  for (const town of towns) {
+    resources.length = 0;
+    const { point } = witness(town);
+    await page.goto(view(point));
+    await visibleArt(page, point);
+    await page.waitForLoadState("networkidle");
+    const cells = resources.flatMap((url) => {
+      const match = /\/_atlas\/[a-f0-9]+\/map\/atlas-residents\/cells\/(-?\d+)_(-?\d+)\.json$/.exec(
+        url,
+      );
+      return match ? [[Number(match[1]), Number(match[2])]] : [];
+    });
+    expect(cells.length).toBeGreaterThan(0);
+    // At zoom 5 the phone covers less than one cell along each axis.
+    for (const [col, row] of cells) {
+      expect(Math.abs(col - Math.floor(point[0] / cellSize))).toBeLessThanOrEqual(1);
+      expect(Math.abs(row - Math.floor(point[1] / cellSize))).toBeLessThanOrEqual(1);
+    }
+    const canvases = await page.locator(actors).count();
+    expect(canvases).toBeGreaterThan(0);
+    expect(canvases).toBeLessThan(80);
+    const screenshot = testInfo.outputPath(`${town}.png`);
+    await page.screenshot({ path: screenshot });
+    await testInfo.attach(town, { path: screenshot, contentType: "image/png" });
+  }
+  resources.length = 0;
+  await page.goto("/#region");
+  await expect(page.locator(".leaflet-tile-loaded").first()).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await expect(page.locator(actors)).toHaveCount(0);
+  expect(resources.filter((url) => url.includes("/map/atlas-residents/"))).toEqual([]);
+});
+
+test("returning through browser history unloads distant houses in the same map", async ({
+  page,
+}) => {
+  const town = witness("Kißlegg").point;
+  const village = witness("Zaisenhofen").point;
+  await page.goto(view(town));
+  await visibleArt(page, town);
+  // Seed the two shareable cameras as same-document history entries, then use real Back/Forward.
+  await page.evaluate(
+    ([villageUrl, townUrl]) => {
+      history.pushState(history.state, "", villageUrl);
+      history.pushState(history.state, "", townUrl);
+    },
+    [view(village), view(town)],
+  );
+  for (let visit = 0; visit < 2; visit++) {
+    await page.goBack();
+    await visibleArt(page, village);
+    await expect(page.locator(`${actors}[data-cell="${cell(town)}"]`)).toHaveCount(0);
+    await page.goForward();
+    await visibleArt(page, town);
+    await expect(page.locator(`${actors}[data-cell="${cell(village)}"]`)).toHaveCount(0);
+  }
+});
+
+test("a failed village cell can recover while its shared camera remains paused", async ({
+  page,
+}) => {
+  await stopTime(page);
+  const { point } = witness("Zaisenhofen");
+  let attempts = 0;
+  await page.route(`**/map/atlas-residents/cells/${cell(point)}.json`, async (route) => {
+    attempts++;
+    if (attempts === 1) await route.fulfill({ status: 503, body: "Offline" });
+    else await route.continue();
+  });
+  await page.goto(view(point));
+  await expect(page.locator(".scene-errors")).not.toBeEmpty();
+  await page.clock.fastForward(31000);
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(64);
+      return painted(page.locator(`${actors}[data-cell="${cell(point)}"]`));
+    })
+    .toBe(true);
+  await expect(page.locator(".scene-errors")).toBeEmpty();
+  expect(attempts).toBe(2);
+});
+
+test("a village resident moves at inspection zoom and respects the phone motion switch", async ({
+  page,
+}) => {
+  await stopTime(page);
+  const { point } = witness("Zaisenhofen");
+  await page.goto(view(point, 6));
+  const household = page.locator(`${actors}[data-cell="${cell(point)}"][data-density="12"]`);
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(64);
+      return painted(household);
+    })
+    .toBe(true);
+  await page.waitForLoadState("networkidle");
+  const poses = () =>
+    household.evaluateAll((nodes) => nodes.map((node) => (node as HTMLCanvasElement).toDataURL()));
+  const initial = await poses();
+  await page.clock.runFor(800);
+  expect(await poses()).toEqual(initial);
+  await toggleMotion(page);
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(350);
+      return poses();
+    })
+    .not.toEqual(initial);
+});
+
+test("a village garden and a pair of lake birds can be discovered on the map and shared", async ({
+  page,
+}, testInfo) => {
+  const birds = discoveries.find((site) => site.styleIndex === 14);
+  if (!birds) throw Error("Missing lake-bird discovery");
+  for (const site of [witness("Schönenberg"), birds]) {
+    await page.goto(view(site.point, 6));
+    const artwork = page.locator(`${actors}[data-map-activity="${site.id}"]`);
+    await expect.poll(() => painted(artwork)).toBe(true);
+    const label = await artwork.getAttribute("aria-label");
+    if (!label) throw Error("Missing discovery name");
+    await artwork.tap();
+    const caption = page.locator(".discovery-caption");
+    await expect(caption).toContainText(label);
+    await expect(page).toHaveURL(new RegExp(`#${site.id}$`));
+    await page.reload();
+    await expect(caption).toContainText(label);
+    await expect.poll(() => painted(artwork)).toBe(true);
+    await page.waitForLoadState("networkidle");
+    const screenshot = testInfo.outputPath(`${site.id}.png`);
+    await page.screenshot({ path: screenshot });
+    await testInfo.attach(site.id, { path: screenshot, contentType: "image/png" });
+    await caption.getByRole("button", { name: "Szenentitel schließen" }).tap();
+    await page.getByRole("button", { name: "Entdecken", exact: true }).tap();
+    await expect(page.getByRole("list", { name: "Szenen" })).toBeVisible();
+    await expect(
+      page.getByRole("list", { name: "Szenen" }).getByText(label, { exact: true }),
+    ).toHaveCount(0);
+  }
+});
+
+test("the base resident remains painted if close-up artwork is unavailable", async ({ page }) => {
+  const { point, styleIndex } = witness("Schönenberg");
+  let failedDetail = 0;
+  await page.route(`**/map/atlas-residents/art/${styleIndex}-12.rgba.webp`, async (route) => {
+    failedDetail++;
+    await route.abort("connectionreset");
+  });
+  await page.goto(view(point, 6));
+  await visibleArt(page, point);
+  await page.waitForLoadState("networkidle");
+  expect(failedDetail).toBe(1);
+  const subject = page.locator(`${actors}[data-x="${point[0]}"][data-y="${point[1]}"]`);
+  expect(Number(await subject.getAttribute("data-density"))).toBeLessThan(12);
+  await expect.poll(() => painted(subject)).toBe(true);
+});
+
+test("a wide settlement overview bounds decoded cells and attached residents", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const cells = new Set<string>();
+  const styles = new Set<string>();
+  page.on("request", (req) => {
+    const path = new URL(req.url()).pathname;
+    if (path.includes("/map/atlas-residents/cells/")) cells.add(path);
+    if (path.includes("/map/atlas-residents/art/")) styles.add(path.split("/").at(-1) ?? "");
+  });
+  await page.goto(view(witness("Kißlegg").point, 2));
+  await expect.poll(() => painted(page.locator(actors))).toBe(true);
+  await page.waitForLoadState("networkidle");
+  // This camera spans a large part of the central town at the base-art tier.
+  const count = await page.locator(actors).count();
+  expect(count).toBeGreaterThan(40);
+  expect(count).toBeLessThanOrEqual(160);
+  expect(cells.size).toBeGreaterThan(0);
+  expect(cells.size).toBeLessThanOrEqual(96);
+  expect([...styles]).toEqual(["base.rgba.webp"]);
+});

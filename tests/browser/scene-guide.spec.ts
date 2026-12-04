@@ -16,7 +16,7 @@ test("scene rows frame their activity and keep the guide ready for the next pick
     }),
   ).toHaveCount(0);
   await expect(
-    page.getByText("Mit etwas Glück entdeckst du beim Erkunden noch weitere kleine Szenen."),
+    guide.getByText("Schau beim Heranzoomen auch in die Gärten, auf die Wiesen und ans Wasser."),
   ).toBeVisible();
   await expect(scenes.getByText("Pizza Tour", { exact: true })).toBeVisible();
   await expect(scenes.getByText("Badetag", { exact: true })).toBeVisible();

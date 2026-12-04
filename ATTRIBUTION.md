@@ -84,3 +84,7 @@ The playground remodel uses the [2018 Schlosspark visitor photograph](https://sp
 ### Gartenstraße and Blumenstraße
 
 The neighbourhood uses the LGL LoD2 residential building footprints, terrain and foreground survey credited above. Street names and routes use the credited OpenStreetMap extracts. The garden-site generator excludes surveyed buildings, mapped transport and water features and the atlas hardstanding polygons. The households, garden activities, car liveries, visits, parking choices and timetables are fictional. The original miniature artwork is available under CC BY 4.0. OSM-derived road geometry retains ODbL 1.0 and LGL-derived positions retain the LGL attribution and modification notice above.
+
+### Households and wildlife across the atlas
+
+The atlas-wide household inventory uses the residential functions and ground footprints in the pinned LGL LoD2 survey. Projected roofs, crowns and terrain govern foreground clearance. Nearest place names, roads and habitat polygons come from the OpenStreetMap extracts credited above. The illustrated activities and animal encounters are fictional. They describe neither actual occupants nor observed wildlife. Original illustrations are CC BY 4.0. OSM-derived data retains ODbL 1.0; LGL-derived positions retain the source and modification notices above. [ALKIS building function catalogue](https://registry.gdi-de.org/codelist/de.adv-online.gid/AX_Gebaeudefunktion)

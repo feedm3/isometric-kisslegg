@@ -10,12 +10,14 @@ import { chromium, devices, webkit } from "@playwright/test";
 const [exportDir, label, scenario = "district", engine = "chromium"] = process.argv.slice(2);
 if (!exportDir || basename(exportDir) !== "out" || !/^[\w-]+$/.test(label ?? "")) {
   throw Error(
-    "Usage: node scripts/benchmark/neighbourhood.mjs path/to/out label [district|party|follow|stress|opening|revisit] [chromium|webkit]",
+    "Usage: node scripts/benchmark/neighbourhood.mjs path/to/out label [district|party|follow|stress|opening|revisit|town|village] [chromium|webkit]",
   );
 }
 const scenarios = {
   opening: "/",
   district: "/?view=970,895,3.5",
+  town: "/?view=1190,354,4",
+  village: "/?view=7693,3134,4",
   party: "/?view=717,981,5",
   follow: "/#grosse-landpartie",
   revisit: "/#gartenfest",
@@ -26,6 +28,7 @@ if (!Object.hasOwn(scenarios, scenario) || !["chromium", "webkit"].includes(engi
 const repeat = Number(process.env.BENCH_REPEAT ?? 3);
 const sampleMs = Number(process.env.BENCH_SAMPLE_MS ?? 6000);
 const constrained = process.env.BENCH_LOW_END === "1";
+const touchScenario = ["district", "town", "village"].includes(scenario);
 if (constrained && engine !== "chromium") throw Error("The constrained profile requires Chromium");
 const extra = Number(process.env.BENCH_EXTRA ?? 10);
 const residentSelector = "canvas.neighbourhood-resident";
@@ -119,7 +122,7 @@ try {
     try {
       const url = new URL(result.page, origin).href;
       await page.goto(url, { waitUntil: "domcontentloaded" });
-      if (constrained && scenario === "district") {
+      if (constrained && touchScenario) {
         await page.locator(".map-canvas.leaflet-container").waitFor();
         await drag(cdp, 1);
         await drag(cdp, -1);
@@ -167,7 +170,7 @@ try {
           window.followTimer = setInterval(witness, 1000);
         });
       }
-      const timing = await sample(page, cdp, scenario === "district" && hasCDP);
+      const timing = await sample(page, cdp, touchScenario && hasCDP);
       if (scenario === "follow" && sampleMs >= 60_000) {
         timing.follow = await page.evaluate(() => {
           clearInterval(window.followTimer);
@@ -292,6 +295,7 @@ async function sceneState(page) {
           0,
         ),
         residents: visual(residentSelector),
+        atlasResidents: visual("canvas.atlas-resident"),
         cars: visual(carSelector),
         stress: visual("canvas[data-extra]"),
         tracked: !!document.querySelector(".drive-follow"),

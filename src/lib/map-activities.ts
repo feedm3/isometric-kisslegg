@@ -3,12 +3,14 @@ import works from "../data/concrete-works-view.json";
 import airfield from "../data/gliders.json";
 import neighbourhood from "../data/neighbourhood.json";
 import region from "../data/region.json";
+import discoveries from "../data/resident-discoveries.json";
 import residentDrives from "../data/resident-drives.json";
 import shopping from "../data/shopping.json";
 import station from "../data/station.json";
 import venues from "../data/venues/venue-views.json";
 import { flightSample } from "./glider-flight";
 import { lazyLoop } from "./lazy-loop";
+import { residentDiscovery } from "./resident-discoveries";
 import { driveCamera } from "./resident-drives-camera";
 import type { StreetScene } from "./street-sprites";
 import { railBounds, trainMaskZoom, trains } from "./train-routes";
@@ -60,6 +62,12 @@ export function mapActivities(
   railwayTime: (elapsed: number) => number,
 ): RegisteredActivity[] {
   const followZoom = 3.5;
+  const residentLayer: StreetLayer = {
+    load: async (...args) => (await import("./atlas-residents")).atlasResidents(...args),
+    minZoom: 2,
+    bounds: [region.bounds],
+    error: "Ein Teil des Lebens auf der Karte konnte nicht geladen werden.",
+  };
   const stationLayer: StreetLayer = {
     displayRate: true,
     elapsed: railwayTime,
@@ -181,6 +189,7 @@ export function mapActivities(
     ],
   ] as const;
   return [
+    ...discoveries.map((site) => ({ ...residentDiscovery(site), layer: residentLayer })),
     ...neighbourhood.map(({ id, title, location, point, bounds, discovery }) => ({
       id,
       title,

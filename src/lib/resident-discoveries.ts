@@ -1,0 +1,34 @@
+const titles = [
+  "Noch eine Seite auf der Gartenbank",
+  "Eine Gießkanne für die Blumen",
+  "Mit dem Besen über den Hof",
+  "Ein Gruß über den Gartenzaun",
+  "Der Schal wird immer länger",
+  "Teezeit im Garten",
+  "Frische Wäsche auf der Leine",
+  "Nachschub am Futterhäuschen",
+  "Ein Schmetterling vor der Kamera",
+  "Ein Lied auf der Ukulele",
+  "Eine Katze lässt sich kraulen",
+  "Ein neuer Topf für den Setzling",
+  "Der Feldhase schlägt einen Haken",
+  "Zwei Falter tanzen um die Blüten",
+  "Ein Pas de deux der Haubentaucher",
+  "Ein Fuchs spitzt die Ohren",
+];
+
+export function residentDiscovery(site: {
+  id: string;
+  location: string;
+  point: number[];
+  styleIndex: number;
+}) {
+  return {
+    id: site.id,
+    title: titles[site.styleIndex],
+    location: site.location,
+    discovery: true,
+    ambient: true,
+    view: { point: site.point, zoom: 5.5 },
+  };
+}
