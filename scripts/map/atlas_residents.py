@@ -16,11 +16,24 @@ from collections import Counter, defaultdict
 import numpy as np
 from countryside_sites import countryside_sites
 from footprint import OUTLINE
+from household_facilities import facilities
+from household_ground import hardstanding, planted_ground
 from raster import HEIGHT, WIDTH, ground, project
 from region_scene import Terrain
 from region_sources import LOCK, cells, filepath
+from resident_spacing import PILOT_GESTURES, annotate_household_spacing
 from roads import ROAD
-from shapely import LineString, Point, Polygon, STRtree, box, points, union_all
+from shapely import (
+    LineString,
+    Point,
+    Polygon,
+    STRtree,
+    box,
+    distance,
+    points,
+    shortest_line,
+    union_all,
+)
 from sources import CACHE, ORIGIN, ROOT, TRANSFORM
 from venue_survey import SPAN, cell, depth_tile
 
@@ -28,6 +41,9 @@ DATA = ROOT / "src/data"
 PUBLIC = ROOT / "public/map/atlas-residents/cells"
 OUTLINE_SHAPE = Polygon(OUTLINE)
 CELL_SIZE = 256
+REPEAT_SPACING = (
+    140  # Native isometric pixels; account for apparent on-screen proximity.
+)
 # GDI-DE AX_Gebaeudefunktion: permanent dwelling, residential institution,
 # mixed residential use and agricultural dwellings (including farmhouses).
 # https://registry.gdi-de.org/codelist/de.adv-online.gid/AX_Gebaeudefunktion
@@ -53,6 +69,18 @@ RESIDENTIAL = {
     1222,
     1223,
 }
+# Current institutional uses at addresses still coded as homes in LoD2.
+# The cited municipal/operator records are collected in docs/place-context.md.
+CIVIC_BUILDINGS = {
+    "DEBW_001000dhifS",  # Dr.-Franz-Reich-Haus, municipal administration
+    "DEBW_001000dhitk",  # Kindergarten St. Hedwig
+    "DEBW_001000dhidY",  # Waldorfkindergarten
+    "DEBW_001000dhivI",  # Kindergarten Schellenberg
+    "DEBW_001000dhig5",  # Historic Haus Walser and its garden
+    "DEBW_001000dhidt",  # Klosterhof parish/community hall
+    "DEBW_001000dhj6J",  # Address of the public Café Heimat Bärenweiler
+    "DEBW_001000dhj1R",  # Shared farm setting, Unterhaid 4 and its nursery (4/1)
+}
 TOWN_STREETS = ("Im Schönblick", "Hegenauerstraße", "Max-Eyth-Straße", "Adlerstraße")
 
 
@@ -73,7 +101,7 @@ def encoded(value):
 
 def surveyed_buildings():
     """Represent joined floor surfaces once per surveyed building identifier."""
-    all_shapes, homes = [], {}
+    all_shapes, homes, civic = [], {}, []
     seen = set()
     lock = json.loads(LOCK.read_text())
     for east, north in cells():
@@ -117,6 +145,11 @@ def surveyed_buildings():
                                 all_shapes.append(shape)
                                 kind = node.findtext("{*}function", "")
                                 if (
+                                    kind.startswith("31001_3")
+                                    or ident in CIVIC_BUILDINGS
+                                ):
+                                    civic.append(shape.buffer(7))
+                                if (
                                     kind.startswith("31001_")
                                     and int(kind[6:]) in RESIDENTIAL
                                 ):
@@ -131,13 +164,26 @@ def surveyed_buildings():
     ]:
         rings = entry["rings"]
         all_shapes.append(Polygon(rings[0], rings[1:]))
-    return homes, all_shapes
+    return homes, all_shapes, civic
 
 
-def surroundings(buildings):
-    """Exclude road carriageways and their edges, protected land and shared facilities."""
-    exclusions = list(buildings)
-    streets = defaultdict(list)
+def surroundings(buildings, civic, venues):
+    """Keep private household activity outside public institutions and shared land."""
+    reservations = [*civic, *venues]
+    built = STRtree(buildings)
+    for _, site in facilities():
+        if isinstance(site[0], list):
+            reservations.append(Polygon(site[0], site[1:]).buffer(4))
+        else:
+            pin = Point(site)
+            closest = built.geometries[built.nearest(pin)]
+            # A shop/office point inside a house can identify a mixed-use
+            # building that LoD2 classes as residential. Reserve its frontage.
+            if closest.distance(pin) <= 1:
+                reservations.append(closest.buffer(8))
+            reservations.append(pin.buffer(5))
+    exclusions = [*buildings, *reservations]
+    streets, approaches = defaultdict(list), []
     for tags, paths in json.loads(
         gzip.decompress((ROOT / "data/osm/region.json.gz").read_bytes())
     ):
@@ -145,6 +191,16 @@ def surroundings(buildings):
         if highway in ROAD or "waterway" in tags or tags.get("railway") == "rail":
             line = LineString(paths[0])
             exclusions.append(line.buffer(ROAD.get(highway, 6) / 2 + 0.9))
+            if highway in ROAD and highway not in {
+                "footway",
+                "path",
+                "steps",
+                "cycleway",
+                "track",
+                "motorway",
+                "trunk",
+            }:
+                approaches.append(line)
             if tags.get("name") in TOWN_STREETS:
                 streets[tags["name"]].append(line)
         elif (
@@ -160,23 +216,34 @@ def surroundings(buildings):
                 "cemetery",
                 "railway",
                 "industrial",
+                "commercial",
+                "retail",
                 "quarry",
+                "allotments",
+                "recreation_ground",
+                "basin",
             }
-            or tags.get("amenity") in {"parking", "grave_yard"}
+            or "amenity" in tags
             or "leisure" in tags
         ) and len(paths[0]) >= 3:
             exclusions.append(
                 Polygon(paths[0], [r for r in paths[1:] if len(r) >= 3]).buffer(0)
             )
-    return STRtree(exclusions), {k: union_all(v) for k, v in streets.items()}
+    return (
+        STRtree(exclusions),
+        {k: union_all(v) for k, v in streets.items()},
+        STRtree(approaches),
+        STRtree(reservations),
+    )
 
 
-def placement_candidates(shape, household):
+def placement_candidates(shape, household, fine=False):
     """Offset real footprint edges, including long and nonrectangular farmhouses."""
     coords = []
-    for gap in (4.5, 7, 3, 10, 13):
+    gaps = np.arange(2.5, 14, 1) if fine else (4.5, 7, 3, 10, 13)
+    for gap in gaps:
         boundary = shape.buffer(gap).exterior
-        n = max(20, math.ceil(boundary.length / 3))
+        n = max(20, math.ceil(boundary.length / (0.65 if fine else 3)))
         start = seed(household + str(gap)) % n
         for i in range(n):
             p = boundary.interpolate((start + i) % n / n, normalized=True)
@@ -185,10 +252,10 @@ def placement_candidates(shape, household):
 
 
 class Placement:
-    def __init__(self, obstacles, houses, pilot):
+    def __init__(self, obstacles, buildings, approaches, pilot):
         self.obstacles = obstacles
-        self.houses = STRtree([shape for shape, _, _ in houses.values()])
-        self.house_keys = list(houses)
+        self.buildings = STRtree(buildings)
+        self.approaches = approaches
         self.terrain = Terrain(cells())
         for tile in cells():
             self.terrain.add(*tile)
@@ -199,13 +266,22 @@ class Placement:
         )
         self.occupied = defaultdict(list)
 
+    def nearby_styles(self, u, v):
+        col, row = cell_key((u, v))
+        return [
+            actor
+            for i in range(col - 2, col + 3)
+            for j in range(row - 2, row + 3)
+            for actor in self.occupied.get((i, j), ())
+        ]
+
     def neighbour_overlap(self, u, v):
         key = cell_key((u, v))
         return any(
             abs(u - x) < 15 and abs(v - y) < 16
             for dx in (-1, 0, 1)
             for dy in (-1, 0, 1)
-            for x, y in self.occupied[(key[0] + dx, key[1] + dy)]
+            for x, y, _ in self.occupied.get((key[0] + dx, key[1] + dy), ())
         )
 
     def open_view(self, u, v, z):
@@ -238,28 +314,111 @@ class Placement:
                     return False
         return not self.neighbour_overlap(u, v)
 
-    def find(self, ident, shape):
-        xy = placement_candidates(shape, ident)
+    def find(self, ident, shape, function, preferred, fine=False):
+        xy = placement_candidates(shape, ident, fine)
         pts = points(xy)
-        clear = np.ones(len(pts), bool)
         bad = self.obstacles.query(pts, predicate="dwithin", distance=1.8)
-        clear[bad[0]] = False
-        # Prefer an actual patch beside this household over a neighbour's land.
-        idx = self.houses.nearest(pts)
-        clear &= np.fromiter((self.house_keys[i] == ident for i in idx), bool, len(idx))
-        for x, y in xy[clear]:
-            z = self.terrain.at(x, y)
-            u, v = project(x, y, z)
-            if 0 <= u < WIDTH and 0 <= v < HEIGHT and -999 < x < 999 and -999 < y < 999:
-                z = ground(self.height, x, y)
-                u, v = project(x, y, z)
-            u, v = round(float(u) * 4) / 4, round(float(v) * 4) / 4
-            if self.open_view(u, v, z):
-                return u, v
+        wall_dist = distance(shape, pts)
+        own = (
+            wall_dist
+            <= distance(pts, self.buildings.geometries[self.buildings.nearest(pts)])
+            + 0.02
+        )
+        own[bad[0]] = False
+        xy, pts, wall_dist = xy[own], pts[own], wall_dist[own]
+        if not len(pts):
+            return None
+        green = planted_ground(xy)
+        paved = np.zeros(len(pts), bool)
+        paved[hardstanding().query(pts, predicate="within")[0]] = True
+        lawn = green & ~paved
+        court = paved & ~green
+        centre = shape.centroid
+        street = self.approaches.geometries[self.approaches.nearest(centre)]
+        approach = shortest_line(centre, street)
+        direction = np.subtract(approach.coords[-1], approach.coords[0])
+        offsets = xy - np.array(centre.coords[0])
+        cos_angle = (offsets @ direction) / np.maximum(
+            0.001, np.linalg.norm(offsets, axis=1) * np.linalg.norm(direction)
+        )
+        # Compare with *all* nearby streets as well: the back of a corner house
+        # may itself face traffic. These are frontage proxies, not surveyed doors.
+        to_street = distance(
+            pts, self.approaches.geometries[self.approaches.nearest(pts)]
+        )
+        front = (
+            (cos_angle >= 0.20)
+            & (to_street <= 25)
+            & (to_street < street.distance(centre))
+        )
+        quiet = (cos_angle <= 0.15) & (to_street >= 9)
+        behind = quiet & (cos_angle < -0.22) & (to_street >= 12)
+        # Mixed residential/business footprints can have a public frontage.
+        # Keep their private scenes on the sheltered side only.
+        mixed = 1100 <= function < 1200
+        garden = lawn & (quiet if mixed else True)
+        choices = (
+            garden & quiet,  # reading on a bench
+            garden,  # watering flowers
+            court & ~quiet if not mixed else court & behind,  # sweeping paved court
+            garden & front,  # greeting over the front gate
+            garden & quiet,
+            garden & behind,  # knitting, setting tea
+            garden & behind,
+            garden & quiet,  # laundry line, bird feeder
+            garden & quiet,
+            garden & behind,  # butterflies, ukulele
+            garden & quiet,
+            garden & (wall_dist <= 7.5),  # cat, potting a plant
+        )
+        cu, cv = project(centre.x, centre.y, self.terrain.at(centre.x, centre.y))
+        neighbours = self.nearby_styles(cu, cv)
+        distances = [
+            min(
+                (math.hypot(u - cu, v - cv) for u, v, k in neighbours if k == style),
+                default=500,
+            )
+            for style in range(12)
+        ]
+        # Prefer an underrepresented motion in this block before breaking ties
+        # between equally suitable styles by the stable household seed.
+        styles = sorted(
+            range(12),
+            key=lambda k: (
+                k != preferred,
+                -min(distances[k], 320),
+                seed(f"{ident}/{k}"),
+            ),
+        )
+        inspected = {}
+        for style in styles:
+            matches = np.flatnonzero(choices[style])
+            matches = matches[np.argsort(abs(wall_dist[matches] - 4.5), kind="stable")]
+            for i in matches:
+                if i not in inspected:
+                    x, y = xy[i]
+                    z = self.terrain.at(x, y)
+                    u, v = project(x, y, z)
+                    if (
+                        0 <= u < WIDTH
+                        and 0 <= v < HEIGHT
+                        and -999 < x < 999
+                        and -999 < y < 999
+                    ):
+                        z = ground(self.height, x, y)
+                        u, v = project(x, y, z)
+                    u, v = round(float(u) * 4) / 4, round(float(v) * 4) / 4
+                    inspected[i] = (u, v) if self.open_view(u, v, z) else None
+                point = inspected[i]
+                if point and all(
+                    k != style or math.dist(point, (u, v)) >= REPEAT_SPACING
+                    for u, v, k in neighbours
+                ):
+                    return *point, style
         return None
 
 
-def allocate(homes, placements, pilot):
+def allocate(homes, placements, pilot, anchors):
     """Give single-house hamlets representation and distribute whole-house rounding."""
     districts = defaultdict(list)
     for ident, (_, uv, _) in homes.items():
@@ -284,43 +443,77 @@ def allocate(homes, placements, pilot):
         )
         quota[k] += 1
     for k, ids in districts.items():
-        available = sorted((h for h in ids if h in placements), key=seed)
+        available = sorted(
+            (h for h in ids if h in placements),
+            key=lambda h: (h not in anchors, seed(h)),
+        )
         required = quota[k] - sum(h in pilot and pilot[h] for h in ids)
         selected.update(available[:required])
     return selected
 
 
 def main():
-    houses, footprints = surveyed_buildings()
+    from venue_context import venue_discoveries, venue_exclusions
+
+    houses, footprints, civic = surveyed_buildings()
     print(
         f"Surveyed {len(houses)} residential buildings inside the footprint", flush=True
     )
-    exclusions, streets = surroundings(footprints)
+    exclusions, streets, approaches, reservations = surroundings(
+        footprints, civic, venue_exclusions()
+    )
     garden_list = json.loads((DATA / "neighbourhood-houses.json").read_text())["houses"]
     pilot = {h["house"]: bool(h.get("activity")) for h in garden_list}
     assert set(pilot) <= houses.keys()
     solver = Placement(
-        exclusions, houses, json.loads((DATA / "neighbourhood.json").read_text())
+        exclusions,
+        footprints,
+        approaches,
+        json.loads((DATA / "neighbourhood.json").read_text()),
     )
+    # Initial published links are kept even when a better garden in the same
+    # locality becomes the witness. Prefer the original building and gesture.
+    links = json.loads((ROOT / "data/household-discovery-links.json").read_text())
+    by_hash = {f"gartenmoment-{seed(h):016x}": h for h in houses}
+    anchors = {by_hash[v[0]]: v[1] for v in links.values() if v[0] in by_hash}
+    for h in garden_list:
+        style = PILOT_GESTURES.get(h.get("activity"))
+        if style is not None:
+            point = h["point"]
+            solver.occupied[cell_key(point)].append((*point, style))
     places = {}
-    for ident, (shape, uv, _) in sorted(
-        houses.items(), key=lambda item: (cell_key(item[1][1]), seed(item[0]))
+    for ident, (shape, uv, function) in sorted(
+        houses.items(),
+        # Give an already shared story first choice of a valid position.
+        key=lambda item: (item[0] not in anchors, cell_key(item[1][1]), seed(item[0])),
     ):
-        if ident in pilot:
+        # Care homes and other institutional residences are illustrated by their
+        # venue. An address inside a mapped facility likewise gets no private yard.
+        if (
+            ident in pilot
+            or 1020 <= function <= 1024
+            or len(
+                reservations.query(shape.representative_point(), predicate="intersects")
+            )
+        ):
             continue
-        point = solver.find(ident, shape)
+        point = solver.find(ident, shape, function, anchors.get(ident))
+        # A narrow, real strip of lawn or paving can lie between the coarse
+        # samples. Refine the geometry without relaxing any siting condition.
+        if point is None:
+            point = solver.find(ident, shape, function, anchors.get(ident), fine=True)
         if point:
-            solver.occupied[cell_key(point)].append(point)
+            solver.occupied[cell_key(point[:2])].append(point)
             places[ident] = point
         if cell.cache_info().currsize > 70:
             cell.cache_clear()
-    selected = allocate(houses, places, pilot)
+    selected = allocate(houses, places, pilot, anchors)
     rows = defaultdict(list)
     actors = {}
     for h in sorted(selected):
-        u, v = places[h]
+        u, v, style = places[h]
         value = seed(h)
-        actors[h] = [u, v, value % 12, (value >> 16) % 256]
+        actors[h] = [u, v, style, (value >> 16) % 256]
         rows[cell_key((u, v))].append(actors[h])
     settlements = [
         s
@@ -355,7 +548,7 @@ def main():
         u, v, style, _ = actors[h]
         witnesses.append(
             {
-                "id": f"gartenmoment-{seed(h):016x}",
+                "id": links.get(name, [f"gartenmoment-{seed(h):016x}"])[0],
                 "location": name,
                 "point": [u, v],
                 "styleIndex": style,
@@ -371,7 +564,8 @@ def main():
                 visible,
                 key=lambda h: (houses[h][0].centroid.distance(centres[name]), h),
             )
-            add_witness(name, nearest)
+            original = by_hash.get(links.get(name, [None])[0])
+            add_witness(name, original if original in visible else nearest)
         print(
             name, len(nearby), len(visible) + sum(pilot.get(h, False) for h in nearby)
         )
@@ -381,23 +575,34 @@ def main():
             for h, (shape, _, _) in houses.items()
             if h in selected
         )
-        if nearby and nearby[0][0] < 35:
-            add_witness("Kißlegg · " + name, nearby[0][1])
+        label = "Kißlegg · " + name
+        original = by_hash.get(links.get(label, [None])[0])
+        used = {tuple(w["point"]) for w in witnesses}
+        eligible = [
+            h for dist, h in nearby if dist < 35 and tuple(actors[h][:2]) not in used
+        ]
+        if eligible:
+            add_witness(label, original if original in eligible else eligible[0])
     wild = countryside_sites()
-    for site in wild:
+    venues = venue_discoveries()
+    for site in [*wild, *venues]:
         u, v = site["point"]
         rows[cell_key((u, v))].append([u, v, site["styleIndex"], site["phaseByte"]])
-    discoveries = [*witnesses, *wild]
+    discoveries = [*witnesses, *wild, *venues]
     if len({s["id"].lower() for s in discoveries}) != len(discoveries):
         raise ValueError("A garden or countryside discovery has a duplicate link")
     if len({tuple(s["point"]) for s in discoveries}) != len(discoveries):
         raise ValueError("Two discoveries share an actor")
+    annotate_household_spacing(rows, witnesses, garden_list)
     keys = []
+    previous_cells = json.loads((DATA / "atlas-residents.json").read_text())["cells"]
     PUBLIC.mkdir(parents=True, exist_ok=True)
     for key, entries in sorted(rows.items()):
         token = f"{key[0]}_{key[1]}"
         keys.append(token)
         (PUBLIC / f"{token}.json").write_text(encoded(entries))
+    for obsolete in set(previous_cells).difference(keys):
+        (PUBLIC / f"{obsolete}.json").unlink(missing_ok=True)
     meta = {
         "cellSize": CELL_SIZE,
         "cells": keys,
@@ -406,6 +611,7 @@ def main():
         "newResidents": len(selected),
         "witnesses": witnesses,
         "countrysideCount": len(wild),
+        "venueCount": len(venues),
     }
     (DATA / "atlas-residents.json").write_text(encoded(meta))
     (DATA / "resident-discoveries.json").write_text(encoded(discoveries))

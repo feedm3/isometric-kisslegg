@@ -15,6 +15,10 @@ const titles = [
   "Zwei Falter tanzen um die Blüten",
   "Ein Pas de deux der Haubentaucher",
   "Ein Fuchs spitzt die Ohren",
+  "Mit Rollkoffer und Fahrkarte am Bahnsteig",
+  "Mit dem Instrumentenkoffer zur Probe",
+  "Eine Zeitungspause im Garten des Seniorenzentrums",
+  "Eine Plauderpause am Ulrichspark",
 ];
 
 export function residentDiscovery(site: {

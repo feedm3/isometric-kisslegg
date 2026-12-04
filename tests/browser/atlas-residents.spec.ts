@@ -204,9 +204,67 @@ test("a wide settlement overview bounds decoded cells and attached residents", a
   await page.waitForLoadState("networkidle");
   // This camera spans a large part of the central town at the base-art tier.
   const count = await page.locator(actors).count();
-  expect(count).toBeGreaterThan(40);
+  const variety = await page
+    .locator(actors)
+    .evaluateAll((nodes) => new Set(nodes.map((node) => node.getAttribute("data-style"))).size);
+  expect(variety).toBeGreaterThanOrEqual(10);
   expect(count).toBeLessThanOrEqual(160);
   expect(cells.size).toBeGreaterThan(0);
   expect(cells.size).toBeLessThanOrEqual(96);
   expect([...styles]).toEqual(["base.rgba.webp"]);
+});
+
+test("neighbouring gardens keep repeated gestures apart at street and town zoom", async ({
+  page,
+}) => {
+  for (const [width, height, zoom] of [
+    [393, 820, 4],
+    [1440, 900, 2.5],
+    [1440, 900, 4],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto(view([1000, 930], zoom));
+    await expect.poll(() => painted(page.locator(actors))).toBe(true);
+    await page.waitForLoadState("networkidle");
+    const result = await page.evaluate(() => {
+      const area = document.querySelector(".map-canvas")?.getBoundingClientRect();
+      if (!area) throw Error("Missing map canvas");
+      const households = [
+        ...document.querySelectorAll<HTMLCanvasElement>(
+          "canvas.atlas-resident, canvas.neighbourhood-resident",
+        ),
+      ]
+        .filter((el) => el.checkVisibility() && el.width > 0)
+        .map((el) => {
+          const box = el.getBoundingClientRect();
+          const route = el.dataset.route?.split("-")[0] ?? "";
+          const styles: Record<string, string> = {
+            lesestunde: "0",
+            blumenpflege: "1",
+            blumendusche: "1",
+            hofkehren: "2",
+            gartenmusik: "9",
+          };
+          return {
+            style: el.dataset.style ?? styles[route] ?? route,
+            x: box.x + box.width / 2,
+            y: box.y + box.height / 2,
+          };
+        })
+        .filter(
+          (p) => p.x >= area.left && p.x <= area.right && p.y >= area.top && p.y <= area.bottom,
+        );
+      let nearest = Infinity;
+      for (let i = 0; i < households.length; i++) {
+        const a = households[i];
+        for (const b of households.slice(i + 1)) {
+          if (a.style === b.style) nearest = Math.min(nearest, Math.hypot(a.x - b.x, a.y - b.y));
+        }
+      }
+      return { nearest, total: households.length, size: Math.min(area.width, area.height) };
+    });
+    expect(result.total).toBeGreaterThan(2);
+    // Compare painted bounding boxes. Differently cropped artwork shifts its centre slightly away from the foot.
+    expect(result.nearest).toBeGreaterThan(Math.min(460, Math.max(240, result.size * 0.85)) - 20);
+  }
 });

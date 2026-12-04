@@ -57,6 +57,18 @@ SHOP = Yard(
     (-33.0, 146.0),
     (
         (-30.8, 145.3),
+        # Follow the connector from the bay and the paved Kirchplatz footway
+        # before joining the pedestrian-priority streets in the old centre.
+        (-30.6, 146.9),
+        (-25.9, 148.7),
+        (-23.6, 148.3),
+        (-21.0, 149.5),
+        (-13.8, 151.3),
+        (-11.6, 147.2),
+        (-8.6, 143.1),
+        (-4.2, 139.3),
+        (2.2, 135.4),
+        (-7.5, 127.4),
         (-24.2, 119.4),
         (-31.9, 114.2),
         (-30.3, 110.1),
@@ -128,7 +140,7 @@ TRIPS = (
         Yard((-99.0, 346.0), (-101.4, 351.0)),
         5,
         6.1,
-        360,
+        450,
         via=((-64.0, 67.0), (-13.8, 88.0)),
         destination=SHOP,
         stop="Einkauf in der Herrenstraße",
@@ -530,7 +542,7 @@ def main():
     ]
     playback = []
     manifest = []
-    for s, poses, preferred in zip(schedules, samples, [5, 10, 14, 43], strict=True):
+    for s, poses, preferred in zip(schedules, samples, [5, 10, 28, 43], strict=True):
         if (
             np.max(np.linalg.norm(np.diff(poses[:, :2], axis=0), axis=1))
             > s.trip.speed / FPS + 0.2

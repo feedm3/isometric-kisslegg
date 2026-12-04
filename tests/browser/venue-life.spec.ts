@@ -32,7 +32,7 @@ test("venue art loads at its location and paints recognizable close-up actors", 
     ["schlosspark-spielplatz", "swing", venues["schlosspark-spielplatz"].point],
     ["strandbad", "pool-swimmer", [-557.75, -387.75]],
     ["strandbad", "swimmer-0", [-549, -581]],
-    ["strandbad", "towel-2", [-426, -477]],
+    ["strandbad", "towel-0", [-419, -461.5]],
     ["strandbad", "pommes-0", [-438, -427]],
     ["strandbad", "strandbad-parked-0", [-251, -451]],
   ] as const) {

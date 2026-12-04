@@ -3,12 +3,15 @@ import witnesses from "../data/resident-discoveries.json";
 import { fetchMapAsset } from "./map-asset";
 import { loadMapTexture, type MapTexture } from "./map-texture";
 import { residentDiscovery } from "./resident-discoveries";
+import { minimumRepeatDistance } from "./resident-spacing";
 import { groundOrder, type StreetScene, type View } from "./street-sprites";
 
 // Every figure fits the 12 × 12 native pixels checked against the town survey.
 const size = 12;
 const frames = 8;
-const periods = [6.8, 4.7, 3.8, 2.6, 4.1, 5, 4.8, 3.7, 4.2, 2.9, 3.6, 4.6, 3.4, 3, 5, 4.5];
+const periods = [
+  6.8, 4.7, 3.8, 2.6, 4.1, 5, 4.8, 3.7, 4.2, 2.9, 3.6, 4.6, 3.4, 3, 5, 4.5, 6, 3.6, 7.5, 4.7,
+];
 const occupied = cellDirectory.map((key) => {
   const [col, row] = key.split("_").map(Number);
   return { key, col, row };
@@ -16,7 +19,7 @@ const occupied = cellDirectory.map((key) => {
 const discoveries = new Map(
   witnesses.map((witness) => [witness.point.join(","), residentDiscovery(witness)]),
 );
-type Row = [number, number, number, number];
+type Row = [number, number, number, number, number?];
 const folder = "atlas-residents";
 const maxCells = 96;
 const maxActors = 160;
@@ -30,7 +33,8 @@ async function cellRows(key: string, signal: AbortSignal): Promise<Row[]> {
     rows.some(
       (row) =>
         !Array.isArray(row) ||
-        row.length !== 4 ||
+        (row.length !== 4 && row.length !== 5) ||
+        (row.length === 5 && (!Number.isInteger(row[4]) || (row[4] ?? -1) < 0)) ||
         !row.every(Number.isFinite) ||
         !Number.isInteger(row[2]) ||
         row[2] < 0 ||
@@ -246,11 +250,18 @@ export async function atlasResidents(
     }
     const people: { row: Row; cell: string; priority: number }[] = [];
     let failed = false;
+    const spacing = minimumRepeatDistance(view);
     for (const [cell, entry] of cells.entries) {
       failed ||= !!entry.failed;
       if (!entry.value) continue;
       for (const row of entry.value) {
-        if (row[0] >= left && row[0] <= right && row[1] >= top && row[1] <= bottom)
+        if (
+          (row[4] ?? Infinity) >= spacing &&
+          row[0] >= left &&
+          row[0] <= right &&
+          row[1] >= top &&
+          row[1] <= bottom
+        )
           people.push({ row, cell, priority: 0 });
       }
     }

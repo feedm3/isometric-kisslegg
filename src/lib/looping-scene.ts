@@ -1,6 +1,7 @@
 import { mapAsset } from "./map-asset";
 import { loadMapTexture } from "./map-texture";
 import { detailCodes } from "./model-art";
+import { minimumRepeatDistance } from "./resident-spacing";
 import { type DecorTile, sceneDecor } from "./scene-decor";
 import { loadSprites, type StreetScene, streetSprite, type View } from "./street-sprites";
 
@@ -12,6 +13,7 @@ type Route = {
   period: number;
   phase: number;
   point?: number[];
+  repeatDistance?: number;
 };
 type Detail = {
   scale: number;
@@ -50,8 +52,14 @@ function actors(
     draw: streetSprite(book, pane, className, route.id, { ...style, fixedPoint: route.point }),
   }));
   let previousView: View | undefined;
+  let spacing = 0;
   function draw(elapsed: number, view: View) {
+    if (previousView !== view) spacing = minimumRepeatDistance(view);
     for (const actor of troupe) {
+      if (actor.repeatDistance !== undefined && actor.repeatDistance < spacing) {
+        if (previousView !== view) actor.draw.hide();
+        continue;
+      }
       if (actor.length === 1 && previousView === view) continue;
       const position = ((elapsed / actor.period + actor.phase) % 1) * actor.length;
       const pose = Math.floor(position);
@@ -150,7 +158,8 @@ function detailGroup(
     select(detail: Detail | undefined, view: View) {
       const padding = view.padding ?? 0;
       select(
-        left <= view.right - padding &&
+        routes.some((route) => (route.repeatDistance ?? Infinity) >= minimumRepeatDistance(view)) &&
+          left <= view.right - padding &&
           right >= view.left + padding &&
           top <= view.bottom - padding &&
           bottom >= view.top + padding

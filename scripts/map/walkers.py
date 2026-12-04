@@ -28,10 +28,25 @@ WARDROBES = [
     ("4d8174", "555665", "e4b491", "c88e54"),
     ("c6b6a0", "59586a", "b87d5b", "70524b"),
 ]
-
-
+# The shared town palette is also used by the schoolyard, Parkfest and shoppers.
 MATERIALS = tuple(
     dict.fromkeys([c for look in WARDROBES for c in look] + ["443e38", "a77b51"])
+)
+STREET_OUTFITS = [
+    *WARDROBES,
+    ("664e39", "51575d", "edc19b", "654631"),
+    ("798eaf", "555665", "996747", "3e3732"),
+    ("ad858e", "4d5356", "b87d5b", "70524b"),
+    ("596a54", "59586a", "dca883", "8b6445"),
+    ("9f3f51", "51575d", "ba805a", "523f35"),
+    ("ece0cc", "575749", "996747", "3e3732"),
+    ("474852", "4c5d5a", "edc19b", "c88e54"),
+    ("cb925e", "555665", "b87d5b", "70524b"),
+    ("89a9a0", "4d5356", "dca883", "654631"),
+]
+
+STREET_MATERIALS = tuple(
+    dict.fromkeys([*MATERIALS, *(colour for look in STREET_OUTFITS for colour in look)])
 )
 
 
@@ -137,9 +152,9 @@ def person(wardrobe, heading, stride, scale=1):
         DENSITY * scale,
         ANCHOR_X * scale,
         ANCHOR_Y * scale,
-        MATERIALS,
+        STREET_MATERIALS,
     )
-    jacket, legs, skin, hair = WARDROBES[wardrobe]
+    jacket, legs, skin, hair = STREET_OUTFITS[wardrobe]
     phase = stride * math.tau / 10
     sway = math.sin(phase) if stride >= 0 else 0
     swing = math.cos(phase) if stride >= 0 else 0
@@ -168,7 +183,9 @@ def person(wardrobe, heading, stride, scale=1):
     oval((0, 0, 1.17 + bob), (0.24, 0.32, 0.42), jacket, 0.06)
     oval((0.03, 0, 1.64 + bob), (0.185, 0.185, 0.235), skin)
     oval((-0.014, 0, 1.75 + bob), (0.194, 0.193, 0.15), hair)
-    if wardrobe in (1, 4):
+    if wardrobe in (6, 9, 12):
+        oval((0.08, 0, 1.86 + bob), (0.25, 0.195, 0.055), jacket)
+    if wardrobe in (1, 4, 8, 13):
         oval((-0.21, 0, 1.19 + bob), (0.135, 0.21, 0.235), "a77b51")
     return pixels, depth
 
@@ -182,7 +199,9 @@ def close_gait(wardrobe, heading, out):
     poses = [person(wardrobe, heading, stride, scale)[0] for stride in range(-1, 10)]
     folder = out / "walker-art"
     folder.mkdir(exist_ok=True)
-    save_model_strip(poses, len(poses), folder / f"{wardrobe}-{heading}.rgba.webp", MATERIALS)
+    save_model_strip(
+        poses, len(poses), folder / f"{wardrobe}-{heading}.rgba.webp", STREET_MATERIALS
+    )
 
 
 def ground_poses(name, line, height):
@@ -209,6 +228,8 @@ def ground_poses(name, line, height):
 
 def bake_walks(features, height, world, world_density, models, out):
     definitions = json.loads((ROOT / "data/walks.json").read_text())
+    if len(definitions) > len(STREET_OUTFITS):
+        raise ValueError("Assign each pedestrian route its own outfit")
     frames = {}
     details = []
     binary = bytearray()
@@ -234,7 +255,7 @@ def bake_walks(features, height, world, world_density, models, out):
                 sx, sy = px / POSITION_SCALE, py / POSITION_SCALE
                 heading = (direction + (8 if returning else 0)) % 16
                 stride = -1 if index in (0, count - 1) else index % 10
-                pixels, z = person(route_index % len(WARDROBES), heading, stride)
+                pixels, z = person(route_index, heading, stride)
                 cols = ((sx + col_centres) * world_density).astype(int)
                 rows = ((sy + row_centres) * world_density).astype(int)
                 mask = visible_pixels(z, h, world[np.ix_(rows, cols)])
@@ -252,7 +273,7 @@ def bake_walks(features, height, world, world_density, models, out):
                 key = sprite.tobytes()
                 frame = frames.setdefault(key, len(frames))
                 if frame == len(details):
-                    wardrobe = route_index % len(WARDROBES)
+                    wardrobe = route_index
                     code = 1 + (wardrobe * 16 + heading) * 11 + stride + 1
                     visible = sprite.any()
                     details.append(
@@ -284,7 +305,7 @@ def bake_walks(features, height, world, world_density, models, out):
         )
     # The lossless sheet preserves the exact mask and contact-shadow opacity. Using the
     # same finite lighting ramp for every model also keeps the sheet compact.
-    save_palette(sheet, out / "walkers.webp", MATERIALS)
+    save_palette(sheet, out / "walkers.webp", STREET_MATERIALS)
     write_poses(out / "walkers.bin", binary)
     (out / "walker-models.bin").write_bytes(np.array(details, dtype="<i2").tobytes())
     manifest = {

@@ -18,14 +18,17 @@ def stationary(scene, name, xy, role, shade, heading, period=1, phases=(0,)):
     scene.track(name, period, [(*xy, role, shade, heading, p, 0) for p in phases])
 
 
-def there_and_back(scene, name, xy, end, role, shade, heading, period):
+def there_and_back(scene, name, xy, end, role, shade, heading, period, start=0):
     poses = []
     for i in range(120):
-        t = i / 120
+        step = (i + start) % 120
+        t = step / 120
         # A gentle turn at each end of the lane.
         along = (1 - math.cos(math.tau * t)) * 0.5
         u, v = np.array(xy) + (np.array(end) - xy) * along
-        poses.append((u, v, role, shade, heading + (16 if t > 0.5 else 0), i % 12, 0))
+        poses.append(
+            (u, v, role, shade, heading + (16 if t > 0.5 else 0), step % 12, 0)
+        )
     scene.track(name, period, poses)
 
 
@@ -91,34 +94,48 @@ def beach(scene):
         26,
         22,
     )
-    for i, (x, y) in enumerate(
-        [(-549, -581), (-534, -601), (-553, -609), (-513, -615)]
+    # Separate strokes and departure phases keep the lake bathers independent.
+    for i, (xy, end, heading, stroke, period, start) in enumerate(
+        [
+            ((-243.3, 1106.2), (-236.2, 1108.0), 1, "breaststroke", 23, 16),
+            ((-231.1, 1116.3), (-225.2, 1121.2), 4, "swim", 19, 70),
+            ((-234.1, 1117.5), (-238.8, 1123.8), 11, "swim", 25, 44),
+            ((-223.5, 1115.4), (-217.8, 1112.0), 29, "breaststroke", 28, 93),
+        ]
     ):
         there_and_back(
             scene,
             f"swimmer-{i}",
-            (x, y),
-            (x + 18 + i, y - 11),
-            "swim",
+            atlas_point(*xy),
+            atlas_point(*end),
+            stroke,
             i,
-            0,
-            19 + i * 2,
+            heading,
+            period,
+            start,
         )
-    for i, (x, y) in enumerate(
+    for i, (x, y, role) in enumerate(
         [
-            (-452, -467),
-            (-445, -465),
-            (-426, -477),
-            (-425, -494),
-            (-395, -500),
-            (-401, -517),
+            (-230.0, 1043.0, "beach-reader"),
+            (-230.0, 1054.0, "sunbathe"),
+            (-228.8, 1049.9, "beach-sitter"),
+            (-225.4, 1056.6, "sunbathe"),
+            (-217.1, 1055.6, "beach-sitter"),
+            (-215.4, 1063.1, "sunbathe"),
         ]
     ):
-        stationary(scene, f"towel-{i}", (x, y), "sunbathe", i, (3 + i * 5) % 32)
+        stationary(scene, f"towel-{i}", atlas_point(x, y), role, i, (3 + i * 5) % 32)
     for i, (x, y) in enumerate([(-438, -427), (-431, -436)]):
         stationary(scene, f"kiosk-table-{i}", (x, y), "picnic", 0, 4)
         stationary(
-            scene, f"pommes-{i}", (x + 1, y + 2), "fries", 3 + i, 20, 5 + i, range(12)
+            scene,
+            f"pommes-{i}",
+            (x + 1, y + 2),
+            "fries",
+            3 + i,
+            20,
+            5 + i,
+            [(phase + 5 * i) % 12 for phase in range(12)],
         )
     scene.parked(
         [

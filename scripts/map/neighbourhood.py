@@ -13,6 +13,7 @@ from neighbourhood_art import AX, AY, SIZE, artwork
 from neighbourhood_sites import RADIUS, STREETS, garden_sites
 from PIL import Image
 from raster import WIDTH, ground
+from resident_spacing import PILOT_GESTURES
 from sources import CACHE, ROOT
 
 DIRECTORY = ROOT / "public/map/neighbourhood"
@@ -34,7 +35,7 @@ DISCOVERIES = [
 ORDINARY = [
     ("lesestunde", "Lesestunde auf der Gartenbank", 7.2),
     ("blumenpflege", "Blumenpflege im Viertel", 6.8),
-    ("hofkehren", "Mit dem Besen durch den Garten", 5.8),
+    ("hofkehren", "Mit dem Besen über den Hof", 5.8),
 ]
 FRAMES = 16
 COLS = 4
@@ -56,28 +57,70 @@ def assign(houses):
     selected = []
     for key, title, suffix, seconds in DISCOVERIES:
         h = by_id[f"DEBW_{suffix}"]
-        if not h["garden"]:
-            raise ValueError(f"{key} lost its garden in this survey")
-        # Reviewed host site, connected to the visitor's trip by a foot leg.
+        setting = {
+            "seilspringen": "play",
+            "seifenblasen": "play",
+            "papierflieger": "play",
+            "blumendusche": "planting",
+        }.get(key, "garden")
+        if setting not in h["sites"]:
+            raise ValueError(f"{key} lost its {setting} in this survey")
+        h.update(h["sites"][setting])
+        # Reviewed lawn, connected to the visitor's trip by a foot leg.
         if key == "gartenfest":
             h["garden"] = (-219.79, 357.40)
             h["point"] = (717.07, 981.17)
         selected.append(h)
         groups[key] = (title, seconds, [h])
-    extra = []
+    settings = {
+        "hofkehren": "court",
+        "lesestunde": "garden",
+        "blumenpflege": "planting",
+    }
+    for key, title, seconds in ORDINARY:
+        groups[key] = (title, seconds, [])
     target = math.floor(len(houses) * 0.7 + 0.5)
-    for h in sorted(houses, key=lambda x: (-(x["score"] or 0), x["house"])):
-        if len(selected) == target:
+    while len(selected) < target:
+        before = len(selected)
+        for key, _, _ in ORDINARY:
+            setting = settings[key]
+            available = [
+                h
+                for h in houses
+                if h not in selected
+                and setting in h["sites"]
+                and all(
+                    math.dist(k["point"], h["sites"][setting]["point"]) >= 20
+                    for k in selected
+                )
+            ]
+            peers = [h["point"] for h in groups[key][2]]
+
+            def repeat_distance(h, setting=setting, peers=peers):
+                return min(
+                    (math.dist(h["sites"][setting]["point"], other) for other in peers),
+                    default=1000,
+                )
+
+            available = [h for h in available if repeat_distance(h) >= 100]
+            if available:
+                h = max(
+                    available,
+                    key=lambda h: (
+                        min(repeat_distance(h), 210),
+                        h["sites"][setting]["score"],
+                    ),
+                )
+                h.update(h["sites"][setting])
+                groups[key][2].append(h)
+                selected.append(h)
+            if len(selected) == target:
+                break
+        if before == len(selected):
+            print(
+                f"Placed {before} of the {target} requested households: the remaining sites lack compatible ground or gesture spacing."
+            )
             break
-        if not h["garden"] or h in selected:
-            continue
-        if all(math.dist(k["point"], h["point"]) >= 20 for k in selected):
-            selected.append(h)
-            extra.append(h)
-    if len(selected) != target:
-        raise ValueError(f"Only {len(selected)} of {target} verified households fit")
-    for i, (key, title, seconds) in enumerate(ORDINARY):
-        groups[key] = title, seconds, extra[i :: len(ORDINARY)]
     return groups
 
 
@@ -141,6 +184,7 @@ def bake(output):
     views = []
     manifests = {}
     roles = {}
+    earlier_gestures = {}
     for i, (key, (title, seconds, sites)) in enumerate(groups.items()):
         folder = output / "neighbourhood" / key
         folder.mkdir(parents=True, exist_ok=True)
@@ -171,6 +215,13 @@ def bake(output):
                     "phase": round((seed % 101) / 101, 3),
                 }
             )
+            if key in PILOT_GESTURES:
+                earlier = earlier_gestures.setdefault(PILOT_GESTURES[key], [])
+                if earlier:
+                    routes[-1]["repeatDistance"] = math.floor(
+                        min(math.dist(point, p) for p in earlier)
+                    )
+                earlier.append(point)
             rect = sheet(high, folder / f"garden-{j}.rgba.webp")
             box = [
                 math.floor(point[0] - AX + rect["left"] / CLOSE) - 1,

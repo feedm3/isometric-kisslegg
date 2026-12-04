@@ -95,7 +95,7 @@ def figure(m, role, shade, t):
     skin, shirt = SKIN[shade % 4], PAINT[shade % 6]
     hair = ["5b4438", "755438", "4c3a31", "a67c4f"][shade % 4]
     stride = math.sin(t)
-    if role == "swim":
+    if role in ("swim", "breaststroke"):
         # The water hides the lower body. Alternating elbows break the surface,
         # with a cap and a widening wake behind the shoulders.
         for side in (-1, 1):
@@ -108,18 +108,54 @@ def figure(m, role, shade, t):
                 0.030,
                 "a3d3d0",
             )
-            reach = side * stride
-            elbow = (0.28 + 0.19 * reach, side * 0.36, 0.12 + 0.17 * max(0, reach))
+            if role == "breaststroke":
+                extend = (1 + math.cos(t)) / 2
+                elbow = (0.23 + 0.25 * extend, side * (0.46 - 0.28 * extend), 0.10)
+                hand = (0.18 + 0.58 * extend, side * (0.34 - 0.25 * extend), 0.06)
+            else:
+                reach = side * stride
+                elbow = (0.28 + 0.19 * reach, side * 0.36, 0.12 + 0.17 * max(0, reach))
+                hand = (0.35 + 0.40 * reach, side * 0.26, 0.055)
             m.rod((0.22, side * 0.15, 0.12), elbow, 0.084, skin)
-            m.rod(elbow, (0.35 + 0.40 * reach, side * 0.26, 0.055), 0.062, skin)
+            m.rod(elbow, hand, 0.062, skin)
         m.oval((0, 0, 0.07), (0.41, 0.21, 0.115), skin)
         m.oval((0.41, 0, 0.17), (0.16, 0.14, 0.15), skin)
         m.oval((0.39, 0, 0.24), (0.16, 0.15, 0.13), shirt)
         m.rod((0.52, -0.095, 0.20), (0.52, 0.095, 0.20), 0.027, "465b62")
         return
-    if role == "sunbathe":
+    if role in ("sunbathe", "beach-sitter", "beach-reader"):
         m.box(0, 0, 0, 2.1, 0.94, 0.035, shirt)
         m.box(-0.74, 0, 0.036, 0.12, 0.94, 0.025, "f6ebcf")
+        if role != "sunbathe":
+            reading = role == "beach-reader"
+            m.oval((-0.15, 0, 0.22), (0.24, 0.24, 0.19), PAINT[(shade + 2) % 6])
+            m.rod((-0.15, 0, 0.27), (-0.17 if reading else -0.32, 0, 0.74), 0.19, skin)
+            head = -0.12 if reading else -0.34
+            m.oval((head, 0, 0.93), (0.16, 0.15, 0.19), skin)
+            m.oval((head - 0.04, 0, 1.03), (0.16, 0.15, 0.12), hair)
+            for side in (-1, 1):
+                knee = (0.27, side * 0.18, 0.34 if reading else 0.45)
+                m.rod((-0.12, side * 0.13, 0.22), knee, 0.096, skin)
+                m.rod(knee, (0.65, side * 0.20, 0.09), 0.075, skin)
+                elbow = (-0.01 if reading else -0.48, side * 0.27, 0.43)
+                hand = (
+                    0.23 if reading else -0.62,
+                    side * 0.19,
+                    0.51 if reading else 0.08,
+                )
+                m.rod((head - 0.02, side * 0.16, 0.70), elbow, 0.079, skin)
+                m.rod(elbow, hand, 0.066, skin)
+                if reading:
+                    m.face(
+                        [
+                            (0.11, 0, 0.49),
+                            (0.12, side * 0.20, 0.55),
+                            (0.33, side * 0.20, 0.66),
+                            (0.32, 0, 0.60),
+                        ],
+                        "fcf1d2",
+                    )
+            return
         m.oval((0.2, 0, 0.16), (0.42, 0.22, 0.14), skin)
         m.oval((-0.18, 0, 0.17), (0.23, 0.21, 0.13), PAINT[(shade + 2) % 6])
         for side in (-1, 1):

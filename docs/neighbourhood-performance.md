@@ -2,6 +2,10 @@
 
 The benchmark compares the same locations on the pre-feature 0.7.6 export and the neighbourhood export. It keeps existing road traffic, terrain, other activities, the guide and the map camera enabled. Residents in the measurements are visible **scene canvases**. A garden party can paint several people and props in one canvas.
 
+## Contextual households in 0.10.0
+
+The dense Kißlegg camera at (1190, 354), zoom 4, was measured on the production export `25fdf490` after the placement and spacing changes. Three cold Pixel 7 emulation runs with 4× CPU slowdown and four touch drags measured display p95 of 16.7, 16.8 and 16.7 ms. Median main-thread work was 453 ms in the six-second sample. Each opening transferred 1,687,309 bytes cold and 600 estimated header bytes on repeat. These are emulated desktop Chrome measurements. The spatial queries, assignment of activities and comparison of repeat distances happen when generating the atlas.
+
 ## Atlas-wide households and wildlife in 0.9.0
 
 The complete atlas has residents at **1,223 of 1,747 eligible houses (70.0%)**, including the original neighbourhood. It adds 80 wildlife encounters. The export stores **30,005 bytes** of placement data in 512 occupied cells and **134,980 bytes** of shared artwork in 33 files. A visitor downloads cells around the current camera and artwork for the styles seen there. The complete base sprite sheet is 23,656 bytes.

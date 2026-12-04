@@ -22,6 +22,7 @@ from neighbourhood_art import (
     table,
 )
 from PIL import Image
+from public_venue_art import public_venue_art
 from sources import ROOT
 
 ART = ROOT / "public/map/atlas-residents/art"
@@ -29,10 +30,12 @@ FRAMES = 8
 # Every surveyed garden clears this whole native-pixel rectangle at ground height.
 LEFT, TOP, RIGHT, BOTTOM = -5, -8, 7, 4
 HIGH = 12
-STYLE_COUNT = 16
+STYLE_COUNT = 20
 
 
 def gesture(style, phase):
+    if style >= 16:
+        return public_venue_art(style, phase, HIGH)
     if style >= 12:
         return countryside_art(style, phase, 0, HIGH)
     if style < 3:
