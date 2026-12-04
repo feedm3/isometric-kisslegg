@@ -5,6 +5,11 @@
   --paper: #fbfbf4;
   --line: #dce1d7;
   --green: #215746;
+  --radius-control: 8px;
+  --ui-hover: color-mix(in srgb, currentColor 8%, transparent);
+  --ui-pressed: color-mix(in srgb, currentColor 16%, transparent);
+  --ui-selected: #e4eee2;
+  --focus-ring: #0064a5;
   --serif: "DM Serif Text", Georgia, serif;
   font-family: "DM Sans", system-ui, sans-serif;
   color: var(--ink);
@@ -32,8 +37,8 @@ button {
 :where(a:focus-visible),
 .leaflet-container:focus-visible,
 .leaflet-marker-icon:focus-visible {
-  outline: 3px solid #0064b4;
-  outline-offset: 3px;
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 button {
   border: 0;
@@ -42,38 +47,32 @@ button {
 /* Keep the hit area still while the pressed surface fades on release. */
 :where(.atlas button, .info-dialog button) {
   position: relative;
+  border-radius: var(--radius-control);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 :where(.atlas button, .info-dialog button)::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: currentColor;
+  background: var(--ui-hover);
   pointer-events: none;
   opacity: 0;
 }
 @media (hover: hover) {
   :where(.atlas button, .info-dialog button):enabled:hover::after {
-    opacity: 0.06;
+    opacity: 1;
   }
 }
-.view-trigger:has(+ :where(.view-options):popover-open)::after {
-  opacity: 0.12;
-}
 :where(.atlas button, .info-dialog button):enabled:active::after {
-  opacity: 0.2;
+  background: var(--ui-pressed);
+  opacity: 1;
   transition-duration: 0s;
 }
 @media (prefers-reduced-motion: no-preference) {
   :where(.atlas button, .info-dialog button)::after {
     transition: opacity 140ms ease-out;
-  }
-  :where(.atlas button, .info-dialog button) > svg {
-    transition: transform 140ms ease-out;
-  }
-  :where(.atlas button, .info-dialog button):enabled:active > svg {
-    transform: scale(0.88);
-    transition-duration: 0s;
   }
   .switch i {
     transition: transform 140ms ease-out;
@@ -112,7 +111,10 @@ button svg {
   display: flex;
   align-items: center;
   gap: 11px;
-  padding: 0;
+  min-height: 46px;
+  padding: 3px 8px 3px 3px;
+  margin-left: -3px;
+  border-radius: 12px;
 }
 .brand:disabled {
   opacity: 1;
@@ -153,6 +155,8 @@ button svg {
   font-size: 13px;
   font-weight: 600;
   min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
 }
 .workspace {
   display: flex;
@@ -184,6 +188,9 @@ button svg {
 .map-canvas.leaflet-container {
   background: #c9dce4;
   font-family: inherit;
+}
+.map-canvas:focus-visible {
+  outline-offset: -4px;
 }
 .touch-backdrop {
   position: absolute;
@@ -253,7 +260,8 @@ canvas[data-map-activity] {
   cursor: pointer;
 }
 canvas[data-map-activity]:focus-visible {
-  outline: 1px solid #254d39;
+  outline: 2px solid var(--focus-ring);
+  border-radius: 3px;
 }
 .drive-follow,
 .discovery-caption {
@@ -267,11 +275,11 @@ canvas[data-map-activity]:focus-visible {
   display: flex;
   align-items: center;
   gap: 9px;
-  padding-left: 12px;
+  padding: 3px 3px 3px 12px;
   color: #2f4737;
   background: var(--paper);
   border: 1px solid #bbc6b6;
-  border-radius: 8px;
+  border-radius: 12px;
   box-shadow: 0 2px 5px #2633261f;
   line-height: 1.25;
 }
@@ -357,7 +365,7 @@ canvas[data-map-activity]:focus-visible {
   clip-path: polygon(50% 0, 100% 100%, 50% 78%, 0 100%);
 }
 .map-tools {
-  color: #202020;
+  color: var(--ink);
   position: absolute;
   z-index: 500;
   bottom: 32px;
@@ -370,35 +378,43 @@ canvas[data-map-activity]:focus-visible {
   display: flex;
   background: var(--paper);
   border: 1px solid #bbc6b6;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   box-shadow: 0 2px 5px #2633261f;
 }
 .map-tools > button,
 .zoom-tools button {
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
 }
-.zoom-tools button:where(:first-child) {
-  border-radius: 7px 0 0 7px;
+.zoom-tools {
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: calc(var(--radius-control) + 2px);
 }
-.zoom-tools button:where(:last-child) {
-  border-radius: 0 7px 7px 0;
+.zoom-tools button {
+  width: 38px;
+  height: 38px;
+  border-radius: calc(var(--radius-control) - 1px);
 }
-:where(.zoom-tools button + button) {
-  border-left: 1px solid var(--line);
+.zoom-tools button:where(:focus-visible) {
+  z-index: 1;
+  outline-offset: -2px;
 }
 .map-footer {
   position: absolute;
   z-index: 500;
-  bottom: 0;
-  right: 0;
-  background: #fbfbf4e3;
+  bottom: 3px;
+  right: 4px;
 }
 .map-footer button {
   font-size: 10px;
-  padding: 3px 7px;
+  min-height: 24px;
+  padding: 3px 8px;
+  color: var(--ink);
+  background: #fbfbf4f2;
 }
 .guide {
   width: clamp(282px, 23vw, 358px);
@@ -422,8 +438,9 @@ canvas[data-map-activity]:focus-visible {
 .close-guide {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
+  color: var(--muted);
 }
 .open-guide {
   position: absolute;
@@ -467,25 +484,18 @@ canvas[data-map-activity]:focus-visible {
   padding: 0;
   margin: 0;
 }
-.place-index li {
+.place-index > ul > li:where(:not(.scene-group)) {
   border-top: 1px solid var(--line);
-}
-.place-index li:last-child {
-  border-bottom: 1px solid var(--line);
+  padding-block: 3px;
 }
 .place-row {
   width: 100%;
   display: flex;
-  gap: 12px;
+  gap: 10px;
   align-items: center;
-  padding: 10px 0;
+  padding: 7px 8px;
+  border-radius: var(--radius-control);
   text-align: left;
-}
-:where(.place-index button:hover strong),
-.back:hover,
-.info-button:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 .place-index picture {
   display: flex;
@@ -513,10 +523,15 @@ canvas[data-map-activity]:focus-visible {
   width: auto;
   align-items: center;
   gap: 6px;
-  padding: 0 9px;
+  padding: 0 11px;
   font-size: 13px;
   font-weight: 600;
   anchor-name: --view-trigger;
+}
+.view-trigger:has(+ .view-options:popover-open) {
+  color: var(--green);
+  border-color: var(--green);
+  background: var(--ui-selected);
 }
 .view-options {
   position: fixed;
@@ -525,9 +540,9 @@ canvas[data-map-activity]:focus-visible {
   left: anchor(--view-trigger left);
   margin: 0;
   width: min(230px, calc(100vw - 24px));
-  padding: 5px;
+  padding: 4px;
   border: 1px solid #bbc6b6;
-  border-radius: 8px;
+  border-radius: calc(var(--radius-control) + 5px);
   color: var(--ink);
   background: var(--paper);
   box-shadow: 0 3px 12px #24382725;
@@ -558,44 +573,66 @@ canvas[data-map-activity]:focus-visible {
 }
 .view-options button {
   display: grid;
-  grid-template-columns: 17px minmax(0, 1fr) 29px;
+  grid-template-columns: 17px minmax(0, 1fr) auto;
   text-align: start;
   align-items: center;
   gap: 10px;
   width: 100%;
   padding: 8px 10px;
-  border-radius: 5px;
+  border-radius: var(--radius-control);
   font-size: 13px;
   min-height: 44px;
 }
 .switch {
-  width: 29px;
-  height: 17px;
-  border-radius: 20px;
-  background: #89958c;
-  margin-left: auto;
+  width: 32px;
+  height: 18px;
   padding: 2px;
+  border: 1px solid #77867a;
+  border-radius: 20px;
+  background: var(--paper);
 }
 .switch i {
   display: block;
-  width: 13px;
-  height: 13px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
-  background: white;
+  background: #68786d;
 }
 .view-options [aria-checked="true"] .switch {
+  border-color: var(--green);
   background: var(--green);
 }
 .view-options [aria-checked="true"] .switch i {
-  transform: translateX(12px);
+  transform: translateX(14px);
+  background: white;
+}
+@media (forced-colors: active) {
+  .switch {
+    forced-color-adjust: none;
+    border-color: ButtonText;
+    background: ButtonFace;
+  }
+  .switch i {
+    background: ButtonText;
+  }
+  .view-options [aria-checked="true"] .switch {
+    border-color: Highlight;
+    background: Highlight;
+  }
+  .view-options [aria-checked="true"] .switch i {
+    background: HighlightText;
+  }
 }
 .place-detail .back {
   display: flex;
   align-items: center;
   gap: 7px;
   min-height: 38px;
-  padding: 0;
-  font-size: 12px;
+  margin: 0 0 6px -8px;
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--green);
 }
 .place-detail img {
   width: 100%;
@@ -610,6 +647,8 @@ canvas[data-map-activity]:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  min-height: 32px;
+  text-underline-offset: 3px;
   font-size: 13px;
 }
 .atlas-pin {
@@ -660,8 +699,20 @@ canvas[data-map-activity]:focus-visible {
 .dialog-heading button {
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-control);
+}
+.info-dialog a {
+  border-radius: 3px;
+  text-underline-offset: 0.16em;
+}
+@media (hover: hover) {
+  .info-dialog a:hover {
+    color: var(--green);
+    text-decoration-thickness: 2px;
+  }
 }
 .info-dialog h3 {
   font-size: 16px;
@@ -703,14 +754,19 @@ canvas[data-map-activity]:focus-visible {
   padding-block: 3px;
 }
 .done {
+  --ui-hover: #ffffff19;
+  --ui-pressed: #ffffff30;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
-  border-radius: 6px;
+  min-height: 44px;
+  border-radius: var(--radius-control);
   background: var(--ink);
   color: white;
   padding: 10px 15px;
+  font-size: 14px;
+  font-weight: 600;
 }
 @media (max-width: 760px) {
   .masthead {
@@ -740,7 +796,9 @@ canvas[data-map-activity]:focus-visible {
     display: none;
   }
   .info-button {
-    min-width: 36px;
+    width: 40px;
+    flex-shrink: 0;
+    padding: 0;
     justify-content: center;
   }
   .guide {
@@ -767,17 +825,15 @@ canvas[data-map-activity]:focus-visible {
     z-index: 1;
   }
   .close-guide {
-    display: grid;
-    place-items: center;
-    width: 40px;
-    height: 36px;
+    height: 44px;
+    width: 44px;
   }
   .place-index,
   .place-detail {
     padding: 10px 16px 16px;
   }
   .place-row {
-    padding: 7px 0;
+    padding-block: 5px;
   }
   .place-detail img {
     float: right;
@@ -809,7 +865,7 @@ canvas[data-map-activity]:focus-visible {
     padding-top: 10px;
   }
   .place-row {
-    padding: 6px 0;
+    padding-block: 4px;
   }
   .place-index {
     padding-bottom: 10px;
@@ -825,8 +881,25 @@ canvas[data-map-activity]:focus-visible {
 .map-canvas.leaflet-container img.leaflet-tile {
   mix-blend-mode: normal;
 }
+@media (forced-colors: active) {
+  .scene-row[aria-current="location"]::before {
+    border-left: 3px solid ButtonText;
+  }
+}
+.scene-row[aria-current="location"] {
+  background: var(--wash, var(--ui-selected));
+}
+.scene-row[aria-current="location"]::before {
+  content: "";
+  position: absolute;
+  left: 1px;
+  width: 3px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--accent, var(--green));
+}
 .scene-row[aria-current="location"] strong {
-  color: var(--green);
+  color: var(--accent, var(--green));
 }
 .place-detail .related-scene {
   display: flex;
@@ -835,9 +908,9 @@ canvas[data-map-activity]:focus-visible {
   gap: 9px;
   margin: 12px 0;
   padding: 11px 12px;
-  border-radius: 7px;
-  background: #e8efda;
-  color: #385735;
+  border-radius: var(--radius-control);
+  background: var(--ui-selected);
+  color: var(--green);
   font-size: 13px;
   font-weight: 600;
 }
@@ -862,8 +935,25 @@ canvas[data-map-activity]:focus-visible {
     sans-serif;
 }
 @media (max-width: 385px) {
+  .masthead {
+    gap: 8px;
+    padding-inline: 10px;
+  }
+  .mast-divider {
+    display: none;
+  }
+  .brand {
+    gap: 8px;
+    padding-right: 4px;
+  }
+  .brand-name {
+    font-size: 27px;
+  }
   .map-tools {
     gap: 4px;
+  }
+  .map-tools .view-trigger {
+    padding-inline: 6px;
   }
   .map-tools > button,
   .zoom-tools button {
@@ -950,9 +1040,6 @@ canvas[data-map-activity]:focus-visible {
     600 14px / 1.25 "DM Sans",
     sans-serif;
 }
-.scene-group .scene-row[aria-current] {
-  background: var(--wash);
-}
 .scene-hint {
   margin: 14px 0 4px;
   color: var(--muted);
@@ -971,6 +1058,7 @@ canvas[data-map-activity]:focus-visible {
 }
 .scene-list .scene-group ul {
   margin-left: 13px;
+  padding-left: 8px;
   border-left: 2px solid var(--accent);
 }
 .scene-list .scene-group li {
@@ -982,7 +1070,7 @@ canvas[data-map-activity]:focus-visible {
   content: "";
   z-index: 1;
   position: absolute;
-  left: -5px;
+  left: -12px;
   top: calc(50% - 5px);
   width: 6px;
   height: 6px;
@@ -992,8 +1080,8 @@ canvas[data-map-activity]:focus-visible {
   pointer-events: none;
 }
 .scene-list .scene-group .scene-row {
-  padding: 7px 4px 7px 17px;
-  min-height: 36px;
+  padding: 7px 8px;
+  min-height: 44px;
 }
 .scene-list .scene-group img {
   width: 36px;

@@ -129,6 +129,7 @@ test("the layers panel opens above the map controls on a narrow phone", async ({
   const discover = page.getByRole("button", { name: "Entdecken", exact: true });
   const locate = page.getByRole("button", { name: "Mein Standort" });
   await expect(locate).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Über die Karte" })).toBeInViewport({ ratio: 1 });
   const locationBox = await locate.boundingBox();
   const discoverBox = await discover.boundingBox();
   const layersBox = await layers.boundingBox();
