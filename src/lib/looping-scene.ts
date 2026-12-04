@@ -5,7 +5,14 @@ import { type DecorTile, sceneDecor } from "./scene-decor";
 import { loadSprites, type StreetScene, streetSprite, type View } from "./street-sprites";
 
 type Rect = { left: number; top: number; width: number; height: number };
-type Route = { id: string; offset: number; length: number; period: number; phase: number };
+type Route = {
+  id: string;
+  offset: number;
+  length: number;
+  period: number;
+  phase: number;
+  point?: number[];
+};
 type Detail = {
   scale: number;
   columns: number;
@@ -13,6 +20,7 @@ type Detail = {
   groups: { first: number; count: number; bounds: number[]; art: string; frame: Rect }[];
 };
 export type LoopManifest = {
+  fixed?: boolean;
   sheetPath?: string;
   cell: number;
   columns: number;
@@ -39,7 +47,7 @@ function actors(
 ) {
   const troupe = routes.map((route) => ({
     ...route,
-    draw: streetSprite(book, pane, className, route.id, style),
+    draw: streetSprite(book, pane, className, route.id, { ...style, fixedPoint: route.point }),
   }));
   let previousView: View | undefined;
   function draw(elapsed: number, view: View) {
@@ -111,7 +119,8 @@ function detailGroup(
     const controller = new AbortController();
     loading = controller;
     const group = detail.groups[index];
-    loadMapTexture(group.art, AbortSignal.any([signal, controller.signal]))
+    // Both scene teardown and a tier change call select() and cancel this request.
+    loadMapTexture(group.art, controller.signal)
       .then((target) => {
         if (controller.signal.aborted || signal.aborted) return;
         const container = document.createElement("div");
@@ -159,6 +168,7 @@ export function loopingScene<M extends LoopManifest>(
   name: string,
   decorName: LoopDecor<NoInfer<M>>,
   actorClass: string,
+  activity?: { id: string; title: string },
 ) {
   return async (
     pane: HTMLElement,
@@ -205,11 +215,12 @@ export function loopingScene<M extends LoopManifest>(
       manifest.decorTiles &&
       sceneDecor(decor, manifest.decorTiles, manifest.decorDensity ?? manifest.density);
     const details = manifest.details ?? [];
+    const style = { ...manifest, activity };
     const plain = details.length
       ? undefined
-      : actors(book, pane, actorClass, manifest.routes, manifest);
+      : actors(book, pane, actorClass, manifest.routes, style);
     const groups = (details[0]?.groups ?? []).map((_, i) =>
-      detailGroup(book, pane, actorClass, manifest, i, details, signal, refresh),
+      detailGroup(book, pane, actorClass, style, i, details, signal, refresh),
     );
     let previous: View | undefined;
     let decorSource = baseDecor;

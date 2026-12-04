@@ -22,6 +22,7 @@ export type StreetScene = ((elapsed: number, view: View) => void) & {
 type Book = {
   cell: number;
   columns: number;
+  fixed?: boolean;
   frame?: { left: number; top: number; width: number; height: number };
   routes: { offset: number; length: number; returnOffset?: number }[];
 };
@@ -37,15 +38,16 @@ export async function loadSprites(
   artwork: string,
   signal: AbortSignal,
 ) {
-  const [buffer, sheet] = await Promise.all([
-    fetchMapAsset(positions, { signal }).then(spritePoses),
-    loadMapTexture(artwork, signal),
-  ]);
-  signal.throwIfAborted();
   const lastEntry = Math.max(
     ...manifest.routes.map((route) => (route.returnOffset ?? route.offset) + route.length),
   );
-  if (buffer.byteLength !== lastEntry * 6) throw new Error(`Incomplete poses in ${positions}`);
+  const [buffer, sheet] = await Promise.all([
+    manifest.fixed ? new ArrayBuffer(0) : fetchMapAsset(positions, { signal }).then(spritePoses),
+    loadMapTexture(artwork, signal),
+  ]);
+  signal.throwIfAborted();
+  if (!manifest.fixed && buffer.byteLength !== lastEntry * 6)
+    throw new Error(`Incomplete poses in ${positions}`);
   return { data: new DataView(buffer), sheet, ...manifest };
 }
 
@@ -65,6 +67,8 @@ export function streetSprite(
     anchorY = book.cell / 2,
     glaze,
     viewPadding = 0,
+    activity,
+    fixedPoint,
   }: {
     density?: number;
     positionScale?: number;
@@ -72,17 +76,34 @@ export function streetSprite(
     anchorY?: number;
     glaze?: string;
     viewPadding?: number;
+    activity?: { id: string; title: string };
+    fixedPoint?: number[];
   } = {},
 ) {
   const { data, sheet, cell, columns } = book;
   const region = book.frame ?? { left: 0, top: 0, width: cell, height: cell };
-  const size = cell / density;
+  // A fixed sprite's baked crop contains every pose and its foreground mask.
+  // Keep the ground anchor when trimming the transparent canvas backing.
+  const left = book.fixed ? region.left : 0;
+  const top = book.fixed ? region.top : 0;
+  const width = book.fixed ? region.width : cell;
+  const height = book.fixed ? region.height : cell;
   const node = document.createElement("canvas");
   node.className = className;
   node.dataset.route = route;
-  node.width = node.height = cell;
-  node.style.width = node.style.height = `${size}px`;
-  node.setAttribute("aria-hidden", "true");
+  node.width = width;
+  node.height = height;
+  node.style.width = `${width / density}px`;
+  node.style.height = `${height / density}px`;
+  if (activity) {
+    node.dataset.mapActivity = activity.id;
+    node.setAttribute("role", "button");
+    node.setAttribute("aria-label", activity.title);
+    node.title = activity.title;
+    node.tabIndex = 0;
+  } else {
+    node.setAttribute("aria-hidden", "true");
+  }
   const context = node.getContext("2d");
   if (!context) throw new Error("Canvas unavailable");
   const ctx = context;
@@ -92,15 +113,15 @@ export function streetSprite(
       book.paintFrame(target, frame);
       return;
     }
-    target.clearRect(0, 0, cell, cell);
+    target.clearRect(0, 0, width, height);
     target.drawImage(
       sheet,
       (frame % columns) * region.width,
       Math.floor(frame / columns) * region.height,
       region.width,
       region.height,
-      region.left,
-      region.top,
+      region.left - left,
+      region.top - top,
       region.width,
       region.height,
     );
@@ -113,14 +134,19 @@ export function streetSprite(
     lastAlpha = Number.NaN;
   function draw(pose: number, alpha: number, view: View, next = pose, mix = 0) {
     const offset = pose * 6;
-    let x = data.getInt16(offset, true),
+    let x: number, y: number;
+    if (fixedPoint) {
+      [x, y] = fixedPoint;
+    } else {
+      x = data.getInt16(offset, true);
       y = data.getInt16(offset + 2, true);
-    if (mix) {
-      x += mix * (data.getInt16(next * 6, true) - x);
-      y += mix * (data.getInt16(next * 6 + 2, true) - y);
+      if (mix) {
+        x += mix * (data.getInt16(next * 6, true) - x);
+        y += mix * (data.getInt16(next * 6 + 2, true) - y);
+      }
+      x /= positionScale;
+      y /= positionScale;
     }
-    x /= positionScale;
-    y /= positionScale;
     const hidden =
       x < view.left - viewPadding ||
       x > view.right + viewPadding ||
@@ -132,7 +158,7 @@ export function streetSprite(
       return;
     }
     if (x !== lastX || y !== lastY) {
-      node.style.transform = `translate(${x - anchorX / density}px,${y - anchorY / density}px)`;
+      node.style.transform = `translate(${x - (anchorX - left) / density}px,${y - (anchorY - top) / density}px)`;
       node.style.zIndex = groundOrder(y);
       lastX = x;
       lastY = y;
@@ -142,7 +168,7 @@ export function streetSprite(
       lastAlpha = alpha;
     }
     const sampled = mix < 0.5 ? pose : next;
-    const frame = data.getUint16(sampled * 6 + 4, true);
+    const frame = fixedPoint ? sampled : data.getUint16(sampled * 6 + 4, true);
     if (detail) {
       detail(frame, view.density ?? density, sampled);
       return;

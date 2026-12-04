@@ -1,0 +1,276 @@
+"""Bake the Gartenstraße and Blumenstraße household survey and looping miniatures.
+
+Run .venv/bin/python scripts/map/neighbourhood.py after the town scenery build.
+"""
+
+import hashlib
+import json
+import math
+from tempfile import TemporaryDirectory
+
+import numpy as np
+from neighbourhood_art import AX, AY, SIZE, artwork
+from neighbourhood_sites import RADIUS, STREETS, garden_sites
+from PIL import Image
+from raster import WIDTH, ground
+from sources import CACHE, ROOT
+
+DIRECTORY = ROOT / "public/map/neighbourhood"
+DATA = ROOT / "src/data"
+# Stable LGL building IDs tie the individually staged discoveries to one house.
+DISCOVERIES = [
+    ("gartenfest", "Gartenfest mit Wimpelkette", "001000dhihQ", 5.2),
+    ("gartendrachen", "Drachen über dem Garten", "001000dhiho", 5.6),
+    ("seifenblasen", "Seifenblasen im Sonnenlicht", "001000dhihB", 4.1),
+    ("gartentischtennis", "Tischtennis im Grünen", "001000dhiim", 2.8),
+    ("gartenatelier", "Ein Bild für die Gartenwand", "001000dhiig", 6.4),
+    ("blumendusche", "Eine Dusche für die Blumen", "001000dhihL", 5.7),
+    ("hundetrick", "Ein Leckerli für den Sprung", "001000dhiie", 3.8),
+    ("seilspringen", "Seilspringen vor dem Haus", "001000dhihc", 2.0),
+    ("papierflieger", "Papierflieger auf Reisen", "001000dhii2", 4.4),
+    ("apfelernte", "Äpfel für den Obstkorb", "001000dhiih", 5.5),
+    ("gartenmusik", "Gitarre und Gartentanz", "001000dhihk", 4.5),
+]
+ORDINARY = [
+    ("lesestunde", "Lesestunde auf der Gartenbank", 7.2),
+    ("blumenpflege", "Blumenpflege im Viertel", 6.8),
+    ("hofkehren", "Mit dem Besen durch den Garten", 5.8),
+]
+FRAMES = 16
+COLS = 4
+BASE = 2
+MIDDLE = 6
+CLOSE = 12
+
+
+def write_json(path, value):
+    path.write_text(
+        json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        + "\n"
+    )
+
+
+def assign(houses):
+    by_id = {h["house"]: h for h in houses}
+    groups = {}
+    selected = []
+    for key, title, suffix, seconds in DISCOVERIES:
+        h = by_id[f"DEBW_{suffix}"]
+        if not h["garden"]:
+            raise ValueError(f"{key} lost its garden in this survey")
+        # Reviewed host site, connected to the visitor's trip by a foot leg.
+        if key == "gartenfest":
+            h["garden"] = (-219.79, 357.40)
+            h["point"] = (717.07, 981.17)
+        selected.append(h)
+        groups[key] = (title, seconds, [h])
+    extra = []
+    target = math.floor(len(houses) * 0.7 + 0.5)
+    for h in sorted(houses, key=lambda x: (-(x["score"] or 0), x["house"])):
+        if len(selected) == target:
+            break
+        if not h["garden"] or h in selected:
+            continue
+        if all(math.dist(k["point"], h["point"]) >= 20 for k in selected):
+            selected.append(h)
+            extra.append(h)
+    if len(selected) != target:
+        raise ValueError(f"Only {len(selected)} of {target} verified households fit")
+    for i, (key, title, seconds) in enumerate(ORDINARY):
+        groups[key] = title, seconds, extra[i :: len(ORDINARY)]
+    return groups
+
+
+def baked_frames(kind, point, garden, shade, terrain, depth):
+    u, v = point
+    z = ground(terrain, *garden)
+    # Closest depth samples come from the same LoD2 roofs, crowns and terrain
+    # as the published town. Each painted part carries its own local height.
+    density = depth.shape[1] / WIDTH
+    xx = ((u - AX + (np.arange(SIZE * CLOSE) + 0.5) / CLOSE) * density).astype(int)
+    yy = ((v - AY + (np.arange(SIZE * CLOSE) + 0.5) / CLOSE) * density).astype(int)
+    foreground = depth[np.ix_(yy, xx)]
+    result = []
+    fractions = []
+    for frame in range(FRAMES):
+        a = artwork(kind, frame / FRAMES, shade, CLOSE)
+        rgba = np.array(a.image)
+        painted = rgba[:, :, 3] > 0
+        hidden = foreground > (z + np.asarray(a.height) / 32.0 + 0.20)
+        rgba[hidden] = 0
+        fractions.append(
+            np.count_nonzero(painted & ~hidden) / np.count_nonzero(painted)
+        )
+        result.append(Image.fromarray(rgba))
+    if min(fractions) < 0.62:
+        raise ValueError(
+            f"{kind} garden at {garden} has only {min(fractions):.1%} visible art"
+        )
+    return result, round(float(min(fractions)), 3)
+
+
+def sheet(frames, path):
+    boxes = [im.getbbox() for im in frames]
+    l = min(b[0] for b in boxes)
+    t = min(b[1] for b in boxes)
+    r = max(b[2] for b in boxes)
+    b = max(b[3] for b in boxes)
+    if min(l, t) <= 0 or max(r, b) >= frames[0].width:
+        raise ValueError(f"Artwork touches edge of {path.name}")
+    width, height = r - l, b - t
+    image = Image.new("RGBA", (COLS * width, math.ceil(len(frames) / COLS) * height))
+    for i, frame in enumerate(frames):
+        image.paste(
+            frame.crop((l, t, r, b)), ((i % COLS) * width, (i // COLS) * height)
+        )
+    # The half-size antialias introduces thousands of almost identical edge
+    # colours; one palette for the whole motion cycle retains stable shading.
+    if path.name.endswith("-mid.rgba.webp"):
+        image = image.quantize(
+            colors=255, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE
+        ).convert("RGBA")
+    image.save(path, format="WEBP", lossless=True, exact=True, method=4)
+    return {"left": l, "top": t, "width": width, "height": height}
+
+
+def bake(output):
+    houses = garden_sites()
+    groups = assign(houses)
+    terrain = np.load(CACHE / "town-height.npy", mmap_mode="r")
+    depth = np.load(CACHE / "town-depth.npy", mmap_mode="r")
+    views = []
+    manifests = {}
+    roles = {}
+    for i, (key, (title, seconds, sites)) in enumerate(groups.items()):
+        folder = output / "neighbourhood" / key
+        folder.mkdir(parents=True, exist_ok=True)
+        base = []
+        routes = []
+        details = {MIDDLE: [], CLOSE: []}
+        bounds = []
+        for j, h in enumerate(sites):
+            seed = int.from_bytes(
+                hashlib.sha256(h["house"].encode()).digest()[:4], "little"
+            )
+            point = h["point"]
+            high, visible = baked_frames(
+                key, point, h["garden"], seed % 6, terrain, depth
+            )
+            offset = len(base)
+            base.extend(
+                im.resize((SIZE * BASE,) * 2, Image.Resampling.LANCZOS) for im in high
+            )
+            route_id = f"{key}-{h['house']}"
+            routes.append(
+                {
+                    "id": route_id,
+                    "point": [round(value * 8) / 8 for value in point],
+                    "offset": offset,
+                    "length": FRAMES,
+                    "period": round(seconds * (1 + (seed % 17) / 100), 2),
+                    "phase": round((seed % 101) / 101, 3),
+                }
+            )
+            rect = sheet(high, folder / f"garden-{j}.rgba.webp")
+            box = [
+                math.floor(point[0] - AX + rect["left"] / CLOSE) - 1,
+                math.floor(point[1] - AY + rect["top"] / CLOSE) - 1,
+                math.ceil(point[0] - AX + (rect["left"] + rect["width"]) / CLOSE) + 1,
+                math.ceil(point[1] - AY + (rect["top"] + rect["height"]) / CLOSE) + 1,
+            ]
+            bounds.append(box)
+            middle_frame = sheet(
+                [
+                    im.resize((SIZE * MIDDLE,) * 2, Image.Resampling.LANCZOS)
+                    for im in high
+                ],
+                folder / f"garden-{j}-mid.rgba.webp",
+            )
+            for density, suffix, frame in (
+                (MIDDLE, "-mid", middle_frame),
+                (CLOSE, "", rect),
+            ):
+                details[density].append(
+                    {
+                        "first": j,
+                        "count": 1,
+                        "bounds": box,
+                        "art": f"neighbourhood/{key}/garden-{j}{suffix}.rgba.webp",
+                        "frame": frame,
+                    }
+                )
+            roles[h["house"]] = {
+                "activity": key,
+                "garden": h["garden"],
+                "point": point,
+                "minimumVisible": visible,
+            }
+        rect = sheet(base, folder / "actors.rgba.webp")
+        manifests[key] = {
+            "fixed": True,
+            "cell": SIZE * BASE,
+            "columns": COLS,
+            "density": BASE,
+            "anchorX": AX * BASE,
+            "anchorY": AY * BASE,
+            "positionScale": 8,
+            "frame": rect,
+            "routes": routes,
+            "details": [
+                {"scale": density // BASE, "columns": COLS, "groups": pages}
+                for density, pages in details.items()
+            ],
+        }
+        views.append(
+            {
+                "id": key,
+                "title": title,
+                "location": sites[0]["street"]
+                if len(sites) == 1
+                else "Blumenstraße und Gartenstraße",
+                "point": sites[0]["point"],
+                "bounds": bounds,
+                "discovery": i < len(DISCOVERIES),
+            }
+        )
+    write_json(output / "neighbourhood.json", views)
+    write_json(output / "neighbourhood-loops.json", manifests)
+    write_json(
+        output / "neighbourhood-houses.json",
+        {
+            "streets": STREETS,
+            "radiusMetres": RADIUS,
+            "buildingFunction": "31001_1010",
+            "houseCount": len(houses),
+            "activeHouseCount": len(roles),
+            "houses": [
+                {
+                    "house": h["house"],
+                    "home": h["home"],
+                    "street": h["street"],
+                    **roles.get(h["house"], {}),
+                }
+                for h in houses
+            ],
+        },
+    )
+    print(
+        f"{len(roles)}/{len(houses)} homes, {len(DISCOVERIES)} discoveries; min visible area "
+        f"{min(v['minimumVisible'] for v in roles.values()):.1%}"
+    )
+
+
+if __name__ == "__main__":
+    # A bad survey placement or a failed encode leaves the working atlas intact.
+    from pathlib import Path
+
+    with TemporaryDirectory(dir=ROOT / ".cache") as workdir:
+        output = Path(workdir)
+        bake(output)
+        for path in sorted((output / "neighbourhood").rglob("*")):
+            if path.is_file():
+                dest = DIRECTORY / path.relative_to(output / "neighbourhood")
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                path.replace(dest)
+        for path in output.glob("*.json"):
+            path.replace(DATA / path.name)

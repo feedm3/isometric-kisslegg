@@ -84,7 +84,7 @@ class Scene:
     def position_scale(self):
         return 2 if self.key == "venue-parking" else 4
 
-    def save(self, focus):
+    def save(self, focus, *, manifest=None, sheet_name="actors.webp"):
         def write(path, data):
             path.write_text(
                 json.dumps(data, separators=(",", ":"), ensure_ascii=False) + "\n"
@@ -103,7 +103,10 @@ class Scene:
         sheet = Image.new("RGBA", (COLUMNS * w, math.ceil(len(frames) / COLUMNS) * h))
         for i, img in enumerate(frames):
             sheet.paste(img.crop(crop), (i % COLUMNS * w, i // COLUMNS * h))
-        sheet.save(self.folder / "actors.webp", lossless=True)
+        if sheet_name.endswith(".rgba.webp"):
+            save_lossless_webp(sheet, self.folder / sheet_name)
+        else:
+            sheet.save(self.folder / sheet_name, lossless=True)
         write_poses(self.folder / "actors.bin", self.records)
         details = self.folder / "models"
         details.mkdir(exist_ok=True)
@@ -124,7 +127,7 @@ class Scene:
                 strip.paste(im.crop((l, t, n - l, n - t)), (j * (n - 2 * l), 0))
             save_lossless_webp(strip, details / f"{i // COLUMNS}.rgba.webp")
         write(
-            ROOT / f"src/data/venues/{self.key}.json",
+            manifest or ROOT / f"src/data/venues/{self.key}.json",
             {
                 **self.fixtures,
                 "cell": SIZE * BASE,
@@ -133,7 +136,7 @@ class Scene:
                 "anchorX": SIZE * BASE // 2,
                 "anchorY": SIZE * BASE // 2,
                 "positionScale": self.position_scale,
-                "sheetPath": f"{self.key}/actors.webp",
+                "sheetPath": f"{self.key}/{sheet_name}",
                 "routes": self.routes,
                 "frame": {"left": crop[0], "top": crop[1], "width": w, "height": h},
                 "models": {

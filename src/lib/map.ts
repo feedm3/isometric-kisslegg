@@ -61,6 +61,8 @@ type Options = {
   initial: string;
   initialView: MapView | null;
   pick: (id: PlaceId) => void;
+  pickActivity: (activity: MapActivity) => void;
+  driveChanged: (status: string) => void;
   village: () => void;
   manualPan: () => void;
   sceneError: (message: string, failed: boolean) => void;
@@ -200,13 +202,26 @@ export function createMap(node: HTMLElement, options: Options) {
   }
   function watch(activity: MapActivity) {
     navigate(() => {
-      const { view, train, pointAt } = activity;
+      const { view, train, pointAt, drive } = activity;
       if ("point" in view) {
         if (train) revealTrain(train);
         map.setView(coord(pointAt?.(clock.seconds()) ?? view.point), view.zoom, {
           animate: false,
         });
-        if (pointAt) tracking.start(pointAt);
+        if (pointAt && drive) {
+          let nextChange = -1;
+          tracking.start((elapsed) => {
+            if (elapsed >= nextChange) {
+              const time = (elapsed + drive.phase) % drive.period;
+              const stop = drive.stops.find((s) => time >= s.start && time < s.end);
+              const end =
+                stop?.end ?? drive.stops.find((s) => s.start > time)?.start ?? drive.period;
+              nextChange = elapsed + end - time;
+              options.driveChanged(stop?.label ?? "Unterwegs");
+            }
+            return pointAt(elapsed);
+          });
+        } else if (pointAt) tracking.start(pointAt);
       } else {
         const [l, t, r, b] = view.bounds;
         map.fitBounds(L.latLngBounds(coord([l, t]), coord([r, b])), {
@@ -217,6 +232,49 @@ export function createMap(node: HTMLElement, options: Options) {
       }
     }, true);
   }
+  // Leaflet filters clicks made at the end of a drag. Keep a finger-sized tap
+  // target around tiny artwork without blocking the surrounding map or its pins.
+  const interactiveActivities = new Map(
+    activities.filter((a) => a.drive || a.discovery).map((a) => [a.id, a]),
+  );
+  const actorSelector = "canvas[data-map-activity]";
+  function pickActor(actor: HTMLCanvasElement | null) {
+    const activity =
+      actor?.dataset.mapActivity && interactiveActivities.get(actor.dataset.mapActivity);
+    if (activity) options.pickActivity(activity);
+  }
+  map.on("click", (event: L.LeafletMouseEvent) => {
+    const { target, clientX, clientY } = event.originalEvent;
+    if (target instanceof HTMLCanvasElement && target.matches(actorSelector)) {
+      pickActor(target);
+      return;
+    }
+    if (!window.matchMedia("(pointer: coarse)").matches) return;
+    let nearest: HTMLCanvasElement | null = null;
+    let distance = 22;
+    for (const actor of node.querySelectorAll<HTMLCanvasElement>(actorSelector)) {
+      const box = actor.getBoundingClientRect();
+      if (!box.width || !box.height) continue;
+      const fromTap = Math.hypot(box.x + box.width / 2 - clientX, box.y + box.height / 2 - clientY);
+      if (fromTap < distance) {
+        distance = fromTap;
+        nearest = actor;
+      }
+    }
+    pickActor(nearest);
+  });
+  node.addEventListener(
+    "keydown",
+    (event) => {
+      const actor = event.target;
+      if (!(actor instanceof HTMLCanvasElement) || !actor.matches(actorSelector)) return;
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        if (!event.repeat) pickActor(actor);
+      }
+    },
+    { signal: abort.signal },
+  );
   const initialActivity = activities.find((activity) => activity.id === options.initial);
   const initialPlace = places.find((place) => place.id === options.initial);
   if (initialActivity) watch(initialActivity);

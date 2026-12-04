@@ -224,6 +224,8 @@ button svg {
 .rural-coach,
 .scene-base-decor,
 .works-actor,
+.neighbourhood-resident,
+.resident-drive,
 .shopping-actor,
 .venue-actor,
 .scene-decor-tile,
@@ -244,6 +246,52 @@ button svg {
   top: 0;
   transform-origin: top left;
   pointer-events: none;
+}
+canvas[data-map-activity] {
+  pointer-events: auto;
+  cursor: pointer;
+}
+canvas[data-map-activity]:focus-visible {
+  outline: 1px solid #254d39;
+}
+.drive-follow,
+.discovery-caption {
+  position: absolute;
+  z-index: 500;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 122px);
+  width: max-content;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-left: 12px;
+  color: #2f4737;
+  background: var(--paper);
+  border: 1px solid #bbc6b6;
+  border-radius: 8px;
+  box-shadow: 0 2px 5px #2633261f;
+  line-height: 1.25;
+}
+.discovery-caption strong,
+.drive-follow strong,
+.drive-follow span {
+  display: block;
+}
+.discovery-caption strong,
+.drive-follow strong {
+  font-size: 13px;
+}
+.drive-follow span {
+  font-size: 12px;
+}
+.discovery-caption button,
+.drive-follow button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 40px;
+  height: 44px;
 }
 .loading {
   position: absolute;

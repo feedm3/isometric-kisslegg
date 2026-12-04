@@ -9,6 +9,7 @@ import type { Tracking } from "../lib/map-follow";
 import { checkMapRelease, onMapUpdate } from "../lib/map-release";
 import { readMapLink, replaceMapTarget } from "../lib/map-url";
 import { type PlaceId, places, type Section } from "../lib/places";
+import { ActivityCaption } from "./activity-caption";
 import { AtlasInfo } from "./atlas-info";
 import { LocationControl } from "./location-control";
 import { PlaceGuide } from "./place-guide";
@@ -43,7 +44,9 @@ export default function Atlas({
   const [sceneErrors, setSceneErrors] = useState<string[]>([]);
   const [activities, setActivities] = useState<MapActivity[] | null>(null);
   const [tracking, setTracking] = useState<Tracking>(false);
-  const [watched, setWatched] = useState<string | null>(null);
+  const [driveStatus, setDriveStatus] = useState<string | null>(null);
+  const [watchedActivity, setWatchedActivity] = useState<MapActivity | null>(null);
+  const watched = watchedActivity?.id ?? null;
   const visiblePins = poi && (!watched || scenePins);
   const ready = activities !== null;
   const [failed, setFailed] = useState(false);
@@ -54,7 +57,7 @@ export default function Atlas({
   const openPlace = useCallback((id: PlaceId) => {
     replaceMapTarget(id);
     select(id);
-    setWatched(null);
+    setWatchedActivity(null);
     setSection("landmark");
     setSidebarHidden(false);
     setDrawer(true);
@@ -64,7 +67,7 @@ export default function Atlas({
     replaceMapTarget(activity.id);
     select(null);
     setScenePins(false);
-    setWatched(activity.id);
+    setWatchedActivity(activity);
     setSection(activity.section ?? "scenes");
     setDrawer(false);
     if (moveCamera) api.current?.watch(activity);
@@ -75,7 +78,7 @@ export default function Atlas({
   const openRegion = useCallback(() => {
     replaceMapTarget("region");
     select(null);
-    setWatched(null);
+    setWatchedActivity(null);
     setDrawer(false);
     api.current?.showRegion();
   }, []);
@@ -96,7 +99,7 @@ export default function Atlas({
       else if (id) openPlace(id);
       else {
         select(null);
-        setWatched(null);
+        setWatchedActivity(null);
         setDrawer(false);
         if (view) api.current?.restore(view);
         else api.current?.home();
@@ -112,22 +115,27 @@ export default function Atlas({
         initial: target,
         initialView: view,
         pick: openPlace,
+        pickActivity: openActivity,
+        driveChanged: setDriveStatus,
         village: () => {
           replaceMapTarget("");
           select(null);
-          setWatched(null);
+          setWatchedActivity(null);
           setDrawer(false);
         },
         manualPan: () => {
           select(null);
-          setWatched(null);
+          setWatchedActivity(null);
         },
         sceneError: (message, failed) =>
           setSceneErrors((previous) => {
             if (previous.includes(message) === failed) return previous;
             return failed ? [...previous, message] : previous.filter((entry) => entry !== message);
           }),
-        trackingChanged: setTracking,
+        trackingChanged: (state) => {
+          setTracking(state);
+          if (!state) setDriveStatus(null);
+        },
         zoomChanged: (a, b) => setZoom([a, b]),
       });
       api.current = map;
@@ -155,7 +163,7 @@ export default function Atlas({
   function overview() {
     replaceMapTarget("");
     select(null);
-    setWatched(null);
+    setWatchedActivity(null);
     setDrawer(false);
     setSection("scenes");
     api.current?.showTownOverview();
@@ -221,6 +229,15 @@ export default function Atlas({
             <span>N</span>
             <i />
           </div>
+          <ActivityCaption
+            activity={watchedActivity}
+            driveStatus={tracking ? driveStatus : null}
+            dismiss={() => {
+              api.current?.saveView();
+              setWatchedActivity(null);
+              host.current?.focus({ preventScroll: true });
+            }}
+          />
           <div className="map-tools">
             <ViewOptions
               labels={labels}
@@ -261,7 +278,7 @@ export default function Atlas({
                 if (point) {
                   replaceMapTarget("");
                   select(null);
-                  setWatched(null);
+                  setWatchedActivity(null);
                   setDrawer(false);
                 }
                 api.current?.locate(point);
@@ -318,7 +335,7 @@ export default function Atlas({
             watch={(activity) => {
               if (tracking && watched === activity.id && activity.pointAt) {
                 api.current?.saveView();
-                setWatched(null);
+                setWatchedActivity(null);
               } else openActivity(activity);
             }}
             watched={watched}

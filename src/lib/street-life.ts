@@ -22,6 +22,7 @@ export function streetLife(
     ...group,
     requested: false,
     failedLoad: false,
+    retry: undefined as ReturnType<typeof setTimeout> | undefined,
     visible: false,
     paint: undefined as StreetScene | undefined,
     container: document.createElement("div"),
@@ -46,6 +47,18 @@ export function streetLife(
     scene.failedLoad = true;
     if (!scene.visible) scene.requested = false;
     reportFailure(scene.error, true);
+  }
+  function loadFailed(scene: Scene) {
+    // Give a transient download one recovery attempt while the visitor stays
+    // here. A new visit can still retry immediately, as for the original atlas.
+    if (!scene.failedLoad && scene.visible) {
+      scene.retry = setTimeout(() => {
+        scene.retry = undefined;
+        scene.requested = false;
+        if (scene.visible && !signal.aborted) sync();
+      }, 30_000);
+    }
+    failed(scene);
   }
   function draw(scene: Scene, elapsed: number) {
     try {
@@ -117,6 +130,22 @@ export function streetLife(
     transition = undefined;
     sync();
   }
+  // Nearby sheets can finish together. Share their next scheduling pass.
+  function requestSync() {
+    if (signal.aborted) return;
+    if (!playing) sync();
+    else if (!cameraFrame) cameraFrame = requestAnimationFrame(sync);
+  }
+  function artworkReady(scene: Scene) {
+    if (!scene.paint || !scene.visible || document.hidden || signal.aborted) return;
+    // Paint the changed scene as soon as its artwork arrives, even between
+    // animation frames. Rebuild the shared tick lists only if membership changed.
+    draw(scene, clock.seconds());
+    const active = scene.displayRate ? trafficScenes : animatedScenes;
+    if (playing && active.includes(scene) !== !!(scene.paint && (scene.paint.active?.() ?? true))) {
+      requestSync();
+    }
+  }
   function sync() {
     cancelAnimationFrame(cameraFrame);
     cameraFrame = 0;
@@ -134,15 +163,16 @@ export function streetLife(
     const elapsed = clock.seconds();
     animatedScenes.length = trafficScenes.length = 0;
     for (const scene of scenes) {
+      const wasVisible = scene.visible;
       scene.visible =
         visibleZoom >= scene.minZoom &&
         scene.bounds.some(
           ([left, top, right, bottom]) =>
             right >= view.left && bottom >= view.top && left <= view.right && top <= view.bottom,
         );
-      scene.container.hidden = !scene.visible;
+      if (scene.container.hidden === scene.visible) scene.container.hidden = !scene.visible;
       if (!scene.visible) {
-        scene.paint?.hide?.();
+        if (wasVisible) scene.paint?.hide?.();
         if (scene.failedLoad) scene.requested = false;
         continue;
       }
@@ -152,21 +182,27 @@ export function streetLife(
       }
       if (scene.requested) continue;
       scene.requested = true;
+      clearTimeout(scene.retry);
+      scene.retry = undefined;
       scene
-        .load(scene.container, signal, sync, (failed: boolean) =>
-          reportFailure(scene.error, failed),
+        .load(
+          scene.container,
+          signal,
+          () => artworkReady(scene),
+          (failed: boolean) => reportFailure(scene.error, failed),
         )
         .then((paint) => {
           if (signal.aborted) return;
           scene.failedLoad = false;
           reportFailure(scene.error, false);
           scene.paint = paint;
-          sync();
+          if (scene.visible) artworkReady(scene);
+          else paint.hide?.();
         })
         .catch(() => {
           if (!signal.aborted) {
             checkMapRelease();
-            failed(scene);
+            loadFailed(scene);
           }
         });
     }
@@ -190,7 +226,7 @@ export function streetLife(
     // Leaflet moves the whole pane during a drag. Cull and repaint its sprites
     // on the next animation tick so panning doesn't schedule a second draw.
     if (trafficFrame || timer !== undefined) cameraDirty = true;
-    else if (!cameraFrame) cameraFrame = requestAnimationFrame(sync);
+    else requestSync();
   }
   map
     .on("move", cameraMoved)
@@ -205,6 +241,7 @@ export function streetLife(
       clearTimeout(timer);
       cancelAnimationFrame(cameraFrame);
       cancelAnimationFrame(trafficFrame);
+      for (const scene of scenes) clearTimeout(scene.retry);
       map
         .off("move", cameraMoved)
         .off("moveend resize", sync)

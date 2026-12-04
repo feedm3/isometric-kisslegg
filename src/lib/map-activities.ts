@@ -1,13 +1,16 @@
 import atlas from "../data/atlas.json";
 import works from "../data/concrete-works-view.json";
 import airfield from "../data/gliders.json";
+import neighbourhood from "../data/neighbourhood.json";
 import region from "../data/region.json";
+import residentDrives from "../data/resident-drives.json";
 import shopping from "../data/shopping.json";
 import station from "../data/station.json";
 import venues from "../data/venues/venue-views.json";
 import { flightSample } from "./glider-flight";
 import { lazyLoop } from "./lazy-loop";
 import type { Section } from "./places";
+import { driveCamera } from "./resident-drives-camera";
 import type { StreetScene } from "./street-sprites";
 import { railBounds, trainMaskZoom, trains } from "./train-routes";
 
@@ -16,6 +19,8 @@ export type MapActivity = {
   title: string;
   location: string;
   pointAt?: (elapsed: number) => number[];
+  drive?: { phase: number; period: number; stops: { start: number; end: number; label: string }[] };
+  discovery?: boolean;
   section?: Section;
   group?: "rail" | "flight";
   train?: (typeof trains)[number];
@@ -51,22 +56,6 @@ export type RegisteredActivity = MapActivity & {
   routeLayer?: StreetLayer;
   ambient?: boolean;
 };
-
-function driveCamera(track: number[][], elapsed: number) {
-  const end = track.length - 1;
-  const time = elapsed % track[end][0];
-  let low = 0;
-  let high = end;
-  while (high - low > 1) {
-    const mid = (low + high) >>> 1;
-    if (track[mid][0] <= time) low = mid;
-    else high = mid;
-  }
-  const [a, x, y] = track[low];
-  const [b, nx, ny] = track[high];
-  const mix = (time - a) / (b - a);
-  return [x + (nx - x) * mix, y + (ny - y) * mix];
-}
 
 export function mapActivities(
   bounds: SceneBounds,
@@ -194,6 +183,58 @@ export function mapActivities(
     ],
   ] as const;
   return [
+    ...neighbourhood.map(({ id, title, location, point, bounds, discovery }) => ({
+      id,
+      title,
+      location,
+      ambient: true,
+      discovery,
+      view: { point, zoom: 5.5 },
+      layer: {
+        bounds,
+        minZoom: 2.5,
+        load: async (pane: HTMLElement, signal: AbortSignal, refresh: () => void) => {
+          const [{ default: loops }, { loopingScene }] = await Promise.all([
+            import("../data/neighbourhood-loops.json"),
+            import("./looping-scene"),
+          ]);
+          signal.throwIfAborted();
+          const load = loopingScene(
+            loops[id as keyof typeof loops],
+            `neighbourhood/${id}/actors`,
+            undefined,
+            "neighbourhood-resident",
+            discovery ? { id, title } : undefined,
+          );
+          return load(pane, signal, refresh);
+        },
+        error: `Die Szene „${title}“ konnte nicht geladen werden.`,
+      },
+    })),
+    ...residentDrives.map((drive) => ({
+      id: drive.id,
+      title: drive.title,
+      location: drive.location,
+      ambient: true,
+      drive,
+      pointAt: (elapsed: number) => driveCamera(drive.camera, elapsed + drive.phase),
+      view: { point: drive.point, zoom: 4.5 },
+      layer: {
+        bounds: drive.bounds,
+        minZoom: 1.5,
+        displayRate: true,
+        load: async (
+          pane: HTMLElement,
+          signal: AbortSignal,
+          refresh: () => void,
+          report: (failed: boolean) => void,
+        ) => {
+          const { residentDrive } = await import("./resident-drives");
+          return residentDrive(drive.id)(pane, signal, refresh, report);
+        },
+        error: `Die Fahrt „${drive.title}“ konnte nicht geladen werden.`,
+      },
+    })),
     {
       id: "parkfest",
       title: "Parkfest mit Livemusik",

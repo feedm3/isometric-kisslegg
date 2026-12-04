@@ -109,7 +109,8 @@ function SceneGuide({ activities, ...actions }: SceneProps & { activities: MapAc
       </ul>
       {activities.length > 0 && (
         <p className="scene-hint">
-          Mit etwas Glück entdeckst du beim Erkunden noch weitere kleine Szenen.
+          Mit etwas Glück entdeckst du beim Erkunden noch weitere kleine Szenen. Manche Autos kannst
+          du antippen und auf ihrer Fahrt begleiten.
         </p>
       )}
     </>
