@@ -12,17 +12,15 @@ import { useEffect, useRef } from "react";
 import type { MapActivity } from "../lib/map-activities";
 import { mapAsset } from "../lib/map-asset";
 import type { Tracking } from "../lib/map-follow";
-import { type PlaceId, places, type Section } from "../lib/places";
+import { type PlaceId, places } from "../lib/places";
 
 type GuideProps = {
   activities: MapActivity[];
   watched: string | null;
   tracking: Tracking;
   watch: (activity: MapActivity) => void;
-  section: Section;
   selected: PlaceId | null;
-  pick: (id: PlaceId) => void;
-  browse: (section: Section) => void;
+  showScenes: () => void;
 };
 function GuideThumbnail({ id }: { id: string }) {
   const preview = (density: number) => mapAsset(`guide/${id}-${density}.webp`);
@@ -118,41 +116,25 @@ function SceneGuide({ activities, ...actions }: SceneProps & { activities: MapAc
 }
 
 export function PlaceGuide({
-  section,
   selected,
-  pick,
-  browse,
+  showScenes,
   activities,
   watched,
   tracking,
   watch,
 }: GuideProps) {
   const heading = useRef<HTMLHeadingElement>(null);
-  const index = useRef<HTMLElement>(null);
-  const returnTo = useRef<string | null>(null);
   useEffect(() => {
     if (selected) heading.current?.focus({ preventScroll: true });
-    else if (returnTo.current) {
-      index.current?.querySelector<HTMLButtonElement>(returnTo.current)?.focus();
-      returnTo.current = null;
-    }
   }, [selected]);
   const place = places.find((p) => p.id === selected);
   const party = activities.find((activity) => activity.id === "parkfest");
   if (place)
     return (
       <section className="place-detail" key={place.id}>
-        <button
-          type="button"
-          className="back"
-          onClick={() => {
-            returnTo.current =
-              place.listed === false ? "#places-filter" : `[data-place="${place.id}"]`;
-            browse(section);
-          }}
-        >
+        <button type="button" className="back" onClick={showScenes}>
           <ArrowLeft size={16} />
-          Alle Orte
+          Zu den Szenen
         </button>
         {/* biome-ignore lint/performance/noImgElement: This thumbnail is generated at its display size for the static export. */}
         <img
@@ -182,61 +164,8 @@ export function PlaceGuide({
       </section>
     );
   return (
-    <section className="place-index" ref={index}>
-      <fieldset className="sections" aria-label="Kategorie">
-        <button type="button" aria-pressed={section === "scenes"} onClick={() => browse("scenes")}>
-          Szenen
-        </button>
-        <button
-          id="places-filter"
-          type="button"
-          aria-pressed={section === "landmark"}
-          onClick={() => browse("landmark")}
-        >
-          Orte
-        </button>
-      </fieldset>
-      {section === "scenes" ? (
-        <SceneGuide
-          activities={activities.filter((activity) => activity.section !== "landmark")}
-          watched={watched}
-          tracking={tracking}
-          watch={watch}
-        />
-      ) : (
-        <ul aria-label="Orte">
-          {activities
-            .filter((activity) => activity.section === "landmark")
-            .map((activity) => (
-              <SceneRow
-                key={activity.id}
-                activity={activity}
-                watched={watched}
-                watch={watch}
-                tracking={tracking}
-              />
-            ))}
-          {places
-            .filter((p) => p.listed !== false)
-            .map((p) => (
-              <li key={p.id}>
-                <button
-                  type="button"
-                  className="place-row"
-                  data-place={p.id}
-                  onClick={() => pick(p.id)}
-                >
-                  <GuideThumbnail id={p.id} />
-                  <span>
-                    <strong>{p.name}</strong>
-                    <small>{p.kind}</small>
-                  </span>
-                  <ChevronRight size={16} />
-                </button>
-              </li>
-            ))}
-        </ul>
-      )}
+    <section className="place-index">
+      <SceneGuide activities={activities} watched={watched} tracking={tracking} watch={watch} />
     </section>
   );
 }

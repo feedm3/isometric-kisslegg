@@ -6,7 +6,6 @@ import { containsPoint } from "./map-footprint";
 
 export const points = { ...region.points, ...atlas.points };
 export type PlaceId = Exclude<keyof typeof points, "junction">;
-export type Section = "landmark" | "scenes";
 export type Place = {
   id: string;
   name: string;

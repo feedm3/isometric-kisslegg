@@ -76,7 +76,7 @@ test("a desktop drag and wheel zoom share the same center with a phone, and touc
   await page.mouse.move(520, 460, { steps: 12 });
   await page.mouse.up();
   await expect.poll(() => page.url()).not.toBe(zoomedUrl);
-  await expect(page.getByRole("list", { name: "Orte", exact: true })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Szenen", exact: true })).toBeVisible();
   const desktopLink = page.url();
   expect(new URL(desktopLink).searchParams.get("from")).toBe("friend");
   expect(await page.evaluate(() => history.length)).toBe(historyLength);

@@ -172,7 +172,7 @@ Run `.venv/bin/python scripts/map/cadastre.py --check-upstream` to check for a n
 
 ## Updating places
 
-The source of the guide is `data/places.json`. Use the public Kißlegg App
+The source of place details is `data/places.json`. Use the public Kißlegg App
 directory for venue names, categories, addresses and links. Match coordinates
 independently to a business, address or surveyed building and record the source.
 Coordinates are longitude followed by latitude. Each restaurant belongs to a
@@ -180,8 +180,8 @@ settlement. For historical details, link the municipality, the operator or the
 regional tourism office. Rebuild the atlas to update projected positions and
 thumbnails.
 
-The directory omits food venues and entries with `"listed": false`. Hidden
-landmarks retain their coordinates for existing links and map artwork. For
+Every landmark has a map pin. Stories have a pin when listed or selected
+through a direct link. The sidebar lists scenes. For
 scene thumbnails, add each listed activity’s ID, actor selector and crop width
 to `scripts/scene-previews.mjs`. Build the atlas, then run that script with Node.js
 and Playwright Chromium installed (or set `PLAYWRIGHT_CHROME_CHANNEL=chrome`).

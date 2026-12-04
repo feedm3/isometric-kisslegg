@@ -51,7 +51,7 @@ deployment.
 The map opens in the town centre. Drag, pinch, scroll or use the keyboard and zoom controls. After panning or zooming, copy the address to share the view. The `view=x,y,zoom` query stores the center in native atlas pixels and the zoom level, so another screen opens on the same spot.
 
 The guide can be closed and reopened with **Entdecken**. Select a place on
-the map or in the guide to open its details. The fragment in the address bar
+the map to open its details. The fragment in the address bar
 links directly to that place. Open **Ebenen** beside the zoom controls to change the map display. **Ortsnamen** controls settlement labels down to
 hamlets and farmsteads. **Sehenswürdigkeiten** independently controls
 the guide pins. **Leben auf der Karte** pauses or resumes walkers, drivers, mallards, park guests and bike-park riders. Open **Zum Parkfest** in the Neues Schloss or Schlosspark guide to see the 50-person gathering. Reduced-motion preferences start the map paused.
@@ -66,8 +66,7 @@ the address shares the new map center. Browser location access requires HTTPS or
 
 Zoom out for the regional overview. The `#region` link opens directly
 to Kißlegg, Oberriedgarten, Bärenweiler and Zaisenhofen. Select a village pin to visit it.
-The guide opens on **Szenen**. Select a thumbnail to watch the activity and share its link.
-**Orte** lists landmarks and local stories.
+The guide opens directly to the scene list. Select a thumbnail to watch the activity and share its link.
 
 ## How it works
 

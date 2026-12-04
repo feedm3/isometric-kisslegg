@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import atlas from "../../src/data/atlas.json";
 
 test("desktop atlas, place links, controls and attribution", async ({ page }) => {
   const failures: string[] = [];
@@ -9,8 +10,7 @@ test("desktop atlas, place links, controls and attribution", async ({ page }) =>
   await page.goto("/");
   await expect(page.locator(".leaflet-tile-loaded").first()).toBeVisible();
   await expect(page.locator("canvas.vehicle").first()).toBeAttached();
-  await page.getByRole("button", { name: "Orte", exact: true }).click();
-  await page.getByRole("button", { name: "Neues Schloss Barockschloss" }).click();
+  await page.locator('.atlas-pin[title="Neues Schloss"]').click();
   await expect(page).toHaveURL(/#palace$/);
   await expect(page.getByRole("heading", { name: "Neues Schloss" })).toBeVisible();
   await page.reload();
@@ -34,18 +34,31 @@ test("desktop atlas, place links, controls and attribution", async ({ page }) =>
   expect(failures).toEqual([]);
 });
 
-test("keyboard markers open a focused detail and return to the guide entry", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Orte", exact: true }).click();
-  const pin = page.locator('.atlas-pin[title="Altes Schloss"]');
+test("keyboard markers open a focused detail and return to the scenes", async ({ page }) => {
+  const [x, y] = atlas.points.lakeside;
+  await page.goto(`/?view=${x},${y},3.75`);
+  await expect(
+    page.locator(".atlas-label", { hasText: "Schaupunkt am Zellersee" }),
+  ).toBeInViewport();
+  const pin = page.locator('.atlas-pin[title="Schaupunkt am Zellersee"]');
   await pin.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: "Altes Schloss" })).toBeFocused();
-  await page.getByRole("button", { name: "Alle Orte" }).click();
-  await expect(page.getByRole("button", { name: "Altes Schloss Schloss am See" })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Schaupunkt am Zellersee" })).toBeFocused();
+  await expect(page).toHaveURL(/#lakeside$/);
+  await page.getByRole("button", { name: "Zu den Szenen" }).click();
+  await expect(page.getByRole("heading", { name: "Szenen" })).toBeFocused();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.getByRole("button", { name: "Ebenen" }).click();
   await expect(page.getByRole("switch", { name: "Leben auf der Karte" })).not.toBeChecked();
+});
+
+test("an unlisted story shows its map pin only while its link is selected", async ({ page }) => {
+  await page.goto("/#column");
+  const marker = page.locator('.atlas-pin[title="Mariensäule"]');
+  await expect(marker).toBeInViewport();
+  await page.getByRole("button", { name: "Zu den Szenen" }).click();
+  await expect(marker).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Szenen" })).toBeVisible();
 });
 
 test("the regional overview zooms into the selected village", async ({ page }) => {

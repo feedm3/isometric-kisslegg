@@ -8,7 +8,6 @@ test("the next club glider reaches the launch while Wallmusried is offscreen", a
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.clock.install();
   await page.goto("/");
-  await page.getByRole("button", { name: "Orte", exact: true }).click();
   const scene = page.getByRole("button", { name: /Segelflug am Windenstart/ });
   await expect(scene).toBeVisible();
   expect(requests).toEqual([]);
@@ -17,7 +16,6 @@ test("the next club glider reaches the launch while Wallmusried is offscreen", a
   const dg = page.locator('.sailplane[data-model="DG 300"]');
   await expect(ask).toBeInViewport();
   const atStart = await ask.evaluate((n: HTMLElement) => n.style.transform);
-  await page.getByRole("button", { name: "Szenen", exact: true }).click();
   await page.getByRole("button", { name: /Enten auf dem Teich/ }).click();
   await expect(ask).toBeHidden();
   expect(await ask.evaluate((c: HTMLCanvasElement) => c.width)).toBe(1);
@@ -26,7 +24,6 @@ test("the next club glider reaches the launch while Wallmusried is offscreen", a
   await motion.click();
   await page.clock.fastForward(68_000);
   await motion.click();
-  await page.getByRole("button", { name: "Orte", exact: true }).click();
   await scene.click();
   await expect(page).toHaveURL(/#segelflug$/);
   await expect(dg).toBeInViewport();
@@ -46,8 +43,5 @@ test("the next club glider reaches the launch while Wallmusried is offscreen", a
   expect(await dg.evaluate((n: HTMLElement) => n.style.transform)).toBe(next);
   expect(requests.filter((path) => path.endsWith("flight.bin"))).toHaveLength(1);
   await page.reload();
-  await expect(page.getByRole("button", { name: "Orte", exact: true })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(scene).toHaveAttribute("aria-current", "location");
 });

@@ -5,10 +5,10 @@ test("scene rows frame their activity and keep the guide ready for the next pick
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Szenen", exact: true })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(page.getByRole("heading", { name: "Szenen", exact: true })).toBeVisible();
+  const guide = page.getByRole("complementary");
+  await expect(guide.getByRole("button", { name: /^(Szenen|Orte)$/ })).toHaveCount(0);
+  await expect(guide.getByText("Altes Schloss", { exact: true })).toHaveCount(0);
   const scenes = page.getByRole("list", { name: "Szenen" });
   await expect(
     scenes.getByRole("button", {
@@ -20,10 +20,9 @@ test("scene rows frame their activity and keep the guide ready for the next pick
   ).toBeVisible();
   await expect(scenes.getByText("Pizza Tour", { exact: true })).toBeVisible();
   await expect(scenes.getByText("Badetag", { exact: true })).toBeVisible();
-  await expect(scenes.getByRole("button", { name: /Windenstart/ })).toHaveCount(0);
   await expect(
     scenes.getByRole("list", { name: "Segelflug Wallmusried" }).getByRole("button"),
-  ).toHaveCount(3);
+  ).toHaveCount(4);
   await expect(
     scenes.getByRole("list", { name: "Bahnhof Kißlegg" }).getByRole("button"),
   ).toHaveCount(3);
@@ -81,13 +80,6 @@ test("scene rows frame their activity and keep the guide ready for the next pick
     "aria-current",
     "location",
   );
-  await page.getByRole("button", { name: "Orte", exact: true }).click();
-  await expect(
-    page
-      .getByRole("complementary")
-      .getByRole("button", { name: /Friedhof St. Anna|Kino Weiland|Mariensäule|Bikepark/ }),
-  ).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Altes Schloss Schloss am See" })).toBeVisible();
 });
 
 test("choosing a scene on a phone reveals the map and preserves the scene list", async ({
@@ -97,10 +89,7 @@ test("choosing a scene on a phone reveals the map and preserves the scene list",
   await page.goto("/");
   const open = page.getByRole("button", { name: "Entdecken", exact: true });
   await open.click();
-  await expect(page.getByRole("button", { name: "Szenen", exact: true })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(page.getByRole("heading", { name: "Szenen", exact: true })).toBeVisible();
   const row = page.getByRole("list", { name: "Szenen" }).getByRole("button", { name: /^Arverio / });
   await row.click();
   await expect(page.locator('.rural-coach[data-route="arverio"]:visible').first()).toBeInViewport();
@@ -153,5 +142,5 @@ test("the layers panel opens above the map controls on a narrow phone", async ({
   expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(layersBox.y);
   await page.keyboard.press("Escape");
   await discover.click();
-  await expect(page.getByRole("heading", { name: "Entdecken", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Szenen", exact: true })).toBeVisible();
 });

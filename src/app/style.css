@@ -507,10 +507,6 @@ canvas[data-map-activity]:focus-visible {
   color: var(--muted);
   margin-top: 3px;
 }
-.place-row > svg {
-  margin-left: auto;
-  color: var(--muted);
-}
 .map-tools .view-trigger {
   display: inline-flex;
   width: auto;
@@ -827,57 +823,6 @@ canvas[data-map-activity]:focus-visible {
 
 .map-canvas.leaflet-container img.leaflet-tile {
   mix-blend-mode: normal;
-}
-.sections {
-  --inset: 3px;
-  position: relative;
-  display: flex;
-  padding: var(--inset);
-  margin: 0 0 12px;
-  border: 1px solid #d5ddcf;
-  background: #eef2e8;
-  border-radius: 8px;
-}
-.sections::before {
-  content: "";
-  position: absolute;
-  inset: var(--inset) auto var(--inset) var(--inset);
-  width: calc(50% - var(--inset));
-  border-radius: 5px;
-  background: var(--paper);
-  box-shadow: 0 1px 3px #29442d29;
-  pointer-events: none;
-}
-.sections:has(button:last-child[aria-pressed="true"])::before {
-  transform: translateX(100%);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .sections::before {
-    transition: transform 160ms ease-out;
-  }
-}
-.sections button::after {
-  content: none;
-}
-.place-index .sections button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 1;
-  gap: 5px;
-  padding: 8px 4px;
-  min-height: 36px;
-  font-size: 12px;
-  border-radius: 5px;
-}
-.sections button[aria-pressed="true"] {
-  color: #244e3e;
-  font-weight: 600;
-}
-@media (forced-colors: active) {
-  .sections::before {
-    border: 1px solid Highlight;
-  }
 }
 .scene-row[aria-current="location"] strong {
   color: var(--green);

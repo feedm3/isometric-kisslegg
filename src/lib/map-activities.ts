@@ -9,7 +9,6 @@ import station from "../data/station.json";
 import venues from "../data/venues/venue-views.json";
 import { flightSample } from "./glider-flight";
 import { lazyLoop } from "./lazy-loop";
-import type { Section } from "./places";
 import { driveCamera } from "./resident-drives-camera";
 import type { StreetScene } from "./street-sprites";
 import { railBounds, trainMaskZoom, trains } from "./train-routes";
@@ -21,7 +20,6 @@ export type MapActivity = {
   pointAt?: (elapsed: number) => number[];
   drive?: { phase: number; period: number; stops: { start: number; end: number; label: string }[] };
   discovery?: boolean;
-  section?: Section;
   group?: "rail" | "flight";
   train?: (typeof trains)[number];
   view: { bounds: number[] } | { point: number[]; zoom: number };
@@ -277,7 +275,7 @@ export function mapActivities(
     })),
     {
       id: "segelflug",
-      section: "landmark",
+      group: "flight",
       title: "Segelflug am Windenstart",
       location: "Wallmusried",
       view: { point: airfield.point, zoom: 2 },

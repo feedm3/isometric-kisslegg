@@ -7,7 +7,6 @@ test("the guide finds each moving train after time away and preserves a paused j
   const epoch = new Date("2026-01-01T10:00:00Z");
   await page.clock.install({ time: epoch });
   await page.goto("/");
-  await page.getByRole("button", { name: "Szenen", exact: true }).click();
   const motion = page.getByRole("switch", { name: "Leben auf der Karte" });
 
   async function visit(id: string, title: string) {
@@ -76,7 +75,6 @@ for (const [id, title, timeAtCloud, cars] of [
     await motion.click();
     await page.clock.fastForward(timeAtCloud * 1000);
     await motion.click();
-    await page.getByRole("button", { name: "Szenen", exact: true }).click();
     await page
       .getByRole("list", { name: "Szenen" })
       .getByRole("button", { name: new RegExp(`^${title} `) })

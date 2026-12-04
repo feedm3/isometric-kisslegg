@@ -494,7 +494,7 @@ export function createMap(node: HTMLElement, options: Options) {
     const zoom = map.getZoom();
     const visiblePins: L.Point[] = [];
     for (const place of places) {
-      if (place.group !== "landmark" && place.id !== selected) continue;
+      if (place.group !== "landmark" && place.listed === false && place.id !== selected) continue;
       const at = coord(points[place.id]);
       if (zoom < 0.75) {
         const p = map.latLngToContainerPoint(at);

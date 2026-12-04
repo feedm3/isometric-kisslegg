@@ -8,7 +8,7 @@ import { mapAsset } from "../lib/map-asset";
 import type { Tracking } from "../lib/map-follow";
 import { checkMapRelease, onMapUpdate } from "../lib/map-release";
 import { readMapLink, replaceMapTarget } from "../lib/map-url";
-import { type PlaceId, places, type Section } from "../lib/places";
+import { type PlaceId, places } from "../lib/places";
 import { ActivityCaption } from "./activity-caption";
 import { AtlasInfo } from "./atlas-info";
 import { LocationControl } from "./location-control";
@@ -53,12 +53,11 @@ export default function Atlas({
   const [releaseChanged, setReleaseChanged] = useState(false);
   useEffect(() => onMapUpdate(() => setReleaseChanged(true)), []);
   const [zoom, setZoom] = useState([true, true]);
-  const [section, setSection] = useState<Section>("scenes");
+  const guideHeading = useRef<HTMLHeadingElement>(null);
   const openPlace = useCallback((id: PlaceId) => {
     replaceMapTarget(id);
     select(id);
     setWatchedActivity(null);
-    setSection("landmark");
     setSidebarHidden(false);
     setDrawer(true);
     api.current?.focus(id);
@@ -68,7 +67,6 @@ export default function Atlas({
     select(null);
     setScenePins(false);
     setWatchedActivity(activity);
-    setSection(activity.section ?? "scenes");
     setDrawer(false);
     if (moveCamera) api.current?.watch(activity);
     if (window.matchMedia("(max-width:760px)").matches) {
@@ -165,7 +163,6 @@ export default function Atlas({
     select(null);
     setWatchedActivity(null);
     setDrawer(false);
-    setSection("scenes");
     api.current?.showTownOverview();
   }
   return (
@@ -313,7 +310,9 @@ export default function Atlas({
           aria-labelledby="discover-heading"
         >
           <div className="guide-top">
-            <h1 id="discover-heading">Entdecken</h1>
+            <h1 id="discover-heading" ref={guideHeading} tabIndex={-1}>
+              {selected ? "Entdecken" : "Szenen"}
+            </h1>
             <button
               type="button"
               className="close-guide"
@@ -327,9 +326,7 @@ export default function Atlas({
             </button>
           </div>
           <PlaceGuide
-            section={section}
             selected={selected}
-            pick={openPlace}
             activities={activities ?? []}
             tracking={tracking}
             watch={(activity) => {
@@ -339,12 +336,10 @@ export default function Atlas({
               } else openActivity(activity);
             }}
             watched={watched}
-            browse={(value) => {
-              setSection(value);
-              if (selected) {
-                api.current?.saveView();
-                select(null);
-              }
+            showScenes={() => {
+              api.current?.saveView();
+              flushSync(() => select(null));
+              guideHeading.current?.focus({ preventScroll: true });
             }}
           />
         </aside>

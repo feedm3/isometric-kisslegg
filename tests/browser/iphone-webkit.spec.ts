@@ -143,7 +143,6 @@ test("on iPhone an individual glider can be followed and dismissed by touch", as
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await page.getByRole("button", { name: "Entdecken", exact: true }).tap();
-  await page.getByRole("button", { name: "Szenen", exact: true }).tap();
   await page
     .getByRole("list", { name: "Szenen" })
     .getByRole("button", { name: /^Twin Astir II Acro / })
@@ -152,9 +151,7 @@ test("on iPhone an individual glider can be followed and dismissed by touch", as
   await page.getByRole("button", { name: "Verkleinern" }).tap();
   await page.getByRole("button", { name: "Entdecken", exact: true }).tap();
   const follow = page.getByRole("button", { name: /^Twin Astir II Acro / });
-  await page.getByRole("button", { name: "Orte", exact: true }).tap();
   await expect(page).toHaveURL(/#segelflug-twin-astir-ii-acro$/);
-  await page.getByRole("button", { name: "Szenen", exact: true }).tap();
   await expect(follow).toHaveAccessibleName("Twin Astir II Acro Stopp");
   await expect(follow).toHaveAttribute("aria-pressed", "true");
   await follow.tap();

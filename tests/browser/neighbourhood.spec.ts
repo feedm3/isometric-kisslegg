@@ -46,7 +46,6 @@ test("all hidden garden discoveries have painted artwork, and a distant opening 
   expect(requests.filter((path) => /\/map\/(neighbourhood|resident-drive)/.test(path))).toEqual([]);
   const discoveries = neighbourhood.filter((group) => group.discovery);
   expect(discoveries.length).toBeGreaterThanOrEqual(10);
-  await page.getByRole("button", { name: "Szenen", exact: true }).click();
   const sceneList = page.getByRole("list", { name: "Szenen" });
   await expect(sceneList).toBeVisible();
   for (const { id, title } of discoveries) {
