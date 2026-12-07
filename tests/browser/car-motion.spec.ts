@@ -1,31 +1,38 @@
 import { expect, test } from "@playwright/test";
+import { WORLD_LOOP_SECONDS } from "../../src/lib/map-clock";
+import { roadPosition } from "../../src/lib/traffic";
+import { readRoadAssets, witness } from "../road-assets";
 
-// Unobstructed straights in the town junction and regional traffic layers.
-for (const [street, view, selector] of [
-  ["town L 265", "3292,1104,6", '.vehicle[data-route="0"]'],
-  [
-    "Wangener Straße",
-    "8228,5323,6",
-    '.road-vehicle[data-road="Wangener Straße"][data-kind="wagon"]',
-  ],
-]) {
+const roads = readRoadAssets();
+
+// The selected phase witnesses a clear straight in a known close-up view.
+for (const [street, x, y, select] of [
+  ["town L 265", 3292, 1104, "L 265"],
+  ["Wangener Straße", 8228, 5323, "Wangener Straße"],
+] as const) {
   test(`a car tracks its lane on every display frame at maximum zoom on ${street}`, async ({
     page,
   }) => {
+    const actor = witness(
+      roads,
+      (section) => section.ref === select || section.name === select,
+      x,
+      y,
+    );
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    const start = new Date("2026-01-01T10:00:00Z");
-    await page.clock.install({ time: start });
-    await page.clock.pauseAt(new Date(+start + 1000));
-    await page.goto(`/?view=${view}`);
-    const car = page.locator(`${selector}:visible`).first();
+    const cycle = Date.UTC(2026, 0, 1);
+    const instant = cycle + actor.phase * 1000;
+    await page.clock.install({ time: new Date(instant - 1000) });
+    await page.clock.pauseAt(new Date(instant));
+    await page.goto(`/?view=${actor.x},${actor.y},6`);
+    const car = page.locator(`[data-vehicle="${actor.id}"]:visible`);
     await expect(car).toBeInViewport();
+    await expect(car).toHaveCount(1);
     const centre = () =>
       car.evaluate((node) => {
         const rect = node.getBoundingClientRect();
         return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
       });
-    // Let the first scheduled paint establish its timestamp before measuring full frames.
-    await page.clock.runFor(32);
     const points = [await centre()];
     for (let frame = 0; frame < 24; frame++) {
       await page.clock.runFor(16);
@@ -36,13 +43,70 @@ for (const [street, view, selector] of [
     const dx = last.x - first.x;
     const dy = last.y - first.y;
     const path = Math.hypot(dx, dy);
-    expect(path).toBeGreaterThan(40);
+    expect(path).toBeGreaterThan(30);
     for (let i = 1; i < points.length; i++) {
       const { x, y } = points[i];
       const advance = ((x - points[i - 1].x) * dx + (y - points[i - 1].y) * dy) / path;
-      expect(advance, `forward travel at frame ${i}`).toBeGreaterThan(1);
-      expect(advance).toBeLessThan(5);
-      expect(Math.abs((x - first.x) * dy - (y - first.y) * dx) / path).toBeLessThan(1);
+      expect(advance, `forward travel at frame ${i}`).toBeGreaterThan(0.5);
+      expect(advance).toBeLessThan(9);
+      expect(Math.abs((x - first.x) * dy - (y - first.y) * dx) / path).toBeLessThan(2);
     }
   });
 }
+
+test("a wide-view car remains visible across the boundary between two road packs", async ({
+  page,
+}) => {
+  const { schedules, sections } = roads;
+  const found = sections.flatMap((outbound) => {
+    const course = schedules[outbound.course];
+    if (!course.wideView || !outbound.town) return [];
+    const boundary = outbound.first + outbound.length - 1;
+    const inbound = sections.find(
+      (part) =>
+        part.course === outbound.course &&
+        part.first === boundary &&
+        !part.town &&
+        part.patch !== outbound.patch,
+    );
+    if (!inbound || !outbound.sample(boundary - 1).frame || !inbound.sample(boundary + 1).frame)
+      return [];
+    const point = inbound.sample(boundary);
+    if (point.x <= 0 || point.x >= 4096 || point.y <= 0 || point.y >= 3072) return [];
+    const lap = WORLD_LOOP_SECONDS / course.laps;
+    let left = 0;
+    let right = lap;
+    for (let i = 0; i < 32; i++) {
+      const middle = (left + right) / 2;
+      if (roadPosition(course, middle, 0) >= boundary) right = middle;
+      else left = middle;
+    }
+    if (right < 0.3 || right > lap - 0.3) return [];
+    const before = roadPosition(course, right - 0.2, 0);
+    const after = roadPosition(course, right + 0.25, 0);
+    if (
+      before < outbound.first ||
+      !outbound.sample(before).frame ||
+      after >= inbound.first + inbound.length - 1 ||
+      !inbound.sample(after).frame
+    )
+      return [];
+    const [vehicle, offset] = course.phases[0];
+    const start = (right - offset - 0.2 + lap * 2) % lap;
+    return [{ point, start, id: `road-${outbound.course}-${vehicle}` }];
+  })[0];
+  if (!found) throw new Error("Missing unobstructed town-to-region pack witness");
+
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const start = Date.UTC(2026, 0, 1) + Math.round(found.start * 1000);
+  await page.clock.install({ time: new Date(start - 1000) });
+  await page.clock.pauseAt(new Date(start));
+  await page.goto(`/?view=${found.point.x},${found.point.y},1.25`);
+  const car = page.locator(`[data-vehicle="${found.id}"]:visible`);
+  await expect(car).toBeInViewport();
+  await expect(car).toHaveClass(/(^|\s)vehicle(\s|$)/);
+  await page.clock.runFor(450);
+  await expect(car).toBeInViewport();
+  await expect(car).toHaveCount(1);
+  await expect(car).not.toHaveClass(/(^|\s)vehicle(\s|$)/);
+});

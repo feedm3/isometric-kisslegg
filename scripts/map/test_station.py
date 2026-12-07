@@ -8,10 +8,12 @@ from itertools import combinations
 
 import numpy as np
 from PIL import Image
-from pose_stream import read_poses
+from regional_traffic import OUT
 from scipy.spatial import cKDTree
 from sources import OSM, ROOT
 from station import TRACKS, track_line
+from test_regional_traffic import shipped_poses
+from vehicle_art import DENSITY
 
 
 def station_poses(assets):
@@ -19,6 +21,27 @@ def station_poses(assets):
     length = struct.unpack_from("<I", raw)[0]
     deltas = np.frombuffer(raw, np.uint8, count=length, offset=4).reshape(-1, 6)
     return deltas.cumsum(axis=0, dtype=np.uint8).view("<i2")
+
+
+def sprite_bounds(path, cell, width, height, density, left=0, top=0):
+    with Image.open(path) as sheet:
+        y, x = np.where(np.asarray(sheet.convert("RGBA"))[:, :, 3])
+    points = np.column_stack((x % width + left, y % height + top))
+    ink = np.stack((points.min(axis=0), points.max(axis=0) + 1))
+    return (ink - cell / 2) / density
+
+
+def all_sprite_bounds(sheet, cell, frame, density, models):
+    bounds = [sprite_bounds(sheet, cell, density=density, **frame)]
+    for model in models:
+        with Image.open(model) as image:
+            alpha = image.convert("RGBA").getchannel("A")
+            ink = np.asarray(alpha.getbbox()).reshape(2, 2)
+            # The close-up crop stays centred on the same ground anchor.
+            bounds.append((ink - np.asarray(image.size) / 2) / DENSITY)
+    bounds = np.asarray(bounds)
+    # Allow for pixels introduced by final canvas resampling.
+    return bounds[:, 0].min(axis=0) - 1, bounds[:, 1].max(axis=0) + 1
 
 
 class PlatformSeparation(unittest.TestCase):
@@ -59,52 +82,62 @@ class PlatformSeparation(unittest.TestCase):
             self.assertGreater(float(separation.min()), 0)
 
     def test_road_vehicles_do_not_enter_the_train_stacking_contexts(self):
-        # The station can group cars by track because its drawn silhouettes are
-        # disjoint from the town and regional vehicles, even on the nearest approach.
+        # A long train's circumscribed circle reaches adjacent roads beside the
+        # station. Bound the actual sprite ink on every axis and prove that the
+        # station stacking contexts stay disjoint even between sampled poses.
+        # The regional level crossings separately share the timed rail reservations.
         root = ROOT / "public/map"
         station = root / "station"
         index = json.loads((station / "index.json").read_text())
+        road_index = json.loads((OUT / "index.json").read_text())
         xy = station_poses(station)[:, :2] / 4
-        anchors = cKDTree(xy)
-        roads = root / "road-life"
-        road_index = json.loads((roads / "index.json").read_text())
-
-        def radius(path, cell, width, height, left=0, top=0, density=2):
-            with Image.open(path) as sheet:
-                y, x = np.where(np.asarray(sheet.convert("RGBA"))[:, :, 3])
-            # Include the whole outermost pixel and a quarter-pixel pose rounding margin.
-            return (
-                np.hypot(
-                    x % width + left + 0.5 - cell / 2, y % height + top + 0.5 - cell / 2
-                ).max()
-                / density
-                + 1
+        rail_padding = (
+            np.max(
+                [
+                    np.abs(np.diff(xy[offset : offset + length], axis=0)).max(axis=0)
+                    for offset, length in (
+                        (route["offset"], route["length"]) for route in index["routes"]
+                    )
+                ],
+                axis=0,
             )
-
-        rail_radius = radius(station / "trains.webp", index["cell"], **index["frame"])
-        traffic = json.loads((ROOT / "src/data/atlas.json").read_text())["traffic"]
-        town_cars = (
-            read_poses(root / "traffic.bin", "<i2")[:, :2] / traffic["positionScale"]
+            / 2
         )
-        town_clearance = rail_radius + radius(
-            root / "cars.webp",
-            traffic["cell"],
-            **traffic["frame"],
-            density=traffic["density"],
+        art = root / "vehicle-art"
+        rail_min, rail_max = all_sprite_bounds(
+            station / "trains.webp",
+            index["cell"],
+            index["frame"],
+            index["density"],
+            [
+                *(art / f"{name}.webp" for name in set(index["models"])),
+                *(station / name for name in set(index["platformModels"].values())),
+            ],
         )
-        self.assertGreater(float(anchors.query(town_cars)[0].min()), town_clearance)
         cell = road_index["cell"]
-        clearance = rail_radius + radius(roads / "vehicles.webp", cell, cell, cell)
-        low, high = xy.min(axis=0) - clearance, xy.max(axis=0) + clearance
-        for name, left, top, right, bottom in road_index["patches"]:
-            if right < low[0] or left > high[0] or bottom < low[1] or top > high[1]:
+        frames = len(road_index["kinds"]) * road_index["headings"]
+        road_min, road_max = all_sprite_bounds(
+            OUT / "vehicles.webp",
+            cell,
+            {"width": cell, "height": cell},
+            2,
+            (art / f"road-{frame}.webp" for frame in range(frames)),
+        )
+        low = rail_min - road_max - rail_padding
+        high = rail_max - road_min + rail_padding
+        centre = (low + high) / 2
+        rail_poses = np.unique(xy, axis=0)
+        rail_left, rail_right = xy.min(axis=0), xy.max(axis=0)
+        checked = 0
+        for pack, lane, road_poses, *_ in shipped_poses():
+            road_padding = np.abs(np.diff(road_poses, axis=0)).max(axis=0) / 2
+            if np.any(
+                road_poses.max(axis=0) < rail_left + low - road_padding
+            ) or np.any(road_poses.min(axis=0) > rail_right + high + road_padding):
                 continue
-            raw = gzip.decompress((roads / f"{name}.pack").read_bytes())
-            header_size = struct.unpack_from("<I", raw)[0]
-            start = 4 + header_size
-            header = json.loads(raw[4:start])
-            poses = np.frombuffer(
-                raw, "<i2", count=3 * header["poses"], offset=start
-            ).reshape(-1, 3)
-            road_xy = header["origin"] + poses[:, :2] / road_index["positionScale"]
-            self.assertGreater(float(anchors.query(road_xy)[0].min()), clearance, name)
+            half_box = (high - low) / 2 + road_padding
+            anchors = cKDTree(rail_poses / half_box)
+            distance = anchors.query((road_poses - centre) / half_box, p=np.inf)[0]
+            self.assertGreater(float(distance.min()), 1, (pack, lane["name"]))
+            checked += 1
+        self.assertGreater(checked, 0)

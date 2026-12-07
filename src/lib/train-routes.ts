@@ -1,27 +1,29 @@
 import atlas from "../data/atlas.json";
 import railway from "../data/railway.json";
+import timetable from "../data/railway-turnbacks.json";
 import station from "../data/station.json";
-import { servicePeriod, trainService } from "./train-service";
+import { cloudMargin, tileCoverage } from "./map-footprint";
+import { trainService } from "./train-service";
 
 // At smaller scales a carriage occupies only a few CSS pixels.
 export const trainMaskZoom = 0;
 export const trainMaskScale = 2 ** (trainMaskZoom - atlas.nativeZoom);
 
-const timetable = [
-  { id: "ice", title: "ICE", cars: 4, arrival: 0, dwell: 12 },
-  { id: "arverio", title: "Arverio", cars: 3, arrival: servicePeriod / 2, dwell: 14 },
-  { id: "bodo", title: "bodo-Regionalzug", cars: 2, arrival: 16, dwell: 18 },
+const formations = [
+  { id: "ice", title: "ICE" },
+  { id: "arverio", title: "Arverio" },
+  { id: "bodo", title: "bodo-Regionalzug" },
 ] as const;
 
-export const trains = timetable.map(({ id, title, cars, arrival, dwell }) => {
+export const trains = formations.map(({ id, title }) => {
   const routeIndex = station.services.findIndex((route) => route.id === id);
   const { stop, length, pitch, platformY, points } = station.services[routeIndex];
   const route = railway[id];
-  const exit = route[route.length - 1][0];
-  // The bodo's baked track is measured towards Reute. The same two coupled
-  // cabs run backwards into Kißlegg and forwards home without changing pose.
-  const entry = id === "bodo" ? exit : route[0][0];
-  const position = trainService(entry, stop, exit, arrival, dwell);
+  const service = timetable.services[id];
+  const { cars } = service;
+  // The through formations meet at separate platforms and use different single
+  // tracks between calls. The shuttle stays on the Reute branch in both halves.
+  const position = trainService(stop, service);
 
   function railPose(distance: number) {
     let low = 0,
@@ -40,6 +42,19 @@ export const trains = timetable.map(({ id, title, cars, arrival, dwell }) => {
       heading,
     };
   }
+  function cameraPoint(distance: number) {
+    if (distance < 0 || distance >= length) {
+      const { x, y } = railPose(distance);
+      return [x, y];
+    }
+    const i = Math.floor(distance / station.cameraStep);
+    const mix =
+      (distance - i * station.cameraStep) /
+      Math.min(station.cameraStep, length - i * station.cameraStep);
+    const [x, y] = points[i];
+    const [nextX, nextY] = points[i + 1];
+    return [x + (nextX - x) * mix, y + (nextY - y) * mix];
+  }
   return {
     id,
     title,
@@ -50,19 +65,20 @@ export const trains = timetable.map(({ id, title, cars, arrival, dwell }) => {
     length,
     position,
     railPose,
-    point(elapsed: number) {
+    followPoint(elapsed: number) {
       const distance = position(elapsed);
-      if (distance < 0 || distance >= length) {
-        const { x, y } = railPose(distance);
-        return [x, y];
-      }
-      const i = Math.floor(distance / station.cameraStep);
-      const mix =
-        (distance - i * station.cameraStep) /
-        Math.min(station.cameraStep, length - i * station.cameraStep);
-      const [x, y] = points[i];
-      const [nextX, nextY] = points[i + 1];
-      return [x + (nextX - x) * mix, y + (nextY - y) * mix];
+      const half = (cars * pitch) / 2;
+      const head = railPose(distance - half);
+      const tail = railPose(distance + half);
+      // The centre can already be on clear land while a cab is still under
+      // the feathered cloud edge. Only the camera waits for the full train.
+      const coverage = tileCoverage(
+        Math.min(head.x, tail.x) - cloudMargin,
+        Math.min(head.y, tail.y) - cloudMargin,
+        Math.max(head.x, tail.x) + cloudMargin,
+        Math.max(head.y, tail.y) + cloudMargin,
+      );
+      if (coverage === "inside") return cameraPoint(distance);
     },
   };
 });

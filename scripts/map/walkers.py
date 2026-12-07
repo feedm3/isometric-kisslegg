@@ -235,12 +235,17 @@ def bake_walks(features, height, world, world_density, models, out):
     binary = bytearray()
     routes = []
     paths = []
+    advances = {
+        route["id"]: route["phaseAdvance"] for route in definitions if "phaseAdvance" in route
+    }
     col_centres = (np.arange(CELL) + 0.5 - ANCHOR_X) / DENSITY
     row_centres = (np.arange(CELL) + 0.5 - ANCHOR_Y) / DENSITY
     for name, line in walking_routes(features, definitions, building_clearance(models)):
         poses = list(ground_poses(name, line, height))
         paths.append(poses)
         routes.append({"id": name, "length": len(poses)})
+        if name in advances:
+            routes[-1]["phaseAdvance"] = advances[name]
     for returning in (False, True):
         for route_index, (poses, route) in enumerate(zip(paths, routes, strict=True)):
             count = len(poses)

@@ -1,32 +1,36 @@
 import { fetchMapAsset, mapAsset, mapImage } from "./map-asset";
+import { WORLD_LOOP_SECONDS } from "./map-clock";
 import { containsPoint, tileCoverage } from "./map-footprint";
 import { maskedSprites } from "./masked-sprites";
 import { modelPainter } from "./model-art";
 import { groundOrder, type StreetScene, type View } from "./street-sprites";
+import { type RoadSchedules, roadPosition } from "./traffic";
 
 type Patch = [string, number, number, number, number];
 type RoadIndex = {
+  period: number;
+  schedule: string;
   cell: number;
   headings: number;
   kinds: string[];
-  step: number;
   positionScale: number;
   patches: Patch[];
+  wideViewPatches: string[];
 };
 type Lane = {
   offset: number;
   length: number;
   first: number;
-  total: number;
-  phase: number;
-  run: number;
+  course: string;
   kind: string;
   ref: string | null;
   name: string;
+  town: boolean;
 };
 type Header = { origin: [number, number]; poses: number; routes: Lane[] };
 
 const directory = "road-life";
+const regionalTrafficScale = Math.SQRT1_2 / 2;
 
 async function file(name: string, signal: AbortSignal) {
   const response = await fetchMapAsset(`${directory}/${name}`, { signal });
@@ -34,29 +38,14 @@ async function file(name: string, signal: AbortSignal) {
   return response;
 }
 
-// A corridor has one stream of vehicles across every spatial pack. A local
-// canvas pool only needs enough slots for the short section in this pack.
-export function laneFlow(
-  lane: Pick<Lane, "length" | "first" | "total" | "phase" | "kind" | "ref">,
-  step: number,
-) {
-  const end = lane.total - 1;
-  const intervalMetres = lane.kind === "truck" ? 280 : 132;
-  const count = lane.ref ? Math.max(1, Math.round((end * step) / intervalMetres)) : 1;
-  const spacing = end / count;
-  const speed = lane.ref ? (lane.kind === "truck" ? 6.4 : 8.3) : 4.1;
-  return {
-    slots: Math.ceil((lane.length - 1) / spacing),
-    position(time: number, slot: number) {
-      const along = (time * speed) / step + lane.phase * spacing - lane.first;
-      const first = along - Math.floor(along / spacing) * spacing;
-      return first + slot * spacing;
-    },
-    opacity(local: number) {
-      const global = lane.first + local;
-      return Math.min(1, (Math.min(global, end - global) * step) / 10);
-    },
-  };
+async function unpack(name: string, signal: AbortSignal) {
+  const stream = (await file(name, signal)).body;
+  if (!stream) throw new Error(`Missing compressed road data: ${name}`);
+  const buffer = await new Response(
+    stream.pipeThrough(new DecompressionStream("gzip")),
+  ).arrayBuffer();
+  signal.throwIfAborted();
+  return buffer;
 }
 
 async function roadPatch(
@@ -64,15 +53,11 @@ async function roadPatch(
   name: string,
   atEdge: boolean,
   index: RoadIndex,
+  schedules: RoadSchedules,
   templates: ReturnType<typeof maskedSprites>,
   signal: AbortSignal,
 ) {
-  const stream = (await file(`${name}.pack`, signal)).body;
-  if (!stream) throw new Error("Missing road poses");
-  const buffer = await new Response(
-    stream.pipeThrough(new DecompressionStream("gzip")),
-  ).arrayBuffer();
-  signal.throwIfAborted();
+  const buffer = await unpack(`${name}.pack`, signal);
   const data = new DataView(buffer);
   const bytes = new Uint8Array(buffer);
   const headerSize = data.getUint32(0, true);
@@ -87,51 +72,93 @@ async function roadPatch(
   }
   if (cursor !== bytes.length) throw new Error("Incomplete vehicle clipping mask");
 
-  const actors = header.routes.flatMap((lane) => {
-    const flow = laneFlow(lane, index.step);
-    return Array.from({ length: flow.slots }, (_, slot) => {
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = index.cell;
-      canvas.className = "road-vehicle";
-      canvas.hidden = true;
-      canvas.dataset.kind = lane.kind;
-      canvas.dataset.road = lane.name;
-      if (lane.ref) canvas.dataset.ref = lane.ref;
-      canvas.style.width = canvas.style.height = `${index.cell / 2}px`;
-      canvas.setAttribute("aria-hidden", "true");
-      pane.append(canvas);
-      const paint = modelPainter(
-        canvas,
-        index.cell,
-        2,
-        (ctx, frame) => {
-          if (frame <= templates.count) {
-            templates.draw(ctx, frame - 1, 0, 0);
-            return;
-          }
-          const { base, mask } = variants[frame - 1 - templates.count];
-          templates.draw(ctx, base, 0, 0, bytes, mask);
-        },
-        (frame) => {
-          const clipped = frame > templates.count;
-          const base = clipped ? variants[frame - 1 - templates.count].base : frame - 1;
-          return { path: `vehicle-art/road-${base}.webp`, clipped };
-        },
-        undefined,
-        (ctx, frame) => templates.draw(ctx, variants[frame - 1 - templates.count].base, 0, 0),
-      );
-      let lastOrder = "";
-      let lastOpacity = Number.NaN;
-      return (time: number, view: View) => {
-        const pose = flow.position(time, slot);
-        if (pose >= lane.length - 1) {
-          if (!canvas.hidden) canvas.hidden = true;
+  const byCourse = new Map<string, Lane[]>();
+  for (const lane of header.routes) {
+    const group = byCourse.get(lane.course);
+    if (group) group.push(lane);
+    else byCourse.set(lane.course, [lane]);
+  }
+  function makeSprite(id: string, vehicle: number) {
+    const canvas = document.createElement("canvas");
+    canvas.style.width = canvas.style.height = `${index.cell / 2}px`;
+    canvas.setAttribute("aria-hidden", "true");
+    canvas.dataset.vehicle = id;
+    const paint = modelPainter(
+      canvas,
+      index.cell,
+      2,
+      (ctx, frame) => {
+        if (frame <= templates.count) {
+          templates.draw(ctx, frame - 1, 0, 0);
           return;
         }
-        const whole = Math.floor(pose);
+        const { base, mask } = variants[frame - 1 - templates.count];
+        templates.draw(ctx, base, 0, 0, bytes, mask);
+      },
+      (frame) => {
+        const clipped = frame > templates.count;
+        const base = clipped ? variants[frame - 1 - templates.count].base : frame - 1;
+        return { path: `vehicle-art/road-${base}.webp`, clipped };
+      },
+      [undefined, "#36566350", "#e8ddbe60", "#283f444a", undefined, "#ce87504a"][vehicle % 6],
+      (ctx, frame) => templates.draw(ctx, variants[frame - 1 - templates.count].base, 0, 0),
+    );
+    let currentLane: Lane | undefined;
+    let lastOrder = "";
+    return {
+      draw(lane: Lane, frame: number, x: number, y: number, density: number) {
+        if (currentLane !== lane) {
+          currentLane = lane;
+          canvas.className = lane.town ? "road-vehicle vehicle" : "road-vehicle";
+          canvas.dataset.kind = lane.kind;
+          canvas.dataset.road = lane.name;
+          if (lane.ref) canvas.dataset.ref = lane.ref;
+          else delete canvas.dataset.ref;
+        }
+        if (!canvas.isConnected) pane.append(canvas);
+        canvas.style.transform = `translate(${x - index.cell / 4}px,${y - index.cell / 4}px)`;
+        const order = groundOrder(y);
+        if (order !== lastOrder) {
+          canvas.style.zIndex = order;
+          lastOrder = order;
+        }
+        paint(frame, density);
+      },
+      hide() {
+        paint.release();
+        canvas.remove();
+        canvas.width = canvas.height = 0;
+      },
+    };
+  }
+  const actors = Array.from(byCourse).flatMap(([course, lanes]) => {
+    const schedule = schedules[course];
+    if (!schedule) throw new Error(`Missing road schedule: ${course}`);
+    const sections = lanes.sort((left, right) => left.first - right.first);
+    return schedule.phases.map(([vehicle, phase]) => {
+      let sprite: ReturnType<typeof makeSprite> | undefined;
+      const hide = () => {
+        sprite?.hide();
+        sprite = undefined;
+      };
+      return (time: number, view: View) => {
+        if (!schedule.wideView && (view.scale ?? 1) < regionalTrafficScale) {
+          hide();
+          return;
+        }
+        const pose = roadPosition(schedule, time, phase);
+        const lane = sections.find(
+          ({ first, length }) => first <= pose && pose < first + length - 1,
+        );
+        if (!lane) {
+          hide();
+          return;
+        }
+        const local = pose - lane.first;
+        const whole = Math.floor(local);
         const offset = start + 6 * (lane.offset + whole);
         const next = offset + 6;
-        const frac = pose - whole;
+        const frac = local - whole;
         const x0 = data.getInt16(offset, true),
           y0 = data.getInt16(offset + 2, true);
         const x =
@@ -140,30 +167,19 @@ async function roadPatch(
           header.origin[1] +
           (y0 + frac * (data.getInt16(next + 2, true) - y0)) / index.positionScale;
         const frame = data.getUint16(frac < 0.5 ? offset + 4 : next + 4, true);
-        const hidden =
+        if (
           !frame ||
           x < view.left ||
           x > view.right ||
           y < view.top ||
           y > view.bottom ||
-          (atEdge && !containsPoint(x, y));
-        if (canvas.hidden !== hidden) canvas.hidden = hidden;
-        if (hidden) {
-          paint.release();
+          (atEdge && !containsPoint(x, y))
+        ) {
+          hide();
           return;
         }
-        canvas.style.transform = `translate(${x - index.cell / 4}px,${y - index.cell / 4}px)`;
-        const order = groundOrder(y);
-        if (order !== lastOrder) {
-          canvas.style.zIndex = order;
-          lastOrder = order;
-        }
-        const alpha = flow.opacity(pose);
-        if (alpha !== lastOpacity) {
-          canvas.style.opacity = String(alpha);
-          lastOpacity = alpha;
-        }
-        paint(frame, view.density ?? 2);
+        sprite ??= makeSprite(`road-${course}-${vehicle}`, vehicle);
+        sprite.draw(lane, frame, x, y, view.density ?? 2);
       };
     });
   });
@@ -180,10 +196,20 @@ export async function regionalTraffic(
 ): Promise<StreetScene> {
   const sheet = mapImage();
   sheet.src = mapAsset(`${directory}/vehicles.webp`);
-  const [index] = await Promise.all([
-    file("index.json", signal).then((response) => response.json() as Promise<RoadIndex>),
-    sheet.decode(),
-  ]);
+  const indexRequest = file("index.json", signal).then(
+    (response) => response.json() as Promise<RoadIndex>,
+  );
+  const scheduleRequest = indexRequest.then(async (index) => {
+    if (
+      index.period !== WORLD_LOOP_SECONDS ||
+      !/^schedules-[0-9a-f]{12}\.pack$/.test(index.schedule)
+    ) {
+      throw new Error("Road schedules use an invalid asset or clock");
+    }
+    const buffer = await unpack(index.schedule, signal);
+    return JSON.parse(new TextDecoder().decode(buffer)) as RoadSchedules;
+  });
+  const [index, schedules] = await Promise.all([indexRequest, scheduleRequest, sheet.decode()]);
   signal.throwIfAborted();
   const templates = maskedSprites(
     sheet,
@@ -196,6 +222,7 @@ export async function regionalTraffic(
     const coverage = tileCoverage(l, t, r, b);
     return coverage === "outside" ? [] : [{ name, l, t, r, b, atEdge: coverage === "edge" }];
   });
+  const wideViewPatches = new Set(index.wideViewPatches);
   const loaded = new Map<
     string,
     { node: HTMLDivElement; abort: AbortController; draw?: StreetScene }
@@ -216,11 +243,16 @@ export async function regionalTraffic(
   function paint(time: number, view: View) {
     if (previous !== view) {
       previous = view;
+      const regional = (view.scale ?? 1) >= regionalTrafficScale;
       const wanted = new Map(
         patches
           .filter(
-            ({ l, t, r, b }) =>
-              l <= view.right && r >= view.left && t <= view.bottom && b >= view.top,
+            ({ name, l, t, r, b }) =>
+              l <= view.right &&
+              r >= view.left &&
+              t <= view.bottom &&
+              b >= view.top &&
+              (regional || wideViewPatches.has(name)),
           )
           .map(({ name, atEdge }) => [name, atEdge]),
       );
@@ -240,7 +272,7 @@ export async function regionalTraffic(
         };
         loaded.set(name, patch);
         pane.append(patch.node);
-        roadPatch(patch.node, name, atEdge, index, templates, patch.abort.signal)
+        roadPatch(patch.node, name, atEdge, index, schedules, templates, patch.abort.signal)
           .then((draw) => {
             if (patch.abort.signal.aborted) return;
             patch.draw = draw;

@@ -4,8 +4,10 @@ import gzip
 import json
 import unittest
 
+import numpy as np
 from shapely.geometry import Point, Polygon
 from sources import ROOT
+from world_time import WORLD_LOOP_SECONDS
 
 
 class GliderDeliveryTests(unittest.TestCase):
@@ -29,3 +31,25 @@ class GliderDeliveryTests(unittest.TestCase):
                 ),
                 (x, y),
             )
+
+    def test_launch_slots_and_ground_pose_match_across_the_world_boundary(self):
+        manifest = json.loads((ROOT / "src/data/gliders.json").read_text())
+        pack = json.loads(
+            gzip.decompress((ROOT / "public/map/gliders/flight.bin").read_bytes())
+        )
+        track = np.array(manifest["track"])
+        poses = np.array(pack["attitudes"])
+        step = manifest["step"]
+        period = len(track) * step
+        self.assertEqual(period, WORLD_LOOP_SECONDS / 3)
+        self.assertEqual([model["launch"] for model in manifest["fleet"]], [0, 80, 160])
+        # ASK 13 is at rest during the seam. The other models already occupy
+        # separate parts of the circuit and move a normal half-second segment.
+        indices = np.array([-model["launch"] / step for model in manifest["fleet"]], int)
+        positions = track[indices]
+        previous = track[indices - 1]
+        self.assertTrue(np.all(positions[0] == previous[0]))
+        self.assertTrue(np.all(poses[0, [0, 2, 3]] == poses[-1, [0, 2, 3]]))
+        self.assertAlmostEqual((poses[0, 1] - poses[-1, 1] + 180) % 360 - 180, 0)
+        advance = np.linalg.norm(positions[1:] - previous[1:], axis=1)
+        self.assertTrue(np.all((advance > 0.1) & (advance < 60)))

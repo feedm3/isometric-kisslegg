@@ -3,9 +3,11 @@
 import json
 import math
 import struct
+import sys
 from functools import cache
 
 import numpy as np
+from authored_traffic import FPS, overlaps, reserve, schedule_phase, write_reservations
 from figures import SHADES
 from lossless_webp import save_lossless_webp
 from PIL import Image, ImageDraw, ImageFont
@@ -17,6 +19,7 @@ from shapely import LineString, box
 from sources import CACHE, ROOT
 from traffic import car
 from walkers import ANCHOR_X, ANCHOR_Y, MATERIALS, person
+from world_time import WORLD_LOOP_SECONDS
 
 # Local metres, rotated onto each car park, relative to a modelled entrance. Each row has
 # a first bay centre, 2.85 m spacing along +y and a parked-car occupancy mask.
@@ -37,7 +40,11 @@ SITES = {
             (1.3, 49, "100310"),
         ],
         "arrival": [(-31, 39.5), (-8.1, 39.5), (-8.1, 22.55)],
-        "visitor_bays": {"customer": (1, 3), "hotel": (0, 2)},
+        "visitor_bays": {"customer": (1, 3), "hotel": (0, 2), "waiting": (1, 0)},
+        "local_aisle": -10.1,
+        "shopper_period": 72,
+        # Clear both sides of the incoming hotel's tight west-row manoeuvre.
+        "relocated": {(0, 1): (0, 4), (0, 3): (2, 1)},
         "walk": [(-4.2, 21.3), (-7.35, 21.3), (-7.35, 7.3), (0, 3), (0, -0.5)],
         "other": [(14, 15.3), (10.4, 15.3), (10.4, 6), (0, 3), (0, -0.5)],
         "station": (15, 10),
@@ -58,7 +65,9 @@ SITES = {
             (15.2, -64, "20301000000200102"),
         ],
         "arrival": [(28, -11.6), (2.8, -11.6), (2.8, -38.35)],
-        "visitor_bays": {"customer": (2, 9), "errand": (1, 14)},
+        "visitor_bays": {"customer": (2, 9), "errand": (1, 14), "waiting": (1, 1)},
+        "local_turn": 1.6,
+        "shopper_timetable": (72, 42),
         "walk": [(8.5, -37.1), (3.8, -37.1), (3.8, -11), (0, -4), (0, 0.5)],
         "other": [(-3.8, -19.7), (0.2, -19.7), (0.2, -10), (0, -4), (0, 0.5)],
         "focus": (2, -21),
@@ -76,7 +85,9 @@ SITES = {
             (-20.9, -22, "2030140010201"),
         ],
         "arrival": [(-56, 20.8), (-27.3, 20.8), (-27.3, -13.45)],
-        "visitor_bays": {"customer": (1, 3), "errand": (1, 11)},
+        "visitor_bays": {"customer": (1, 3), "errand": (1, 11), "waiting": (1, 1)},
+        "local_turn": 2.2,
+        "shopper_timetable": (80, 5.5),
         "walk": [
             (-20.9, -12.15),
             (-17.5, -12.15),
@@ -98,7 +109,9 @@ SITES = {
         "flowers": (-1.8, 3.2),
         "rows": [(-1.5, 10, "1200301"), (-13.4, 10, "3102010"), (-29, 9.5, "0210320")],
         "arrival": [(-7, 34), (-7, 18.55)],
-        "visitor_bays": {"customer": (0, 3), "errand": (1, 6)},
+        "visitor_bays": {"customer": (0, 3), "errand": (1, 6), "waiting": (0, 5)},
+        "local_aisle": -8.0,
+        "shopper_timetable": (72, 3.5),
         "walk": [(-1.5, 17.3), (-4.6, 17.3), (-4.6, 5), (0, 2), (0, -0.5)],
         "other": [(-13.4, 11.3), (-10, 11.3), (-10, 4), (0, 2), (0, -0.5)],
         "focus": (-8, 14),
@@ -107,7 +120,6 @@ SITES = {
 PAINTS = ["a74f37", "507c85", "d7c7a6", "637b59"]
 DECOR_DENSITY = 8
 ACTOR_DENSITY = 6
-FPS = 8
 
 
 def parking_bay(site, visitor):
@@ -125,13 +137,45 @@ def arrival_route(site):
     return [*site["arrival"], parking_bay(site, "customer")]
 
 
+def parked_spaces(site):
+    rows = site["rows"]
+    claimed = set()
+    for row, (_, _, mask) in enumerate(rows):
+        for i, slot in enumerate(mask):
+            if slot != "0":
+                place, bay = site.get("relocated", {}).get((row, i), (row, i))
+                x, y, occupancy = rows[place]
+                if (place, bay) != (row, i) and (
+                    occupancy[bay] != "0"
+                    or (place, bay) in site["visitor_bays"].values()
+                ):
+                    raise ValueError(f"{site['name']}: relocation uses occupied bay")
+                if (place, bay) in claimed:
+                    raise ValueError(
+                        f"{site['name']}: two parked cars claim bay {place}/{bay}"
+                    )
+                claimed.add((place, bay))
+                angle = math.radians(site["angle"] + (180 if (i + row) % 3 else 0))
+                yield (
+                    row,
+                    i,
+                    (x, y + bay * 2.85),
+                    PAINTS[int(slot) - 1],
+                    angle,
+                    i % 4 == 0,
+                )
+
+
 class Court:
-    def __init__(self, site, terrain, height, town, tile):
+    def __init__(self, site, terrain, height, town, tile, timetable):
         self.site = site
         a = math.radians(site["angle"])
         self.axes = np.array([[math.cos(a), math.sin(a)], [-math.sin(a), math.cos(a)]])
         self.terrain, self.height = terrain, height
         pts = [site["sign"], *site["walk"], *arrival_route(site), *site["other"]]
+        for stages in timetable[:2]:
+            for _, line, *_ in stages:
+                pts.extend(line.coords)
         for x, y, mask in site["rows"]:
             pts.extend([(x, y), (x, y + len(mask) * 2.85)])
         u, v, _ = self.surface(pts)
@@ -188,7 +232,7 @@ class Court:
             self.face([(*a, z), (*b, z), (*b, top), (*a, top)], side)
         self.face([(*p, top) for p in corners], colour)
 
-    def parked(self, x, y, colour, heading, wagon):
+    def parked_shadow(self, x, y):
         contour = [
             (-2.0, -0.72),
             (-1.75, -0.98),
@@ -200,17 +244,6 @@ class Court:
             (-2.06, 0.65),
         ]
         self.face([(x + u + 0.36, y + v + 0.28, 0.08) for u, v in contour], "585449")
-        d = DECOR_DENSITY
-        rgb, z = car(heading, tuple(bytes.fromhex(colour)), wagon, d)
-        u, v, h = [a.item() for a in self.surface([(x, y)])]
-        l, t = (
-            round((u - self.left) * d) - len(z) // 2,
-            round((v - self.top) * d) - len(z) // 2,
-        )
-        patch = self.depth[t : t + len(z), l : l + len(z)]
-        visible = (z > -99) & (z + h >= patch - 0.06)
-        patch[visible] = z[visible] + h
-        self.rgb[t : t + len(z), l : l + len(z)][visible] = rgb[visible]
 
     def sign(self):
         # A two-post sign with original typesetting. Turn the printed face
@@ -252,7 +285,7 @@ class Court:
                 )
 
     def furnish(self):
-        for row, (x, y, mask) in enumerate(self.site["rows"]):
+        for x, y, mask in self.site["rows"]:
             for i in range(len(mask) + 1):
                 line = y + (i - 0.5) * 2.85
                 self.face(
@@ -264,17 +297,8 @@ class Court:
                     ],
                     "e5dfc8",
                 )
-            for i, slot in enumerate(mask):
-                if slot != "0":
-                    self.parked(
-                        x,
-                        y + i * 2.85,
-                        PAINTS[int(slot) - 1],
-                        math.radians(
-                            self.site["angle"] + (180 if (i + row) % 3 else 0)
-                        ),
-                        i % 4 == 0,
-                    )
+        for _, _, (x, y), _, _, _ in parked_spaces(self.site):
+            self.parked_shadow(x, y)
         # Glazed entrance and shallow canopy on the parking-facing wall.
         outward = np.array(self.site.get("outward", (0, 1)))
         across = np.array([outward[1], -outward[0]])
@@ -407,133 +431,195 @@ def art(role, heading, stride):
 
 
 def check_bay_clearance(site, paths):
-    for x, y, mask in site["rows"]:
-        for slot, occupied in enumerate(mask):
-            if occupied == "0":
-                continue
-            cy = y + slot * 2.85
-            parked = box(x - 2.2, cy - 0.92, x + 2.2, cy + 0.92)
-            for path, clearance in paths:
-                if path.distance(parked) < clearance:
-                    raise ValueError(
-                        f"{site['name']}: route crosses occupied bay at {x}, {cy}"
-                    )
+    for _, _, (x, y), _, _, _ in parked_spaces(site):
+        parked = box(x - 2.2, y - 0.92, x + 2.2, y + 0.92)
+        for path, clearance in paths:
+            if path.distance(parked) < clearance:
+                raise ValueError(
+                    f"{site['name']}: route crosses occupied bay at {x}, {y}"
+                )
 
 
-def bake(site, court, folder):
-    arrival = np.array(arrival_route(site), float)
-    entry = rounded(arrival, 3.8)
-    # Back out into the far side of the aisle, then leave forwards.
-    aisle = arrival[-2]
-    direction = (aisle - arrival[-3]) / np.linalg.norm(aisle - arrival[-3])
-    reverse = rounded([arrival[-1], aisle, aisle + direction * 4.3], 2.7)
-    exit_lane = rounded([aisle + direction * 4.3, *arrival[-3::-1]], 3.8)
+def travel_stages(site, start, end):
+    aisle_x = site.get("local_aisle", site["arrival"][-1][0])
+    turn = site.get("local_turn", 2.7)
+    direction = math.copysign(1, end[1] - start[1])
+    backing = (aisle_x, start[1] - direction * 4.3)
+    reverse = rounded([start, (aisle_x, start[1]), backing], turn)
+    forward = rounded([backing, (aisle_x, end[1]), end], turn)
+    return [
+        move(reverse, reverse.length / 1.6, reverse=True),
+        move(forward, forward.length / 2.5),
+    ]
+
+
+def move(line, time, reverse=False, returning=False):
+    a, b = (line.length, 0) if returning else (0, line.length)
+    return time, line, a, b, reverse, True
+
+
+def hold(line, time, at, visible):
+    return time, line, at, at, False, visible
+
+
+def stage_pose(stages, time):
+    for duration, line, start, end, backwards, visible in stages:
+        if time <= duration:
+            break
+        time -= duration
+    dist = start + (end - start) * min(time, duration) / duration
+    xy = line.interpolate(dist).coords[0]
+    a, b = [
+        np.array(line.interpolate(np.clip(dist + delta, 0, line.length)).coords[0])
+        for delta in (-0.05, 0.05)
+    ]
+    angle = math.atan2(*(b - a)[::-1]) + (math.pi if backwards else 0)
+    return xy, angle, visible, dist
+
+
+def plan_customer(key, site, reservations):
     walk, other = (rounded(site[key], 0.7) for key in ("walk", "other"))
+    home = parking_bay(site, "waiting")
+    destination = parking_bay(site, "customer")
+    outward, returning = (
+        travel_stages(site, home, destination),
+        travel_stages(site, destination, home),
+    )
     check_bay_clearance(
         site,
-        [
-            (walk, 0.22),
-            (other, 0.22),
-            (entry, 0.95),
-            (reverse, 0.95),
-            (exit_lane, 0.95),
-        ],
+        [(walk, 0.22), (other, 0.22)]
+        + [(stage[1], 0.95) for stage in outward + returning],
     )
-    drive_time, back_time, out_time = (
-        entry.length / 2.5,
-        reverse.length / 1.6,
-        exit_lane.length / 2.5,
-    )
+    entry, exit_lane = outward[-1][1], returning[-1][1]
+    drive_time = sum(stage[0] for stage in outward)
     walking = walk.length / 1.25
-    leave = drive_time + 2 + walking * 2 + 19 + 2
-    period = leave + back_time + out_time + 4
+    dwell = 2 + walking * 2 + 19 + 2
+    car_trip = [
+        *outward,
+        hold(entry, dwell, entry.length, True),
+        *returning,
+        hold(exit_lane, 4, exit_lane.length, True),
+    ]
+    driver_trip = [
+        hold(walk, drive_time + 2, 0, False),
+        move(walk, walking),
+        hold(walk, 19, walk.length, False),
+        move(walk, walking, True, True),
+        hold(walk, sum(stage[0] for stage in returning) + 6, 0, False),
+    ]
+    trip_duration = sum(stage[0] for stage in car_trip)
+    length = math.ceil(trip_duration * FPS) + 1
+    angle = math.radians(site["angle"])
+    axes = np.array(
+        [[math.cos(angle), math.sin(angle)], [-math.sin(angle), math.cos(angle)]]
+    )
+
+    def ground(xy):
+        return np.asarray(xy) @ axes + site["origin"]
+
+    samples = np.array(
+        [
+            (*ground(xy), heading + angle)
+            for xy, heading, _, _ in (
+                stage_pose(car_trip, min(i / FPS, trip_duration)) for i in range(length)
+            )
+        ]
+    )
+    if np.linalg.norm(samples[0, :2] - samples[-1, :2]) > 1e-8:
+        raise ValueError(f"{site['name']}: local car must return to its bay")
+    if len(samples) > WORLD_LOOP_SECONDS * FPS:
+        raise ValueError(f"{site['name']}: local customer exceeds the world loop")
+    if (
+        np.max(np.linalg.norm(np.diff(samples[:, :2], axis=0), axis=1))
+        > 2.5 / FPS + 1e-3
+    ):
+        raise ValueError(f"{site['name']}: disconnected local customer path")
+    home_yaw = (samples[-1, 2] - samples[0, 2] + math.pi) % math.tau - math.pi
+    if abs(home_yaw) > 1e-8:
+        raise ValueError(f"{site['name']}: local car turns at the world seam")
+
+    # The named shops' main errands, all local customers and their stationary
+    # parking spots share these swept clearance checks.
+    stationary = [
+        reserve(np.array([(*ground(xy), angle)]), 0)
+        for _, _, xy, _, angle, _ in parked_spaces(site)
+    ]
+    unshifted = reserve(samples, 0)
+    if any(overlaps(parked, unshifted) for parked in stationary):
+        raise ValueError(f"{site['name']}: local customer hits a parked car")
+    if any(
+        overlaps(parked, active) for parked in stationary for active in reservations
+    ):
+        raise ValueError(f"{site['name']}: authored route hits a parked car")
+    preferred_phase = round(drive_time + 2 + walking * 0.42)
+    phase, scheduled = schedule_phase(samples, preferred_phase, reservations, key)
+    reservations.extend([scheduled, *stationary])
+    print(site["name"], "local customer phase", phase, flush=True)
+    return car_trip, driver_trip, length, phase
+
+
+def bake(key, site, court, folder, timetable):
+    car_trip, driver_trip, length, phase = timetable
+    site_angle = math.radians(site["angle"])
+    other = rounded(site["other"], 0.7)
     frames, binary, routes = {}, bytearray(), []
     cell = ACTOR_DENSITY * 18
     axis = (np.arange(cell) + 0.5 - cell / 2) / ACTOR_DENSITY
 
-    def track(name, role, stages, phase):
-        length = sum(s[0] for s in stages)
-        count = math.ceil(length * FPS)
-        routes.append(
-            {
-                "id": name,
-                "length": count,
-                "offset": len(binary) // 6,
-                "period": length,
-                "phase": phase,
-            }
-        )
-        for tick in range(count):
-            time = tick * length / count
-            for duration, line, start, end, backwards, visible in stages:
-                if time < duration:
-                    break
-                time -= duration
-            dist = start + (end - start) * time / duration
-            xy = line.interpolate(dist).coords[0]
-            a, b = (
-                np.array(
-                    line.interpolate(np.clip(dist + delta, 0, line.length)).coords[0]
+    def write_pose(xy, render_art, stationary=False):
+        x, y, h = [value.item() for value in court.surface([xy])]
+        sx, sy = round(x * 4), round(y * 4)
+        sprite = np.zeros((cell, cell, 4), np.uint8)
+        if render_art:
+            rgba, z = render_art
+            ix = ((sx / 4 + axis - court.left) * DECOR_DENSITY).astype(int)
+            iy = ((sy / 4 + axis - court.top) * DECOR_DENSITY).astype(int)
+            if (
+                min(ix) < 0
+                or min(iy) < 0
+                or max(ix) >= court.depth.shape[1]
+                or max(iy) >= court.depth.shape[0]
+            ):
+                raise ValueError(
+                    f"{site['name']}: rendered pose outside the forecourt at {xy}, "
+                    f"projected {x:.2f},{y:.2f}, canvas {court.left},{court.top} "
+                    f"with shape {court.depth.shape}"
                 )
-                for delta in (-0.05, 0.05)
-            )
-            angle = (
-                math.atan2(*(b - a)[::-1])
-                + math.radians(site["angle"])
-                + (math.pi if backwards else 0)
-            )
-            x, y, h = [a.item() for a in court.surface([xy])]
-            sx, sy = round(x * 4), round(y * 4)
+            mask = z + h + (0.06 if stationary else 0.08) < court.depth[np.ix_(iy, ix)]
+            sprite = rgba.copy()
+            sprite[mask] = 0
+        frame = frames.setdefault(sprite.tobytes(), len(frames))
+        binary.extend(struct.pack("<hhH", sx, sy, frame))
+
+    def track(name, role, stages, phase, shared=False):
+        duration = sum(s[0] for s in stages)
+        count = length if shared else math.ceil(duration * FPS)
+        route = {
+            "id": f"{key}-{name}",
+            "length": count,
+            "offset": len(binary) // 6,
+            "period": WORLD_LOOP_SECONDS if shared else duration,
+            "phase": phase / WORLD_LOOP_SECONDS if shared else phase,
+        }
+        if shared:
+            route["samplePeriod"] = count / FPS
+        routes.append(route)
+        for tick in range(count):
+            elapsed = min(tick / FPS, duration) if shared else tick * duration / count
+            xy, angle, visible, dist = stage_pose(stages, elapsed)
             if visible:
                 steps = 32 if role == "car" else 16
-                rgba, z = art(
+                render_art = art(
                     role,
-                    round(angle / math.tau * steps) % steps,
+                    round((angle + site_angle) / math.tau * steps) % steps,
                     int(dist / 0.16) % 10 if role != "car" else 0,
                 )
-                ix = ((sx / 4 + axis - court.left) * DECOR_DENSITY).astype(int)
-                iy = ((sy / 4 + axis - court.top) * DECOR_DENSITY).astype(int)
-                mask = z + h + 0.08 < court.depth[np.ix_(iy, ix)]
-                sprite = rgba.copy()
-                sprite[mask] = 0
             else:
-                sprite = np.zeros((cell, cell, 4), np.uint8)
-            frame = frames.setdefault(sprite.tobytes(), len(frames))
-            binary.extend(struct.pack("<hhH", sx, sy, frame))
+                render_art = None
+            write_pose(xy, render_art)
 
-    def move(line, time, reverse=False, returning=False):
-        a, b = (line.length, 0) if returning else (0, line.length)
-        return time, line, a, b, reverse, True
-
-    def hold(line, time, at, visible):
-        return time, line, at, at, False, visible
-
-    # Start paused in mid-visit with the driver walking and the car parked.
-    phase = (drive_time + 2 + walking * 0.42) / period
-    track(
-        "customer-car",
-        "car",
-        [
-            move(entry, drive_time),
-            hold(entry, leave - drive_time, entry.length, True),
-            move(reverse, back_time, True),
-            move(exit_lane, out_time),
-            hold(exit_lane, 4, exit_lane.length, False),
-        ],
-        phase,
-    )
-    track(
-        "driver",
-        2,
-        [
-            hold(walk, drive_time + 2, 0, False),
-            move(walk, walking),
-            hold(walk, 19, walk.length, False),
-            move(walk, walking, True, True),
-            hold(walk, period - (leave - 2), 0, False),
-        ],
-        phase,
-    )
+    track("customer-car", "car", car_trip, phase, shared=True)
+    track("driver", 2, driver_trip, phase, shared=True)
     w = other.length / 1.05
     track(
         "shopper",
@@ -546,8 +632,37 @@ def bake(site, court, folder):
         ],
         0.09,
     )
-    for route in routes:
-        route["id"] = f"{folder.name.removeprefix('shopping-')}-{route['id']}"
+    shopper = routes[-1]
+    if "shopper_timetable" in site:
+        # Reserve the shared pedestrian approach around both drivers' visits.
+        # Spend any extra time in the existing hidden hold at the bay.
+        period, start = site["shopper_timetable"]
+        if period < shopper["period"]:
+            raise ValueError(
+                f"{site['name']}: pedestrian trip exceeds its allotted period"
+            )
+        shopper["samplePeriod"] = shopper["period"]
+        shopper["period"] = period
+        shopper["phase"] = start / period
+    else:
+        # Feneberg retains the pace used by the original 72-second playback.
+        shopper["period"] = site["shopper_period"]
+    if WORLD_LOOP_SECONDS % shopper["period"]:
+        raise ValueError(f"{site['name']}: shopper's period must divide the world loop")
+    for row, slot, xy, colour, angle, wagon in parked_spaces(site):
+        rgb, z = car(angle, tuple(bytes.fromhex(colour)), wagon, ACTOR_DENSITY)
+        rgba = np.dstack((rgb, (z > -99) * np.uint8(255)))
+        offset = len(binary) // 6
+        write_pose(xy, (rgba, z), stationary=True)
+        routes.append(
+            {
+                "id": f"{key}-parked-{row}-{slot}",
+                "length": 1,
+                "offset": offset,
+                "period": WORLD_LOOP_SECONDS,
+                "phase": 0,
+            }
+        )
     # Eliminate transparent margins shared by all models before browser decode.
     used = np.zeros((cell, cell), bool)
     for raw in frames:
@@ -578,6 +693,16 @@ def bake(site, court, folder):
 
 
 def main():
+    from venue_life import plan_venue_reservations
+
+    reservations = plan_venue_reservations()
+    first_local = len(reservations)
+    timetables = {
+        key: plan_customer(key, site, reservations) for key, site in SITES.items()
+    }
+    write_reservations("shopping", reservations[first_local:])
+    if "--reservations-only" in sys.argv:
+        return
     tiles = [(565, 5292), (565, 5290)]
     terrain = Terrain(tiles)
     for cell in tiles:
@@ -592,10 +717,10 @@ def main():
     for key, site in SITES.items():
         folder = ROOT / "public/map" / f"shopping-{key}"
         folder.mkdir(exist_ok=True)
-        court = Court(site, terrain, height, town, tile)
+        court = Court(site, terrain, height, town, tile, timetables[key])
         court.furnish()
         tiles = court.save_decor(folder)
-        manifest = bake(site, court, folder)
+        manifest = bake(key, site, court, folder, timetables[key])
         manifest.update(
             decorDensity=2,
             decor={

@@ -7,11 +7,13 @@ from functools import cache
 from itertools import pairwise
 
 import numpy as np
+from authored_traffic import FPS, reserve, schedule_phase
 from road_lanes import permission
 from shapely import LineString, Point
 from shopping import rounded
 from sources import ROOT
 from venue_survey import pixel, world
+from world_time import WORLD_LOOP_SECONDS
 
 
 @cache
@@ -125,9 +127,10 @@ def tour(
     end,
     walk_start,
     walk_end,
-    lot_period=None,
     *,
+    reservations,
     start_seconds=None,
+    reservations_only=False,
 ):
     pizza = car_role == "punto"
     speed = 7.8 if pizza else 30 / 3.6
@@ -151,18 +154,12 @@ def tour(
         walk_a,
         6,
     ]
-    if lot_period is not None:
-        # Keep each arrival in the same gap between the local shopper's trips.
-        # Spend the spare time at the origin after bringing the groceries inside.
-        durations[-1] += math.ceil(sum(durations) / lot_period) * lot_period - sum(
-            durations
-        )
     times = np.cumsum([0, *durations])
-    period = times[-1]
-    count = math.ceil(period * 8)
-    cars, people, receivers, camera = [], [], [], []
-    for tick in range(count):
-        elapsed = tick * period / count
+    if times[-1] + 1 / FPS >= WORLD_LOOP_SECONDS:
+        raise ValueError(f"Venue tour {scene.key} exceeds the world loop")
+    cars, people, receivers = [], [], []
+    for tick in range(math.ceil(times[-1] * FPS) + 1):
+        elapsed = min(tick / FPS, times[-1] - 1e-6)
         stage = np.searchsorted(times[1:], elapsed, side="right")
         f = (elapsed - times[stage]) / durations[stage]
         if stage in (2, 7):
@@ -173,7 +170,11 @@ def tour(
             u, v, heading = outbound(0)
         hatch = int(
             pizza
-            and (stage == 0 or (stage == 1 and f < 0.6) or (stage == 3 and f < 0.25))
+            and (
+                (stage == 0 and f > 0)
+                or (stage == 1 and f < 0.6)
+                or (stage == 3 and f < 0.25)
+            )
         )
         cars.append((u, v, car_role, colour, heading, hatch, 0))
         who = None
@@ -218,17 +219,39 @@ def tour(
                     0,
                 )
             )
-        if start_seconds is None:
-            camera.append((elapsed, round(u, 2), round(v, 2)))
     car_id = car_role if start_seconds is None else scene.key + "-car"
-    scene.track(car_id, period, cars)
-    scene.track(scene.key + "-driver", period, people)
-    if start_seconds is not None:
-        for route in scene.routes[-2:]:
-            route["phase"] = (start_seconds / period) % 1
+    if cars[0][:2] != cars[-1][:2] or cars[0][4] != cars[-1][4]:
+        raise ValueError(f"Disconnected wrap for {scene.key}")
+    poses = np.array(
+        [
+            (*world((u, v)), heading * math.tau / 32)
+            for u, v, _, _, heading, _, _ in cars
+        ]
+    )
+    jump = np.max(np.linalg.norm(np.diff(poses[:, :2], axis=0), axis=1))
+    if jump > speed / FPS + 0.3:
+        raise ValueError(f"Disconnected path for {scene.key}: {jump:.2f} m")
+    phase, stream = schedule_phase(poses, start_seconds or 0, reservations, scene.key)
+    reservations.append(stream)
+    print(
+        scene.key, "returns home at", round(times[-1], 1), "s; phase", phase, flush=True
+    )
+    if reservations_only:
         return
-    if receivers:
-        scene.track("pizza-recipient", period, receivers)
+    for name, samples in (
+        (car_id, cars),
+        (scene.key + "-driver", people),
+        ("pizza-recipient", receivers),
+    ):
+        if not samples:
+            continue
+        scene.track(name, WORLD_LOOP_SECONDS, samples, sample_period=len(samples) / FPS)
+        scene.routes[-1]["phase"] = phase / WORLD_LOOP_SECONDS
+    if start_seconds is not None:
+        return
+    projected = np.array([(u, v, 0) for u, v, *_ in cars])
+    positions = reserve(projected, phase)
+    camera = [(i / FPS, u, v) for i, (u, v, _) in enumerate(positions)]
 
     # Simplify in time rather than just distance: both driveway waits survive.
     def simplify(first, last):
@@ -243,5 +266,5 @@ def tour(
             return [first, last]
         return simplify(first, first + i)[:-1] + simplify(first + i, last)
 
-    camera.append((period, *camera[0][1:]))
+    camera.append((WORLD_LOOP_SECONDS, *camera[0][1:]))
     return [[round(n, 3) for n in camera[i]] for i in simplify(0, len(camera) - 1)]

@@ -1,4 +1,5 @@
 import { mapAsset } from "./map-asset";
+import { fitWorldPeriod } from "./map-clock";
 import { loadMapTexture } from "./map-texture";
 import { detailCodes } from "./model-art";
 import { minimumRepeatDistance } from "./resident-spacing";
@@ -11,6 +12,7 @@ type Route = {
   offset: number;
   length: number;
   period: number;
+  samplePeriod?: number;
   phase: number;
   point?: number[];
   repeatDistance?: number;
@@ -39,16 +41,27 @@ export type LoopManifest = {
 };
 export type LoopDecor<M extends LoopManifest> = M extends { decor: Rect } ? string : undefined;
 type Book = Awaited<ReturnType<typeof loadSprites>>;
+type SceneStyle = LoopManifest & { actorScope: string };
+
+export function loopPosition(
+  actor: Pick<Route, "period" | "phase" | "length" | "samplePeriod">,
+  elapsed: number,
+) {
+  const fraction = (elapsed / actor.period + actor.phase) % 1;
+  if (actor.samplePeriod === undefined) return fraction * actor.length;
+  return Math.min(actor.length - 1, (fraction * actor.period * actor.length) / actor.samplePeriod);
+}
 
 function actors(
   book: Book,
   pane: HTMLElement,
   className: string,
   routes: Route[],
-  style: LoopManifest,
+  style: SceneStyle,
 ) {
   const troupe = routes.map((route) => ({
     ...route,
+    period: fitWorldPeriod(route.period),
     draw: streetSprite(book, pane, className, route.id, { ...style, fixedPoint: route.point }),
   }));
   let previousView: View | undefined;
@@ -61,7 +74,7 @@ function actors(
         continue;
       }
       if (actor.length === 1 && previousView === view) continue;
-      const position = ((elapsed / actor.period + actor.phase) % 1) * actor.length;
+      const position = loopPosition(actor, elapsed);
       const pose = Math.floor(position);
       actor.draw(
         actor.offset + pose,
@@ -87,7 +100,7 @@ function detailGroup(
   book: Book,
   pane: HTMLElement,
   actorClass: string,
-  manifest: LoopManifest,
+  manifest: SceneStyle,
   index: number,
   details: Detail[],
   signal: AbortSignal,
@@ -224,7 +237,7 @@ export function loopingScene<M extends LoopManifest>(
       manifest.decorTiles &&
       sceneDecor(decor, manifest.decorTiles, manifest.decorDensity ?? manifest.density);
     const details = manifest.details ?? [];
-    const style = { ...manifest, activity };
+    const style = { ...manifest, activity, actorScope: name };
     const plain = details.length
       ? undefined
       : actors(book, pane, actorClass, manifest.routes, style);

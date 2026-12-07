@@ -3,9 +3,11 @@
 import json
 import math
 import struct
+import sys
 from functools import lru_cache
 
 import numpy as np
+from authored_traffic import FPS, write_reservations
 from concrete_plant import (
     ELEVATOR,
     SILO_HALL,
@@ -27,6 +29,7 @@ from scipy.interpolate import PchipInterpolator
 from sources import ROOT
 from traffic import visible_pixels
 from tree_mesh import draw_trees, screen_bounds
+from world_time import WORLD_LOOP_SECONDS
 
 OUT = ROOT / "public/map/concrete-works"
 # Region in native camera pixels covering both gates and the tower crown.
@@ -53,7 +56,8 @@ OUTBOUND = [
     (-42.05, 783.95),
     (-40.8, 801),
 ]
-START_REVERSE, START_LOADING, START_DEPARTURE, CYCLE = 46, 70, 82, 160
+START_REVERSE, START_LOADING, START_DEPARTURE, CYCLE = 46, 70, 102, 180
+MIXER_PHASE = 54 / CYCLE
 # Walking and inspection rounds are kept on the stock side of the truck lane.
 CREW = [
     [
@@ -304,11 +308,11 @@ def bake_actors(terrain, depth):
             "offset": offset,
             "length": len(raw) // 6 - offset,
             "period": period,
-            "phase": 0.34 if role == "mixer" else round(0.19 * (role + 1), 2),
+            "phase": MIXER_PHASE if role == "mixer" else round(0.19 * (role + 1), 2),
         }
         routes.append(route)
         if role == "mixer":
-            routes.append({**route, "id": "fahrmischer-2", "phase": 0.84})
+            routes.append({**route, "id": "fahrmischer-2", "phase": MIXER_PHASE + 0.5})
     sheet = Image.new("RGBA", (pixels * 16, pixels * math.ceil(len(frames) / 16)))
     for (_, art), idx in frames.items():
         sheet.paste(
@@ -336,6 +340,23 @@ def bake_actors(terrain, depth):
 
 
 def main():
+    if WORLD_LOOP_SECONDS % CYCLE:
+        raise ValueError("The mixer cycle must divide the world clock")
+    track = np.array(
+        [(*xy, heading * math.tau / 32) for xy, (_, heading, _) in mixer_journey()]
+    )
+    if np.linalg.norm(track[-1, :2] - track[0, :2]) > 1:
+        raise ValueError("The mixer must drive continuously through the loop seam")
+    whole = np.tile(track, (WORLD_LOOP_SECONDS // CYCLE, 1))
+    mixers = [
+        np.roll(whole, -round(phase * CYCLE * FPS), axis=0)
+        for phase in (MIXER_PHASE, MIXER_PHASE + 0.5)
+    ]
+    if np.min(np.linalg.norm(mixers[0][:, :2] - mixers[1][:, :2], axis=1)) < 10:
+        raise ValueError("The two mixers cannot safely share the same 180-second route")
+    write_reservations("concrete", mixers, radius=5)
+    if "--reservations-only" in sys.argv:
+        return
     OUT.mkdir(exist_ok=True)
     survey = local_survey()
     base, depth = scenery(*survey, BASE, (LEFT, TOP, WIDTH, HEIGHT))

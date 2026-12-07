@@ -1,4 +1,5 @@
 import routes from "../data/bikepark.json";
+import { fitWorldPeriod } from "./map-clock";
 import type { StreetScene, View } from "./street-sprites";
 
 const styles = [
@@ -7,7 +8,7 @@ const styles = [
   { route: 2, offset: 0.53, jersey: "#7b5898", helmet: "#f8b745" },
 ];
 
-const lapSeconds = 38;
+const lapSeconds = fitWorldPeriod(38);
 // Distances along the traced circuits are in metres. Heights are native map pixels.
 const jumps = [
   { route: 0, lip: 33, flight: 7.5, height: 12, trick: true },
@@ -123,13 +124,14 @@ function drawRider(
 }
 
 export function bikeRiders(pane: HTMLElement): StreetScene {
-  const riders = styles.map((style) => {
+  const riders = styles.map((style, index) => {
     const shadow = document.createElement("span");
     shadow.className = "bike-shadow";
     shadow.hidden = true;
     pane.append(shadow);
     const canvas = document.createElement("canvas");
     canvas.className = "bike-rider";
+    canvas.dataset.actor = `bikepark:${index + 1}`;
     canvas.setAttribute("aria-hidden", "true");
     canvas.width = canvas.height = 1;
     pane.append(canvas);

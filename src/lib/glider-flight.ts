@@ -3,7 +3,8 @@ import course from "../data/gliders.json";
 // Camera and renderer sample one closed track, including before artwork loads.
 export function flightSample(elapsed: number, slot: number) {
   const count = course.track.length;
-  const phase = (elapsed / course.step + count * (1 - slot / course.fleet.length)) % count;
+  const sample = ((elapsed - course.fleet[slot].launch) / course.step) % count;
+  const phase = sample < 0 ? sample + count : sample;
   const index = Math.floor(phase);
   const next = (index + 1) % count;
   const mix = phase - index;

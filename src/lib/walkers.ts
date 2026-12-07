@@ -1,6 +1,30 @@
 import walks from "../data/walks.json";
+import { fitWorldPeriod } from "./map-clock";
 import { detailCodes } from "./model-art";
 import { loadSprites, type StreetScene, streetSprite } from "./street-sprites";
+
+export function walkerTrack(route: (typeof walks.routes)[number], index: number) {
+  const preferredPace = [1.12, 1.36, 1.23, 1.42, 1.05][index % 5] / walks.step;
+  const preferredTravel = (route.length - 1) / preferredPace;
+  const rest = 1.4 + (index % 4) * 0.55;
+  const leg = fitWorldPeriod(2 * (preferredTravel + rest)) / 2;
+  const pace = (route.length - 1) / (leg - rest);
+  const start =
+    index % 2 ? leg + (route.length - 1 - route.startPose) / pace : route.startPose / pace;
+  return (seconds: number) => {
+    const time = (start + (route.phaseAdvance ?? 0) + seconds) % (2 * leg);
+    const inward = time >= leg;
+    const phase = inward ? time - leg : time;
+    const position = Math.min(route.length - 1, phase * pace);
+    const pose = Math.floor(position);
+    const offset = inward ? route.returnOffset : route.offset;
+    return {
+      from: offset + pose,
+      to: offset + Math.min(pose + 1, route.length - 1),
+      mix: position - pose,
+    };
+  };
+}
 
 export async function walkers(
   pane: HTMLElement,
@@ -25,28 +49,14 @@ export async function walkers(
       };
     },
   };
-  const people = walks.routes.map((route, index) => {
-    const pace = [1.12, 1.36, 1.23, 1.42, 1.05][index % 5] / walks.step;
-    const travel = (route.length - 1) / pace;
-    const leg = travel + 1.4 + (index % 4) * 0.55;
-    const start =
-      index % 2 ? leg + (route.length - 1 - route.startPose) / pace : route.startPose / pace;
-    return {
-      route,
-      pace,
-      leg,
-      start,
-      paint: streetSprite(book, pane, "walker", route.id, walks),
-    };
-  });
+  const people = walks.routes.map((route, index) => ({
+    at: walkerTrack(route, index),
+    paint: streetSprite(book, pane, "walker", route.id, walks),
+  }));
   const paint: StreetScene = (seconds, view) => {
     for (const person of people) {
-      const { leg, pace, route } = person;
-      const time = (person.start + seconds) % (2 * leg);
-      const inward = time >= leg;
-      const phase = inward ? time - leg : time;
-      const pose = Math.min(route.length - 1, Math.round(phase * pace));
-      person.paint((inward ? route.returnOffset : route.offset) + pose, 1, view);
+      const { from, to, mix } = person.at(seconds);
+      person.paint(from, 1, view, to, mix);
     }
   };
   paint.hide = () => {

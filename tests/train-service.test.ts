@@ -1,8 +1,11 @@
 import { expect, test } from "vitest";
+import crossings from "../data/osm/rail-crossings.json";
+import turnbacks from "../src/data/railway-turnbacks.json";
 import station from "../src/data/station.json";
+import { WORLD_LOOP_SECONDS } from "../src/lib/map-clock";
 import { containsPoint } from "../src/lib/map-footprint";
 import { trains } from "../src/lib/train-routes";
-import { servicePeriod } from "../src/lib/train-service";
+import witness from "./fixtures/rail-crossing-windows.json";
 
 type Train = (typeof trains)[number];
 
@@ -11,63 +14,78 @@ function ends(train: Train, center: number) {
   return [train.railPose(center - half), train.railPose(center + half)];
 }
 
-test("the through trains each dwell at their own platform and wrap only after the tail clears the map", () => {
+test("the through trains change cabs beyond both edges and use the same platforms in return", () => {
+  expect(turnbacks.period).toBe(WORLD_LOOP_SECONDS);
   for (const train of trains.filter(({ id }) => id !== "bodo")) {
     const { stop } = station.services[train.routeIndex];
-    let dwell = 0;
-    let resets = 0;
-    for (let t = 0; t < servicePeriod; t += 0.25) {
-      const center = train.position(t);
-      const next = train.position(t + 0.25);
-      if (center === next) {
-        expect(center).toBe(stop);
-        dwell += 0.25;
-      } else if (next < center) {
-        resets++;
-        expect(center).toBeGreaterThan(train.length);
-        expect(next).toBeLessThan(0);
-        for (const { x, y } of [...ends(train, center), ...ends(train, next)])
-          expect(containsPoint(x, y)).toBe(false);
-      }
+    const limits = turnbacks.services[train.id];
+    const terminals = train.id === "ice" ? [limits.far, limits.near] : [limits.near, limits.far];
+    for (const [i, terminal] of terminals.entries()) {
+      if (terminal === null) throw new Error("Missing through-train turnback");
+      const arrival = (i * WORLD_LOOP_SECONDS) / 2;
+      expect(train.position(arrival)).toBe(stop);
+      expect(train.position(arrival + 10)).toBe(stop);
+      for (const delta of [184, 188, 192]) expect(train.position(arrival + delta)).toBe(terminal);
+      for (const { x, y } of ends(train, terminal)) expect(containsPoint(x, y)).toBe(false);
+      const direction = Math.sign(terminal - stop);
+      expect(
+        direction * (train.position(arrival + 150) - train.position(arrival + 149)),
+      ).toBeGreaterThan(0);
+      expect(
+        direction * (train.position(arrival + 230) - train.position(arrival + 229)),
+      ).toBeLessThan(0);
+      expect(train.position(arrival + 359.9)).toBeCloseTo(stop, 1);
     }
-    expect(dwell).toBeGreaterThan(8);
-    expect(resets).toBe(1);
   }
 });
 
-test("the bodo keeps both coaches on the Reute side, stops in Kißlegg and retraces its inbound path", () => {
+test("the bodo stops in Kißlegg and retraces its inbound path on the Reute branch", () => {
   const train = trains.find(({ id }) => id === "bodo");
   if (!train) throw new Error("Missing bodo service");
   const { stop } = station.services[train.routeIndex];
-  const arrivals = [];
-  const departures = [];
-  for (let t = 0; t < servicePeriod; t += 0.25) {
-    const center = train.position(t);
-    const next = train.position(t + 0.25);
-    expect(center).toBeGreaterThanOrEqual(stop);
-    // Neither cab may jump across the platform (or any other part of the track).
-    expect(Math.abs(next - center)).toBeLessThan(5);
-    if (center > stop && next === stop) arrivals.push(t + 0.25);
-    if (center === stop && next > stop) departures.push(t);
+  for (const time of [16, 376]) {
+    expect(train.position(time - 30)).toBeGreaterThan(stop);
+    expect(train.position(time)).toBe(stop);
+    expect(train.position(time + 18)).toBe(stop);
+    expect(train.position(time + 48)).toBeCloseTo(train.position(time - 30));
+    expect(train.position(time + 187)).toBe(turnbacks.services.bodo.far);
   }
-  expect(arrivals).toHaveLength(1);
-  expect(departures).toHaveLength(1);
-  expect(departures[0] - arrivals[0]).toBeGreaterThan(8);
-  expect(train.position(departures[0] + 60)).toBeCloseTo(train.position(arrivals[0] - 60));
-  const farEnd = Math.max(...Array.from({ length: servicePeriod }, (_, t) => train.position(t)));
-  for (const { x, y } of ends(train, farEnd)) expect(containsPoint(x, y)).toBe(false);
 });
 
-test("throughout a complete timetable a moving formation is fully inside the illustrated map", () => {
-  for (let t = 0; t < servicePeriod; t += 0.25) {
-    const visible = trains.some((train) => {
-      const center = train.position(t);
-      return (
-        center !== train.position(t + 0.25) &&
-        ends(train, center).every(({ x, y }) => containsPoint(x, y))
-      );
-    });
-    expect(visible, `empty railway at ${t}s`).toBe(true);
+test("each coach advances continuously through the world boundary, including the moving shuttle", () => {
+  for (const train of trains) {
+    for (let t = -0.125; t < WORLD_LOOP_SECONDS; t += 0.125) {
+      const before = train.position(t);
+      const after = train.position(t + 0.125);
+      // 160 km/h is the atlas service speed bound. A wrap to the other edge
+      // would move the entire consist several kilometres in this interval.
+      expect(Math.abs(after - before)).toBeLessThan((160 / 3.6) * 0.125);
+    }
+  }
+  const shuttle = trains.find(({ id }) => id === "bodo");
+  expect(shuttle?.position(WORLD_LOOP_SECONDS - 0.125)).toBeGreaterThan(shuttle?.position(0) ?? 0);
+  expect(shuttle?.position(0)).toBeGreaterThan(shuttle?.position(0.125) ?? Infinity);
+});
+
+test("the camera waits for both ends of each returning formation to clear the clouds", () => {
+  // The committed cloud raster has a clear centre but an obscured outer cab
+  // at each of these approach timings. The bare formation still follows its rail.
+  for (const [id, underCloud, clear] of [
+    ["ice", 216, 260],
+    ["ice", 572.25, 588],
+    ["arverio", 213.625, 229],
+    ["arverio", 577.875, 621],
+    ["bodo", 230.375, 267],
+  ] as const) {
+    const train = trains.find((candidate) => candidate.id === id);
+    if (!train) throw new Error(`Missing ${id}`);
+    const distance = train.position(underCloud);
+    const { x, y } = train.railPose(distance);
+    expect(containsPoint(x, y), `${id} at ${underCloud}`).toBe(true);
+    expect(train.followPoint(underCloud), `${id} at ${underCloud}`).toBeUndefined();
+    expect(train.position(underCloud + 1)).not.toBe(distance);
+    const returned = train.railPose(train.position(clear));
+    expect(train.followPoint(clear)).toEqual([returned.x, returned.y]);
   }
 });
 
@@ -80,8 +98,13 @@ test("coach bodies keep clearance on the shared single-track approaches", () => 
     const t = length ? Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / length)) : 0;
     return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
   }
+  function orientation(a: Point, b: Point, p: Point) {
+    return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+  }
   let clearance = Infinity;
-  for (let t = 0; t < servicePeriod; t += 0.25) {
+  const step = 0.02;
+  for (let frame = -1; frame < WORLD_LOOP_SECONDS / step; frame++) {
+    const t = frame * step;
     const coaches = trains.map((train) =>
       Array.from({ length: train.cars }, (_, i) => {
         const center = train.position(t) + (i - (train.cars - 1) / 2) * train.pitch;
@@ -89,12 +112,16 @@ test("coach bodies keep clearance on the shared single-track approaches", () => 
           train.railPose(center - train.pitch * 0.49),
           train.railPose(center + train.pitch * 0.49),
         ];
-      }).filter(([a, b]) => containsPoint(a.x, a.y) || containsPoint(b.x, b.y)),
+      }),
     );
     for (let a = 0; a < coaches.length; a++)
       for (let b = a + 1; b < coaches.length; b++) {
         for (const [front, rear] of coaches[a])
           for (const [p, q] of coaches[b]) {
+            const crossing =
+              orientation(front, rear, p) * orientation(front, rear, q) < 0 &&
+              orientation(p, q, front) * orientation(p, q, rear) < 0;
+            if (crossing) throw new Error(`Two formations intersect at phase ${t}`);
             clearance = Math.min(
               clearance,
               distanceToSegment(front, p, q),
@@ -107,4 +134,37 @@ test("coach bodies keep clearance on the shared single-track approaches", () => 
   }
   // An overlap on the same rail makes this zero even when the centres are far apart.
   expect(clearance).toBeGreaterThan(8);
+});
+
+test("the displayed trains pass the same level-crossing windows reserved in the road bake", () => {
+  const { fps } = witness;
+  const samples = WORLD_LOOP_SECONDS * fps;
+  const margin = 3 * fps;
+  const positions = trains.map((train) => ({
+    id: train.id,
+    clearance: (train.cars * train.pitch) / 2 + 8,
+    at: Array.from({ length: samples }, (_, tick) => train.position(tick / fps)),
+  }));
+  const windows = crossings.map((crossing) => {
+    const closed = new Uint8Array(samples);
+    for (const train of positions) {
+      const distance = crossing.distances[train.id];
+      if (distance === undefined) continue;
+      for (let tick = 0; tick < samples; tick++) {
+        if (Math.abs(train.at[tick] - distance) > train.clearance) continue;
+        for (let delta = -margin; delta <= margin; delta++) {
+          closed[(tick + delta + samples) % samples] = 1;
+        }
+      }
+    }
+    const edges = Array.from({ length: samples + 1 }, (_, tick) => tick).filter(
+      (tick) => (closed[tick - 1] ?? 0) !== (closed[tick] ?? 0),
+    );
+    const closedTicks = [];
+    for (let edge = 0; edge < edges.length; edge += 2) {
+      closedTicks.push([edges[edge], edges[edge + 1]]);
+    }
+    return { osm: crossing.osm, closedTicks };
+  });
+  expect(windows).toEqual(witness.windows);
 });

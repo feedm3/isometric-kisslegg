@@ -8,32 +8,49 @@ import math
 import re
 import struct
 import tempfile
-import zlib
 from collections import defaultdict
 from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
+from bridges import Deck
+from footprint import OUTLINE
 from lorry import CELL, truck
 from PIL import Image
-from pose_stream import read_poses
+from rail_crossings import rail_reservations, validate_authored_crossings
 from raster import HEIGHT, TOWN_MARGIN, WIDTH, project
 from region_osm import OUTPUT
 from region_scene import road_bridge_blockers, survey_sprites
-from region_sources import BOUNDS, inverse
-from road_lanes import road_lanes
-from scipy.spatial import cKDTree
+from region_sources import inverse
+from road_itineraries import FPS, covered_span, fleet, plan_courses
+from shapely import Polygon, intersects_xy, line_locate_point, points
 from sources import CACHE, ROOT
 from traffic import POSITION_SCALE, car
 from vehicle_art import road_art
+from world_time import WORLD_LOOP_SECONDS
 
 HEADINGS = 32
 KINDS = ("car", "wagon", "truck")
-STEP = 0.8
 PATCH = 1536  # native pixels
 BLOCK = 256  # reusable depth tile, plus the sprite radius on each edge
 PAD = CELL // 4 + 1
 OUT = ROOT / "public/map/road-life"
+RESERVATION_SOURCES = tuple(
+    ROOT / "data/road-reservations" / f"{name}.npz"
+    for name in ("concrete", "residents", "shopping", "venues")
+)
+RAIL_TIMETABLE_SOURCES = (
+    ROOT / "data/osm/rail-crossings.json",
+    ROOT / "src/data/railway-turnbacks.json",
+    ROOT / "src/data/station.json",
+)
+
+
+def reservation_digest():
+    digest = hashlib.sha256()
+    for path in (*RESERVATION_SOURCES, *RAIL_TIMETABLE_SOURCES):
+        digest.update(path.read_bytes())
+    return digest.hexdigest()
 
 
 def templates(out):
@@ -138,76 +155,94 @@ def write_assets(terrain, objects, out):
     depth_density = town_depth.shape[1] // WIDTH
     depth_tile = survey_depth(terrain, objects)
     sprites = templates(out)
-    # All legacy cars are within ten native pixels of their ground anchor.
-    # Measure each regional silhouette, then allow four pixels for filtering
-    # and movement between the two adjacent placement records.
-    legacy = read_poses(ROOT / "public/map/traffic.bin", "<i2")
-    town = json.loads((ROOT / "src/data/atlas.json").read_text())["traffic"]
-    core = cKDTree(legacy[:, :2] / town.get("positionScale", 1))
-    clearance = {}
-    for family, kind in enumerate(KINDS):
-        samples = sprites[family * HEADINGS : (family + 1) * HEADINGS]
-        radius = max(np.hypot(abs(x) + 1, abs(y) + 1).max() / 2 for x, y, _ in samples)
-        clearance[kind] = 10 + radius + 4
-    run = 0
-    patches = defaultdict(list)
     features = json.loads(gzip.decompress(OUTPUT.read_bytes()))
-    for names, ref, kind, xy in road_lanes(features, terrain, town_height):
+    decks = {
+        tags["osm_id"]: Deck(
+            tags,
+            rings[0],
+            lambda x, y: road_surface(terrain, town_height, np.array([[x, y]]))[2][0],
+        )
+        for tags, rings in features
+        if covered_span(tags) and "osm_id" in tags
+    }
+    deck_ribbons = {
+        key: deck.line.buffer(min(deck.left, -deck.right), cap_style="flat")
+        for key, deck in decks.items()
+    }
+    outline = Polygon(OUTLINE).buffer(PAD * 2)
+    patches = defaultdict(list)
+    schedules = {}
+    reservations = reservation_digest()
+    external = load_reservations()
+    for course, path, kind, xy, edges, pace, step, laps, phases in fleet(
+        plan_courses(features), external
+    ):
         sx, sy, h, weight = road_surface(terrain, town_height, xy)
-        inside = (
-            np.isfinite(h)
-            & (sx >= BOUNDS[0])
-            & (sx < BOUNDS[2])
-            & (sy >= BOUNDS[1])
-            & (sy < BOUNDS[3])
-        )
-        # The independently scheduled town cars own *all* approaches within
-        # their projected footprint, including crossing streets with other names.
-        near_core = (
-            inside & (sx > -40) & (sx < WIDTH + 40) & (sy > -40) & (sy < HEIGHT + 40)
-        )
-        inside[near_core] &= (
-            core.query(np.column_stack([sx[near_core], sy[near_core]]))[0]
-            > clearance[kind]
-        )
-        dx, dy = np.gradient(xy, axis=0).T
-        headings = (
-            np.rint(np.arctan2(dy, dx) * HEADINGS / math.tau).astype(int) % HEADINGS
-        )
-        frames = headings + KINDS.index(kind) * HEADINGS
-        # A clipped winding road can leave and reenter the atlas. Never teleport across that gap.
-        splits = np.flatnonzero(np.diff(np.r_[False, inside, False])).reshape(-1, 2)
-        for start, end in splits:
-            if end - start < 25:
-                continue
-            total = int(end - start)
-            phase = zlib.crc32(xy[start:end].tobytes()) / 2**32
-            # One extra pose at each internal boundary lets the outgoing patch
-            # interpolate exactly to the incoming patch's first ground anchor.
-            labels = names[start:end]
-            changes = np.flatnonzero(labels[1:] != labels[:-1]) + 1
-            cuts = np.unique(np.r_[np.arange(0, total - 1, 450), changes, total - 1])
-            for first, last in itertools.pairwise(cuts):
-                first, stop = int(first), int(last) + 1
-                mid = start + (first + stop) // 2
-                patch = (math.floor(sx[mid] / PATCH), math.floor(sy[mid] / PATCH))
-                section = slice(start + first, start + stop)
-                poses = np.column_stack(
-                    [values[section] for values in (sx, sy, h, frames, weight)]
+        span = np.asarray([path[edge].deck or 0 for edge in edges])
+        for key in sorted(set(span) - {0}):
+            deck = decks[key]
+            if not np.isfinite(deck.z).all():
+                raise ValueError(f"Unsurveyed road deck on course {course}: {key}")
+            on_deck = (span == key) & intersects_xy(deck_ribbons[key], *xy.T)
+            if np.any(on_deck):
+                h[on_deck] = deck.height(
+                    line_locate_point(deck.line, points(xy[on_deck]))
                 )
+                sx[on_deck], sy[on_deck] = project(*xy[on_deck].T, h[on_deck])
+        inside = np.isfinite(h) & intersects_xy(outline, sx, sy)
+        if not inside.any():
+            continue
+        ready = np.column_stack(
+            (
+                sx,
+                sy,
+                h,
+                rounding_headings(xy) + KINDS.index(kind) * HEADINGS,
+                weight,
+            )
+        )
+        # At wide zoom, a town course remains visible along its complete
+        # itinerary regardless of where storage or street names divide it.
+        schedules[course] = {
+            "laps": laps,
+            "step": step,
+            "wideView": bool(
+                np.any(inside & (sx >= 0) & (sx <= WIDTH) & (sy >= 0) & (sy <= HEIGHT))
+            ),
+            "pace": pace.tolist(),
+            "phases": [[slot, phase / FPS] for slot, phase in phases],
+        }
+        labels = [(path[edge].name, path[edge].ref) for edge in edges]
+        # Both packages encode the shared endpoint, but only the incoming
+        # section owns it while painting. Separate stretches at real land bounds.
+        inside_links = inside[:-1] & inside[1:]
+        banks = np.flatnonzero(np.diff(np.r_[False, inside_links, False])).reshape(
+            -1, 2
+        )
+        for first, last in banks:
+            changes = [i for i in range(first + 1, last) if labels[i] != labels[i - 1]]
+            cuts = sorted({*range(first, last, 275), *changes, last})
+            for a, b in itertools.pairwise(cuts):
+                mid = (a + b) // 2
+                patch = (math.floor(sx[mid] / PATCH), math.floor(sy[mid] / PATCH))
+                road, ref = labels[a]
                 route = {
-                    "name": labels[first],
+                    "name": road,
                     "ref": ref,
                     "kind": kind,
-                    "run": run,
-                    "first": first,
-                    "total": total,
-                    "phase": phase,
+                    "course": course,
+                    "first": a,
+                    "town": bool(0 <= sx[mid] <= WIDTH and 0 <= sy[mid] <= HEIGHT),
                 }
-                patches[patch].append((route, poses))
-            run += 1
+                patches[patch].append((route, ready[a : b + 1]))
+    encoded_schedules = gzip.compress(
+        json.dumps(schedules, separators=(",", ":")).encode(), mtime=0
+    )
+    schedule = f"schedules-{hashlib.sha256(encoded_schedules).hexdigest()[:12]}.pack"
+    (out / schedule).write_bytes(encoded_schedules)
 
     index = []
+    wide_view_patches = []
     ref_counts = defaultdict(int)
     for (bx, by), lanes in sorted(patches.items()):
         origin = np.array([bx, by]) * PATCH
@@ -271,6 +306,8 @@ def write_assets(terrain, objects, out):
         content = gzip.compress(raw, compresslevel=8, mtime=0)
         name = f"{bx}_{by}_{hashlib.sha256(content).hexdigest()[:12]}"
         (out / f"{name}.pack").write_bytes(content)
+        if any(schedules[route["course"]]["wideView"] for route, _ in lanes):
+            wide_view_patches.append(name)
         index.append(
             [
                 name,
@@ -280,15 +317,20 @@ def write_assets(terrain, objects, out):
                 math.ceil(bounds[3]) + PAD,
             ]
         )
+    if reservation_digest() != reservations:
+        raise ValueError("Road reservations changed during the bake")
     (out / "index.json").write_text(
         json.dumps(
             {
+                "period": WORLD_LOOP_SECONDS,
+                "schedule": schedule,
+                "reservations": reservations,
                 "cell": CELL,
                 "headings": HEADINGS,
                 "kinds": KINDS,
-                "step": STEP,
                 "positionScale": POSITION_SCALE,
                 "patches": index,
+                "wideViewPatches": wide_view_patches,
             },
             separators=(",", ":"),
         )
@@ -300,22 +342,76 @@ def write_assets(terrain, objects, out):
     )
 
 
+def load_reservations():
+    external = [(xy, None, radius) for xy, radius in rail_reservations(FPS)]
+    samples = WORLD_LOOP_SECONDS * FPS
+    for path in RESERVATION_SOURCES:
+        with np.load(path) as data:
+            xy, angles, radius = (data[key] for key in ("xy", "angles", "radius"))
+        expected = (len(radius), samples)
+        if (
+            xy.shape != (*expected, 2)
+            or angles.shape != expected
+            or radius.shape != (expected[0],)
+            or not np.isfinite(radius).all()
+            or np.any(radius <= 0)
+            or not np.isfinite(angles[np.isfinite(xy).all(axis=2)]).all()
+        ):
+            raise ValueError(f"Invalid road reservations: {path}")
+        validate_authored_crossings(path.stem, xy, radius, FPS)
+        for anchors, bearings, size in zip(xy, angles, radius, strict=True):
+            direction = np.column_stack((np.cos(bearings), np.sin(bearings)))
+            external.append((anchors, direction, "truck" if size > 4 else "car"))
+    return external
+
+
+def rounding_headings(xy):
+    inner = xy[:-1]
+    delta = np.roll(inner, -1, axis=0) - np.roll(inner, 1, axis=0)
+    heading = (
+        np.rint(np.arctan2(delta[:, 1], delta[:, 0]) * HEADINGS / math.tau).astype(int)
+        % HEADINGS
+    )
+    return np.r_[heading, heading[0]]
+
+
 def bake(terrain, objects):
     OUT.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=OUT) as folder:
         stage = Path(folder)
         write_assets(terrain, objects, stage)
         index = OUT / "index.json"
-        previous = json.loads(index.read_text())["patches"] if index.exists() else []
+        previous = json.loads(index.read_text()) if index.exists() else {}
         new_index = stage / "index.json"
-        current = {row[0] for row in json.loads(new_index.read_text())["patches"]}
+        manifest = json.loads(new_index.read_text())
+        current = {row[0] for row in manifest["patches"]}
         for asset in stage.iterdir():
             if asset != new_index:
                 asset.replace(OUT / asset.name)
         new_index.replace(index)
         # Only retire files explicitly owned by the previous successful manifest.
-        for name, *_ in previous:
+        old_schedule = previous.get("schedule")
+        if (
+            old_schedule
+            and old_schedule != manifest["schedule"]
+            and re.fullmatch(r"schedules-[0-9a-f]{12}\.pack", old_schedule)
+        ):
+            (OUT / old_schedule).unlink(missing_ok=True)
+        for name, *_ in previous.get("patches", []):
             if name not in current and re.fullmatch(
                 r"-?\d+_-?\d+(?:_[0-9a-f]{12})?", name
             ):
                 (OUT / f"{name}.pack").unlink(missing_ok=True)
+
+
+if __name__ == "__main__":
+    from region_scene import SpatialIndex, Terrain, add_survey
+    from region_sources import cells
+
+    tiles = cells()
+    terrain = Terrain(tiles)
+    for east, north in tiles:
+        terrain.add(east, north)
+    objects = SpatialIndex()
+    add_survey(terrain, objects, SpatialIndex(), tiles)
+    bake(terrain, objects)

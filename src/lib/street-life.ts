@@ -62,7 +62,7 @@ export function streetLife(
   }
   function draw(scene: Scene, elapsed: number) {
     try {
-      scene.paint?.(scene.elapsed?.(elapsed) ?? elapsed, view);
+      scene.paint?.(elapsed, view);
     } catch {
       failed(scene);
       queueMicrotask(sync);
@@ -235,6 +235,7 @@ export function streetLife(
     .on("zoomanim", zooming)
     .on("zoomend", zoomed);
   document.addEventListener("visibilitychange", sync, { signal });
+  window.addEventListener("pageshow", sync, { signal });
   signal.addEventListener(
     "abort",
     () => {

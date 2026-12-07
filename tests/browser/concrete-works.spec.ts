@@ -9,6 +9,8 @@ test("the loading bay keeps its base while detail arrives and the shift follows 
     if (request.url().includes("/map/concrete-works/")) requests.push(request.url());
   });
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install({ time: new Date(-1000) });
+  await page.clock.pauseAt(new Date(0));
   await page.goto("/");
   const scene = page.getByRole("button", {
     name: "Betonwerk Rinninger Stolzenseeweg 9 Zum Ort",
@@ -20,7 +22,9 @@ test("the loading bay keeps its base while detail arrives and the shift follows 
   const details = /\/map\/concrete-works\/-?\d+_-?\d+\.webp$/;
   await page.route(details, (route) => route.abort());
   await scene.click();
+  await page.clock.runFor(64);
   await page.getByRole("button", { name: "Vergrößern" }).click();
+  await page.clock.runFor(64);
   await expect.poll(() => requests.some((url) => details.test(url))).toBe(true);
   const base = page.locator('img[src$="/map/concrete-works/plant-decor.webp"]');
   await expect(base).toBeInViewport();
@@ -56,11 +60,14 @@ test("the loading bay keeps its base while detail arrives and the shift follows 
   const motion = page.getByRole("switch", { name: "Leben auf der Karte" });
   await expect(motion).not.toBeChecked();
   await motion.click();
+  await page.clock.fastForward(1000);
   await expect.poll(pose).not.toBe(stopped);
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /Parkfest mit Livemusik/ }).click();
+  await page.clock.runFor(64);
   await expect(mixer).toBeHidden();
   await scene.click();
+  await page.clock.runFor(64);
   await expect(mixer).toBeInViewport();
   await page.waitForLoadState("networkidle");
   await page.screenshot({ path: testInfo.outputPath("betonwerk.png") });

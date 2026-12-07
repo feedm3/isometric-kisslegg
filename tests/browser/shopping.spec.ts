@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import shopping from "../../src/data/shopping.json";
+import { painted } from "./neighbourhood-helpers";
 
 // Native map centres checked against each forecourt's painted bays.
 const parkingCentres = {
@@ -13,6 +14,7 @@ test("each shop frames its own customers and loads its close-up forecourt on dem
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(new Date(0));
   const sceneRequests: string[] = [];
   page.on("request", (request) => {
     if (/\/map\/shopping-/.test(request.url())) sceneRequests.push(request.url());
@@ -46,6 +48,7 @@ test("each shop frames its own customers and loads its close-up forecourt on dem
         )
         .toBe(true);
     }
+    await expect.poll(() => painted(page.locator(`[data-route^="${key}-parked-"]`))).toBe(true);
     const bayError = await page
       .locator(`[data-route="${key}-customer-car"]`)
       .evaluate((car: HTMLCanvasElement, [x, y]) => {
@@ -68,7 +71,8 @@ test("each shop frames its own customers and loads its close-up forecourt on dem
 test("the ALDI driver enters the shop and comes back before the car leaves its bay", async ({
   page,
 }) => {
-  await page.clock.install();
+  await page.clock.install({ time: new Date(-60_000) });
+  await page.clock.pauseAt(new Date(0));
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/#einkauf-aldi");
   const car = page.locator('[data-route="aldi-customer-car"]');

@@ -1,13 +1,15 @@
 import { expect, test } from "@playwright/test";
 
-for (const [id, name] of [
-  ["segelflug-ask-13", "ASK 13"],
-  ["segelflug-dg-300", "DG 300"],
-  ["segelflug-twin-astir-ii-acro", "Twin Astir II Acro"],
-]) {
+const flightEpoch = new Date("2026-01-01T10:00:00Z");
+
+for (const [id, name, launch] of [
+  ["segelflug-ask-13", "ASK 13", 0],
+  ["segelflug-dg-300", "DG 300", 80],
+  ["segelflug-twin-astir-ii-acro", "Twin Astir II Acro", 160],
+] as const) {
   test(`the link follows the individual ${name} through flight and pause`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.clock.install();
+    await page.clock.install({ time: new Date(+flightEpoch + launch * 1000) });
     await page.goto(`/#${id}`);
     const selected = page.locator(`.sailplane[data-model="${name}"]`);
     const centreError = () =>
@@ -87,6 +89,7 @@ test("the moving ICE camera advances on each display frame and closes in place",
 
 test("a cold glider link frames the aircraft before its model arrives", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(new Date(+flightEpoch + 80_000));
   let release!: () => void;
   const gate = new Promise<void>((resolve) => {
     release = resolve;
@@ -106,7 +109,7 @@ test("a cold glider link frames the aircraft before its model arrives", async ({
 });
 
 test("holding the mouse keeps the drag origin fixed while a glider flies", async ({ page }) => {
-  await page.clock.install();
+  await page.clock.install({ time: new Date(+flightEpoch + 180_000) });
   await page.goto("/#segelflug-twin-astir-ii-acro");
   await expect(page.locator('.sailplane[data-model="Twin Astir II Acro"]')).toBeInViewport();
   const camera = page.locator(".leaflet-map-pane");

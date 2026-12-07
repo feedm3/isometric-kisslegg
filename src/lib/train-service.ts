@@ -1,30 +1,37 @@
-// A common circuit keeps the two through trains half a lap apart on both
-// single-track branches. Each service spends seven seconds braking or starting.
-export const servicePeriod = 480;
-const rampSeconds = 7;
+import timetable from "../data/railway-turnbacks.json";
+import { WORLD_LOOP_SECONDS } from "./map-clock";
 
-export function trainService(
-  entry: number,
-  stop: number,
-  exit: number,
-  arrival: number,
-  dwell: number,
-) {
-  const approach = Math.abs(entry - stop);
-  const departure = Math.abs(exit - stop);
-  const speed = (approach + departure) / (servicePeriod - dwell - rampSeconds);
-  const approachSeconds = approach / speed + rampSeconds / 2;
+const serviceInterval = WORLD_LOOP_SECONDS / 2;
+const { turnaroundSeconds } = timetable;
 
-  function distanceFromStop(seconds: number) {
-    if (seconds < rampSeconds) return (speed * seconds * seconds) / (2 * rampSeconds);
-    return speed * (seconds - rampSeconds / 2);
+function progress(time: number, duration: number, ramp: number) {
+  const cruise = duration - ramp;
+  if (time < ramp) return (time * time) / (2 * ramp * cruise);
+  if (time > duration - ramp) {
+    const remaining = duration - time;
+    return 1 - (remaining * remaining) / (2 * ramp * cruise);
   }
+  return (time - ramp / 2) / cruise;
+}
 
+type Excursion = { terminal: number; ramp: number };
+type Service = { arrival: number; dwell: number; excursions: readonly Excursion[] };
+
+// A double-ended formation waits clear of the illustrated edge, changes cabs,
+// and returns on the same rail. Its physical ordering along the rail is fixed.
+export function trainService(stop: number, { arrival, dwell, excursions }: Service) {
+  const duration = (serviceInterval - dwell - turnaroundSeconds) / 2;
   return (elapsed: number) => {
-    const journey = (elapsed - arrival + approachSeconds) % servicePeriod;
-    const sinceArrival = (journey < 0 ? journey + servicePeriod : journey) - approachSeconds;
-    if (sinceArrival < 0) return stop + Math.sign(entry - stop) * distanceFromStop(-sinceArrival);
-    if (sinceArrival <= dwell) return stop;
-    return stop + Math.sign(exit - stop) * distanceFromStop(sinceArrival - dwell);
+    const loop =
+      (((elapsed - arrival) % WORLD_LOOP_SECONDS) + WORLD_LOOP_SECONDS) % WORLD_LOOP_SECONDS;
+    const { terminal, ramp } = excursions[Math.floor(loop / serviceInterval)];
+    const time = (loop % serviceInterval) - dwell;
+    if (time <= 0) return stop;
+    if (time < duration) return stop + (terminal - stop) * progress(time, duration, ramp);
+    if (time <= duration + turnaroundSeconds) return terminal;
+    return (
+      stop +
+      (terminal - stop) * progress(serviceInterval - (loop % serviceInterval), duration, ramp)
+    );
   };
 }

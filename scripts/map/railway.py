@@ -1,5 +1,6 @@
 """Project station services along connected OSM railways to the atlas edges."""
 
+import argparse
 import gzip
 import json
 import math
@@ -16,12 +17,19 @@ from shapely import LineString, Point, Polygon
 from sources import CACHE, OSM, ROOT
 from station import TRACKS, track_line
 from vehicle_art import train_art
+from world_time import WORLD_LOOP_SECONDS
 
 # Signed OSM ways through the switches. Both through services approach from
 # Wangen; the crossover after way 573574426 leads to Arverio's platform.
 WANGEN = [-319179952, -847730114, -573574414, -573574426]
 REUTE = [-436798487, -573574440, -573574450, -270181247]
 LEUTKIRCH = [-847730112, -847730111, -972066814]
+TURNAROUND_SECONDS = 12
+TIMETABLE = {
+    "ice": (4, 0, 12, ("far", "near")),
+    "arverio": (3, 0, 14, ("near", "far")),
+    "bodo": (2, 16, 18, ("far", "far")),
+}
 EXTENSIONS = {
     "ice": ([*WANGEN, -847730115], [-660915397, *LEUTKIRCH]),
     # Distance along the baked station track increases towards Reute. The
@@ -89,6 +97,50 @@ def overview_art(kind, cab, heading):
     return out / name
 
 
+def bake_turnbacks(routes, station):
+    # The final half-formation fits on the surveyed rail beyond the painted edge.
+    # These are illustrative cab changes, not additional surveyed station stops.
+    outline = Polygon(OUTLINE)
+    terminals = {}
+    for service in station["services"]:
+        kind = service["id"]
+        rows = np.array(routes[kind])
+        cars, arrival, dwell, order = TIMETABLE[kind]
+        half = cars * service["pitch"] / 2
+        near = None if kind == "bodo" else round(rows[0, 0] + half, 2)
+        far = round(rows[-1, 0] - half, 2)
+        for center in (near, far):
+            if center is None:
+                continue
+            first, last = center - half, center + half
+            parts = np.r_[first, rows[(rows[:, 0] > first) & (rows[:, 0] < last), 0], last]
+            occupied = LineString(
+                np.column_stack([np.interp(parts, rows[:, 0], axis) for axis in rows[:, 1:3].T])
+            )
+            if occupied.distance(outline) < 48:
+                raise ValueError(f"{kind}: formation does not clear the painted edge at {center}")
+        sides = {"near": near, "far": far}
+        excursions = [
+            {"terminal": sides[side], "ramp": 27 if side == "near" else 16}
+            for side in order
+        ]
+        terminals[kind] = {
+            "cars": cars,
+            "arrival": arrival,
+            "dwell": dwell,
+            **sides,
+            "excursions": excursions,
+        }
+    manifest = {
+        "turnaroundSeconds": TURNAROUND_SECONDS,
+        "period": WORLD_LOOP_SECONDS,
+        "services": terminals,
+    }
+    (ROOT / "src/data/railway-turnbacks.json").write_text(
+        json.dumps(manifest, separators=(",", ":")) + "\n"
+    )
+
+
 def bake(terrain):
     town = np.load(CACHE / "town-height.npy", mmap_mode="r")
     station_data = json.loads((ROOT / "src/data/station.json").read_text())
@@ -105,13 +157,13 @@ def bake(terrain):
         ex, ny = (np.interp(d, dist, a) for a in xy.T)
         x, y, _, _ = road_surface(terrain, town, np.column_stack((ex, ny)))
         # Retain enough real track for the longest train to clear each edge before
-        # wrapping. Outside survey coverage only the extrapolated invisible tail is used.
+        # reversing. Outside survey coverage only the extrapolated invisible tail is used.
         x0, y0 = project(ex, ny, 0)
         x, y = np.where(np.isfinite(y), x, x0), np.where(np.isfinite(y), y, y0)
         # Clip on the same illustrated boundary as the browser. The invisible
         # run-out accommodates a complete ICE.
         screen = LineString(np.column_stack((x, y)))
-        covered = screen.intersection(Polygon(OUTLINE).buffer(260))
+        covered = screen.intersection(Polygon(OUTLINE).buffer(520))
         if covered.geom_type != "LineString" or covered.is_empty:
             raise ValueError(f"{kind}: expected a single through corridor")
         along = np.r_[0, np.cumsum(np.hypot(np.diff(x), np.diff(y)))]
@@ -149,12 +201,22 @@ def bake(terrain):
     (ROOT / "src/data/railway.json").write_text(
         json.dumps(result, separators=(",", ":")) + "\n"
     )
+    bake_turnbacks(result, station_data)
     for old in (ROOT / "public/map/railway-art").glob("*.webp"):
         if old not in artwork:
             old.unlink()
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--turnbacks-only", action="store_true", help="use committed railway geometry")
+    if parser.parse_args().turnbacks_only:
+        data = ROOT / "src/data"
+        bake_turnbacks(
+            json.loads((data / "railway.json").read_text()),
+            json.loads((data / "station.json").read_text()),
+        )
+        raise SystemExit
     tiles = cells()
     terrain = Terrain(tiles)
     # Only the railway corridor needs survey heights for an independent bake.

@@ -8,24 +8,180 @@
   "routes": [
     {
       "id": "feneberg-customer-car",
-      "length": 891,
+      "length": 792,
       "offset": 0,
-      "period": 111.26083916826168,
-      "phase": 0.2540968770293463
+      "period": 720,
+      "phase": 0.034722222222222224,
+      "samplePeriod": 99.0
     },
     {
       "id": "feneberg-driver",
-      "length": 891,
-      "offset": 891,
-      "period": 111.26083916826167,
-      "phase": 0.2540968770293463
+      "length": 792,
+      "offset": 792,
+      "period": 720,
+      "phase": 0.034722222222222224,
+      "samplePeriod": 99.0
     },
     {
       "id": "feneberg-shopper",
       "length": 590,
-      "offset": 1782,
-      "period": 73.65113313015115,
+      "offset": 1584,
+      "period": 72,
       "phase": 0.09
+    },
+    {
+      "id": "feneberg-parked-0-0",
+      "length": 1,
+      "offset": 2174,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "feneberg-parked-0-1",
+      "length": 1,
+      "offset": 2175,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "feneberg-parked-0-3",
+      "length": 1,
+      "offset": 2176,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "feneberg-parked-0-5",
+      "length": 1,
+      "offset": 2177,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "feneberg-parked-0-6",
+      "length": 1,
+      "offset": 2178,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "feneberg-parked-1-1",
+      "length": 1,
+      "offset": 2179,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "feneberg-parked-1-2",
+      "length": 1,
+      "offset": 2180,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "feneberg-parked-1-6",
+      "length": 1,
+      "offset": 2181,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "feneberg-parked-2-0",
+      "length": 1,
+      "offset": 2182,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "feneberg-parked-2-3",
+      "length": 1,
+      "offset": 2183,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "feneberg-parked-2-4",
+      "length": 1,
+      "offset": 2184,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "feneberg-parked-3-0",
+      "length": 1,
+      "offset": 2185,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "feneberg-parked-3-1",
+      "length": 1,
+      "offset": 2186,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "feneberg-parked-3-4",
+      "length": 1,
+      "offset": 2187,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "feneberg-parked-3-6",
+      "length": 1,
+      "offset": 2188,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "feneberg-parked-4-1",
+      "length": 1,
+      "offset": 2189,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "feneberg-parked-4-2",
+      "length": 1,
+      "offset": 2190,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "feneberg-parked-4-4",
+      "length": 1,
+      "offset": 2191,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "feneberg-parked-4-5",
+      "length": 1,
+      "offset": 2192,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "feneberg-parked-5-0",
+      "length": 1,
+      "offset": 2193,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "feneberg-parked-5-3",
+      "length": 1,
+      "offset": 2194,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "feneberg-parked-5-4",
+      "length": 1,
+      "offset": 2195,
+      "period": 720,
+      "phase": 0
     }
   ],
   "frame": {
@@ -45,9 +201,9 @@
     {
       "path": "shopping-feneberg/detail-0-0.webp",
       "left": 2472.25,
-      "top": 2124.5,
+      "top": 2124.75,
       "width": 33.375,
-      "height": 21.5
+      "height": 21.25
     },
     {
       "path": "shopping-feneberg/detail-0-64.webp",
@@ -72,17 +228,17 @@
     },
     {
       "path": "shopping-feneberg/detail-64-128.webp",
-      "left": 2537.5,
+      "left": 2537.375,
       "top": 2210.0,
-      "width": 35.375,
+      "width": 35.5,
       "height": 30.75
     },
     {
       "path": "shopping-feneberg/detail-128-64.webp",
       "left": 2576.0,
-      "top": 2163.0,
+      "top": 2163.25,
       "width": 64.0,
-      "height": 47.0
+      "height": 46.75
     },
     {
       "path": "shopping-feneberg/detail-128-128.webp",

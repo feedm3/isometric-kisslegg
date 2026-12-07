@@ -1,6 +1,7 @@
 import { cells as cellDirectory, cellSize } from "../data/atlas-residents.json";
 import witnesses from "../data/resident-discoveries.json";
 import { fetchMapAsset } from "./map-asset";
+import { fitWorldPeriod } from "./map-clock";
 import { loadMapTexture, type MapTexture } from "./map-texture";
 import { residentDiscovery } from "./resident-discoveries";
 import { minimumRepeatDistance } from "./resident-spacing";
@@ -121,7 +122,7 @@ function residentActor(pane: HTMLElement, cell: string, row: Row) {
   canvas.style.width = canvas.style.height = `${size}px`;
   canvas.style.transform = `translate(${x - 5}px,${y - 8}px)`;
   canvas.style.zIndex = groundOrder(y);
-  Object.assign(canvas.dataset, { cell, style, phase, x, y });
+  Object.assign(canvas.dataset, { cell, style, phase, x, y, actor: `resident:${x}:${y}` });
   const discovery = discoveries.get(`${x},${y}`);
   if (discovery) {
     canvas.dataset.mapActivity = discovery.id;
@@ -134,7 +135,7 @@ function residentActor(pane: HTMLElement, cell: string, row: Row) {
   pane.append(canvas);
   let previousFrame = -1;
   let previousImage: MapTexture | undefined;
-  const period = periods[style] * (1 + phase / 2048);
+  const period = fitWorldPeriod(periods[style] * (1 + phase / 2048));
   return {
     remove() {
       canvas.remove();

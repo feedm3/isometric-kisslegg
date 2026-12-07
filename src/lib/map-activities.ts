@@ -19,16 +19,14 @@ export type MapActivity = {
   id: string;
   title: string;
   location: string;
-  pointAt?: (elapsed: number) => number[];
+  pointAt?: (elapsed: number) => number[] | undefined;
   drive?: { phase: number; period: number; stops: { start: number; end: number; label: string }[] };
   discovery?: boolean;
   group?: "rail" | "flight";
-  train?: (typeof trains)[number];
   view: { bounds: number[] } | { point: number[]; zoom: number };
 };
 
 type StreetLayer = {
-  elapsed?: (elapsed: number) => number;
   displayRate?: boolean;
   load: (
     pane: HTMLElement,
@@ -57,10 +55,7 @@ export type RegisteredActivity = MapActivity & {
   ambient?: boolean;
 };
 
-export function mapActivities(
-  bounds: SceneBounds,
-  railwayTime: (elapsed: number) => number,
-): RegisteredActivity[] {
+export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
   const followZoom = 3.5;
   const residentLayer: StreetLayer = {
     load: async (...args) => (await import("./atlas-residents")).atlasResidents(...args),
@@ -70,7 +65,6 @@ export function mapActivities(
   };
   const stationLayer: StreetLayer = {
     displayRate: true,
-    elapsed: railwayTime,
     load: (pane, signal) =>
       import("./station").then(({ stationTrains }) => stationTrains(pane, signal)),
     minZoom: trainMaskZoom,
@@ -79,7 +73,6 @@ export function mapActivities(
   };
   const railwayLayer: StreetLayer = {
     displayRate: true,
-    elapsed: railwayTime,
     load: (pane, signal, refresh) =>
       import("./regional-trains").then(({ regionalTrains }) =>
         regionalTrains(pane, signal, refresh),
@@ -94,6 +87,13 @@ export function mapActivities(
     minZoom: -1,
     bounds: airfield.bounds,
     error: "Die Segelflugzeuge konnten nicht geladen werden.",
+  };
+  const roadLayer: StreetLayer = {
+    load: async (...args) => (await import("./regional-traffic")).regionalTraffic(...args),
+    displayRate: true,
+    minZoom: 0,
+    bounds: bounds.roadTraffic,
+    error: "Der Straßenverkehr konnte nicht geladen werden.",
   };
   const shops = [
     [
@@ -276,8 +276,7 @@ export function mapActivities(
       group: "rail" as const,
       title: train.title,
       location: train.id === "bodo" ? "Reute · Bahnhof Kißlegg" : "Wallmusried · Bahnhof Kißlegg",
-      train,
-      pointAt: (elapsed: number) => train.point(railwayTime(elapsed)),
+      pointAt: train.followPoint,
       view: { point: station.point, zoom: followZoom },
       layer: stationLayer,
       routeLayer: railwayLayer,
@@ -422,14 +421,7 @@ export function mapActivities(
       title: "Autos an der Kreuzung",
       location: "Herrenstraße",
       view: { point: atlas.points.junction, zoom: 4 },
-      layer: {
-        displayRate: true,
-        load: async (pane, signal, refresh) =>
-          (await import("./vehicle-layer")).vehicleLayer(pane, signal, refresh),
-        minZoom: 0,
-        bounds: atlas.traffic.bounds,
-        error: "Die Autos konnten nicht geladen werden.",
-      },
+      layer: roadLayer,
     },
     {
       id: "zaisenhofen-verkehr",
@@ -437,13 +429,7 @@ export function mapActivities(
       title: "Verkehr in Zaisenhofen",
       location: "Siemensstraße und Steinbeisstraße",
       view: { point: region.points.salvatore, zoom: 3 },
-      layer: {
-        displayRate: true,
-        load: async (...args) => (await import("./regional-traffic")).regionalTraffic(...args),
-        minZoom: 1.5,
-        bounds: bounds.roadTraffic,
-        error: "Ein Teil des Regionalverkehrs konnte nicht geladen werden.",
-      },
+      layer: roadLayer,
     },
   ];
 }

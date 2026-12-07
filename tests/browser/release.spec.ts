@@ -29,6 +29,7 @@ test("a stale open map offers a reload at the same scene after an asset disappea
 });
 
 test("a temporarily missing scene retries on the same release", async ({ page, request }) => {
+  await page.clock.setFixedTime(new Date("2026-01-01T10:00:00Z"));
   const level = "**/map/party.bin";
   const checks: number[] = [];
   page.on("response", (response) => {

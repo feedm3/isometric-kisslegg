@@ -8,24 +8,230 @@
   "routes": [
     {
       "id": "aldi-customer-car",
-      "length": 1164,
+      "length": 1075,
       "offset": 0,
-      "period": 145.46863756725259,
-      "phase": 0.26466707353851426
+      "period": 720,
+      "phase": 0.05,
+      "samplePeriod": 134.375
     },
     {
       "id": "aldi-driver",
-      "length": 1164,
-      "offset": 1164,
-      "period": 145.46863756725259,
-      "phase": 0.26466707353851426
+      "length": 1075,
+      "offset": 1075,
+      "period": 720,
+      "phase": 0.05,
+      "samplePeriod": 134.375
     },
     {
       "id": "aldi-shopper",
       "length": 549,
-      "offset": 2328,
-      "period": 68.59717988904583,
-      "phase": 0.09
+      "offset": 2150,
+      "period": 72,
+      "phase": 0.5833333333333334,
+      "samplePeriod": 68.59717988904583
+    },
+    {
+      "id": "aldi-parked-0-0",
+      "length": 1,
+      "offset": 2699,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "aldi-parked-0-2",
+      "length": 1,
+      "offset": 2700,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "aldi-parked-0-4",
+      "length": 1,
+      "offset": 2701,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "aldi-parked-0-8",
+      "length": 1,
+      "offset": 2702,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "aldi-parked-0-9",
+      "length": 1,
+      "offset": 2703,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "aldi-parked-0-10",
+      "length": 1,
+      "offset": 2704,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "aldi-parked-0-12",
+      "length": 1,
+      "offset": 2705,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "aldi-parked-0-14",
+      "length": 1,
+      "offset": 2706,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "aldi-parked-0-16",
+      "length": 1,
+      "offset": 2707,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "aldi-parked-1-0",
+      "length": 1,
+      "offset": 2708,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "aldi-parked-1-3",
+      "length": 1,
+      "offset": 2709,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "aldi-parked-1-4",
+      "length": 1,
+      "offset": 2710,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "aldi-parked-1-7",
+      "length": 1,
+      "offset": 2711,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "aldi-parked-1-11",
+      "length": 1,
+      "offset": 2712,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "aldi-parked-1-13",
+      "length": 1,
+      "offset": 2713,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "aldi-parked-1-16",
+      "length": 1,
+      "offset": 2714,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "aldi-parked-2-1",
+      "length": 1,
+      "offset": 2715,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "aldi-parked-2-2",
+      "length": 1,
+      "offset": 2716,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "aldi-parked-2-5",
+      "length": 1,
+      "offset": 2717,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "aldi-parked-2-6",
+      "length": 1,
+      "offset": 2718,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "aldi-parked-2-8",
+      "length": 1,
+      "offset": 2719,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "aldi-parked-2-10",
+      "length": 1,
+      "offset": 2720,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "aldi-parked-2-14",
+      "length": 1,
+      "offset": 2721,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "aldi-parked-3-0",
+      "length": 1,
+      "offset": 2722,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "aldi-parked-3-2",
+      "length": 1,
+      "offset": 2723,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "aldi-parked-3-4",
+      "length": 1,
+      "offset": 2724,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "aldi-parked-3-11",
+      "length": 1,
+      "offset": 2725,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "aldi-parked-3-14",
+      "length": 1,
+      "offset": 2726,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "aldi-parked-3-16",
+      "length": 1,
+      "offset": 2727,
+      "period": 720,
+      "phase": 0
     }
   ],
   "frame": {
@@ -52,22 +258,22 @@
     {
       "path": "shopping-aldi/detail-0-64.webp",
       "left": 7113.875,
-      "top": 4114.75,
+      "top": 4117.125,
       "width": 52.125,
-      "height": 62.25
+      "height": 59.875
     },
     {
       "path": "shopping-aldi/detail-0-128.webp",
-      "left": 7145.25,
+      "left": 7146.125,
       "top": 4177.0,
-      "width": 20.75,
-      "height": 37.0
+      "width": 19.875,
+      "height": 36.0
     },
     {
       "path": "shopping-aldi/detail-64-0.webp",
       "left": 7176.125,
       "top": 4072.25,
-      "width": 53.0,
+      "width": 50.125,
       "height": 40.75
     },
     {
@@ -87,9 +293,9 @@
     {
       "path": "shopping-aldi/detail-128-64.webp",
       "left": 7230.0,
-      "top": 4113.5,
-      "width": 35.875,
-      "height": 63.5
+      "top": 4114.125,
+      "width": 35.625,
+      "height": 62.875
     },
     {
       "path": "shopping-aldi/detail-128-128.webp",

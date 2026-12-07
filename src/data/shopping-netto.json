@@ -8,24 +8,118 @@
   "routes": [
     {
       "id": "netto-customer-car",
-      "length": 1056,
+      "length": 782,
       "offset": 0,
-      "period": 131.97608126897796,
-      "phase": 0.2902686532679529
+      "period": 720,
+      "phase": 0.03333333333333333,
+      "samplePeriod": 97.75
     },
     {
       "id": "netto-driver",
-      "length": 1056,
-      "offset": 1056,
-      "period": 131.97608126897796,
-      "phase": 0.2902686532679529
+      "length": 782,
+      "offset": 782,
+      "period": 720,
+      "phase": 0.03333333333333333,
+      "samplePeriod": 97.75
     },
     {
       "id": "netto-shopper",
       "length": 599,
-      "offset": 2112,
-      "period": 74.87344192795848,
-      "phase": 0.09
+      "offset": 1564,
+      "period": 80,
+      "phase": 0.06875,
+      "samplePeriod": 74.87344192795848
+    },
+    {
+      "id": "netto-parked-0-0",
+      "length": 1,
+      "offset": 2163,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "netto-parked-0-3",
+      "length": 1,
+      "offset": 2164,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "netto-parked-0-4",
+      "length": 1,
+      "offset": 2165,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "netto-parked-0-6",
+      "length": 1,
+      "offset": 2166,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "netto-parked-0-9",
+      "length": 1,
+      "offset": 2167,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "netto-parked-0-11",
+      "length": 1,
+      "offset": 2168,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "netto-parked-1-0",
+      "length": 1,
+      "offset": 2169,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "netto-parked-1-2",
+      "length": 1,
+      "offset": 2170,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "netto-parked-1-4",
+      "length": 1,
+      "offset": 2171,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "netto-parked-1-5",
+      "length": 1,
+      "offset": 2172,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "netto-parked-1-8",
+      "length": 1,
+      "offset": 2173,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "netto-parked-1-10",
+      "length": 1,
+      "offset": 2174,
+      "period": 720,
+      "phase": 0
+    },
+    {
+      "id": "netto-parked-1-12",
+      "length": 1,
+      "offset": 2175,
+      "period": 720,
+      "phase": 0
     }
   ],
   "frame": {
@@ -39,7 +133,7 @@
     "left": 4858,
     "top": 1111,
     "width": 278,
-    "height": 131
+    "height": 142
   },
   "decorTiles": [
     {
@@ -73,9 +167,9 @@
     {
       "path": "shopping-netto/detail-256-64.webp",
       "left": 5114.0,
-      "top": 1209.375,
+      "top": 1209.625,
       "width": 3.125,
-      "height": 5.25
+      "height": 5.0
     }
   ]
 }

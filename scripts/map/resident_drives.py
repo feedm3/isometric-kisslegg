@@ -3,28 +3,26 @@
 import gzip
 import json
 import math
+import sys
 from collections import defaultdict
 from dataclasses import dataclass
 from functools import cache
 from itertools import pairwise
 
 import numpy as np
+from authored_traffic import FPS, schedule_phase, write_reservations
 from bridges import Deck
-from raster import SCALE, C, D
+from raster import SCALE, D
 from road_lanes import permission
-from shapely import LineString, MultiPoint, Point
+from shapely import LineString, Point
 from shopping import rounded
 from sources import ROOT
 from traffic import path
 from venue_bake import Scene
 from venue_survey import elevation, pixel
+from world_time import WORLD_LOOP_SECONDS
 
-FPS = 8
 DATA = ROOT / "src/data"
-CAR_LENGTH, CAR_WIDTH = 4.7, 2.1  # padded footprint of the 4.4 × 1.8 m models
-# Each projected anchor rounds to quarter pixels. Undo the projection at its
-# interpolated height to bound the ground-plane error of the two car centres.
-RELATIVE_ANCHOR_ERROR = 2 * 0.125 / SCALE * math.hypot(1, 1 / C)
 
 
 @dataclass(frozen=True)
@@ -140,7 +138,7 @@ TRIPS = (
         Yard((-99.0, 346.0), (-101.4, 351.0)),
         5,
         6.1,
-        450,
+        WORLD_LOOP_SECONDS,
         via=((-64.0, 67.0), (-13.8, 88.0)),
         destination=SHOP,
         stop="Einkauf in der Herrenstraße",
@@ -402,13 +400,14 @@ def bake(schedule, samples, shift):
                 driver.append(
                     (*pixel((x, y)), role, t.shade, round(a * 32 / math.tau), phase, 0)
                 )
-    scene.track(t.id, t.period, car)
+    sample_period = len(samples) / FPS
+    scene.track(t.id, t.period, car, sample_period=sample_period)
     if driver:
-        scene.track(t.id + "-driver", t.period, driver)
+        scene.track(t.id + "-driver", t.period, driver, sample_period=sample_period)
     # Published paused links and parked calls must show an actual car, even
     # when a canopy partially clips its silhouette. Motion under roofs is fine.
     frames = list(scene.frames)
-    times = [shift, t.period - 1]
+    times = [min(shift, (len(samples) - 1) / FPS), (len(samples) - 1) / FPS]
     if t.destination:
         times.append(schedule.at_bay + 1)
     for sec in times:
@@ -422,7 +421,7 @@ def bake(schedule, samples, shift):
     for route in scene.routes:
         route["phase"] = shift / t.period
     view = scene.save(
-        positions[shift * FPS],
+        positions[min(shift * FPS, len(positions) - 1)],
         manifest=DATA / "resident-drives" / (t.id + ".json"),
         sheet_name="actors.rgba.webp",
     )
@@ -474,6 +473,8 @@ def bake(schedule, samples, shift):
             "outside": t.destination == PARTY,
             "track": camera_track(path_xy, times[1]),
         }
+    camera = camera_track(np.array(positions))
+    camera.append([t.period, *positions[0]])
     return dict(
         walking=walking,
         id=t.id,
@@ -481,63 +482,17 @@ def bake(schedule, samples, shift):
         location=t.location,
         phase=shift,
         period=t.period,
-        camera=camera_track(np.array([*positions, positions[0]])),
+        camera=camera,
         stops=stops,
         **view,
     )
 
 
-@cache
-def contact_region(heading_a, heading_b):
-    """Relative centre positions at which two oriented car footprints touch."""
-
-    def corners(heading):
-        angle = heading * math.tau / 32
-        front = np.array([math.cos(angle), math.sin(angle)]) * CAR_LENGTH / 2
-        side = np.array([-math.sin(angle), math.cos(angle)]) * CAR_WIDTH / 2
-        return np.array([front + side, front - side, -front + side, -front - side])
-
-    # The Minkowski difference of two convex rectangles is the convex hull of
-    # all differences between their corners.
-    points = corners(heading_a)[:, None, :] - corners(heading_b)[None, :, :]
-    return MultiPoint(points.reshape(-1, 2)).convex_hull
-
-
-def overlaps(first, second):
-    # Each pair repeats after the LCM of its two periods in authored samples.
-    # A third car with a relatively prime period cannot lengthen this check.
-    period = math.lcm(len(first), len(second))
-    a = np.tile(first, (period // len(first), 1))
-    b = np.tile(second, (period // len(second), 1))
-    start = a[:, :2] - b[:, :2]
-    end = np.roll(start, -1, axis=0)
-    step = end - start
-    speed2 = np.sum(step**2, axis=1)
-    closest = np.clip(-np.sum(start * step, axis=1) / np.where(speed2, speed2, 1), 0, 1)
-    distance = np.linalg.norm(start + closest[:, None] * step, axis=1)
-    radius_sum = math.hypot(CAR_LENGTH, CAR_WIDTH) + RELATIVE_ANCHOR_ERROR
-    for i in np.flatnonzero(distance <= radius_sum):
-        # streetSprite switches between the two baked headings at the midpoint.
-        # Conservatively allow either heading anywhere along the whole segment,
-        # including a rounding tie where only one sprite switches frames.
-        j = (i + 1) % period
-        headings_a = {round(a[k, 2] * 32 / math.tau) % 32 for k in (i, j)}
-        headings_b = {round(b[k, 2] * 32 / math.tau) % 32 for k in (i, j)}
-        swept = MultiPoint((start[i], end[i])).convex_hull
-        for heading_a in headings_a:
-            for heading_b in headings_b:
-                region = contact_region(heading_a, heading_b)
-                if swept.distance(region) <= RELATIVE_ANCHOR_ERROR:
-                    return True
-    return False
-
-
-def main():
-    (DATA / "resident-drives").mkdir(exist_ok=True)
+def plan_drives():
     roads = Roads()
     schedules = [Schedule(roads, trip) for trip in TRIPS]
     samples = [
-        np.array([s.car(i / FPS) for i in range(s.trip.period * FPS)])
+        np.array([s.car(i / FPS) for i in range(math.ceil(s.home * FPS) + 1)])
         for s in schedules
     ]
     playback = []
@@ -550,18 +505,24 @@ def main():
             raise ValueError(f"Disconnected journey: {s.trip.id}")
         if np.linalg.norm(poses[0, :2] - poses[-1, :2]) > 0.01:
             raise ValueError(f"Discontinuous wrap: {s.trip.id}")
-        for offset in range(s.trip.period):
-            phase = (preferred + offset) % s.trip.period
-            stream = np.roll(poses, -phase * FPS, axis=0)
-            if all(not overlaps(other, stream) for other in playback):
-                break
-        else:
-            raise ValueError(f"No collision-free slot for {s.trip.id}")
+        phase, stream = schedule_phase(
+            poses, preferred, playback, s.trip.id, s.trip.period
+        )
         playback.append(stream)
         print(
             s.trip.id, "returns home at", round(s.home), "s; phase", phase, flush=True
         )
-        manifest.append(bake(s, poses, phase))
+        manifest.append((s, poses, phase))
+    return manifest, playback
+
+
+def main():
+    manifest, playback = plan_drives()
+    write_reservations("residents", playback)
+    if "--reservations-only" in sys.argv:
+        return
+    (DATA / "resident-drives").mkdir(exist_ok=True)
+    manifest = [bake(s, poses, phase) for s, poses, phase in manifest]
     write_json(DATA / "resident-drives.json", manifest)
 
 

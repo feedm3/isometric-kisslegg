@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import neighbourhood from "../../src/data/neighbourhood.json";
 import drives from "../../src/data/resident-drives.json";
+import { WORLD_LOOP_SECONDS } from "../../src/lib/map-clock";
 import { car, painted, residents, stopTime, toggleMotion } from "./neighbourhood-helpers";
 
 test("discovered artwork and cars can be opened and dismissed from the keyboard", async ({
@@ -25,6 +26,8 @@ test("discovered artwork and cars can be opened and dismissed from the keyboard"
   await expect(page).toHaveURL(/\?view=[^#]+$/);
 
   const drive = drives[0];
+  const parked = Date.parse("2026-01-01T10:00:00Z") + (WORLD_LOOP_SECONDS - drive.phase - 1) * 1000;
+  await page.clock.setFixedTime(parked);
   await page.goto(`/?view=${drive.point.join(",")},5`);
   const vehicle = page.getByRole("button", { name: `${drive.title} folgen` });
   await expect.poll(() => painted(vehicle)).toBe(true);

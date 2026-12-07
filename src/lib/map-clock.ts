@@ -1,17 +1,23 @@
-// A page owns one monotonic timeline. Reading an offscreen scene later costs
-// the same as reading it on the next frame, even after a long absence.
+export const WORLD_LOOP_SECONDS = 720;
+const worldLoopMilliseconds = WORLD_LOOP_SECONDS * 1000;
+
+export function worldPhase(milliseconds = Date.now()) {
+  const remainder = milliseconds % worldLoopMilliseconds;
+  return (remainder < 0 ? remainder + worldLoopMilliseconds : remainder) / 1000;
+}
+
+// Pick the closest whole number of repetitions for a short local cycle.
+export function fitWorldPeriod(preferredSeconds: number) {
+  return WORLD_LOOP_SECONDS / Math.max(1, Math.round(WORLD_LOOP_SECONDS / preferredSeconds));
+}
+
 export function mapClock() {
-  let accumulated = 0;
-  let since: number | undefined;
-  function seconds() {
-    return accumulated + (since === undefined ? 0 : (performance.now() - since) / 1000);
-  }
+  let frozen: number | undefined = worldPhase();
+  const seconds = () => frozen ?? worldPhase();
   return {
     seconds,
     play(value: boolean) {
-      if (value === (since !== undefined)) return;
-      accumulated = seconds();
-      since = value ? performance.now() : undefined;
+      frozen = value ? undefined : seconds();
     },
   };
 }

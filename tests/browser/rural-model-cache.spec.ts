@@ -25,9 +25,9 @@ for (const zoom of [2.5, 3]) {
     const start = new Date("2026-01-01T10:00:00Z");
     await page.clock.install({ time: start });
     await page.clock.pauseAt(new Date(+start + 1000));
-    await page.goto(`/?view=-352,320,${zoom}`);
+    await page.goto(`/?view=-695,435,${zoom}`);
     await expect(page.locator(".rural-coach").first()).toBeAttached();
-    await page.clock.fastForward(454000);
+    await page.clock.fastForward(694500);
     // In this overlap, the model textures exceed the shared cache's retention
     // budget. The ICE and bodo must each show actual multi-material artwork.
     await expect
@@ -66,6 +66,7 @@ for (const zoom of [2.5, 3]) {
 
 test("zooming out keeps the ICE consist and livery at map scale", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(new Date("2026-01-01T10:00:00Z"));
   const widths: number[] = [];
   const masks: string[] = [];
   page.on("request", (request) => {
@@ -107,6 +108,7 @@ test("a paused rural scene uses the same smaller carriage model if close-up art 
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(new Date("2026-01-01T10:01:20Z"));
   await page.route("**/vehicle-art/arverio-*.webp", (route) => route.abort());
   const baseArt = page.waitForResponse(
     (response) => response.url().includes("/railway-art/arverio-") && response.ok(),

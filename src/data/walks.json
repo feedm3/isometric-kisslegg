@@ -75,6 +75,7 @@
     {
       "id": "kirchplatz-path",
       "length": 333,
+      "phaseAdvance": 24,
       "offset": 2076,
       "startPose": 57,
       "bounds": [

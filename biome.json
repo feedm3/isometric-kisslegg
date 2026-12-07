@@ -13,6 +13,7 @@
       "!src/data/settlements.json",
       "!src/data/station.json",
       "!src/data/railway.json",
+      "!src/data/railway-turnbacks.json",
       "!src/data/inspection-region.json",
       "!src/data/inspection.json",
       "!src/data/rail-masks.json",

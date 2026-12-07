@@ -2,13 +2,17 @@
 
 import json
 import math
+import sys
+from types import SimpleNamespace
 
 import numpy as np
+from authored_traffic import overlaps, reserve, write_reservations
+from resident_drives import TRIPS, plan_drives
 from shopping import SITES, check_bay_clearance, parking_bay, rounded
 from sources import ROOT
 from venue_bake import Scene
 from venue_fixtures import basin_bridges, swimming_pool
-from venue_survey import pixel
+from venue_survey import pixel, world
 from venue_tours import back_out, tour
 
 
@@ -36,6 +40,65 @@ def atlas_point(x, y):
     return [round(v, 2) for v in pixel((x, y))]
 
 
+HOTEL_PARKING = [
+    (2215, 2683, 2, 7),
+    (2227, 2679, 5, 7),
+    (2241, 2675, 0, 7),
+    (2385, 2598, 4, 8),
+    (2372, 2599, 1, 8),
+]
+
+WORKS_PARKING = [(5146, 3064, 5, 8), (5159, 3061, 2, 8), (5172, 3058, 0, 8)]
+
+BEACH_PARKING = [
+    (-251, -451, 2, 9),
+    (-239, -443, 5, 9),
+    (-215, -428, 3, 9),
+    (-189, -413, 1, 9),
+    (-153, -390, 0, 9),
+    (-139, -383, 5, 9),
+    (-223, -383, 4, 9),
+    (-201, -370, 2, 9),
+    (-176, -353, 0, 9),
+]
+
+PARK_PARKING = [(2158, 426, 2, 8), (2171, 441, 5, 8), (2184, 456, 0, 8)]
+
+PIZZA_PARKING = [
+    (*atlas_point(x, y), shade, 6)
+    for x, y, shade in [
+        (963.4, -1548.7, 5),
+        (966.9, -1549.6, 1),
+        (952, -1589, 2),
+    ]
+]
+
+
+def venue_parking():
+    # Off-street rows fitted to parked vehicles, painted bays and paved aprons
+    # in DOP20. The airfield cars stand on the grass beside the hangar.
+    rows = [
+        (8, [(11.3, 708.9), (19.1, 708.6), (26.9, 708.3)]),  # Bahnhof
+        (0, [(399.1, 53.8), (399.4, 47.7), (399.4, 41.1)]),  # school car park
+        (10, [(-64, 712.1), (-60.9, 712.1), (-52.8, 711.6)]),  # western station bays
+        (
+            8,
+            [(-8.7, -513.1), (-5.4, -513.1), (-2.2, -513.1)],
+        ),  # Fürst-Maximilian-Straße
+        (2, [(-1092.1, -4017.5), (-1097.9, -4019.1)]),  # Wallmusried
+        (7, [(-6.6, 787.8), (0.8, 787.6), (5.6, 787.6)]),  # concrete works apron
+        (
+            10,
+            [(-37.6, 202.4), (-33, 204.2), (-30.6, 198.8)],
+        ),  # lot west of Schloßstraße
+    ]
+    return [
+        (*atlas_point(*point), (row + i * 2) % 6, heading)
+        for row, (heading, points) in enumerate(rows)
+        for i, point in enumerate(points)
+    ]
+
+
 def parasols(scene, centres):
     for i, xy in enumerate(centres):
         stationary(scene, f"{scene.key}-parasol-{i}", atlas_point(*xy), "parasol", 0, 0)
@@ -59,15 +122,7 @@ def hotel(scene):
             10,
             [(p + (i % 3)) % 12 for p in range(12)],
         )
-    scene.parked(
-        [
-            (2215, 2683, 2, 7),
-            (2227, 2679, 5, 7),
-            (2241, 2675, 0, 7),
-            (2385, 2598, 4, 8),
-            (2372, 2599, 1, 8),
-        ]
-    )
+    scene.parked(HOTEL_PARKING)
     return [cx, cy + 4]
 
 
@@ -78,7 +133,7 @@ def works(scene):
     there_and_back(
         scene, "basin-round", (5240, 3193), (5286, 3217), "worker", 3, 25, 32
     )
-    scene.parked([(5146, 3064, 5, 8), (5159, 3061, 2, 8), (5172, 3058, 0, 8)])
+    scene.parked(WORKS_PARKING)
     return [5215, 3130]
 
 
@@ -137,19 +192,7 @@ def beach(scene):
             5 + i,
             [(phase + 5 * i) % 12 for phase in range(12)],
         )
-    scene.parked(
-        [
-            (-251, -451, 2, 9),
-            (-239, -443, 5, 9),
-            (-215, -428, 3, 9),
-            (-189, -413, 1, 9),
-            (-153, -390, 0, 9),
-            (-139, -383, 5, 9),
-            (-223, -383, 4, 9),
-            (-201, -370, 2, 9),
-            (-176, -353, 0, 9),
-        ]
-    )
+    scene.parked(BEACH_PARKING)
     return [-445, -508]
 
 
@@ -162,24 +205,16 @@ def park(scene):
     stationary(scene, "tower", (x, y), "slide-tower", 0, 0, 10, range(60))
     there_and_back(scene, "tag", (x - 5, y + 14), (x + 14, y + 18), "child", 1, 29, 6)
     # Visitors park along Parkstraße, outside the park paths.
-    scene.parked([(2158, 426, 2, 8), (2171, 441, 5, 8), (2184, 456, 0, 8)])
+    scene.parked(PARK_PARKING)
     return [x - 8, y + 1]
 
 
-def pizza(scene):
+def pizza(scene, reservations, *, reservations_only=False):
     # ALKIS labels the eastern hall 7/1. Its southern terrace and adjoining
     # parking apron are both visible in the orthophoto.
-    parasols(scene, [(936.3, -1583.7), (939.4, -1585), (942.2, -1585.5)])
-    scene.parked(
-        [
-            (*atlas_point(x, y), shade, 6)
-            for x, y, shade in [
-                (963.4, -1548.7, 5),
-                (966.9, -1549.6, 1),
-                (952, -1589, 2),
-            ]
-        ]
-    )
+    if not reservations_only:
+        parasols(scene, [(936.3, -1583.7), (939.4, -1585), (942.2, -1585.5)])
+        scene.parked(PIZZA_PARKING)
     home = [
         atlas_point(*p)
         for p in [(947.6, -1587.5), (948.6, -1583.3), (956, -1584.4), (968, -1586)]
@@ -187,12 +222,20 @@ def pizza(scene):
     door = [atlas_point(*p) for p in [(943, -1579.8), (946.8, -1581.3), (947, -1585.5)]]
     away = [(7942, 4225), (7947, 4231), (7966, 4227), (7980, 4223)]
     camera = tour(
-        scene, "punto", 6, home, away, door, [(7940, 4227), (7934, 4226), (7925, 4224)]
+        scene,
+        "punto",
+        6,
+        home,
+        away,
+        door,
+        [(7940, 4227), (7934, 4226), (7925, 4224)],
+        reservations=reservations,
+        reservations_only=reservations_only,
     )
     return home[0], camera
 
 
-def groceries(scene):
+def groceries(scene, reservations, *, reservations_only=False):
     # One vacant bay in the existing Feneberg west row. Other customers use
     # their own bays and the previously baked in-store stop.
     site = SITES["feneberg"]
@@ -203,10 +246,6 @@ def groceries(scene):
     home = [(2237, 2644), (2224, 2644), (2213, 2616), (2214, 2593)]
     bay_x, bay_y = parking_bay(site, "hotel")
     shop = [lot(bay_x, bay_y), lot(-9.6, bay_y), lot(-9.6, 39.5), lot(-31, 39.5)]
-    shop_manifest = json.loads((ROOT / "src/data/shopping-feneberg.json").read_text())
-    resident = next(
-        r for r in shop_manifest["routes"] if r["id"] == "feneberg-customer-car"
-    )
     camera = tour(
         scene,
         "tour-car",
@@ -222,7 +261,8 @@ def groceries(scene):
             lot(0, 3),
             lot(0, -0.5),
         ],
-        lot_period=resident["period"],
+        reservations=reservations,
+        reservations_only=reservations_only,
     )
     return home[0], camera
 
@@ -264,7 +304,7 @@ ERRANDS = {
 }
 
 
-def errand(scene, key):
+def errand(scene, key, reservations, *, reservations_only=False):
     site, plan = SITES[key], ERRANDS[key]
     angle = math.radians(site["angle"])
     cs, sn = math.cos(angle), math.sin(angle)
@@ -287,8 +327,6 @@ def errand(scene, key):
         ],
     )
     bay = lot(*local_bay)
-    manifest = json.loads((ROOT / f"src/data/shopping-{key}.json").read_text())
-    resident = next(r for r in manifest["routes"] if r["id"] == f"{key}-customer-car")
     tour(
         scene,
         "tour-car",
@@ -297,14 +335,56 @@ def errand(scene, key):
         [bay, *(lot(*p) for p in plan["aisle"])],
         [atlas_point(*p) for p in plan["door"]],
         [lot(*p) for p in plan["foot"]],
-        resident["period"],
+        reservations=reservations,
         start_seconds=plan["phase"],
+        reservations_only=reservations_only,
     )
     return bay
 
 
+def resident_and_parked_reservations():
+    _, drives = plan_drives()
+    fixed = []
+    for spaces in (
+        HOTEL_PARKING,
+        WORKS_PARKING,
+        BEACH_PARKING,
+        PARK_PARKING,
+        PIZZA_PARKING,
+        venue_parking(),
+    ):
+        for u, v, _, heading in spaces:
+            parked = reserve(np.array([(*world((u, v)), heading * math.tau / 32)]), 0)
+            if any(overlaps(parked, other) for other in drives):
+                raise ValueError(f"Venue parking at {u},{v} touches a road reservation")
+            fixed.append(parked)
+    return [*drives, *fixed]
+
+
+def plan_venue_reservations():
+    reservations = resident_and_parked_reservations()
+    pizza(SimpleNamespace(key="pizza-express"), reservations, reservations_only=True)
+    groceries(
+        SimpleNamespace(key="einkaufsfahrt"), reservations, reservations_only=True
+    )
+    for key in ERRANDS:
+        errand(
+            SimpleNamespace(key=f"besorgung-{key}"),
+            key,
+            reservations,
+            reservations_only=True,
+        )
+    return reservations
+
+
 def main():
+    if "--reservations-only" in sys.argv:
+        reservations = plan_venue_reservations()
+        write_reservations("venues", reservations[len(TRIPS) :])
+        return
     catalog = {}
+    reservations = resident_and_parked_reservations()
+    first_venue = len(TRIPS)
     for key, build in [
         ("hotel-yoga", hotel),
         ("klaeranlage", works),
@@ -314,38 +394,17 @@ def main():
         ("einkaufsfahrt", groceries),
     ]:
         scene = Scene(key)
-        result = build(scene)
         if build in (pizza, groceries):
-            point, camera = result
+            point, camera = build(scene, reservations)
             catalog[key] = dict(**scene.save(point), camera=camera)
         else:
-            catalog[key] = scene.save(result)
+            catalog[key] = scene.save(build(scene))
     for key in ERRANDS:
         scene = Scene(f"besorgung-{key}")
-        catalog[scene.key] = scene.save(errand(scene, key))
+        catalog[scene.key] = scene.save(errand(scene, key, reservations))
+    write_reservations("venues", reservations[first_venue:])
     parking = Scene("venue-parking")
-    # Off-street rows fitted to parked vehicles, painted bays and paved aprons
-    # in DOP20. The airfield cars stand on the grass beside the hangar.
-    rows = [
-        (8, [(11.3, 708.9), (19.1, 708.6), (26.9, 708.3)]),  # Bahnhof
-        (0, [(399.1, 53.8), (399.4, 47.7), (399.4, 41.1)]),  # school car park
-        (10, [(-64, 712.1), (-60.9, 712.1), (-52.8, 711.6)]),  # western station bays
-        (
-            8,
-            [(-8.7, -513.1), (-5.4, -513.1), (-2.2, -513.1)],
-        ),  # Fürst-Maximilian-Straße
-        (2, [(-1092.1, -4017.5), (-1097.9, -4019.1)]),  # Wallmusried
-        (7, [(-6.6, 787.8), (0.8, 787.6), (5.6, 787.6)]),  # concrete works apron
-        (
-            10,
-            [(-37.6, 202.4), (-33, 204.2), (-30.6, 198.8)],
-        ),  # lot west of Schloßstraße
-    ]
-    spaces = [
-        (*atlas_point(*point), (row + i * 2) % 6, heading)
-        for row, (heading, points) in enumerate(rows)
-        for i, point in enumerate(points)
-    ]
+    spaces = venue_parking()
     parking.parked(spaces)
     catalog[parking.key] = parking.save(list(spaces[0][:2]))
     (ROOT / "src/data/venues/venue-views.json").write_text(

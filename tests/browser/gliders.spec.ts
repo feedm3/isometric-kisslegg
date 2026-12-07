@@ -6,7 +6,8 @@ test("the next club glider reaches the launch while Wallmusried is offscreen", a
     if (r.url().includes("/map/gliders/")) requests.push(r.url());
   });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.clock.install();
+  const epoch = new Date("2026-01-01T10:00:00Z");
+  await page.clock.setFixedTime(epoch);
   await page.goto("/");
   const scene = page.getByRole("button", { name: /Segelflug am Windenstart/ });
   await expect(scene).toBeVisible();
@@ -22,7 +23,7 @@ test("the next club glider reaches the launch while Wallmusried is offscreen", a
   await page.getByRole("button", { name: "Ebenen" }).click();
   const motion = page.getByRole("switch", { name: "Leben auf der Karte" });
   await motion.click();
-  await page.clock.fastForward(68_000);
+  await page.clock.setFixedTime(new Date(+epoch + 80_000));
   await motion.click();
   await scene.click();
   await expect(page).toHaveURL(/#segelflug$/);
@@ -39,7 +40,7 @@ test("the next club glider reaches the launch while Wallmusried is offscreen", a
       [atStart, next],
     ),
   ).toBeLessThan(12);
-  await page.clock.fastForward(90_000);
+  await page.clock.setFixedTime(new Date(+epoch + 170_000));
   expect(await dg.evaluate((n: HTMLElement) => n.style.transform)).toBe(next);
   expect(requests.filter((path) => path.endsWith("flight.bin"))).toHaveLength(1);
   await page.reload();

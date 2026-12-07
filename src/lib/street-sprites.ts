@@ -14,7 +14,7 @@ export type View = {
   density?: number;
   padding?: number;
 };
-// Elapsed playing time on the map clock, including time spent outside this view.
+// Current world phase in seconds, independent of when this view was opened.
 export type StreetScene = ((elapsed: number, view: View) => void) & {
   hide?: () => void;
   active?: () => boolean;
@@ -69,6 +69,7 @@ export function streetSprite(
     viewPadding = 0,
     activity,
     fixedPoint,
+    actorScope = className,
   }: {
     density?: number;
     positionScale?: number;
@@ -78,6 +79,7 @@ export function streetSprite(
     viewPadding?: number;
     activity?: { id: string; title: string };
     fixedPoint?: number[];
+    actorScope?: string;
   } = {},
 ) {
   const { data, sheet, cell, columns } = book;
@@ -91,6 +93,7 @@ export function streetSprite(
   const node = document.createElement("canvas");
   node.className = className;
   node.dataset.route = route;
+  node.dataset.actor = `${actorScope}:${route}`;
   node.width = width;
   node.height = height;
   node.style.width = `${width / density}px`;

@@ -1,33 +1,8 @@
 import * as L from "leaflet";
-import { cloudMargin, containsPoint, tileCoverage } from "./map-footprint";
-import type { trains } from "./train-routes";
-import { servicePeriod } from "./train-service";
-
-type Train = (typeof trains)[number];
-
-export function clearTrainTime(train: Train, elapsed: number) {
-  // At the wrap a formation can be beyond the paper edge or under its clouds.
-  // Seek both ends of a short viewing window inland so the first frame lasts.
-  const halfLength = (train.cars * train.pitch) / 2;
-  const clear = (time: number) => {
-    const center = train.position(time);
-    const head = train.railPose(center + halfLength);
-    const tail = train.railPose(center - halfLength);
-    return (
-      tileCoverage(
-        Math.min(head.x, tail.x) - cloudMargin,
-        Math.min(head.y, tail.y) - cloudMargin,
-        Math.max(head.x, tail.x) + cloudMargin,
-        Math.max(head.y, tail.y) + cloudMargin,
-      ) === "inside"
-    );
-  };
-  for (let delay = 0; delay < servicePeriod; delay++)
-    if (clear(elapsed + delay) && clear(elapsed + delay + 5)) return elapsed + delay;
-  return elapsed;
-}
+import { containsPoint } from "./map-footprint";
 
 export type Tracking = false | "following" | "waiting";
+type FollowPoint = (elapsed: number) => number[] | undefined;
 
 export function followCamera(
   map: L.Map,
@@ -36,7 +11,7 @@ export function followCamera(
   signal: AbortSignal,
   changed: (state: Tracking) => void,
 ) {
-  let selected: ((elapsed: number) => number[]) | undefined;
+  let selected: FollowPoint | undefined;
   let frame = 0;
   let moved = false;
   let lastSettle = 0;
@@ -64,7 +39,7 @@ export function followCamera(
     if (!selected || document.hidden || signal.aborted) return;
     const elapsed = seconds();
     const point = selected(elapsed);
-    const inside = containsPoint(point[0], point[1]);
+    const inside = point && containsPoint(point[0], point[1]);
     publish(inside ? "following" : "waiting");
     if (inside && !zooming && !contacts.size && !mouseDown) {
       const target = map.project(coordinate(point));
@@ -162,6 +137,7 @@ export function followCamera(
     update();
   };
   document.addEventListener("visibilitychange", visible, { signal });
+  window.addEventListener("pageshow", visible, { signal });
   signal.addEventListener(
     "abort",
     () => {
@@ -173,7 +149,7 @@ export function followCamera(
   );
   return {
     active: () => !!selected,
-    start(point: (elapsed: number) => number[]) {
+    start(point: FollowPoint) {
       resetTouches();
       selected = point;
       update();

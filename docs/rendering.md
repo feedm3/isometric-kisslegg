@@ -218,24 +218,18 @@ detail and cloud edge in the exported atlas.
    heights before downsampling. Terrain shading uses a 10 m regional grid. At zooms 2 and 3 outside a
    village, the client enlarges the corresponding area of its regional tile.
    The central atlas supplies its own depth-rendered detail with a 64-pixel
-   transition into the countryside. Car routes end inside that transition. Tile indices are
+   transition into the countryside. The unified road routes continue across this transition. Tile indices are
    signed. Through zoom 3, each 256 px map tile carries 512 image samples per side. The town
    samples geometry at 3× linear resolution before reducing it to 2×. The
    regional pyramid is generated from lossless intermediate levels. A small
    overview stays behind the tile layer during camera changes. The atlas queues the
    visible land tiles first, then fills a half-tile margin. Panning shifts part of
-   that margin towards the direction of travel while retaining tiles for a reversal. The car sheet stores cropped 2× compact and estate-car frames in a lossless WebP. Its manifest records the crop within the centred cell and the bounds of short lane sections. Each six-byte little-endian pose
-   contains signed screen x and y followed by an unsigned sprite index. Scene pose files ending in `.bin` store byte-wise differences from the previous six-byte pose, compressed with gzip. `pose_stream.py` and `sprite-poses.ts` restore the original records before interpreting coordinates. Frame-to-model index files retain their two-byte entries.
-   Town car entries are 0.32 m apart and store coordinates in eighths of a native pixel.
-   The renderer interpolates between adjacent entries in the same lane and uses the nearer visibility mask.
+   that margin towards the direction of travel while retaining tiles for a reversal.
+   Each six-byte little-endian pose contains signed screen x and y followed by an unsigned sprite index. Scene pose files ending in `.bin` store byte-wise differences from the previous six-byte pose, compressed with gzip. `pose_stream.py` and `sprite-poses.ts` restore the original records before interpreting coordinates. Frame-to-model index files retain their two-byte entries.
+   Scheduled road packages store poses at intervals of at most 0.8 m. The renderer interpolates between adjacent entries and uses the nearer visibility mask.
 5. **Motion.** Cars follow the centre of the right-hand lane on two-way streets.
-   Both bakers round the lane's corners and measure travel along its own length.
-   Town cars sample the same bilinearly interpolated ground height as the street and share a reservation through
-   the Herrenstraße crossing. Followers keep a seven-metre centre spacing.
-   Twenty-eight cars use the L 265, sixteen travel in opposing lanes on the K 8043, and one uses the residential approach and waits
-   off-scene for 90 seconds between local trips. These are illustrative
-   frequencies. Open routes fade at the ends. The K 8043 cars disappear before the L 265 conflict area, with 13 m reserved for clearance. Cars on the K 8043 stream bridge (OSM way 215456212) follow the same bank-to-bank grade as the carriageway. The foreground mask includes the parapet. Visible road traffic updates on display frames. Other street scenes target 24 updates per second. Hidden tabs and
-   offscreen scenes skip painting. Scheduled journeys follow the page clock. Pan and zoom remain available when paused.
+   The offline planner rounds lane transitions and schedules a fixed fleet on closed connected routes.
+   Swept vehicle footprints reserve their shared lanes. Authored trips, occupied bays and timed rail crossings participate in the same 720-second schedule. Cars on the K 8043 stream bridge (OSM way 215456212) follow the same bank-to-bank grade as the carriageway. The foreground mask includes the parapet. Visible road traffic updates on display frames. Other street scenes target 24 updates per second. Hidden tabs and offscreen scenes skip painting. All schedules use the device's UTC phase. Pan and zoom remain available when paused.
 
 ## Trees
 
@@ -436,14 +430,14 @@ The fifteen walks in `data/walks.json` each use a single mapped footway or the
 centre of a sided sidewalk as painted by the road generator. The importer keeps
 walking access and barrier/crossing tags. The baker cuts the path at roads, railways and mapped stops and excludes the surveyed and supplementary building footprints with 0.4 m of shoulder clearance, then trims the ends. An optional `sectionMetres` range follows the walk's direction along the resulting footpath. The palace and eastern Schlosspark walks use shorter visible stretches beside the updated crown silhouettes. Each walker takes a short break
 before retracing the same ground with a separately drawn return heading.
-Clothing, stride, speed and the number of people are illustrative.
+The Kirchplatz walk has a phase advance recorded in `data/walks.json` to give the resident shopper's shared footpath clearance. Clothing, stride, speed and the number of people are illustrative.
 
 `scripts/map/walkers.py` uses the full town depth buffer during `build.py`.
 The output includes `walkers.webp`, six-byte poses in `walkers.bin` and
 `src/data/walks.json`. The signed x/y fields store the foot anchor in quarter
 pixels. Subtract the sheet anchor divided by its sample density when drawing.
 The manifest identifies the two traversals of each walk. Cars and pedestrians
-share a 24 Hz clock and depth order, and culled actors skip canvas updates.
+share the device-time phase and depth order, and culled actors skip canvas updates.
 Both follow the map's motion switch and browser visibility. The research guide
 covers the art and geometry needed for [future local scenes](town-life.md).
 
@@ -466,7 +460,7 @@ boundary. The main visible paths are traced from DOP20 (EPSG:25832, 565435, 5293
 
 ## Cycling school
 
-The `#fahrradschule` view fits the entire Jugendverkehrsschule. The vector survey in `data/cycling-school.json` traces the variable pavement widths, islands, mini-roundabout, crossing, arrows, stop lines and school apron from the LGL DOP20. The OSM network guides the alignments under the southern tree canopy. Eight children keep right through the full training street network, including the mini-roundabout and both southern bends. The parking apron is scenery. Each signal head shares its approach geometry with the painted stop bar. Riders brake, wait with their front wheel behind the bar, and start when their direction turns green. The two axes alternate with a short all-red clearance interval. Whole signal-cycle offsets keep the eight riders synchronised and clear of each other throughout the loop. The signal timings illustrate a lesson with the police instructor. [School reference gallery](https://www.verkehrswacht-allgaeu.de/angebote-tatigkeiten/radfahrausbildung/)
+The `#fahrradschule` view fits the entire Jugendverkehrsschule. The vector survey in `data/cycling-school.json` traces the variable pavement widths, islands, mini-roundabout, crossing, arrows, stop lines and school apron from the LGL DOP20. The OSM network guides the alignments under the southern tree canopy. Eight children keep right through the full training street network, including the mini-roundabout and both southern bends. The parking apron is scenery. Each signal head shares its approach geometry with the painted stop bar. Riders brake, wait with their front wheel behind the bar, and start when their direction turns green. The two axes alternate with a short all-red clearance interval. The lesson takes 360 seconds and repeats twice per atlas cycle. Whole 12-second signal-cycle offsets keep the eight riders synchronised and clear of one another. The generator aligns every leg with its next green window. The signal timings illustrate a lesson with the police instructor. [School reference gallery](https://www.verkehrswacht-allgaeu.de/angebote-tatigkeiten/radfahrausbildung/)
 
 The region build projects the original vector artwork through the terrain and clips pavement and bicycles against the same town and regional foreground surfaces across the western map edge. With the verified central survey archives and town height/depth caches present, `.venv/bin/python scripts/map/cycling_school.py` rebuilds this scene independently. The shared clock handles pausing, visibility and reduced motion.
 
@@ -497,7 +491,9 @@ tile pyramid and fresh masks for every pose.
 
 The regional build projects right-hand lanes onto the same terrain used to paint each street. In the town it reads the depth and height caches produced by the town build (about 447 MiB under `.cache/sources`). Outside it samples a small neighbourhood of the regional scene's roof, crown and terrain heights. It stores clean headings once for a compact car, an estate car and a three-axle concrete mixer. Each partially occluded pose adds a bit mask over the vehicle’s painted pixels. This also handles a visible sliver of cab beside a foreground roof. Files in `public/map/road-life` are self-contained gzip-compressed patches with a small JSON header, eighth-pixel lane samples and a deduplicated visibility table. Only patches intersecting the camera are decoded. Panning away releases their canvases and buffers.
 
-The dense central junction uses its own queue. The regional generator excludes its occupied corridors, merges compatible public ways and fades vehicles at the ends of those drives. A classified corridor continues through street-name changes. Each storage section carries its local OSM name and shares the corridor’s vehicle spacing, speed and phase. A vehicle reaches the first pose of the next section at full opacity. At a change in lane count or access, trips can end at an island nose so a car cannot turn straight back onto the opposing arm. At crossing roads the lower-priority approach ends before the conflicting lane. These ambient trips illustrate road activity. Their source is the [state road network](https://mobidata-bw.de/dataset/strassennetz-netzknoten-baden-wuerttemberg) and OSM access/direction tags. No real traffic counts, schedules or company deliveries are implied. Bridges, tunnels and restricted roads without a verified route/height are skipped. The OSM geometry and SIB edition, sources and credits are recorded in [the attribution file](../ATTRIBUTION.md).
+A single fleet covers the central junction and the surrounding villages. Each storage section carries its local OSM name and references the same vehicle identities and travel times as the adjacent sections. The shared pose and mask at each boundary keep a car continuous as its renderer changes packages. The planner uses access and direction tags to find a connected return. The fleet carries through traffic along the Herrenstraße west arm and through both level crossings on Schloßstraße. Schillerstraße, Uhlandstraße and the upper Schützengasse approach end at mapped footways. Without a verified turning area, those dead-end sections have no scheduled vehicle movements. Road paths, schedules and volumes are illustrative. [Source credits and state road network](../ATTRIBUTION.md)
+
+Rebuild the four authored reservations described below, then run `.venv/bin/python scripts/map/regional_traffic.py` against the pinned road and rail survey. The main regional generator builds rail geometry before the road fleet. The installed road index records the 720-second period, the input reservation digest, the schedule object's content-based filename and the pose packages. Verify the digest and package transitions with `PYTHONPATH=scripts/map .venv/bin/python -m unittest test_regional_traffic`.
 
 The Schlosspark party shares the walker compositor. Its 50 guests use one 6× preview sheet and one six-byte pose per gesture frame. Small 12× and 24× sheets each contain up to four nearby guests. A 3× phone at zoom 6 needs 24 samples per native map pixel. Each group upgrades from the original geometry when it intersects the visible screen and the preview has insufficient resolution. Zooming out or leaving the group drops the high-resolution canvases and sheet references. The base book supplies the poses at every resolution, including while a detail image loads or fails. The stage and garland have matching tiers. To reproduce the three tiers from the verified town depth and height caches, run `.venv/bin/python scripts/map/party.py`. The [town-life guide](town-life.md) describes the cast and the [benchmark](renderer-benchmark.md) records the animation measurements.
 
@@ -529,14 +525,16 @@ town height/depth cache, run `.venv/bin/python scripts/map/schoolyard.py`.
 
 ## Kißlegg station
 
-The scene list has one entry per train. Open `#ice`, `#arverio` or `#bodo` to follow that formation. The legacy `#bahnhof` link opens the ICE. When a selected train is entering the cloud bank, the guide advances the shared railway timetable to its next clear passage. All three formations keep their relative spacing, and paused motion stays paused. The signed OSM way lists in
+The scene list has one entry per train. Open `#ice`, `#arverio` or `#bodo` to follow that formation. The legacy `#bahnhof` link opens the ICE. The guide waits for both ends of a selected formation to clear the painted edge and its clouds before following. Selecting a formation preserves the world time. The signed OSM way lists in
 `scripts/map/station.py` join at shared endpoints. The centre of each formation
 stops at its mapped stop position. The blue Arverio FLIRT has paired white doors and a swept white side marking.
 The other regional formation couples two white and yellow Regio-Shuttle cars
 with raked cab windows, yellow doors and diagonal window braces. Art references
 are the [Arverio FLIRT press photograph](https://www.arverio-by.de/unternehmen/presse)
 and the [DB photograph at Kißlegg station, page 9](https://bauprojekte.deutschebahn.com/media/projects/13759/docs/PR_abs48_deutschlandtakt_kisslegg_bf_20240911.pdf#page=9).
-ICE and Arverio enter from Wangen via Wallmusried, call at different platforms and continue towards Leutkirch. Their arrivals are staggered by four minutes within an eight-minute circuit. Each formation clears the edge before reappearing on the Wangen approach. The bodo uses the Reute branch in both directions. Its centre remains at the third platform for 18 seconds before reversing along the same poses. The signed ways at the switches are explicit in `scripts/map/railway.py`. Outside the yard the baker follows unambiguous connections in the regional OSM extract, projects the vertices onto the painted railway and clips the route beyond the illustrated boundary. Service assignments, speeds, formations and timing are illustrative. The regional builds also export these paths and their foreground masks. To rebuild independently, run `.venv/bin/python scripts/map/railway.py` followed by `.venv/bin/python scripts/map/rail_masks.py` after rebuilding station assets.
+ICE and Arverio pass at their own Kißlegg platforms at phase 0 and 360 seconds. Between visits they use opposite single-track branches towards Wangen via Wallmusried and towards Leutkirch. The double-ended formations keep the same coaches and positions along the rail while changing direction. The bodo uses the Reute branch and dwells at the third platform for 18 seconds each visit. The signed ways at the switches are explicit in `scripts/map/railway.py`. Outside the yard the baker follows connected ways in the regional OSM extract. Each train slows, holds briefly and reverses on its existing track beyond the illustrated boundary, where its complete formation has cleared the painted area. The turnaround locations, service frequencies and speeds illustrate the atlas. The railway generator exports these points and the timetable in `src/data/railway-turnbacks.json`. Run `.venv/bin/python scripts/map/railway.py` and then `.venv/bin/python scripts/map/rail_masks.py` to rebuild from the survey. Use `railway.py --turnbacks-only` for timing changes that reuse the same track geometry.
+
+The camera waits for both ends of a followed train to clear the cloud bank. The rail and road bakers share the surveyed level crossings and timetable. Use `.venv/bin/python scripts/map/rail_crossings.py --witness` after a timetable change, then run the Python reservation and TypeScript playback tests to compare every crossing window.
 
 The regional build bakes the station. To rebuild it separately after the town
 depth cache is available, run `.venv/bin/python scripts/map/station.py`.
@@ -558,11 +556,7 @@ the yard or traffic lanes. Foreground roofs and trees clip individual coaches
 inside each formation. Only views intersecting the station at zoom 0 and above load its artwork and pose pack. The pack delta-codes six-byte poses and groups visibility masks by carriage heading. Within a group it stores each mask byte across all variants consecutively, so the painter can read one column directly from the decompressed bytes. Below zoom 0, the regional renderer draws the same carriages at map scale everywhere and skips the foreground mask downloads. Lightweight camera anchors every 16 metres allow the
 guide to locate a train before loading its sprites.
 
-The map keeps one in-memory clock for the lifetime of the page. A scene reads
-its scheduled pose from elapsed playing time when it becomes visible. Panning,
-zooming and tab visibility control painting. The motion switch freezes time
-for the whole map, including offscreen trains. The stateful junction retains its
-crossing reservation and queue between visits.
+The train renderers and follow camera sample the same phase of the 720-second UTC clock. Panning, zooming and tab visibility control painting. The motion switch freezes the local view and rejoins the current phase when resumed.
 
 ### Exterior train visibility
 
@@ -626,13 +620,15 @@ a clear or partially occluded pose at the highest zoom in a browser test.
 
 ## Wallmusried gliders
 
-At `#segelflug`, the ASK 13, DG 300 and Twin Astir II Acro share one 204-second circuit, launching 68 seconds apart. The club's sketch and the DOP20 locate the NW launch and the approach from beyond the railway to runway 25. The northern excursion and the return to the start on the grass are authored for the atlas.
+At `#segelflug`, the ASK 13, DG 300 and Twin Astir II Acro share one 240-second circuit, launching 80 seconds apart. Each flight and ground retrieval follows the original route and pace. Time at the launch point completes the circuit, and the same three aircraft run it three times per atlas cycle. The generator checks separation throughout the sampled taxi, takeoff, flight and landing tracks. The club's sketch and the DOP20 locate the NW launch and the approach from beyond the railway to runway 25. The northern excursion and the return to the start on the grass are authored for the atlas.
 
 Run `.venv/bin/python scripts/map/gliders.py` with the regional terrain archives available to rebuild the scene bounds, mown grass and flight pack. The generator samples position, ground projection, heading, pitch and bank every half-second. The camera track is available before artwork loads. The lazy renderer uses the same samples and interpolates attitude from the flight pack on the common map clock. Only visible aircraft allocate full-size canvases, and translation reuses painted artwork until the attitude or display density changes. The same vector model supplies the base and close views. After building, `node scripts/scene-previews.mjs` refreshes the flight thumbnails from the export. Each aircraft has a shareable follow view (`#segelflug-ask-13`, `#segelflug-dg-300` and `#segelflug-twin-astir-ii-acro`). The train and glider cameras sample the map clock on display frames. Closing the follow control preserves the current view.
 
 ## Rinninger concrete works
 
 Run `.venv/bin/python scripts/map/concrete_yard.py` with the central regional survey tile in the source cache. The generator reconstructs the yard around the surveyed mixing tower. A transparent difference image replaces its simplified roof envelope with steelwork and open loading positions. Base and tiled close views share the same ground anchors. Each mixer backs under the outlet, waits for loading, then returns to Stolzenseeweg by the eastern gate. Occlusion samples include the illustrated stock, tower, neighbouring survey buildings and crowns. The scene link is `#betonwerk`. After building the export, run `node scripts/scene-previews.mjs betonwerk` and rebuild to publish its three thumbnail sizes.
+
+The two mixers share a continuous 180-second route with a 90-second offset. The extra time fits inside the loading stop, so the inbound and outbound sections retain their speed. The generator checks the join and the distance between the mixers across the world cycle.
 
 ## Supermarket forecourts
 
@@ -641,15 +637,40 @@ archives and run `.venv/bin/python scripts/map/shopping.py`. The generator fits
 rows and entrances in local metres for Feneberg, Netto, EDEKA Hammer and ALDI
 SÜD. At Erlenweg it follows the building edition shown on the map. Survey depth
 clips the cars, shoppers and fittings against buildings and tree crowns.
-Each visiting car and driver share an arrival, walk, shopping stop and departure
-on the map clock. The ordinary forecourt image stays visible while close-zoom
-detail tiles load. Rebuild the export, run
+Each forecourt customer drives from a reserved waiting bay to its own shopping
+bay and returns along the lot aisle. The driver shares the car's timetable and
+walks to the shop during the stop. Each of the 76 parked cars has a stable ID
+and one pose. Their shadows remain part of the forecourt image. At Feneberg
+two parked cars use other marked bays to clear the named shopping tour's
+turn into the west row. The generator checks all vehicle footprints over the
+720-second timetable. The shopping tour tests also check clearance between
+each car and the other driver when that person is on foot. Each extra shopper
+uses the same world clock. The tests sweep the visible pedestrian pairs and
+the shopper's clearance from both cars between successive pose changes.
+
+The ordinary forecourt image stays visible while close-zoom detail tiles load.
+Rebuild the export, run
 `node scripts/scene-previews.mjs einkauf-feneberg einkauf-netto einkauf-edeka einkauf-aldi`
 and build again to include the guide thumbnails.
 
 ## Venue activities and driving tours
 
-Run `.venv/bin/python scripts/map/venue_life.py` from the checkout. The generator uses the committed projected survey cells for ground height and building/tree depth, and the OSM street extract for directed driving routes. Ground anchors are fitted to the visible atlas edition. Each trip shares a timetable between car and driver. Followable trips also export a simplified camera track with stops during loading, shopping and handover. Four shopping trips use reserved bays at Feneberg, ALDI, Netto and EDEKA. Their phases and periods are matched to each store’s existing customer so the cars clear the shared aisle on every cycle. The generator checks parked footprints for overlap and clearance from through roads. Parked cars have one pose. Their shared parking layer needs no animation tick.
+Run `.venv/bin/python scripts/map/venue_life.py` from the checkout. The generator uses the committed projected survey cells for ground height and building/tree depth, and the OSM street extract for directed driving routes. Ground anchors are fitted to the visible atlas edition. Each of the five driving tours shares a 720-second timetable between car and driver. The existing travel, shopping and handover durations fit inside the timetable, and the car rests at its home bay for the remaining time. Followable tours also export a camera track on the same timeline. Four shopping tours use reserved bays at Feneberg, ALDI, Netto and EDEKA. Their times leave clearance for each store's forecourt customer. The 43 venue cars retain their existing IDs and one pose each. The generator checks their footprints against other parked cars in each scene, nearby through roads and the scheduled resident and venue drives.
+
+The ordinary road generator reads the committed world-time reservations in
+`data/road-reservations`. Each pack contains local survey coordinates,
+headings and footprint radii, with one sample per eighth of a second for a
+full 720-second cycle. Run these commands to regenerate the packs alone.
+
+```sh
+.venv/bin/python scripts/map/resident_drives.py --reservations-only
+.venv/bin/python scripts/map/venue_life.py --reservations-only
+.venv/bin/python scripts/map/shopping.py --reservations-only
+.venv/bin/python scripts/map/concrete_yard.py --reservations-only
+```
+
+After changing a trajectory, run its generator without the flag to update
+the public poses and manifests too, then rebuild the ordinary road timetable.
 
 Each activity ships its own cropped base sprite book, delta-coded poses and small close-view model strips. After exporting, run `node scripts/scene-previews.mjs hotel-yoga klaeranlage strandbad schlosspark-spielplatz pizza-express`, then build again to publish the guide images.
 
@@ -659,7 +680,7 @@ The neighbourhood has 35 surveyed residential buildings with a ground-footprint 
 
 After building the town height and depth caches, use `.venv/bin/python scripts/map/neighbourhood.py` to reproduce the household inventory, activity views, animation manifests and WebP sheets. To add a discovery, define its miniature in [neighbourhood_art.py](../scripts/map/neighbourhood_art.py) and associate its ID and period with a surveyed house in [neighbourhood.py](../scripts/map/neighbourhood.py). The site selector checks foreground visibility and surface evidence at the foot anchor. Flowers need planted ground, quiet activities need a side or back garden, and sweeping needs a front or side court with a clear patch of paving. Inspect the exported scene at zoom 6 and watch a complete cycle. A fixed household stores its ground anchor once. All artwork densities share that anchor and the same animation phase.
 
-The four neighbourhood drives start in the same district. A selected car keeps its identity on the road, in its parking space and on returning home. The follow caption uses the trip's parking intervals on the map clock. Use `.venv/bin/python scripts/map/resident_drives.py` to rebuild from the local survey cells and road extract. A new trip needs a connected outward and return route, a bay at each stop and a walking route for an errand or visit. The generator checks each pair for the full repeat period of their two schedules. It checks clearance continuously between consecutive baked poses, including the heading change halfway through each segment and the rounding of their ground anchors. It also checks that the car stays in its parking bay throughout every advertised stop. The browser suite exercises stop, resume, drive selection and a full cycle.
+The four neighbourhood drives start in the same district. A selected car keeps its identity on the road, in its parking space and on returning home. The Feierabendrunde and Gartenfest repeat every 180 seconds, the Sonntagsrunde every 360 seconds and the Herrenstraße shopping trip every 720 seconds. The camera and follow caption use the same local timetable, including its parking intervals. Use `.venv/bin/python scripts/map/resident_drives.py` to rebuild from the local survey cells and road extract. A new trip needs a connected outward and return route, a bay at each stop and a walking route for an errand or visit. The generator checks each pair across the 720-second world loop. It checks clearance continuously between consecutive baked poses, including the heading change halfway through each segment and the rounding of their ground anchors. It also checks that the car stays in its parking bay throughout every advertised stop. The browser suite exercises stop, resume, drive selection and a full cycle.
 
 Compare the touched district and an unrelated view before adding more streets. The [mobile measurements and reproduction commands](neighbourhood-performance.md) cover cold and repeat visits, touch panning, a moving follow camera, and extra on-screen garden artwork.
 

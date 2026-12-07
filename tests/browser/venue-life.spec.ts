@@ -13,6 +13,7 @@ test("venue art loads at its location and paints recognizable close-up actors", 
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(new Date(0));
   const requests = new Set<string>();
   page.on("request", (request) => requests.add(new URL(request.url()).pathname));
   await page.goto("/#segelflug");
@@ -69,6 +70,7 @@ test("venue art loads at its location and paints recognizable close-up actors", 
 
 test("the playground stays visible while close artwork is unavailable", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(new Date(0));
   await page.route("**/schlosspark-spielplatz/models/*.webp", (route) => route.abort());
   await page.goto(`/?view=${venues["schlosspark-spielplatz"].point.join(",")},6`);
   const swing = page.locator('[data-route="swing"]');
@@ -95,7 +97,8 @@ for (const [id, carId, arrive, wait, returnHome] of [
   test(`${id} follows the car to a stop and home while its driver runs the errand`, async ({
     page,
   }) => {
-    await page.clock.install();
+    await page.clock.install({ time: new Date(-1000) });
+    await page.clock.pauseAt(new Date(0));
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto(`/#${id}`);
     const car = page.locator(`[data-route="${carId}"]`);
@@ -137,7 +140,7 @@ for (const [id, carId, arrive, wait, returnHome] of [
     await page.clock.fastForward(30000);
     expect(await position()).toBe(atDestination);
     await motion.click();
-    await page.clock.fastForward((returnHome - arrive - wait) * 1000);
+    await page.clock.fastForward((returnHome - arrive - wait - 30) * 1000);
     await expect.poll(position).toBe(home);
     await expect(car).toBeInViewport();
   });

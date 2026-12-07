@@ -12,6 +12,7 @@ from raster import SCALE, D
 from sources import ROOT
 from venue_models import BASE, DETAIL, SIZE, artwork, base_art
 from venue_survey import check_parked_spaces, elevation, foreground
+from world_time import WORLD_LOOP_SECONDS
 
 COLUMNS = 8
 
@@ -26,7 +27,7 @@ class Scene:
         self.bounds = []
         self.fixtures = {}
 
-    def track(self, name, period, poses):
+    def track(self, name, period, poses, *, sample_period=None):
         start = len(self.records) // 6
         points = []
         axis = (np.arange(SIZE * BASE) + 0.5) / BASE - SIZE / 2
@@ -66,6 +67,8 @@ class Scene:
                 "period": period,
             }
         )
+        if sample_period is not None:
+            self.routes[-1]["samplePeriod"] = sample_period
         # Keep bounds along roads narrow instead of enabling a layer inside
         # the entire rectangle between the two stops.
         for group in range(0, len(points), 32):
@@ -177,5 +180,7 @@ class Scene:
         check_parked_spaces(self.key, sites)
         for i, (u, v, shade, angle) in enumerate(sites):
             self.track(
-                f"{self.key}-parked-{i}", 1, [(u, v, "parked", shade, angle, 0, 0)]
+                f"{self.key}-parked-{i}",
+                WORLD_LOOP_SECONDS,
+                [(u, v, "parked", shade, angle, 0, 0)],
             )

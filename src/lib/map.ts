@@ -9,7 +9,7 @@ import { type MapActivity, mapActivities, type SceneBounds } from "./map-activit
 import { mapAsset } from "./map-asset";
 import { MapBackdrop, paintTouchBackdrop } from "./map-backdrop";
 import { mapClock } from "./map-clock";
-import { clearTrainTime, followCamera, type Tracking } from "./map-follow";
+import { followCamera, type Tracking } from "./map-follow";
 import { cloudMargin, containsPoint, tileCoverage } from "./map-footprint";
 import { AtlasTiles } from "./map-tiles";
 import { type MapView, maximumZoom, replaceMapView } from "./map-url";
@@ -70,8 +70,6 @@ type Options = {
   zoomChanged: (canIn: boolean, canOut: boolean) => void;
 };
 export function createMap(node: HTMLElement, options: Options) {
-  let railwayOffset = 0;
-  const railwayTime = (elapsed: number) => elapsed + railwayOffset;
   const abort = new AbortController();
   const clock = mapClock();
   const map = new AtlasViewport(node, {
@@ -91,9 +89,8 @@ export function createMap(node: HTMLElement, options: Options) {
     keyboard: true,
   });
   const coord = (pixel: number[]) => map.unproject(L.point(pixel[0], pixel[1]), atlas.nativeZoom);
-  const trainSeconds = () => railwayTime(clock.seconds());
   const tracking = followCamera(map, clock.seconds, coord, abort.signal, options.trackingChanged);
-  const activities = mapActivities(options.sceneBounds, railwayTime);
+  const activities = mapActivities(options.sceneBounds);
   const bounds = L.latLngBounds(coord([0, atlas.height]), coord([atlas.width, 0]));
   const [west, north, east, south] = footprint.bounds;
   const extent = L.latLngBounds(coord([west, south]), coord([east, north]));
@@ -196,28 +193,24 @@ export function createMap(node: HTMLElement, options: Options) {
     overviewActive = false;
     window.clearTimeout(urlTimer);
   });
-  function revealTrain(train: NonNullable<MapActivity["train"]>) {
-    const elapsed = trainSeconds();
-    railwayOffset += clearTrainTime(train, elapsed) - elapsed;
-  }
   function watch(activity: MapActivity) {
     navigate(() => {
-      const { view, train, pointAt, drive } = activity;
+      const { view, pointAt, drive } = activity;
       if ("point" in view) {
-        if (train) revealTrain(train);
-        map.setView(coord(pointAt?.(clock.seconds()) ?? view.point), view.zoom, {
+        const point = pointAt?.(clock.seconds());
+        const inAtlas = point && containsPoint(point[0], point[1]);
+        map.setView(coord(inAtlas ? point : view.point), view.zoom, {
           animate: false,
         });
         if (pointAt && drive) {
-          let nextChange = -1;
+          let previous: string | undefined;
           tracking.start((elapsed) => {
-            if (elapsed >= nextChange) {
-              const time = (elapsed + drive.phase) % drive.period;
-              const stop = drive.stops.find((s) => time >= s.start && time < s.end);
-              const end =
-                stop?.end ?? drive.stops.find((s) => s.start > time)?.start ?? drive.period;
-              nextChange = elapsed + end - time;
-              options.driveChanged(stop?.label ?? "Unterwegs");
+            const time = (elapsed + drive.phase) % drive.period;
+            const stop = drive.stops.find((s) => time >= s.start && time < s.end);
+            const status = stop?.label ?? "Unterwegs";
+            if (previous !== status) {
+              previous = status;
+              options.driveChanged(status);
             }
             return pointAt(elapsed);
           });

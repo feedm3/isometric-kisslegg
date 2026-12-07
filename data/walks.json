@@ -4,7 +4,7 @@
   {"id":"schlossstrasse-centre","way":1352903881,"side":"right"},
   {"id":"schlossstrasse-palace","way":1264411028,"side":"left","reverse":true},
   {"id":"schlossstrasse-north","way":435958740,"side":"left"},
-  {"id":"kirchplatz-path","way":36959354,"side":"path"},
+  {"id":"kirchplatz-path","way":36959354,"side":"path","phaseAdvance":24},
   {"id":"palace-path","way":35172595,"side":"path","reverse":true,"sectionMetres":[36,53]},
   {"id":"schlosspark-west","way":43118772,"side":"path"},
   {"id":"schlosspark-central","way":43118773,"side":"path","reverse":true},

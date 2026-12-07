@@ -12,10 +12,12 @@ from scipy.interpolate import CubicHermiteSpline, PchipInterpolator
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 from sources import ORIGIN, ROOT
+from world_time import WORLD_LOOP_SECONDS
 
 # Seconds, east and north relative to (564000, 5289000), height above grass.
 # Launch NW on the mown 30 strip. Return across the railway from ENE to 25.
 # The large northern circuit and the short ground retrieve are illustrative.
+CIRCUIT_SECONDS = WORLD_LOOP_SECONDS // 3
 COURSE = [
     (0, 770, 186, 0),
     (3, 759, 193, 0),
@@ -43,7 +45,7 @@ COURSE = [
     (189, 782, 182, 0),
     (193, 776, 182, 0),
     (198, 770, 186, 0),
-    (204, 770, 186, 0),
+    (CIRCUIT_SECONDS, 770, 186, 0),
 ]
 STEP = 0.5
 
@@ -126,6 +128,25 @@ def bake():
             terrain.add(e, n)
     ground = terrain.at(east, north)
     lift = height(t)
+    models = fleet()
+    slot_seconds = CIRCUIT_SECONDS // len(models)
+    ground_track = np.column_stack((east, north))
+    # The whole wingspan clears the other airframes during launch, landing and
+    # retrieval. Vertical separation is deliberately unnecessary on this course.
+    for slot in range(1, len(models)):
+        offset = round(slot * slot_seconds / STEP)
+        relative = ground_track - np.roll(ground_track, offset, axis=0)
+        movement = np.roll(relative, -1, axis=0) - relative
+        movement_squared = np.sum(movement * movement, axis=1)
+        closest = np.divide(
+            -np.sum(relative * movement, axis=1),
+            movement_squared,
+            out=np.zeros(len(relative)),
+            where=movement_squared > 0,
+        ).clip(0, 1)
+        separation = np.linalg.norm(relative + closest[:, None] * movement, axis=1)
+        if separation.min() < 24:
+            raise ValueError("Two gliders occupy the same part of the course")
     # Aloft the glide is independent of small hollows in the ground below.
     blend = np.minimum(lift / 65, 1)
     z = ground + lift + blend * (ground[0] - ground)
@@ -137,6 +158,7 @@ def bake():
     heading[speed < 0.01] = np.arctan2(7, -11)
     heading = np.unwrap(heading)
     pitch = np.arctan2(np.gradient(z, STEP), np.maximum(speed, 1))
+    pitch[speed < 0.01] = 0
     roll = np.clip(np.arctan(speed * np.gradient(heading, STEP) / 9.81), -0.65, 0.65)
     roll *= np.minimum(lift / 16, 1)
     poses = np.column_stack(
@@ -159,7 +181,7 @@ def bake():
     pack = {
         "attitudes": poses[:, 2:].round(2).tolist(),
         "camera": camera,
-        "models": fleet(),
+        "models": models,
         "grass": mowing(terrain),
     }
     (directory / "flight.bin").write_bytes(
@@ -183,8 +205,9 @@ def bake():
             {
                 "id": "segelflug-" + m["name"].lower().replace(" ", "-"),
                 "name": m["name"],
+                "launch": slot * slot_seconds,
             }
-            for m in pack["models"]
+            for slot, m in enumerate(models)
         ],
         "point": poses[0, :2].round().astype(int).tolist(),
         "bounds": bounds,

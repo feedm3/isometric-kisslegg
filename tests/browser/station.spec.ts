@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
 
+const epoch = new Date("2026-01-01T10:00:00Z");
+
 test("the guide finds each moving train after time away and preserves a paused journey", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const epoch = new Date("2026-01-01T10:00:00Z");
-  await page.clock.install({ time: epoch });
+  await page.clock.setFixedTime(new Date(+epoch + 10_000));
   await page.goto("/");
   const motion = page.getByRole("switch", { name: "Leben auf der Karte" });
 
@@ -44,7 +45,7 @@ test("the guide finds each moving train after time away and preserves a paused j
   await motion.click();
   await page.getByRole("button", { name: "Kißlegg – zur Kartenübersicht" }).click();
   await expect(page.locator(".train-car").first()).toBeHidden();
-  await page.clock.fastForward(43000);
+  await page.clock.setFixedTime(new Date(+epoch + 75_000));
   await page.getByRole("button", { name: "Ebenen" }).click();
   await motion.click();
   await visit("arverio", "Arverio");
@@ -52,67 +53,42 @@ test("the guide finds each moving train after time away and preserves a paused j
   const away = await visit("ice", "ICE");
   expect(away - start).toBeGreaterThan(400);
   await page.getByRole("button", { name: "Kißlegg – zur Kartenübersicht" }).click();
-  await page.clock.fastForward(60000);
+  await page.clock.setFixedTime(new Date(+epoch + 135_000));
   await visit("arverio", "Arverio");
   await visit("bodo", "bodo-Regionalzug");
   expect(await visit("ice", "ICE")).toBe(away);
 });
 
-for (const [id, title, timeAtCloud, cars] of [
-  // ICE is still leaving towards Leutkirch, shortly before its wrap at 147.6 s.
-  ["ice", "ICE", 145, 4],
-  ["arverio", "Arverio", 389, 3],
-  ["bodo", "bodo-Regionalzug", 265, 2],
+for (const [id, title, timeAtTurnback, timeUnderCloud, cars] of [
+  ["ice", "ICE", 188, 216, 4],
+  ["arverio", "Arverio", 188, 213.625, 3],
+  ["bodo", "bodo-Regionalzug", 203, 230.375, 2],
 ] as const) {
-  test(`selecting the paused ${title} under the edge clouds reveals the whole formation`, async ({
+  test(`following ${title} waits for the same formation to return from its turnback`, async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.clock.install();
-    await page.goto("/");
-    const motion = page.getByRole("switch", { name: "Leben auf der Karte" });
-    await page.getByRole("button", { name: "Ebenen" }).click();
-    await motion.click();
-    await page.clock.fastForward(timeAtCloud * 1000);
-    await motion.click();
-    await page
-      .getByRole("list", { name: "Szenen" })
-      .getByRole("button", { name: new RegExp(`^${title} `) })
-      .click();
+    await page.clock.setFixedTime(new Date(+epoch + timeAtTurnback * 1000));
+    await page.goto(`/#${id}`);
+    const row = page.getByRole("button", { name: new RegExp(`^${title} `) });
+    await expect(row).toHaveAttribute("aria-pressed", "true");
+    await expect(row).toContainText("Wartet");
     const formation = page.locator(`.rural-coach[data-route="${id}"]:visible`);
+    await expect(formation).toHaveCount(0);
+    await page.getByRole("button", { name: "Ebenen" }).click();
+    const motion = page.getByRole("switch", { name: "Leben auf der Karte" });
+    await expect(motion).not.toBeChecked();
+    await page.clock.setFixedTime(new Date(+epoch + timeUnderCloud * 1000));
+    await expect(row).toContainText("Wartet");
+    await motion.click();
+    await expect(motion).toBeChecked();
+    // The train's centre is already inside the map while a cab is under clouds.
+    await expect(row).toContainText("Wartet");
+    await page.clock.setFixedTime(new Date(+epoch + 290_000));
+    await expect(row).toContainText("Stopp");
     await expect(formation).toHaveCount(cars);
     for (let i = 0; i < cars; i++) await expect(formation.nth(i)).toBeInViewport();
-    const entry = await formation.first().evaluate((node) => {
-      const matrix = new DOMMatrix(getComputedStyle(node).transform);
-      return { x: matrix.e, y: matrix.f };
-    });
-    if (id === "bodo")
-      expect(entry.x).toBeLessThan(-4000); // Reute branch
-    else expect(entry.y).toBeGreaterThan(5000); // Wallmusried branch
-    await page.getByRole("button", { name: "Ebenen" }).click();
-    await expect(motion).not.toBeChecked();
-    const cloudAlpha = await formation.evaluateAll(async (nodes) => {
-      const clouds = document.querySelector<HTMLImageElement>(".leaflet-clouds-pane img");
-      if (!clouds) return 0;
-      await clouds.decode();
-      const bounds = clouds.getBoundingClientRect();
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = 1;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) throw new Error("Missing pixel sampling context");
-      return Math.max(
-        ...nodes.map((node) => {
-          const coach = node.getBoundingClientRect();
-          const x = ((coach.x + coach.width / 2 - bounds.x) / bounds.width) * clouds.naturalWidth;
-          const y =
-            ((coach.y + coach.height / 2 - bounds.y) / bounds.height) * clouds.naturalHeight;
-          ctx.clearRect(0, 0, 1, 1);
-          ctx.drawImage(clouds, x, y, 1, 1, 0, 0, 1, 1);
-          return ctx.getImageData(0, 0, 1, 1).data[3];
-        }),
-      );
-    });
-    expect(cloudAlpha).toBeLessThan(32);
+    await expect(page).toHaveURL(new RegExp(`#${id}$`));
   });
 }
 
@@ -167,6 +143,7 @@ test("the intermediate station view draws the ICE once with the platform cutouts
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(epoch);
   await page.goto("/?view=1034,-80,1");
   await expect(page.locator('.train-car[data-route="ice"]:visible')).toHaveCount(4);
   await expect(page.locator('.rural-coach[data-route="ice"]:visible')).toHaveCount(0);

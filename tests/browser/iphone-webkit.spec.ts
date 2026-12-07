@@ -12,6 +12,7 @@ test.use({
 });
 test("maximum zoom paints Retina park guests, mixers and train carriages", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(new Date("2026-01-01T10:00:00Z"));
   for (const [view, selector, minimumWidth] of [
     ["693,-343,6", '.works-actor[data-route="fahrmischer"]', 180],
     ["1936,1007,6", ".party-guest", 200],
@@ -108,6 +109,7 @@ test("the ASK 13 keeps its blue tips on both gold wings at maximum zoom", async 
   page,
 }, info) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(new Date("2026-01-01T10:00:00Z"));
   await page.goto("/?view=3937,10837,6");
   const plane = page.locator('.sailplane[data-model="ASK 13"]');
   // The scene creates its canvases after fetching and decoding the flight model.

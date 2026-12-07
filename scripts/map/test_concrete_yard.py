@@ -1,25 +1,76 @@
 """Verify the shipped loading pause and the mixer's routes through the yard."""
 
 import json
+import math
 import unittest
 
 import numpy as np
+from authored_traffic import RELATIVE_ANCHOR_ERROR
 from concrete_yard import (
+    CREW,
     CYCLE,
     OUT,
     START_DEPARTURE,
     START_LOADING,
     START_REVERSE,
+    journey,
     mixer_journey,
 )
 from PIL import Image
 from pose_stream import read_poses
 from raster import project
-from shapely import LineString, Point
-from sources import OSM
+from shapely import LineString, Point, box
+from shapely.affinity import rotate, translate
+from sources import OSM, ROOT
 
 
 class MixerJourney(unittest.TestCase):
+    def test_worker_paths_clear_the_mixer_at_any_phase(self):
+        mixer = list(mixer_journey())
+        truck = np.array([xy for xy, _ in mixer])
+        heading = np.array([key[1] * math.tau / 32 for _, key in mixer])
+        co, si = np.cos(heading)[:, None], np.sin(heading)[:, None]
+
+        def half_step(points):
+            return np.linalg.norm(points - np.roll(points, 1, axis=0), axis=1).max() / 2
+
+        for role, stops in enumerate(CREW):
+            with self.subTest(role=role):
+                walk = np.array([xy for xy, _ in journey(stops, role)])
+                d = walk[None, :, :] - truck[:, None, :]
+                along = d[:, :, 0] * co + d[:, :, 1] * si
+                side = -d[:, :, 0] * si + d[:, :, 1] * co
+                clearance = np.hypot(
+                    np.maximum(abs(along) - 3.5, 0), np.maximum(abs(side) - 1.2, 0)
+                ).min()
+                # The renderer uses the nearest pose's heading and interpolates
+                # each anchor, so either anchor may move at most half a step.
+                tolerance = half_step(truck) + half_step(walk) + RELATIVE_ANCHOR_ERROR
+                self.assertGreater(clearance, 0.35 + tolerance)
+
+    def test_mixer_path_clears_the_three_parked_cars_on_the_apron(self):
+        mixer = list(mixer_journey())
+        truck = np.array([xy for xy, _ in mixer])
+        half_step = np.linalg.norm(truck - np.roll(truck, 1, axis=0), axis=1).max() / 2
+        tolerance = half_step + RELATIVE_ANCHOR_ERROR
+        with np.load(ROOT / "data/road-reservations/venues.npz") as pack:
+            fixed = np.all(pack["xy"] == pack["xy"][:, :1], axis=(1, 2))
+            centres = pack["xy"][fixed, 0, :]
+            angles = pack["angles"][fixed, 0]
+        x, y = centres.T
+        apron = (abs(x) < 15) & (780 < y) & (y < 798)
+        self.assertEqual(int(apron.sum()), 3)
+        car = box(-2.2, -0.92, 2.2, 0.92)
+        lorry = box(-3.5, -1.2, 3.5, 1.2)
+        for centre, angle in zip(centres[apron], angles[apron], strict=True):
+            parked = translate(rotate(car, angle, use_radians=True), *centre)
+            near = np.flatnonzero(np.linalg.norm(truck - centre, axis=1) < 10)
+            self.assertGreater(len(near), 0)
+            for i in near:
+                xy, (_, heading, _) = mixer[i]
+                moving = translate(rotate(lorry, heading * 360 / 32), *xy)
+                self.assertGreater(moving.distance(parked), tolerance)
+
     def test_return_uses_the_westbound_lane_on_stolzenseeweg(self):
         road = next(
             LineString(points)

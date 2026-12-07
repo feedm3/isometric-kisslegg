@@ -4,6 +4,7 @@ test("scene rows frame their activity and keep the guide ready for the next pick
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(new Date("2026-01-01T10:00:10Z"));
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Szenen", exact: true })).toBeVisible();
   const guide = page.getByRole("complementary");
@@ -30,7 +31,7 @@ test("scene rows frame their activity and keep the guide ready for the next pick
     ["Betonwerk Rinninger", "betonwerk", ".works-actor"],
     ["Parkfest mit Livemusik", "parkfest", ".party-guest"],
     ["ICE", "ice", '.train-car[data-route="ice"]'],
-    ["Arverio", "arverio", '.rural-coach[data-route="arverio"]'],
+    ["Arverio", "arverio", '.train-car[data-route="arverio"]'],
     ["bodo-Regionalzug", "bodo", '.train-car[data-route="bodo"], .rural-coach[data-route="bodo"]'],
     ["Enten auf dem Teich", "schlosspark-enten", ".pond-duck"],
     ["Große Pause", "grundschule", ".schoolyard-person"],
@@ -86,6 +87,7 @@ test("choosing a scene on a phone reveals the map and preserves the scene list",
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(new Date("2026-01-01T10:01:20Z"));
   await page.goto("/");
   const open = page.getByRole("button", { name: "Entdecken", exact: true });
   await open.click();

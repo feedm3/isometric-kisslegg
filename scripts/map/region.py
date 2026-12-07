@@ -265,9 +265,9 @@ def main(*, scenery_only=False):
     buildings, crowns = add_survey(terrain, objects, shadows, tiles)
     bake_network_tracks(terrain, objects)
     if not scenery_only:
-        bake_regional_traffic(terrain, objects)
         bake_station(terrain, objects)
         bake_railway(terrain)
+        bake_regional_traffic(terrain, objects)
         bake_rail_masks(terrain, objects)
         bake_school(terrain, objects, shadows)
     scene = Scene(terrain, ground, objects, shadows)

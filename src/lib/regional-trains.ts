@@ -1,3 +1,4 @@
+import { tileCoverage } from "./map-footprint";
 import { modelImage } from "./model-art";
 import { railMasks } from "./rail-masks";
 import { groundOrder, type StreetScene, type View } from "./street-sprites";
@@ -49,7 +50,13 @@ function ruralCoach(
       // The station renderer has per-pose foreground cutouts for the yard.
       if (masked && distance >= 0 && distance <= train.length) return hide();
       const { x, y, heading } = train.railPose(distance);
-      if (x + 48 < view.left || x - 48 > view.right || y + 48 < view.top || y - 48 > view.bottom)
+      if (
+        x + 48 < view.left ||
+        x - 48 > view.right ||
+        y + 48 < view.top ||
+        y - 48 > view.bottom ||
+        tileCoverage(x - 48, y - 48, x + 48, y + 48) === "outside"
+      )
         return hide();
       const angle = part === "rear" ? (heading + 128) % 256 : heading;
       // Allow 25% enlargement of the small art before loading the 16x model.

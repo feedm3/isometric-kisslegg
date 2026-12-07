@@ -28,6 +28,7 @@ from school_course import (
 from shapely import get_coordinates, line_interpolate_point
 from sources import CACHE, OSM, ROOT
 from traffic import visible_pixels
+from world_time import WORLD_LOOP_SECONDS
 
 CELL, DENSITY, AX, AY = 64, 6, 32, 49
 NAVY, BLUE, RUBBER, SILVER = "24384c", "487091", "303835", "c0ccca"
@@ -60,6 +61,7 @@ PAINT = [
 SAMPLES_PER_SECOND = 8
 SIGNAL_PERIOD = 12
 WAIT = 3
+LESSON_PERIOD = WORLD_LOOP_SECONDS // 2
 
 
 class SchoolSurface:
@@ -205,14 +207,18 @@ def riding_distances(lane):
     visits = stop_visits(lane)
     start = next(i for i, (_, name) in enumerate(visits) if name == "east")
     visits = visits[start:] + visits[:start]
+    # Reserve whole signal-cycle differences between stop lines. The two
+    # approaches named west are distinct passes through the lesson itinerary.
+    legs = (120, 54, 60, 90, 36)
+    if sum(legs) != LESSON_PERIOD:
+        raise ValueError("The lesson must repeat twice per atlas cycle")
+    pairs = zip(visits, visits[1:] + visits[:1], strict=True)
     distances, resting = [], []
-    for (a, name), (b, following) in zip(visits, visits[1:] + visits[:1], strict=True):
+    for ((a, name), (b, following)), leg in zip(pairs, legs, strict=True):
         length = (b - a) % lane.length
-        # Choose a whole number of signal cycles for this leg. The children
-        # cruise at a steady school pace and arrive during the following red.
         phase = green_start(following) - green_start(name)
-        ideal = WAIT + 1 + length / 2.0
-        leg = round((ideal - phase) / SIGNAL_PERIOD) * SIGNAL_PERIOD + phase
+        if (leg - phase) % SIGNAL_PERIOD:
+            raise ValueError(f"Lesson leg {name} to {following} misses its green period")
         run = leg - WAIT
         t = np.minimum(
             np.arange(round(leg * SAMPLES_PER_SECOND)) / SAMPLES_PER_SECOND, run
