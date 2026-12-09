@@ -1,4 +1,4 @@
-"""Build closed right-hand drives, then reserve their world-time phases."""
+"""Route measured through traffic between atlas boundaries on classified roads."""
 
 import hashlib
 import heapq
@@ -7,39 +7,27 @@ import json
 import math
 from collections import defaultdict
 from dataclasses import dataclass
+from functools import cache
 
 import numpy as np
-from ground_surfaces import surfaces
-from road_lanes import SIDE_ROADS, permission, road_lanes
+from footprint import OUTLINE
+from raster import project
+from road_lanes import permission
 from roads import ROAD, main_road_ref
-from shapely import LineString, Point, Polygon, STRtree, union_all
-from shapely.ops import substring
+from scipy.spatial import cKDTree
+from shapely import LineString, Point, Polygon
+from sources import ROOT
+from traffic_counts import OUTPUT as COUNTS
 from world_time import WORLD_LOOP_SECONDS
 
+TRAFFIC_DENSITY = 2.5
 STEP = 0.8
 FPS = 8
-MAX_CRUISE_SPEED = 10.6
+MAX_CRUISE_SPEED = 13.6
 ROAD_ACCELERATION = 1.7
 CAR_SWEEP = (3.15, 1.01)
 TRUCK_SWEEP = (4.5, 1.32)
-ROAD_CLASSES = {"primary", "secondary", "tertiary", "trunk", *SIDE_ROADS, "service"}
-# The pinned OSM ways record asphalt and a 3 m carriageway on the named
-# stretches. Keep one physical lane there and a cautious rural cruise.
-SINGLE_LANE_PFAFFENWEILER = {33384753, 1264411023, 1352946017}
-RURAL_CRUISE_PFAFFENWEILER = {*SINGLE_LANE_PFAFFENWEILER, 33384748}
-PRIORITY_CONNECTORS = {"Pfaffenweiler", "Robert-Bosch-Straße", "Stolzenseeweg"}
-# Preserve each direction of the intact L 265 carriageway across Herrenstraße
-# and the two neighbouring Schloßstraße level crossings. The regular distant
-# witnesses can miss the short stretches between junctions.
-HERRENSTRASSE_THROUGH_WAY = 9702165
-CORE_THROUGH_WAYS = {HERRENSTRASSE_THROUGH_WAY, 220038934, 1251530296}
-
-# Distance from the surveyed approach, then shift forward/right into the
-# paved swept area. Stolzenseeweg ends at mapped turning circle OSM 537019439.
-COURT_TURNS = {
-    42887687: (False, None, 4, 1),
-    351949977: (True, 67, 0, 0),
-}
+ROAD_CLASSES = {"primary", "secondary", "tertiary", "trunk", "motorway"}
 
 
 def covered_span(tags):
@@ -58,138 +46,63 @@ class Edge:
     speed: float
     truck: bool
     deck: int | None
-    way: int | None
+    destination: str = ""
 
     @property
     def length(self):
         return math.dist(self.start, self.end)
 
 
-def courtyard_turn(tags, points, spec):
-    """Make a forward turn only inside the mapped road and DOP20 hardstanding."""
-    reverse, distance, advance, right = spec
-    approach = LineString(points[::-1] if reverse else points)
-    distance = approach.length if distance is None else distance
-    node = np.array(approach.interpolate(distance).coords[0])
-    before = np.array(approach.interpolate(distance - 0.1).coords[0])
-    forward = (node - before) / np.linalg.norm(node - before)
-    left = np.array([-forward[1], forward[0]])
-    start = node + advance * forward - right * left
-
-    road = LineString(points)
-    ribbon = road.buffer(ROAD[tags["highway"]] / 2)
-    records, index = surfaces()
-    neighbourhood = Point(*node).buffer(22)
-    paved = [
-        Polygon(records[i][1][0], records[i][1][1:])
-        for i in index.query(neighbourhood, predicate="intersects")
-    ]
-    surface = union_all([ribbon, *paved])
-    if tags.get("sidewalk") == "left":
-        sidewalk = road.buffer(4.5, single_sided=True).difference(ribbon)
-        surface = surface.difference(sidewalk)
-    surface = surface.buffer(0.02)
-
-    # Three forward arcs turn the vehicle around without reversing across a lane.
-    radius = 4
-    angles = [0, -math.pi / 3, 4 * math.pi / 3, math.pi]
-    delta = np.zeros(2)
-    samples = [node, start]
-    for a, b in itertools.pairwise(angles):
-        sign = 1 if b >= a else -1
-        for t in np.linspace(a, b, math.ceil(abs(b - a) * radius / 0.35) + 1):
-            shift = delta + sign * radius * np.array(
-                [math.sin(t) - math.sin(a), math.cos(a) - math.cos(t)]
-            )
-            p = start + shift[0] * forward + shift[1] * left
-            tangent = math.cos(t) * forward + math.sin(t) * left
-            side = np.array([-tangent[1], tangent[0]])
-            shape = Polygon(
-                [
-                    p + x * tangent + y * side
-                    for x, y in (
-                        (-2.24, -0.94),
-                        (2.24, -0.94),
-                        (2.24, 0.94),
-                        (-2.24, 0.94),
-                    )
-                ]
-            )
-            if not surface.covers(shape):
-                raise ValueError(
-                    f"{tags['name']} turning area exceeds surveyed pavement"
-                )
-            samples.append(p)
-        delta += (
-            sign
-            * radius
-            * np.array([math.sin(b) - math.sin(a), math.cos(a) - math.cos(b)])
-        )
-    samples.extend([start, node])
-    turn = np.round(np.array(samples), 6).tolist()
-    split = road.length - distance if reverse else distance
-    if 0 < split < road.length:
-        a = list(substring(road, 0, split).coords)
-        b = list(substring(road, split, road.length).coords)
-        points = [*a[:-1], turn[0], *b[1:]]
-    return points, turn
+LOCAL_STREETS = {"residential", "living_street", "unclassified"}
 
 
-def directed_edges(features):
+def directed_edges(features, *, local=False):
     edges = {}
-    roads = []
-    for tags, ways in features:
-        if tags.get("osm_id") in COURT_TURNS:
-            points, turn = courtyard_turn(tags, ways[0], COURT_TURNS[tags["osm_id"]])
-            roads.extend(
-                [
-                    (tags, [points]),
-                    (
-                        {
-                            "highway": "service",
-                            "name": tags["name"],
-                            "oneway": "yes",
-                            "hgv": "no",
-                            "maxspeed": "10",
-                        },
-                        [turn],
-                    ),
-                ]
-            )
-        else:
-            roads.append((tags, ways))
-    for tags, ways in roads:
+    # SIB represents a roundabout by its junction. An unlabelled ring may
+    # consequently miss the 15 m carriageway match. Use its connected arms.
+    roads = [
+        (
+            t,
+            rings[0],
+            t.get("ref") if t["highway"] == "motorway" else main_road_ref(t, rings[0]),
+        )
+        for t, rings in features
+        if t.get("highway") in (LOCAL_STREETS if local else ROAD_CLASSES)
+    ]
+    arms = defaultdict(set)
+    for _, points, ref in roads:
+        if ref:
+            for endpoint in (points[0], points[-1]):
+                arms[tuple(endpoint)].add(ref)
+    for tags, points, ref in roads:
         kind = tags.get("highway")
-        if kind not in ROAD_CLASSES:
-            continue
         attributes = tags
         if covered_span(tags):
             # Their deck heights come from the same bank profiles as the tiles.
             attributes = {**tags, "bridge": "no"}
         if attributes.get("junction") == "roundabout":
             attributes = {**attributes, "junction": "no", "oneway": "yes"}
-        points = ways[0]
-        ref = main_road_ref(tags, points) or ""
+            if not ref:
+                joined = [arms[tuple(p)] for p in points[:-1] if tuple(p) in arms]
+                if len(joined) >= 2:
+                    common = set.intersection(*joined)
+                    ref = next(iter(common)) if len(common) == 1 else None
+        if not ref and not local:
+            continue
+        ref = ref or ""
         name = tags.get("name") or ref or "Ortsstraße"
         for reverse in (False, True):
             if not permission(attributes, reverse):
                 continue
             width = ROAD[kind]
             way = tags.get("osm_id")
-            if (
-                tags.get("lanes") == "1"
-                or way in SINGLE_LANE_PFAFFENWEILER
-                or not permission(attributes, not reverse)
-            ):
+            if tags.get("lanes") == "1" or not permission(attributes, not reverse):
                 width = 0
             speed = (
-                MAX_CRUISE_SPEED
-                if ref
-                else 10.4
-                if way in RURAL_CRUISE_PFAFFENWEILER
-                else 6.4
+                (2.0 if kind == "living_street" else 6.5) if local else MAX_CRUISE_SPEED
             )
-            max_speed = tags.get("maxspeed", "")
+            direction = "backward" if reverse else "forward"
+            max_speed = tags.get("maxspeed:" + direction, tags.get("maxspeed", ""))
             if str(max_speed).isdigit():
                 speed = min(speed, int(max_speed) / 3.6)
             if speed <= 0:
@@ -206,7 +119,6 @@ def directed_edges(features):
                         speed,
                         permission(attributes, reverse, truck=True),
                         way if covered_span(tags) else None,
-                        way,
                     )
     return list(edges.values())
 
@@ -228,46 +140,23 @@ def coursed_edges(edges):
     return course
 
 
-def return_route(edges, course, first, limit):
-    """Find a legal return through other roads without a mid-street U-turn."""
-    origin = edges[first]
-    seconds = origin.length / origin.speed
-    remaining = WORLD_LOOP_SECONDS - 5
-    queue = [(seconds, first)]
-    came_from = {first: None}
-    best = {first: seconds}
-    while queue:
-        seconds, at = heapq.heappop(queue)
-        if seconds != best[at]:
-            continue
-        for other in course[at]:
-            if other == first:
-                path = []
-                while at is not None:
-                    path.append(at)
-                    at = came_from[at]
-                return path[::-1]
-            edge = edges[other]
-            cost = seconds + edge.length / edge.speed
-            if cost < min(remaining, best.get(other, math.inf)):
-                if math.dist(edge.end, origin.start) > limit:
-                    continue
-                best[other] = cost
-                came_from[other] = at
-                heapq.heappush(queue, (cost, other))
-    return []
-
-
 def course_samples(path):
-    vertices = np.array([edge.start for edge in path])
-    delta = np.roll(vertices, -1, axis=0) - vertices
+    # Extrapolated end tangents let the existing round-corner lane construction
+    # run to the true end of an open journey. No return link crosses the atlas.
+    vertices = np.array([edge.start for edge in path] + [path[-1].end])
+    delta = np.diff(vertices, axis=0)
     lengths = np.linalg.norm(delta, axis=1)
-    tangent = delta / lengths[:, None]
-    right = tangent[:, ::-1] * [1, -1]
-    normal = right * np.array([edge.width for edge in path])[:, None] / 4
-    incoming = np.roll(tangent, 1, axis=0)
-    previous = np.roll(normal, 1, axis=0)
-    trim = np.minimum(4, np.minimum(lengths, np.roll(lengths, 1)) * 0.48)[:, None]
+    directions = delta / lengths[:, None]
+    offsets = (
+        directions[:, ::-1] * [1, -1] * np.array([e.width for e in path])[:, None] / 4
+    )
+    tangent = np.vstack([directions, directions[-1]])
+    incoming = np.vstack([directions[0], directions])
+    normal = np.vstack([offsets, offsets[-1]])
+    previous = np.vstack([offsets[0], offsets])
+    trim = np.r_[0, np.minimum(4, np.minimum(lengths[:-1], lengths[1:]) * 0.48), 0][
+        :, None
+    ]
     before = vertices - trim * incoming + previous
     after = vertices + trim * tangent + normal
     control = vertices + (previous + normal) / 2
@@ -278,7 +167,6 @@ def course_samples(path):
         + t**2 * after[:, None]
     )
     curve = curves.reshape(-1, 2)
-    curve = np.vstack([curve, curve[0]])
     keep = np.r_[True, np.linalg.norm(np.diff(curve, axis=0), axis=1) > 1e-5]
     distance = np.r_[0, np.cumsum(np.linalg.norm(np.diff(curve[keep], axis=0), axis=1))]
     step_count = math.ceil(distance[-1] / STEP)
@@ -292,7 +180,7 @@ def course_samples(path):
         )
         - 1
     )
-    edges[-1] = edges[0]
+    edges[-1] = len(path) - 1
     return xy, at, edges
 
 
@@ -302,42 +190,40 @@ def schedule_path(path):
         return None
     diff = np.diff(xy, axis=0)
     angles = np.arctan2(diff[:, 1], diff[:, 0])
-    turn = np.abs((angles - np.roll(angles, 1) + math.pi) % math.tau - math.pi)
+    turn = np.abs((np.diff(angles) + math.pi) % math.tau - math.pi)
     increment = distance[1]
     limits = np.array([edge.speed for edge in path])[edges[:-1]]
-    # Shared sample nodes satisfy both adjoining sections. Propagate a braking
-    # constraint far enough for the fastest route speed and across the seam.
-    speed = np.minimum(
-        np.minimum(limits, np.roll(limits, 1)),
+    # Match the adjoining limits and turn curvature at each interior node.
+    interior = np.minimum(
+        np.minimum(limits[:-1], limits[1:]),
         np.sqrt(2.9 * increment / np.maximum(turn, 1e-5)),
     )
-    squared = speed**2
+    squared = np.r_[0.0, interior**2, 0.0]
+    stop = next(
+        (np.flatnonzero(edges == i)[0] for i, e in enumerate(path) if e.destination),
+        None,
+    )
+    if stop is not None:
+        squared[stop] = 0
     change = 2 * ROAD_ACCELERATION * increment
     for _ in range(math.ceil(squared.max() / change)):
-        np.minimum(
-            squared,
-            np.minimum(np.roll(squared, 1), np.roll(squared, -1)) + change,
-            out=squared,
-        )
-    if np.max(np.abs(squared - np.roll(squared, 1))) > change + 1e-8:
-        raise ValueError("A road speed limit exceeds the cyclic braking envelope")
+        squared[1:] = np.minimum(squared[1:], squared[:-1] + change)
+        squared[:-1] = np.minimum(squared[:-1], squared[1:] + change)
     speed = np.sqrt(squared)
-    times = np.r_[0, np.cumsum(2 * increment / (speed + np.roll(speed, -1)))]
-    # The full Herrenstraße circuit shares the junction with the K 8043
-    # bridge circuit. Match their 144 s laps so a free headway survives
-    # the whole world period. The reservation solver still checks each phase.
-    through_herrenstrasse = (
-        sum(edge.way == HERRENSTRASSE_THROUGH_WAY for edge in path) > 1
-    )
-    laps = min(5 if through_herrenstrasse else 6, int(WORLD_LOOP_SECONDS / times[-1]))
-    if laps < 1:
+    times = np.r_[0, np.cumsum(2 * increment / (speed[:-1] + speed[1:]))]
+    if times[-1] > WORLD_LOOP_SECONDS - (65 if stop is not None else 1):
         return None
-    scale = WORLD_LOOP_SECONDS / laps / times[-1]
-    times *= scale
-    pace = pace_profile(
-        times, np.r_[speed, speed[0]] / (scale * increment), limits, increment
-    )
-    return xy, distance, edges, pace, laps
+    pace = pace_profile(times, speed / increment, limits, increment, stop)
+    if stop is not None:
+        row = np.searchsorted(pace[:, 1], stop)
+        dwell = min(180, WORLD_LOOP_SECONDS - times[-1] - 1)
+        parked = pace[row].copy()
+        pace[row:, 0] += dwell
+        pace = np.insert(pace, row, parked, axis=0)
+    # Vehicles wait offstage between journeys. A sparse rural service can
+    # now have a single departure without forcing six laps of a short road.
+    pace = np.vstack([pace, [WORLD_LOOP_SECONDS, len(xy) - 1, 0]])
+    return xy, distance, edges, pace, 1
 
 
 def pace_terms(start, finish):
@@ -378,10 +264,12 @@ def pace_limits(duration, initial, quadratic, cubic):
     return speeds.min(axis=0), speeds.max(axis=0), acceleration
 
 
-def pace_profile(times, rates, limits, step):
+def pace_profile(times, rates, limits, step, stop=None):
     points = np.column_stack([times, np.arange(len(times)), rates])
     indexes = {0, len(points) - 1}
-    remaining = [(0, len(points) - 1)]
+    if stop is not None:
+        indexes.add(stop)
+    remaining = list(itertools.pairwise(sorted(indexes)))
     while remaining:
         a, b = remaining.pop()
         if b - a <= 1:
@@ -404,7 +292,7 @@ def pace_profile(times, rates, limits, step):
             indexes.add(middle)
             remaining.extend(((a, middle), (middle, b)))
 
-    paced = points[sorted(indexes)].round(7)
+    paced = points[sorted(indexes)].round(10)
     minimum, maximum, acceleration = pace_limits(*pace_terms(paced[:-1], paced[1:]))
     section_limits = [
         limits[int(a[1]) : int(b[1])].min() for a, b in itertools.pairwise(paced)
@@ -415,7 +303,7 @@ def pace_profile(times, rates, limits, step):
         or np.max(acceleration * step) > ROAD_ACCELERATION + 1e-3
     ):
         raise ValueError(
-            "Exported road timing exceeds the final acceleration or speed limit"
+            f"Invalid exported timing: speed {minimum.min()}..{(maximum * step).max()}, acceleration {(acceleration * step).max()}"
         )
     return paced
 
@@ -428,109 +316,175 @@ def travel_positions(pace, times):
     return start[:, 1] + u * (initial + u * (quadratic + u * cubic))
 
 
-def existing_targets(features):
-    for names, ref, kind, xy in road_lanes(features):
-        # A long corridor needs witnesses in its centre and near both ends.
-        count = max(1, math.ceil(len(xy) * STEP / 420))
-        for fraction in (np.arange(count) + 0.5) / count:
-            at = round(fraction * (len(xy) - 1))
-            yield (
-                xy[at],
-                xy[min(at + 3, len(xy) - 1)] - xy[max(0, at - 3)],
-                ref,
-                names[at],
-                kind,
+def boundary_paths(edges, terrain):
+    """Shortest directed trips between different exits. Both ends are behind clouds."""
+    outline = Polygon(OUTLINE).buffer(95)
+
+    def inside(p):
+        return outline.covers(Point(project(*p, terrain.at(*np.array(p)))))
+
+    in_view = {p: inside(p) for e in edges for p in (e.start, e.end)}
+    edges = [e for e in edges if in_view[e.start] or in_view[e.end]]
+    turns = coursed_edges(edges)
+    for first, origin in enumerate(edges):
+        if in_view[origin.start]:
+            continue
+        queue = [(0, first)]
+        best = {first: 0}
+        parent = {first: None}
+        while queue:
+            cost, at = heapq.heappop(queue)
+            if cost != best[at]:
+                continue
+            edge = edges[at]
+            if not in_view[edge.end]:
+                if math.dist(edge.end, origin.start) > 40:
+                    chain = []
+                    while at is not None:
+                        chain.append(edges[at])
+                        at = parent[at]
+                    yield chain[::-1]
+                continue
+            for other in turns[at]:
+                candidate = edges[other]
+                seconds = cost + candidate.length / candidate.speed
+                if seconds < min(WORLD_LOOP_SECONDS, best.get(other, math.inf)):
+                    best[other] = seconds
+                    parent[other] = at
+                    heapq.heappush(queue, (seconds, other))
+
+
+def link_demands(edges):
+    """Match the counted SIB section, using same-road estimates in the gaps."""
+    stations = json.loads(COUNTS.read_text())["stations"]
+    network = json.loads((ROOT / "data/classified-roads.json").read_text())
+    sections = defaultdict(list)
+    for section in network["sections"]:
+        sections[section["ref"]].append(
+            (LineString(section["points"]), set(section["nodes"]))
+        )
+    by_ref = defaultdict(list)
+    for station in stations:
+        by_ref[station["ref"]].append(station)
+    result = {}
+    for e in edges:
+        midpoint = Point(np.mean([e.start, e.end], axis=0))
+        choices = by_ref[e.ref]
+        exact = []
+        neighbours = []
+        if choices and sections[e.ref]:
+            _, nodes = min(sections[e.ref], key=lambda part: part[0].distance(midpoint))
+            exact = [s for s in choices if set(s["nodes"]) == nodes]
+            neighbours = [s for s in choices if nodes.intersection(s["nodes"])]
+        if exact:
+            source = min(exact, key=lambda s: midpoint.distance(Point(s["point"])))
+            daily, heavy, group = source["daily"], source["heavy"], source["station"]
+        else:
+            # At junctions use the adjoining sections for a weak prior. Let
+            # feasible journeys between measured sections determine local flow.
+            observations = neighbours or choices
+            daily, heavy = (
+                np.mean([(s["daily"], s["heavy"]) for s in observations], axis=0)
+                if observations
+                else (800, 35)
             )
-    # road_lanes intentionally omitted the separately drawn town core.
-    from sources import OSM
-    from traffic import path, street_graph
-
-    features = json.loads(OSM.read_text())
-    for name, a, b, count in [
-        ("L 265", (-201.3, 763.5), (688.9, -313.7), 8),
-        ("K 8043", (-749.3, -1313.5), (65.1, 79.8), 6),
-        ("residential", (130.1, 164.3), (263.6, -0.5), 1),
-    ]:
-        graph = street_graph(features, name)
-        for start, end in [(a, b)] if name == "residential" else [(a, b), (b, a)]:
-            line = LineString(path(graph, start, end))
-            for fraction in (np.arange(count) + 0.5) / count:
-                p = np.asarray(line.interpolate(fraction, normalized=True).coords[0])
-                ahead = np.asarray(
-                    line.interpolate(fraction + 0.01, normalized=True).coords[0]
-                )
-                yield p, ahead - p, "" if name == "residential" else name, name, "car"
+            group = e.ref
+        result[e.start, e.end] = (daily, heavy, group, bool(exact))
+    return result
 
 
-def plan_courses(features):
-    edges = directed_edges(features)
-    course = coursed_edges(edges)
-    lines = STRtree([LineString([edge.start, edge.end]) for edge in edges])
-    targets = []
+def plan_courses(edges, terrain):
+    from scipy.optimize import nnls
 
-    for p, heading, ref, _, kind in existing_targets(features):
-        choice = []
-        point = Point(p)
-        for i in lines.query(point, predicate="dwithin", distance=9):
-            edge = edges[i]
-            direction = np.subtract(edge.end, edge.start)
-            align = np.dot(heading, direction) / np.linalg.norm(heading) / edge.length
-            if align > 0.5 and (not ref or edges[i].ref == ref):
-                choice.append(
-                    (point.distance(lines.geometries[i]) + 3 * (1 - align), int(i))
-                )
-        if choice:
-            targets.append((min(choice)[1], kind))
-    targets.extend(
-        (i, "car") for i, edge in enumerate(edges) if edge.way in CORE_THROUGH_WAYS
+    paths = list(boundary_paths(edges, terrain))
+    # Fit the passages at every directed link jointly. For a two-way DTV, one
+    # direction's target over the twelve-minute clock is DTV / 240.
+    feasible = [(p, timing) for p in paths if (timing := schedule_path(p)) is not None]
+    paths = [p for p, _ in feasible]
+    used = {(e.start, e.end): e for path in paths for e in path}
+    demand = link_demands(used.values())
+    links = {key: i for i, key in enumerate(used)}
+    incidence = np.zeros((len(links), len(paths)))
+    for j, path in enumerate(paths):
+        for e in path:
+            incidence[links[e.start, e.end], j] = 1
+    daily = np.array([demand[key][0] for key in links])
+    lengths = defaultdict(float)
+    for key, e in used.items():
+        lengths[demand[key][2]] += e.length
+    # Give each station a vote independent of its section length. A census
+    # section carries more weight than an estimate on an uncounted connector.
+    weights = np.array(
+        [
+            math.sqrt(e.length / lengths[group]) * (1 if exact else 0.25) / count
+            for key, e in used.items()
+            for count, _, group, exact in [demand[key]]
+        ]
     )
-    covered = set()
+    # Anchor the fit at each physical counter reached by a feasible route.
+    # An outlying station sharing its SIB section still informs the section
+    # estimate above, but it does not observe passages here.
+    stations = json.loads(COUNTS.read_text())["stations"]
+    for station in stations:
+        best = {}
+        for key, e in used.items():
+            if demand[key][2] != station["station"]:
+                continue
+            distance = LineString(key).distance(Point(station["point"]))
+            # Pair directions of an undirected segment at the counter.
+            segment = tuple(sorted(key))
+            best[segment] = distance
+        if best:
+            segment = min(best, key=best.get)
+            if best[segment] < 45:
+                for key in (segment, segment[::-1]):
+                    if key in links:
+                        weights[links[key]] = math.hypot(
+                            weights[links[key]], 2 / station["daily"]
+                        )
+    flows, _ = nnls(
+        incidence * weights[:, None], daily * weights / (2 * 86400 / WORLD_LOOP_SECONDS)
+    )
     routes = []
-    for i, kind in targets:
-        if i in covered:
+    for (path, schedule), passages in zip(feasible, flows * TRAFFIC_DENSITY):
+        if passages < 0.5:
             continue
-        indices = return_route(edges, course, i, 4200)
-        if not indices:
-            continue
-        path = [edges[j] for j in indices]
-        schedule = schedule_path(path)
-        if schedule is None:
-            continue
-        covered.update(indices)
-        kind = kind if kind != "truck" or all(e.truck for e in path) else "wagon"
         key = hashlib.sha256(
-            repr(sorted((e.start, e.end) for e in path)).encode()
+            repr([(e.start, e.end) for e in path]).encode()
         ).hexdigest()[:10]
-        routes.append((key, path, kind, schedule))
-    print(
-        f"Road cycles: {len(routes)}, cover {sum(i in covered for i, _ in targets)}/{len(targets)} "
-        "mapped directional witnesses",
-        flush=True,
-    )
+        # All slots on a course use the same sprite book; apportion heavy
+        # vehicles separately so a low truck share cannot turn a whole road into lorries.
+        total = max(1, round(passages / schedule[-1]))
+        share = np.average(
+            [demand[e.start, e.end][1] / demand[e.start, e.end][0] for e in path],
+            weights=[e.length for e in path],
+        )
+        trucks = round(total * share) if all(e.truck for e in path) else 0
+        passenger = "wagon" if int(key, 16) % 3 == 0 else "car"
+        for kind, count in ((passenger, total - trucks), ("truck", trucks)):
+            if count:
+                routes.append(
+                    (
+                        key + ("b" if kind == "truck" else "a"),
+                        path,
+                        kind,
+                        schedule,
+                        count,
+                    )
+                )
     return routes
 
 
 def fleet(routes, external):
-    """Cover every feasible course before filling buses and cars into free slots."""
+    """Reserve one safe phase per course before filling its remaining demand."""
     samples = WORLD_LOOP_SECONDS * FPS
     ticks = np.arange(samples)
-    committed = []
     prepared = []
 
-    def priority(route):
-        key, path, *_ = route
-        if any(edge.deck == 215456212 for edge in path):
-            return 0, key
-        if any(edge.name in PRIORITY_CONNECTORS for edge in path):
-            return 1, key
-        if any(edge.way in CORE_THROUGH_WAYS for edge in path):
-            return 2, key
-        if any(edge.ref in {"L 265", "K 8043"} for edge in path):
-            return 3, key
-        return 4, key
-
-    for key, path, kind, (xy, distance, edge, pace, laps) in sorted(
-        routes, key=priority
+    # Reserve both directions and less frequent connections before adding
+    # further phases. Larger demand gets first choice of remaining headways.
+    for key, path, kind, (xy, distance, edge, pace, laps), count in sorted(
+        routes, key=lambda route: (-route[-1], route[0])
     ):
         period = round(samples / laps)
         poses = travel_positions(pace, ticks % period / FPS)
@@ -547,18 +501,18 @@ def fleet(routes, external):
             )
         at = np.arange(len(xy))
         points = np.column_stack([np.interp(poses, at, column) for column in xy.T])
-        heading = np.roll(points, -1, axis=0) - np.roll(points, 1, axis=0)
+        # Derive heading along the actual lane, away from the hidden
+        # discontinuity between the trip's two ends.
+        along = np.gradient(xy, axis=0)
+        heading = np.column_stack([np.interp(poses, at, column) for column in along.T])
         heading /= np.maximum(1e-9, np.linalg.norm(heading, axis=1, keepdims=True))
+        points[ticks % period / FPS >= pace[-2, 0]] = np.nan
         bounds = np.vstack([xy.min(axis=0) - 12, xy.max(axis=0) + 12])
         reserved = [
             (p, direction, size)
             for p, direction, size in external
             if np.any(np.all((bounds[0] <= p) & (p <= bounds[1]), axis=1))
         ]
-        interval = 73 if any(e.ref in {"L 265", "K 8043"} for e in path) else 120
-        count = min(20, max(1, round(distance[-1] / interval)))
-        if any(e.name == "Pfaffenweiler" and e.width == 0 for e in path):
-            count = 1
         prepared.append(
             (
                 (key, path, kind, xy, edge, pace, distance[1], laps),
@@ -567,65 +521,142 @@ def fleet(routes, external):
             )
         )
 
-    for first_pass in (True, False):
-        for route, data, offsets in prepared:
+    # For two periodic trajectories, a collision depends only on the
+    # difference of their phases. Compute all forbidden offsets together
+    # from spatially adjacent tick pairs, once per pair of courses.
+    trees = []
+    for _, (_, points, _, _, _, _), _ in prepared:
+        active = np.flatnonzero(np.isfinite(points[:, 0]))
+        trees.append((cKDTree(points[active]), active))
+
+    @cache
+    def clashes(i, j):
+        a, b = prepared[i], prepared[j]
+        pa, ha, ba = a[1][1:4]
+        pb, hb, bb = b[1][1:4]
+        if np.any(ba[0] > bb[1]) or np.any(bb[0] > ba[1]):
+            return None
+        ta, ia = trees[i]
+        tb, ib = trees[j]
+        pairs = ta.sparse_distance_matrix(tb, 11, output_type="coo_matrix")
+        x, y = ia[pairs.row], ib[pairs.col]
+        collide = touching(pb[y] - pa[x], ha[x], a[0][2], hb[y], b[0][2])
+        return np.unique((x[collide] - y[collide]) % samples)
+
+    # Reserve one phase for each connection, then fill courses in proportion
+    # to their fitted demand. Sparse roads cannot consume every early slot.
+    requests = sorted(
+        (slot / data[-1], i, slot)
+        for i, (_, data, _) in enumerate(prepared)
+        for slot in range(data[-1])
+    )
+    # Different starts can leave isolated gaps in the twelve-minute clock.
+    # Retry a few offsets and maximize the fraction placed on the least-served course before
+    # comparing fleet totals. The swept geometry is shared across attempts.
+    best_score = (0.0, 0)
+    if not prepared:
+        raise ValueError("No feasible traffic courses in the illustrated region")
+    available = [np.ones(samples, bool) for _ in prepared]
+    for attempt in range(6):
+        valid = [mask.copy() for mask in available]
+        placements = [[] for _ in prepared]
+        for _, i, slot in requests:
+            route, data, _ = prepared[i]
+            offsets = placements[i]
             key, _, kind, *_ = route
-            period, points, heading, bounds, reserved, count = data
-            neighbours = reserved + [
-                (p, h, k)
-                for area, p, h, k in committed
-                if np.all(area[0] <= bounds[1]) and np.all(area[1] >= bounds[0])
-            ]
-            step = max(1, round(period / count))
-            for slot in range(1) if first_pass else range(1, count):
-                preferred = (
-                    offsets[0][1] if offsets else int(key[:8], 16) % step
-                ) + slot * step
-                radius = (period if first_pass else step) // (2 * FPS)
-                interval = 2 if first_pass else 1
-                deltas = [
-                    0,
-                    *(
-                        k
-                        for i in range(interval, radius + 1, interval)
-                        for k in (i * FPS, -i * FPS)
-                    ),
-                ]
-                for delta in deltas:
-                    phase = (preferred + delta) % period
-                    index = (ticks + phase) % samples
-                    locations = points[index]
-                    direction = heading[index]
-                    if not any(
-                        conflict(locations, direction, kind, p, h, k)
-                        for p, h, k in neighbours
-                    ):
-                        offsets.append((slot + 1, phase))
-                        neighbours.append((locations, direction, kind))
-                        committed.append((bounds, locations, direction, kind))
-                        break
-    for route, _, offsets in prepared:
-        if offsets:
+            _, points, heading, _, reserved, count = data
+            # Space requested passages evenly but let blocked crossings and
+            # occupied junctions move a departure anywhere in the period.
+            step = samples / count
+            preferred = round(
+                (int(key[:8], 16) + attempt * 97) % step + slot * step + attempt * 127
+            )
+            choices = np.flatnonzero(valid[i])
+            gap = np.abs((choices - preferred + samples // 2) % samples - samples // 2)
+            for phase in choices[np.argsort(gap, kind="stable")]:
+                index = (ticks + phase) % samples
+                locations, direction = points[index], heading[index]
+                if any(
+                    conflict(locations, direction, kind, p, h, k)
+                    for p, h, k in reserved
+                ):
+                    available[i][phase] = False
+                    valid[i][phase] = False
+                    continue
+                offsets.append((slot + 1, int(phase)))
+                for j, (_, other, _) in enumerate(prepared):
+                    if len(placements[j]) >= other[-1]:
+                        continue
+                    invalid = clashes(j, i)
+                    if invalid is not None:
+                        valid[j][(invalid + phase) % samples] = False
+                break
+        score = (
+            min(len(p) / data[-1] for p, (_, data, _) in zip(placements, prepared)),
+            sum(map(len, placements)),
+        )
+        if score > best_score:
+            best_score = score
+            for (_, _, offsets), chosen in zip(prepared, placements):
+                offsets[:] = chosen
+        if best_score[0] >= 0.90:
+            break
+    if best_score[0] < 0.85:
+        short = [
+            f"{route[0]} {len(offsets)}/{data[-1]}"
+            for route, data, offsets in prepared
+            if len(offsets) < 0.85 * data[-1]
+        ]
+        raise ValueError(f"Unable to reserve 85% of demand on: {', '.join(short)}")
+    for route, data, offsets in prepared:
+        if len(offsets) < data[-1]:
+            print(
+                f"{route[0]} ({route[1][0].ref} to {route[1][-1].ref}): placed {len(offsets)}/{data[-1]}"
+            )
+        if not offsets:
+            continue
+        key, path, kind, *motion = route
+        if key.endswith("a") and len(offsets) >= 3:
+            # Compact cars and estates have the same swept reservation. Bake
+            # both silhouettes so roofs and trees clip each body correctly.
+            estates = offsets[1::3]
+            estate_slots = {slot for slot, _ in estates}
+            compact = [pair for pair in offsets if pair[0] not in estate_slots]
+            yield (key, path, "car", *motion, compact)
+            yield (key[:-1] + "w", path, "wagon", *motion, estates)
+        else:
             yield (*route, offsets)
-    print(f"Road fleet: {len(committed)} persistent vehicles", flush=True)
+    requested = sum(data[-1] for _, data, _ in prepared)
+    print(
+        f"Road fleet: {sum(len(v) for _, _, v in prepared)}/{requested} requested vehicles placed",
+        flush=True,
+    )
 
 
 def conflict(a, ha, ka, b, hb, kb):
     displacement = b - a
+    if hb is None:
+        # Keep the vehicle behind the barrier throughout each closed window.
+        # kb covers the track, the body extends ahead of its anchor, and the
+        # setback allows 3 m to the barrier plus travel between bake ticks.
+        nose = 3.6 if ka == "truck" else 2.2
+        clearance = kb + nose + 3 + MAX_CRUISE_SPEED / FPS
+        return np.any(np.sum(displacement * displacement, axis=1) <= clearance**2)
     near = np.sum(displacement * displacement, axis=1) < 11**2
     if not near.any():
         return False
     d = displacement[near]
-    if hb is None:
-        return np.any(np.linalg.norm(d, axis=1) <= (4.7 if ka == "truck" else 3.1) + kb)
-    ha, hb = ha[near], hb[near]
+    return bool(touching(d, ha[near], ka, hb[near], kb).any())
+
+
+def touching(d, ha, ka, hb, kb):
     # Swept boxes extend in the direction of travel by the distance a vehicle
     # can cover between reservation samples. Adjacent opposing lanes remain usable.
     a_length, a_width = TRUCK_SWEEP if ka == "truck" else CAR_SWEEP
     b_length, b_width = TRUCK_SWEEP if kb == "truck" else CAR_SWEEP
     same = np.abs(np.sum(ha * hb, axis=1))
     cross = np.abs(ha[:, 0] * hb[:, 1] - ha[:, 1] * hb[:, 0])
-    return np.any(
+    return (
         (np.abs(np.sum(d * ha, axis=1)) <= a_length + b_length * same + b_width * cross)
         & (
             np.abs(d[:, 0] * ha[:, 1] - d[:, 1] * ha[:, 0])

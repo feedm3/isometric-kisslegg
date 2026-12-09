@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 from bridges import Deck
 from footprint import OUTLINE
+from home_traffic import home_courses
 from lorry import CELL, truck
 from PIL import Image
 from rail_crossings import rail_reservations, validate_authored_crossings
@@ -22,7 +23,7 @@ from raster import HEIGHT, TOWN_MARGIN, WIDTH, project
 from region_osm import OUTPUT
 from region_scene import road_bridge_blockers, survey_sprites
 from region_sources import inverse
-from road_itineraries import FPS, covered_span, fleet, plan_courses
+from road_itineraries import FPS, covered_span, directed_edges, fleet, plan_courses
 from shapely import Polygon, intersects_xy, line_locate_point, points
 from sources import CACHE, ROOT
 from traffic import POSITION_SCALE, car
@@ -174,8 +175,11 @@ def write_assets(terrain, objects, out):
     schedules = {}
     reservations = reservation_digest()
     external = load_reservations()
+    main = directed_edges(features)
+    routes = plan_courses(main, terrain)
+    routes.extend(home_courses(features, terrain, main))
     for course, path, kind, xy, edges, pace, step, laps, phases in fleet(
-        plan_courses(features), external
+        routes, external
     ):
         sx, sy, h, weight = road_surface(terrain, town_height, xy)
         span = np.asarray([path[edge].deck or 0 for edge in edges])
@@ -204,6 +208,7 @@ def write_assets(terrain, objects, out):
         # At wide zoom, a town course remains visible along its complete
         # itinerary regardless of where storage or street names divide it.
         schedules[course] = {
+            "purpose": "home" if any(e.destination for e in path) else "through",
             "laps": laps,
             "step": step,
             "wideView": bool(
@@ -366,13 +371,11 @@ def load_reservations():
 
 
 def rounding_headings(xy):
-    inner = xy[:-1]
-    delta = np.roll(inner, -1, axis=0) - np.roll(inner, 1, axis=0)
-    heading = (
+    delta = np.gradient(xy, axis=0)
+    return (
         np.rint(np.arctan2(delta[:, 1], delta[:, 0]) * HEADINGS / math.tau).astype(int)
         % HEADINGS
     )
-    return np.r_[heading, heading[0]]
 
 
 def bake(terrain, objects):

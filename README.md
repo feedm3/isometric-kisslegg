@@ -2,7 +2,7 @@
 
 Explore Kißlegg im Allgäu and the surrounding fields, woods and lakes. The
 illustrated atlas reaches from Rempertshofen to Wallmusried, with cloud banks
-around its edge. Cars, estate cars and concrete mixers travel the classified roads and selected village streets, passing behind surveyed trees and buildings. The whole site can run on a static host.
+around its edge. Cars, estate cars and concrete mixers travel the main roads, while residents use neighbourhood streets to reach homes and local destinations, passing behind surveyed trees and buildings. The whole site can run on a static host.
 
 ![Kißlegg town centre and lake in the interactive atlas](docs/atlas.webp)
 
@@ -76,8 +76,7 @@ view and keeps the height of the nearest surface at each pixel. It then renders
 each car pose against that buffer. A roof can hide the entire car. At a tree
 edge, individual car pixels disappear.
 
-Fifteen pedestrians walk mapped pavements and footpaths around the town centre and Schlosspark. They pause at the ends of their routes and turn back. The central junction simulation advances 45 cars along five lanes and checks their following distances. Elsewhere, vehicles follow right-hand lanes from the regional extract. The browser only loads nearby routes. A first-in,
-first-out reservation gives one car at a time access to the shared junction.
+Fifteen pedestrians walk mapped pavements and footpaths around the town centre and Schlosspark. They pause at the ends of their routes and turn back. The 2024 state traffic census guides the relative volume of through traffic on the main roads. Residents can park beside a surveyed home and leave on a longer drive. The offline timetable reserves space for each vehicle at junctions, work sites and rail crossings. The browser loads nearby routes as the camera moves.
 The scene uses illustrated materials, estimated tree crowns and simulated
 traffic. The October 2026 ALKIS footprints fill gaps in the 3D survey. Their heights and flat roofs are illustrative. Detailed tiles cover the restaurant villages and smaller mapped settlements,
 including Rempertshofen. A lighter regional layer connects them. Street activity runs in the current view and sleeps when the atlas is hidden.

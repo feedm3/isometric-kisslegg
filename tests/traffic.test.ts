@@ -13,7 +13,7 @@ test("the exported fleet uses distinct persistent IDs and keeps moving through t
     else byCourse.set(lane.course, [lane]);
   }
   let movingAtSeam = 0;
-  let closedInView = 0;
+
   for (const [id, schedule] of Object.entries(schedules)) {
     const lanes = byCourse.get(id) ?? [];
     const final = schedule.pace.at(-1);
@@ -22,12 +22,9 @@ test("the exported fleet uses distinct persistent IDs and keeps moving through t
     expect(period * schedule.laps).toBeCloseTo(WORLD_LOOP_SECONDS, 4);
     const first = lanes.find((lane) => lane.first === 0);
     const last = lanes.find((lane) => lane.first + lane.length - 1 === end);
-    if (first && last) {
-      const start = first.sample(0);
-      const finish = last.sample(end);
-      expect(Math.hypot(start.x - finish.x, start.y - finish.y)).toBeLessThan(0.13);
-      closedInView++;
-    }
+    // A repeating boundary-to-boundary trip restarts beyond the cloud mask.
+    expect(first, id).toBeUndefined();
+    expect(last, id).toBeUndefined();
 
     for (const [ordinal, phase] of schedule.phases) {
       const actorId = `${id}-${ordinal}`;
@@ -45,14 +42,12 @@ test("the exported fleet uses distinct persistent IDs and keeps moving through t
       }
     }
   }
-  expect(ids.size).toBeGreaterThan(45);
-  expect(closedInView).toBeGreaterThan(10);
+  expect(ids.size).toBeGreaterThanOrEqual(180);
   expect(movingAtSeam).toBeGreaterThan(100);
 });
 
 test("every published road drive obeys the 8 Hz motion limits, including after the loop seam", () => {
   const { schedules } = readRoadAssets();
-  let checked = 0;
   const ticks = WORLD_LOOP_SECONDS * 8;
   for (const [id, schedule] of Object.entries(schedules)) {
     const final = schedule.pace.at(-1);
@@ -71,9 +66,7 @@ test("every published road drive obeys the 8 Hz motion limits, including after t
       fastest = Math.max(fastest, increments[i]);
       hardest = Math.max(hardest, Math.abs(increments[i] - increments[(i + 1) % ticks]) * 64);
     }
-    expect(fastest, `${id} remains within the swept padding`).toBeLessThan(1.326);
+    expect(fastest, `${id} remains within the swept padding`).toBeLessThan(1.701);
     expect(hardest, `${id} longitudinal acceleration`).toBeLessThan(1.703);
-    checked++;
   }
-  expect(checked).toBeGreaterThan(50);
 }, 15_000);

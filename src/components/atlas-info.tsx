@@ -76,6 +76,21 @@ export function AtlasInfo({ dialogRef }: { dialogRef: RefObject<HTMLDialogElemen
             · <a href="https://www.govdata.de/dl-de/by-2-0">dl-de/by-2-0</a> (verändert)
           </div>
         </li>
+        <li>
+          <strong>Verkehrsaufkommen</strong>
+          <div>
+            Verkehrsministerium Baden-Württemberg ·{" "}
+            <a href="https://mobidata-bw.de/dataset/endergebnisse_strassenverkehrszaehlung">
+              Straßenverkehrszählung 2024
+            </a>{" "}
+            · <a href="https://www.govdata.de/dl-de/by-2-0">dl-de/by-2-0</a> (verändert)
+          </div>
+          <div>
+            Die Zählwerte bestimmen, wie stark die Hauptstraßen im Verhältnis zueinander befahren
+            sind. Die Karte zeigt eine belebte Tageszeit. Fahrten von und zu Wohnhäusern sind
+            beispielhaft.
+          </div>
+        </li>
       </ul>
       <button type="button" className="done" onClick={() => dialogRef.current?.close()}>
         Schließen

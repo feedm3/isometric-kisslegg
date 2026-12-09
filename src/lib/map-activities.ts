@@ -427,8 +427,8 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       id: "zaisenhofen-verkehr",
       ambient: true,
       title: "Verkehr in Zaisenhofen",
-      location: "Siemensstraße und Steinbeisstraße",
-      view: { point: region.points.salvatore, zoom: 3 },
+      location: "Wangener Straße · L 265",
+      view: { point: [8229, 5323], zoom: 3 },
       layer: roadLayer,
     },
   ];

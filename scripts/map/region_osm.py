@@ -112,6 +112,20 @@ def extract():
             if pts:
                 if "highway" in tags:
                     tags["osm_id"] = obj.id
+                    if tags["highway"] in {
+                        "primary",
+                        "secondary",
+                        "tertiary",
+                        "trunk",
+                        "motorway",
+                    }:
+                        for key in (
+                            "maxspeed",
+                            "maxspeed:forward",
+                            "maxspeed:backward",
+                        ):
+                            if key in obj.tags:
+                                tags[key] = obj.tags[key]
                     for tag in obj.tags:
                         if tag.k in {"name", "area", "ford"} or tag.k.split(":")[0] in {
                             "access",

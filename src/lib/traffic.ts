@@ -1,6 +1,7 @@
 import { WORLD_LOOP_SECONDS } from "./map-clock";
 
 export type RoadSchedule = {
+  purpose: "through" | "home";
   laps: number;
   step: number;
   wideView: boolean;

@@ -110,3 +110,36 @@ test("a wide-view car remains visible across the boundary between two road packs
   await expect(car).toHaveCount(1);
   await expect(car).not.toHaveClass(/(^|\s)vehicle(\s|$)/);
 });
+
+test("a parked car in Gartenstraße pulls away from its home", async ({ page }) => {
+  const street = "Gartenstraße";
+  const home = roads.sections.flatMap((lane) => {
+    const schedule = roads.schedules[lane.course];
+    if (schedule.purpose !== "home" || lane.name !== street) return [];
+    const stop = schedule.pace.find(
+      ([, pose], i) =>
+        schedule.pace[i - 1]?.[1] === pose &&
+        pose >= lane.first &&
+        pose < lane.first + lane.length - 1,
+    );
+    if (!stop) return [];
+    const [vehicle, offset] = schedule.phases[0];
+    const elapsed = (stop[0] - offset - 2 + WORLD_LOOP_SECONDS) % WORLD_LOOP_SECONDS;
+    return [{ ...lane.sample(stop[1]), elapsed, vehicle: `road-${lane.course}-${vehicle}` }];
+  })[0];
+  if (!home) throw new Error("Missing parked vehicle in Gartenstraße");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const start = Date.UTC(2026, 0, 1) + Math.round(home.elapsed * 1000);
+  await page.clock.install({ time: new Date(start - 1000) });
+  await page.clock.pauseAt(new Date(start));
+  await page.goto(`/?view=${home.x},${home.y},5`);
+  const car = page.locator(`[data-vehicle="${home.vehicle}"]:visible`);
+  await expect(car).toBeInViewport();
+  const position = () => car.evaluate((node) => (node as HTMLElement).style.transform);
+  const parked = await position();
+  await page.clock.runFor(1500);
+  expect(await position()).toBe(parked);
+  await page.clock.runFor(2500);
+  await expect(car).toBeInViewport();
+  expect(await position()).not.toBe(parked);
+});

@@ -2,6 +2,7 @@
 
 import gzip
 import hashlib
+import itertools
 import json
 import struct
 import unittest
@@ -12,7 +13,7 @@ from PIL import Image
 from rail_crossings import crossing_windows
 from raster import project
 from regional_traffic import OUT, load_reservations, reservation_digest
-from road_itineraries import FPS, travel_positions
+from road_itineraries import FPS, TRAFFIC_DENSITY, travel_positions
 from scipy.spatial import cKDTree
 from world_time import WORLD_LOOP_SECONDS
 
@@ -93,26 +94,24 @@ class RegionalTrafficTests(unittest.TestCase):
                 )
             )
         cross_pack = 0
-        closed = 0
+
         for key, slices in courses.items():
             slices.sort(key=lambda part: part[0])
             schedule = self.schedules[key]
             self.assertEqual(
                 round(schedule["pace"][-1][0] * schedule["laps"]), WORLD_LOOP_SECONDS
             )
-            for before, after in zip(slices, slices[1:]):
+            for before, after in itertools.pairwise(slices):
                 if before[1] == after[0]:
                     np.testing.assert_array_equal(before[3], after[2])
                     self.assertEqual(before[5], after[4])
                     cross_pack += before[-1] != after[-1]
                 else:
                     self.assertLess(before[1], after[0], key)
-            if slices[0][0] == 0 and slices[-1][1] == schedule["pace"][-1][1]:
-                np.testing.assert_array_equal(slices[-1][3], slices[0][2])
-                self.assertEqual(slices[-1][5], slices[0][4])
-                closed += 1
+            # Both ends of the trip must be outside all visible pose packs.
+            self.assertGreater(slices[0][0], 0)
+            self.assertLess(slices[-1][1], schedule["pace"][-1][1])
         self.assertGreater(cross_pack, 30)
-        self.assertGreater(closed, 20)
         self.assertTrue(
             {"L 265", "L 330", "K 7902", "K 7937", "K 8007", "K 8008", "K 8043"}
             <= references
@@ -129,25 +128,98 @@ class RegionalTrafficTests(unittest.TestCase):
             expected = np.column_stack(project(east, north, grade))
             self.assertLess(tree.query(expected)[0].max(), 2.3)
 
-    def test_ordinary_traffic_reaches_the_previous_painted_roads(self):
-        # Native points on the prior export, sampled at the middle of its
-        # named route windows. Check the actual paintable coordinates.
-        witnesses = {
-            "Pfaffenweiler": (-4595.625, 4802.625),
-            "Robert-Bosch-Straße": (7773.625, 3232.625),
-            "Stolzenseeweg": (1928.375, -403.625),
-            "Steinbeisstraße": (7930.125, 3914.125),
+    def test_through_traffic_stays_on_main_roads_and_reflects_counted_sections(self):
+        for _, lane, *_ in self.segments:
+            if self.schedules[lane["course"]]["purpose"] == "through":
+                self.assertRegex(lane["ref"], r"^[ABLK] [0-9]+$")
+
+        # Surveyed counter positions in native pixels. The search radius includes
+        # both right-hand lanes and the station's lateral offset from the line.
+        from traffic_counts import OUTPUT
+
+        counts = {s["station"]: s for s in json.loads(OUTPUT.read_text())["stations"]}
+        anchors = {
+            "82251403": (3225, 146),
+            "82251401": (4600, 6949),
+            "82251202": (6615, 2151),
+            "82251206": (277, 160),
+            # Published road sections carrying the observation of a counter
+            # outside the illustrated footprint.
+            "82241208": (-4386, 487),
+            "81251206": (-3597, -1991),
+            "82251402": (4311, 12347),
+            "82241201": (-727, 6575),
         }
-        for road, anchor in witnesses.items():
-            with self.subTest(road=road):
-                visible = [
-                    xy[painted]
-                    for _, lane, xy, _, _, painted in self.segments
-                    if lane["name"] == road and painted.any()
+        on_map = {"82251403", "82251401", "82251202", "82251206"}
+        observed = []
+        for station, anchor in anchors.items():
+            source = counts[station]
+            # Count separate passes, including a return along the same road.
+            nearby = defaultdict(set)
+            for _, lane, xy, *_ in self.segments:
+                if lane["ref"] == source["ref"]:
+                    nearby[lane["course"]].update(
+                        lane["first"]
+                        + np.flatnonzero(np.linalg.norm(xy - anchor, axis=1) < 45)
+                    )
+            passages = 0
+            for key, poses in nearby.items():
+                visits = sum(i - 1 not in poses for i in poses)
+                passages += visits * len(self.schedules[key]["phases"])
+            expected = source["daily"] * WORLD_LOOP_SECONDS / 86400 * TRAFFIC_DENSITY
+            with self.subTest(station=station):
+                # Fit relative volumes. A timetable can lose feasible slots at
+                # shared junctions, while connected roads share indivisible trips.
+                # Outside counters represent the wider section and can lie
+                # kilometres beyond an intervening junction.
+                deviation = 0.25 if station in on_map else 0.4
+                self.assertAlmostEqual(passages, expected, delta=deviation * expected)
+            observed.append((source["daily"], passages))
+        # A materially busier counted road must also look busier on the map.
+        for quiet, busy in itertools.permutations(observed, 2):
+            if busy[0] >= 2 * quiet[0]:
+                self.assertGreater(busy[1], quiet[1])
+
+    def test_household_drives_park_visibly_then_leave_on_a_longer_drive(self):
+        homes = {k: v for k, v in self.schedules.items() if v["purpose"] == "home"}
+        self.assertGreaterEqual(len(homes), 3)
+        for key, schedule in homes.items():
+            with self.subTest(course=key):
+                self.assertEqual(len(schedule["phases"]), 1)
+                pace = np.asarray(schedule["pace"])
+                stops = np.flatnonzero(np.diff(pace[:-1, 1]) == 0)
+                self.assertEqual(len(stops), 1)
+                i = stops[0]
+                pose = int(pace[i, 1])
+                self.assertGreaterEqual(pace[i + 1, 0] - pace[i, 0], 60)
+                self.assertGreater(
+                    min(pose, pace[-1, 1] - pose) * schedule["step"], 800
+                )
+                lanes = sorted(
+                    [
+                        (l["first"], l, visible)
+                        for _, l, _, _, _, visible in self.segments
+                        if l["course"] == key
+                    ],
+                    key=lambda entry: entry[0],
+                )
+                self.assertTrue(
+                    any(
+                        not l["ref"]
+                        and first <= pose < first + len(vis)
+                        and vis[pose - first]
+                        for first, l, vis in lanes
+                    )
+                )
+                # Both journeys join the main roads, with one continuous local
+                # stretch for the home's approach and departure.
+                groups = [
+                    main
+                    for main, _ in itertools.groupby(
+                        bool(l["ref"]) for _, l, _ in lanes
+                    )
                 ]
-                self.assertTrue(visible, f"No packed vehicles on {road}")
-                distance = cKDTree(np.concatenate(visible)).query(anchor)[0]
-                self.assertLess(distance, 10, f"Vehicles miss the previous {road} lane")
+                self.assertEqual(groups, [True, False, True])
 
     def test_central_l265_stretches_carry_ordinary_traffic_in_both_directions(self):
         # Centreline witnesses projected using the pinned town survey. The
