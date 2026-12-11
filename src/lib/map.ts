@@ -6,6 +6,7 @@ import settlements from "../data/settlements.json";
 import { CloudDetail } from "./cloud-detail";
 import { homeView } from "./home-view";
 import { type MapActivity, mapActivities, type SceneBounds } from "./map-activities";
+import { actorPicker } from "./map-actor";
 import { mapAsset } from "./map-asset";
 import { MapBackdrop, paintTouchBackdrop } from "./map-backdrop";
 import { mapClock } from "./map-clock";
@@ -92,7 +93,17 @@ export function createMap(node: HTMLElement, options: Options) {
     keyboard: true,
   });
   const coord = (pixel: number[]) => map.unproject(L.point(pixel[0], pixel[1]), atlas.nativeZoom);
-  const tracking = followCamera(map, clock.seconds, coord, abort.signal, options.trackingChanged);
+  const tracking = followCamera(
+    map,
+    clock.seconds,
+    coord,
+    abort.signal,
+    options.trackingChanged,
+    () => {
+      options.manualPan();
+      saveView();
+    },
+  );
   const activities = mapActivities(options.sceneBounds);
   const bounds = L.latLngBounds(coord([0, atlas.height]), coord([atlas.width, 0]));
   const [west, north, east, south] = footprint.bounds;
@@ -202,9 +213,9 @@ export function createMap(node: HTMLElement, options: Options) {
       if ("point" in view) {
         const point = pointAt?.(clock.seconds());
         const inAtlas = point && containsPoint(point[0], point[1]);
-        map.setView(coord(inAtlas ? point : view.point), view.zoom, {
-          animate: false,
-        });
+        const zoom = activity.picked ? Math.max(map.getZoom(), view.zoom) : view.zoom;
+        map.setView(coord(inAtlas ? point : view.point), zoom, { animate: false });
+        if (!activity.id) saveView();
         if (pointAt && drive) {
           let previous: string | undefined;
           tracking.start((elapsed) => {
@@ -216,8 +227,8 @@ export function createMap(node: HTMLElement, options: Options) {
               options.driveChanged(status);
             }
             return pointAt(elapsed);
-          });
-        } else if (pointAt) tracking.start(pointAt);
+          }, activity.picked?.minZoom);
+        } else if (pointAt) tracking.start(pointAt, activity.picked?.minZoom);
       } else {
         const [l, t, r, b] = view.bounds;
         map.fitBounds(L.latLngBounds(coord([l, t]), coord([r, b])), {
@@ -228,51 +239,10 @@ export function createMap(node: HTMLElement, options: Options) {
       }
     }, true);
   }
-  // Leaflet filters clicks made at the end of a drag. Keep a finger-sized tap
-  // target around tiny artwork without blocking the surrounding map or its pins.
-  const interactiveActivities = new Map(
-    activities.filter((a) => a.drive || a.discovery).map((a) => [a.id, a]),
-  );
-  const actorSelector = "canvas[data-map-activity]";
-  function pickActor(actor: HTMLCanvasElement | null) {
-    const activity =
-      actor?.dataset.mapActivity && interactiveActivities.get(actor.dataset.mapActivity);
-    if (activity) options.pickActivity(activity);
+  if (!options.editMode) {
+    const pick = actorPicker(node, activities, clock.seconds, options.pickActivity, abort.signal);
+    map.on("click", (event: L.LeafletMouseEvent) => pick(event.originalEvent));
   }
-  map.on("click", (event: L.LeafletMouseEvent) => {
-    if (options.editMode) return;
-    const { target, clientX, clientY } = event.originalEvent;
-    if (target instanceof HTMLCanvasElement && target.matches(actorSelector)) {
-      pickActor(target);
-      return;
-    }
-    if (!window.matchMedia("(pointer: coarse)").matches) return;
-    let nearest: HTMLCanvasElement | null = null;
-    let distance = 22;
-    for (const actor of node.querySelectorAll<HTMLCanvasElement>(actorSelector)) {
-      const box = actor.getBoundingClientRect();
-      if (!box.width || !box.height) continue;
-      const fromTap = Math.hypot(box.x + box.width / 2 - clientX, box.y + box.height / 2 - clientY);
-      if (fromTap < distance) {
-        distance = fromTap;
-        nearest = actor;
-      }
-    }
-    pickActor(nearest);
-  });
-  node.addEventListener(
-    "keydown",
-    (event) => {
-      if (options.editMode) return;
-      const actor = event.target;
-      if (!(actor instanceof HTMLCanvasElement) || !actor.matches(actorSelector)) return;
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        if (!event.repeat) pickActor(actor);
-      }
-    },
-    { signal: abort.signal },
-  );
   const initialActivity = activities.find((activity) => activity.id === options.initial);
   const initialPlace = places.find((place) => place.id === options.initial);
   if (initialActivity) watch(initialActivity);
@@ -556,6 +526,8 @@ export function createMap(node: HTMLElement, options: Options) {
   map.on("zoomend", limits).on("moveend resize", refreshNames).on("zoomend", refreshPins);
   limits();
   const setStreetLife = streetLife(map, activities, abort.signal, options.sceneError, clock);
+  const traffic = map.getPane("traffic");
+  if (traffic && options.editMode) traffic.inert = true;
   function leaveRoomForGuide() {
     if (window.matchMedia("(max-width:760px)").matches) {
       map.panBy([0, Math.round(map.getSize().y * 0.26)], { animate: false });

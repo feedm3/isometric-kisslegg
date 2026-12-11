@@ -1,3 +1,4 @@
+import { bindActor } from "./map-actor";
 import { tileCoverage } from "./map-footprint";
 import { modelImage } from "./model-art";
 import { railMasks } from "./rail-masks";
@@ -18,7 +19,7 @@ function ruralCoach(
   canvas.width = canvas.height = 1;
   canvas.className = "rural-coach";
   canvas.dataset.route = train.id;
-  canvas.setAttribute("aria-hidden", "true");
+  bindActor(canvas, train.actor);
   canvas.hidden = true;
   pane.append(canvas);
   const context = canvas.getContext("2d");

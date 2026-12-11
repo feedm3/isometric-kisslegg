@@ -52,6 +52,8 @@ test("the party animates at inspection zoom and stays put while paused", async (
 
 test("a map tap follows a car and survives zooming, then closes in place", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
+  // The drive passes behind buildings. Tap on a clear stretch of the route.
+  await page.clock.setFixedTime(new Date(0));
   const drive = drives.find((d) => d.id === "besuch-beim-gartenfest");
   if (!drive) throw Error("Missing neighbour visit");
   await page.goto(`/#${drive.id}`);
@@ -60,6 +62,7 @@ test("a map tap follows a car and survives zooming, then closes in place", async
   await expect(selected).toBeInViewport();
   await close.tap();
   await expect(close).toHaveCount(0);
+  await expect.poll(() => painted(selected)).toBe(true);
   await selected.tap();
   await expect(close).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`#${drive.id}$`));

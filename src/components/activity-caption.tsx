@@ -1,26 +1,33 @@
-import { CarFront, MapPin, X } from "lucide-react";
+import { CarFront, LocateFixed, MapPin, X } from "lucide-react";
 import type { MapActivity } from "../lib/map-activities";
+import type { Tracking } from "../lib/map-follow";
 
 export function ActivityCaption({
   activity,
+  tracking,
   driveStatus,
   dismiss,
 }: {
   activity: MapActivity | null;
+  tracking: Tracking;
   driveStatus: string | null;
   dismiss: () => void;
 }) {
   if (!activity) return null;
-  const driving = !!activity.drive && driveStatus !== null;
-  if (!driving && !activity.discovery) return null;
-  const Icon = driving ? CarFront : MapPin;
-  const close = driving ? "Verfolgung beenden" : "Szenentitel schließen";
+  const following = !!tracking && !!activity.pointAt;
+  if (!activity.picked && !activity.discovery && !(activity.drive && following)) return null;
+  const Icon = activity.drive ? CarFront : following ? LocateFixed : MapPin;
+  const close = following ? "Verfolgung beenden" : "Szenentitel schließen";
+  const status =
+    tracking === "waiting"
+      ? "Wartet auf Rückkehr"
+      : driveStatus || activity.location || "Unterwegs";
   return (
-    <div className={driving ? "drive-follow" : "discovery-caption"}>
+    <div className={following ? "drive-follow" : "discovery-caption"}>
       <Icon size={18} aria-hidden="true" />
       <div role="status">
         <strong>{activity.title}</strong>
-        {driving && <span>{driveStatus}</span>}
+        {following && <span>{status}</span>}
       </div>
       <button type="button" aria-label={close} title={close} onClick={dismiss}>
         <X size={16} aria-hidden="true" />

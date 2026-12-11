@@ -1,7 +1,64 @@
 import { expect, test } from "vitest";
 import { WORLD_LOOP_SECONDS } from "../src/lib/map-clock";
-import { roadPosition } from "../src/lib/traffic";
+import { roadCamera, roadPosition } from "../src/lib/traffic";
 import { readRoadAssets } from "./road-assets";
+
+test("the road camera waits through a home stop and tracks departure on that car's clock", () => {
+  const { schedules, sections } = readRoadAssets();
+  const home = sections.find(
+    (lane) => lane.name === "Gartenstraße" && schedules[lane.course].purpose === "home",
+  );
+  if (!home) throw new Error("Missing Gartenstraße home route");
+  const schedule = schedules[home.course];
+  const stop = schedule.pace.find(
+    ([_, pose], i) =>
+      pose === schedule.pace[i - 1]?.[1] &&
+      pose >= home.first &&
+      pose < home.first + home.length - 1,
+  );
+  if (!stop) throw new Error("Missing Gartenstraße stop");
+  const [leaving, parked] = stop;
+  const [, phase] = schedule.phases[0];
+  let ready = false;
+  const camera = roadCamera(
+    (course, pose) => {
+      if (!ready) return;
+      if (course !== home.course || pose < home.first || pose >= home.first + home.length - 1)
+        return null;
+      const { x, y } = home.sample(pose);
+      return [x, y];
+    },
+    home.course,
+    schedule,
+    phase,
+  );
+  const departure = (leaving - phase + WORLD_LOOP_SECONDS) % WORLD_LOOP_SECONDS;
+  expect(camera(departure - 10)).toBeUndefined();
+  ready = true;
+  const { x, y } = home.sample(parked);
+  expect(camera(departure - 5)).toEqual([x, y]);
+  expect(camera(departure - 1)).toEqual([x, y]);
+  const moved = camera(departure + 2);
+  if (!moved) throw new Error("Lost the departing car");
+  expect(Math.hypot(moved[0] - x, moved[1] - y)).toBeGreaterThan(1);
+});
+
+test("a road follow ends at the painted boundary or a skipped trip reset", () => {
+  const { schedules } = readRoadAssets();
+  const [course, schedule] =
+    Object.entries(schedules).find(([, s]) => s.purpose === "through") ?? [];
+  if (!course || !schedule) throw new Error("Missing through route");
+  let point = [2000, 1300];
+  const follow = roadCamera(() => point, course, schedule, 100);
+  expect(follow(710)).toEqual(point);
+  expect(follow(10)).toEqual(point);
+  point = [-50_000, 1300];
+  expect(follow(15)).toBeNull();
+  point = [2000, 1300];
+  const resumed = roadCamera(() => point, course, schedule, 100);
+  expect(resumed(500)).toEqual(point);
+  expect(resumed(650)).toBeNull();
+});
 
 test("the exported fleet uses distinct persistent IDs and keeps moving through the world seam", () => {
   const { schedules, sections } = readRoadAssets();

@@ -2,10 +2,12 @@ import { readFileSync } from "node:fs";
 import { expect, test, vi } from "vitest";
 import ducks from "../src/data/ducks.json";
 import party from "../src/data/party.json";
+import gardenVisit from "../src/data/resident-drives/besuch-beim-gartenfest.json";
 import errand from "../src/data/resident-drives/einkauf-im-viertel.json";
 import schoolyard from "../src/data/schoolyard.json";
+import shoppingTrip from "../src/data/venues/einkaufsfahrt.json";
 import walks from "../src/data/walks.json";
-import { loopPosition } from "../src/lib/looping-scene";
+import { loopPosition, loopTrack } from "../src/lib/looping-scene";
 import { fitWorldPeriod, mapClock, WORLD_LOOP_SECONDS, worldPhase } from "../src/lib/map-clock";
 import { spritePoses } from "../src/lib/sprite-poses";
 import { walkerTrack } from "../src/lib/walkers";
@@ -46,6 +48,36 @@ async function anchors(name: string, scale: number) {
   };
   return Object.assign(at, { frame: (pose: number) => rows.getUint16(pose * 6 + 4, true) });
 }
+
+test("the shopper leaves the car at Feneberg without a camera sweep from the hotel", async () => {
+  const url = new URL("../public/map/einkaufsfahrt/actors.bin", import.meta.url);
+  const poses = new DataView(await spritePoses(new Response(new Uint8Array(readFileSync(url)))));
+  const [car, shopper] = shoppingTrip.routes.map((route) =>
+    loopTrack(poses, shoppingTrip.positionScale, route),
+  );
+  expect(shopper.pointAt(0)).toEqual([2251, 2650]);
+  expect(shopper.pointAt(25)).toBeNull();
+  expect(car.pointAt(25)).toEqual([2199.5, 2368.5]);
+  // The driver is hidden at the hotel until the destination walk starts at
+  // pose 460. Interpolating the two disjoint anchors would move hundreds of pixels.
+  expect(shopper.pointAt(459.25 / 8)).toBeNull();
+  expect(shopper.pointAt(459.75 / 8)).toEqual([2555.5, 2224.75]);
+  expect(car.pointAt(62)).toEqual([2553, 2221.75]);
+  expect(car.pointAt(719.99)).toEqual([2237, 2644]);
+});
+
+test("the walk to the garden party stays continuous through a foreground tree", async () => {
+  const url = new URL(
+    "../public/map/resident-drive-besuch-beim-gartenfest/actors.bin",
+    import.meta.url,
+  );
+  const poses = new DataView(await spritePoses(new Response(new Uint8Array(readFileSync(url)))));
+  const visitor = loopTrack(poses, gardenVisit.positionScale, gardenVisit.routes[1]);
+  expect(visitor.at(9).hidden).toBe(true);
+  expect(visitor.pointAt(9)).toEqual([722, 943.25]);
+  expect(visitor.pointAt(9.5)).toEqual([723.25, 944.5]);
+  expect(visitor.pointAt(68)).toBeNull();
+});
 
 for (const [name, manifest, clearance] of [
   ["ducks", ducks, 0.7],

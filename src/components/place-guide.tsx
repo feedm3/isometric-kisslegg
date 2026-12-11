@@ -107,8 +107,8 @@ function SceneGuide({ activities, ...actions }: SceneProps & { activities: MapAc
       </ul>
       {activities.length > 0 && (
         <p className="scene-hint">
-          Schau beim Heranzoomen auch in die Gärten, auf die Wiesen und ans Wasser. Manche Autos
-          kannst du antippen und auf ihrer Fahrt begleiten.
+          Schau beim Heranzoomen auch in die Gärten, auf die Wiesen und ans Wasser. Tippe auf
+          Menschen, Tiere oder Fahrzeuge, um sie zu beobachten und ihnen zu folgen.
         </p>
       )}
     </>

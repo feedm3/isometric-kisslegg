@@ -1,4 +1,6 @@
+import airfield from "../data/gliders.json";
 import { flightPose } from "./glider-flight";
+import { bindActor } from "./map-actor";
 import { fetchMapAsset, mapAsset } from "./map-asset";
 import { groundOrder, type StreetScene, type View } from "./street-sprites";
 
@@ -26,9 +28,10 @@ function sprite(pane: HTMLElement, className: string) {
   return { canvas, ctx };
 }
 
-function airframe(pane: HTMLElement, model: Model, camera: Vector[]) {
+function airframe(pane: HTMLElement, model: Model, camera: Vector[], slot: number) {
   const { canvas, ctx } = sprite(pane, "sailplane");
   canvas.dataset.model = model.name;
+  bindActor(canvas, { id: airfield.fleet[slot].id, title: model.name });
   const shadow = sprite(pane, "sailplane-shadow");
   const points = model.vertices.map((): Vector => [0, 0, 0]);
   const faces = model.faces.map(([color, ids, label]) => ({ color, ids, label, depth: 0 }));
@@ -168,7 +171,7 @@ export async function gliders(pane: HTMLElement, signal: AbortSignal): Promise<S
   turf.style.width = `${width}px`;
   turf.style.height = `${height}px`;
   pane.append(turf);
-  const actors = flight.models.map((model) => airframe(pane, model, flight.camera));
+  const actors = flight.models.map((model, slot) => airframe(pane, model, flight.camera, slot));
   return Object.assign(
     (elapsed: number, view: View) => {
       turf.hidden =

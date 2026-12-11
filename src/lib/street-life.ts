@@ -18,6 +18,15 @@ export function streetLife(
   const groups = new Set(
     activities.flatMap(({ layer, routeLayer }) => (routeLayer ? [layer, routeLayer] : [layer])),
   );
+  function containerFor(group: RegisteredActivity["layer"]) {
+    const container = document.createElement("div");
+    const owners = activities.filter((activity) => activity.layer === group);
+    if (owners.length === 1) {
+      container.dataset.sceneId = owners[0].id;
+      container.dataset.sceneTitle = owners[0].title;
+    }
+    return container;
+  }
   const scenes = Array.from(groups, (group) => ({
     ...group,
     requested: false,
@@ -25,7 +34,7 @@ export function streetLife(
     retry: undefined as ReturnType<typeof setTimeout> | undefined,
     visible: false,
     paint: undefined as StreetScene | undefined,
-    container: document.createElement("div"),
+    container: containerFor(group),
   }));
   for (const scene of scenes) pane.append(scene.container);
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -95,7 +104,6 @@ export function streetLife(
     const half = map.getSize().divideBy(2 * scale);
     const margin = 32 / scale + 16;
     return {
-      scale,
       density: Math.max(startingDensity, scale * window.devicePixelRatio),
       padding: margin,
       left: at.x - half.x - margin,
@@ -111,7 +119,6 @@ export function streetLife(
     transition = {
       zoom: Math.max(map.getZoom(), event.zoom),
       view: {
-        scale: Math.max(from.scale ?? 1, to.scale ?? 1),
         density: Math.max(from.density ?? 1, to.density ?? 1),
         padding: Math.min(from.padding ?? 0, to.padding ?? 0),
         left: Math.min(from.left, to.left),
@@ -159,7 +166,14 @@ export function streetLife(
     }
     const zoom = map.getZoom();
     view = transition?.view ?? viewport(map.getCenter(), zoom);
-    const visibleZoom = transition?.zoom ?? zoom;
+    // A pinch can dip below a scene boundary and snap straight back to it.
+    // Cull layers and their individual actors at the same settled zoom so
+    // that a small overshoot doesn't tear down and reload visible artwork.
+    // Projection, viewport bounds and display density still follow the fingers.
+    const snap = map.options.zoomSnap;
+    const level = transition?.zoom ?? zoom;
+    const visibleZoom = snap ? Math.round(level / snap) * snap : level;
+    view.scale = 2 ** (visibleZoom - atlas.nativeZoom);
     const elapsed = clock.seconds();
     animatedScenes.length = trafficScenes.length = 0;
     for (const scene of scenes) {

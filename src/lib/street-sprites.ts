@@ -32,6 +32,23 @@ export function groundOrder(y: number) {
   return String(Math.round((y - region.bounds[1]) * 4) + 1);
 }
 
+// Camera and artwork must interpolate the same signed ground coordinates.
+export function spritePoint(
+  data: DataView,
+  positionScale: number,
+  pose: number,
+  next: number,
+  mix: number,
+  point = [0, 0],
+) {
+  for (let axis = 0; axis < 2; axis++) {
+    const start = data.getInt16(pose * 6 + axis * 2, true);
+    const end = mix ? data.getInt16(next * 6 + axis * 2, true) : start;
+    point[axis] = (start + mix * (end - start)) / positionScale;
+  }
+  return point;
+}
+
 export async function loadSprites(
   manifest: Book,
   positions: string,
@@ -135,21 +152,9 @@ export function streetSprite(
   let lastX = Number.NaN,
     lastY = Number.NaN,
     lastAlpha = Number.NaN;
+  const anchor = [0, 0];
   function draw(pose: number, alpha: number, view: View, next = pose, mix = 0) {
-    const offset = pose * 6;
-    let x: number, y: number;
-    if (fixedPoint) {
-      [x, y] = fixedPoint;
-    } else {
-      x = data.getInt16(offset, true);
-      y = data.getInt16(offset + 2, true);
-      if (mix) {
-        x += mix * (data.getInt16(next * 6, true) - x);
-        y += mix * (data.getInt16(next * 6 + 2, true) - y);
-      }
-      x /= positionScale;
-      y /= positionScale;
-    }
+    const [x, y] = fixedPoint ?? spritePoint(data, positionScale, pose, next, mix, anchor);
     const hidden =
       x < view.left - viewPadding ||
       x > view.right + viewPadding ||
@@ -187,6 +192,7 @@ export function streetSprite(
     }
   }
   return Object.assign(draw, {
+    canvas: node,
     hide() {
       node.hidden = true;
       detail?.release();

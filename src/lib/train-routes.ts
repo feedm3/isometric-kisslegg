@@ -65,6 +65,9 @@ export const trains = formations.map(({ id, title }) => {
     length,
     position,
     railPose,
+    // A directly selected coach is already visible. The guide's conservative
+    // cloud margin would otherwise send the camera back to an empty station.
+    actor: { id, title, pointAt: (elapsed: number) => cameraPoint(position(elapsed)), zoom: 3.5 },
     followPoint(elapsed: number) {
       const distance = position(elapsed);
       const half = (cars * pitch) / 2;

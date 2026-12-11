@@ -255,11 +255,11 @@ button svg {
   transform-origin: top left;
   pointer-events: none;
 }
-canvas[data-map-activity] {
+canvas:is([data-map-activity], [data-map-actor]) {
   pointer-events: auto;
   cursor: pointer;
 }
-canvas[data-map-activity]:focus-visible {
+canvas:is([data-map-activity], [data-map-actor]):focus-visible {
   outline: 2px solid var(--focus-ring);
   border-radius: 3px;
 }
@@ -1091,7 +1091,7 @@ canvas[data-map-activity]:focus-visible {
 .editing .map-canvas:not(.leaflet-dragging) {
   cursor: crosshair;
 }
-.editing canvas[data-map-activity] {
+.editing canvas:is([data-map-activity], [data-map-actor]) {
   pointer-events: none;
 }
 .idea-number,

@@ -1,10 +1,17 @@
+import { bindActor } from "./map-actor";
 import { mapAsset } from "./map-asset";
 import { fitWorldPeriod } from "./map-clock";
 import { loadMapTexture } from "./map-texture";
 import { detailCodes } from "./model-art";
 import { minimumRepeatDistance } from "./resident-spacing";
 import { type DecorTile, sceneDecor } from "./scene-decor";
-import { loadSprites, type StreetScene, streetSprite, type View } from "./street-sprites";
+import {
+  loadSprites,
+  type StreetScene,
+  spritePoint,
+  streetSprite,
+  type View,
+} from "./street-sprites";
 
 type Rect = { left: number; top: number; width: number; height: number };
 type Route = {
@@ -41,7 +48,7 @@ export type LoopManifest = {
 };
 export type LoopDecor<M extends LoopManifest> = M extends { decor: Rect } ? string : undefined;
 type Book = Awaited<ReturnType<typeof loadSprites>>;
-type SceneStyle = LoopManifest & { actorScope: string };
+type SceneStyle = LoopManifest & { actorScope: string; sceneTitle?: string };
 
 export function loopPosition(
   actor: Pick<Route, "period" | "phase" | "length" | "samplePeriod">,
@@ -52,6 +59,49 @@ export function loopPosition(
   return Math.min(actor.length - 1, (fraction * actor.period * actor.length) / actor.samplePeriod);
 }
 
+export function loopTrack(data: DataView, positionScale: number, route: Route) {
+  const actor = { ...route, period: fitWorldPeriod(route.period) };
+  const frame = (pose: number) => data.getUint16(pose * 6 + 4, true);
+  // These walks finish on a transparent hold. A driver can next appear at
+  // the other end of town, so don't track the invisible return coordinate.
+  const blank =
+    !actor.point && /-(driver|recipient|shopper)$/.test(actor.id)
+      ? frame(actor.offset + actor.length - 1)
+      : undefined;
+  // A tree can hide a walker mid-stride. Keep following a continuous walk
+  // until its hidden poses include a stationary hold or the route ends.
+  function endsWalk(pose: number) {
+    const end = actor.offset + actor.length;
+    while (pose > actor.offset && frame(pose - 1) === blank) pose--;
+    if (pose === actor.offset) return true;
+    for (let next = pose + 1; next < end; next++) {
+      if (frame(next) !== blank) return false;
+      if (data.getUint32((next - 1) * 6) === data.getUint32(next * 6)) return true;
+    }
+    return true;
+  }
+  function at(elapsed: number) {
+    const position = loopPosition(actor, elapsed);
+    const pose = Math.floor(position);
+    const from = actor.offset + pose;
+    const to = actor.offset + ((pose + 1) % actor.length);
+    let mix = position - pose;
+    if (blank !== undefined && (frame(from) === blank) !== (frame(to) === blank))
+      mix = Math.round(mix);
+    const sampled = mix < 0.5 ? from : to;
+    return { from, to, mix, sampled, hidden: blank !== undefined && frame(sampled) === blank };
+  }
+  return {
+    at,
+    pointAt(elapsed: number) {
+      if (actor.point) return actor.point;
+      const { from, to, mix, sampled, hidden } = at(elapsed);
+      if (hidden && endsWalk(sampled)) return null;
+      return spritePoint(data, positionScale, from, to, mix);
+    },
+  };
+}
+
 function actors(
   book: Book,
   pane: HTMLElement,
@@ -59,11 +109,21 @@ function actors(
   routes: Route[],
   style: SceneStyle,
 ) {
-  const troupe = routes.map((route) => ({
-    ...route,
-    period: fitWorldPeriod(route.period),
-    draw: streetSprite(book, pane, className, route.id, { ...style, fixedPoint: route.point }),
-  }));
+  const troupe = routes.map((route) => {
+    const { at, pointAt } = loopTrack(book.data, style.positionScale, route);
+    const draw = streetSprite(book, pane, className, route.id, {
+      ...style,
+      fixedPoint: route.point,
+    });
+    if (route.length > 1 && !draw.canvas.dataset.mapActivity) {
+      bindActor(draw.canvas, {
+        title: style.sceneTitle,
+        point: route.point,
+        pointAt: route.point ? undefined : pointAt,
+      });
+    }
+    return { ...route, at, draw };
+  });
   let previousView: View | undefined;
   let spacing = 0;
   function draw(elapsed: number, view: View) {
@@ -74,15 +134,9 @@ function actors(
         continue;
       }
       if (actor.length === 1 && previousView === view) continue;
-      const position = loopPosition(actor, elapsed);
-      const pose = Math.floor(position);
-      actor.draw(
-        actor.offset + pose,
-        1,
-        view,
-        actor.offset + ((pose + 1) % actor.length),
-        position - pose,
-      );
+      const { from, to, mix, hidden } = actor.at(elapsed);
+      if (actor.draw.canvas.inert !== hidden) actor.draw.canvas.inert = hidden;
+      actor.draw(from, 1, view, to, mix);
     }
     previousView = view;
   }
@@ -237,7 +291,7 @@ export function loopingScene<M extends LoopManifest>(
       manifest.decorTiles &&
       sceneDecor(decor, manifest.decorTiles, manifest.decorDensity ?? manifest.density);
     const details = manifest.details ?? [];
-    const style = { ...manifest, activity, actorScope: name };
+    const style = { ...manifest, activity, actorScope: name, sceneTitle: pane.dataset.sceneTitle };
     const plain = details.length
       ? undefined
       : actors(book, pane, actorClass, manifest.routes, style);

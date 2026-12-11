@@ -10,6 +10,7 @@ import station from "../data/station.json";
 import venues from "../data/venues/venue-views.json";
 import { flightSample } from "./glider-flight";
 import { lazyLoop } from "./lazy-loop";
+import type { FollowPoint } from "./map-follow";
 import { residentDiscovery } from "./resident-discoveries";
 import { driveCamera } from "./resident-drives-camera";
 import type { StreetScene } from "./street-sprites";
@@ -19,7 +20,8 @@ export type MapActivity = {
   id: string;
   title: string;
   location: string;
-  pointAt?: (elapsed: number) => number[] | undefined;
+  pointAt?: FollowPoint;
+  picked?: { minZoom?: number };
   drive?: { phase: number; period: number; stops: { start: number; end: number; label: string }[] };
   discovery?: boolean;
   group?: "rail" | "flight";

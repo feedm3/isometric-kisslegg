@@ -56,6 +56,14 @@ links directly to that place. Open **Ebenen** beside the zoom controls to change
 hamlets and farmsteads. **Sehenswürdigkeiten** independently controls
 the guide pins. **Leben auf der Karte** pauses or resumes walkers, drivers, mallards, park guests and bike-park riders. Open **Zum Parkfest** in the Neues Schloss or Schlosspark guide to see the 50-person gathering. Reduced-motion preferences start the map paused.
 
+Tap a person, animal or vehicle to see its German scene or activity name.
+With the map focused, press Enter to browse visible actors, use the arrow keys
+to move between them, then press Enter to select one or Escape to return to the map.
+The camera follows the selected route, including stops and stretches hidden by
+buildings. Drag the map or close the caption to stop following. Zooming out past an actor’s visibility limit also releases the camera.
+Ordinary road trips end at the edge of the atlas. Named links reopen the scene, while
+unnamed selections share the map view where you picked them.
+
 Select **ICE**, **Arverio** or **bodo-Regionalzug** under **Szenen** to follow that train. The links `#ice`, `#arverio` and `#bodo` open the same views; `#bahnhof` also opens the ICE. ICE and Arverio enter from Wangen via Wallmusried, stop on separate tracks and continue towards Leutkirch four minutes apart. The bodo arrives from Reute, changes ends in Kißlegg and returns towards Aulendorf. The regional overview shows each formation at map scale. Drag the map to release the camera.
 
 Open **Szenen → Große Pause** or `#grundschule` for the climbing children in the primary school courtyard. **Leben auf der Karte** pauses their play.

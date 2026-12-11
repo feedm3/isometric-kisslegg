@@ -1,7 +1,8 @@
 import walks from "../data/walks.json";
+import { bindActor } from "./map-actor";
 import { fitWorldPeriod } from "./map-clock";
 import { detailCodes } from "./model-art";
-import { loadSprites, type StreetScene, streetSprite } from "./street-sprites";
+import { loadSprites, type StreetScene, spritePoint, streetSprite } from "./street-sprites";
 
 export function walkerTrack(route: (typeof walks.routes)[number], index: number) {
   const preferredPace = [1.12, 1.36, 1.23, 1.42, 1.05][index % 5] / walks.step;
@@ -49,10 +50,18 @@ export async function walkers(
       };
     },
   };
-  const people = walks.routes.map((route, index) => ({
-    at: walkerTrack(route, index),
-    paint: streetSprite(book, pane, "walker", route.id, walks),
-  }));
+  const people = walks.routes.map((route, index) => {
+    const at = walkerTrack(route, index);
+    const paint = streetSprite(book, pane, "walker", route.id, walks);
+    bindActor(paint.canvas, {
+      location: "Kißlegg",
+      pointAt(seconds) {
+        const { from, to, mix } = at(seconds);
+        return spritePoint(book.data, walks.positionScale, from, to, mix);
+      },
+    });
+    return { at, paint };
+  });
   const paint: StreetScene = (seconds, view) => {
     for (const person of people) {
       const { from, to, mix } = person.at(seconds);

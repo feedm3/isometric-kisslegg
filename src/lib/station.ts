@@ -1,3 +1,4 @@
+import { bindActor } from "./map-actor";
 import { fetchMapAsset, mapAsset, mapImage } from "./map-asset";
 import { maskedSprites } from "./masked-sprites";
 import { restorePoseBytes } from "./sprite-poses";
@@ -136,25 +137,31 @@ export async function stationTrains(pane: HTMLElement, signal: AbortSignal): Pro
         tracks.delete(file);
       }
   }
-  const services = trains.map(({ id, pitch, platformY, cars, position, routeIndex, length }) => {
-    const spacing = (cars - 1) / 2;
-    // These disjoint tracks never cross. Order the formations at the common
-    // platform cross section, then sort cars within their own train by depth.
-    const formation = document.createElement("div");
-    formation.style.position = "absolute";
-    formation.style.zIndex = groundOrder(platformY);
-    pane.append(formation);
-    const coaches = Array.from({ length: cars }, (_, j) => ({
-      shift: (j - spacing) * pitch,
-      offset: index.routes[3 * routeIndex + (j === 0 ? 0 : j === cars - 1 ? 2 : 1)].offset,
-      draw: streetSprite(book, formation, "train-car", id, {
-        density: index.density,
-        positionScale: 4,
-        viewPadding: index.cell / (2 * index.density),
-      }),
-    }));
-    return { position, coaches, length };
-  });
+  const services = trains.map(
+    ({ id, actor, pitch, platformY, cars, position, routeIndex, length }) => {
+      const spacing = (cars - 1) / 2;
+      // These disjoint tracks never cross. Order the formations at the common
+      // platform cross section, then sort cars within their own train by depth.
+      const formation = document.createElement("div");
+      formation.style.position = "absolute";
+      formation.style.zIndex = groundOrder(platformY);
+      pane.append(formation);
+      const coaches = Array.from({ length: cars }, (_, j) => {
+        const draw = streetSprite(book, formation, "train-car", id, {
+          density: index.density,
+          positionScale: 4,
+          viewPadding: index.cell / (2 * index.density),
+        });
+        bindActor(draw.canvas, actor);
+        return {
+          shift: (j - spacing) * pitch,
+          offset: index.routes[3 * routeIndex + (j === 0 ? 0 : j === cars - 1 ? 2 : 1)].offset,
+          draw,
+        };
+      });
+      return { position, coaches, length };
+    },
+  );
   const paint: StreetScene = (elapsed, view) => {
     showTracks(view);
     for (const { position, coaches, length } of services) {

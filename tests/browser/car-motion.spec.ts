@@ -54,9 +54,7 @@ for (const [street, x, y, select] of [
   });
 }
 
-test("a wide-view car remains visible across the boundary between two road packs", async ({
-  page,
-}) => {
+function townRoadBoundary() {
   const { schedules, sections } = roads;
   const found = sections.flatMap((outbound) => {
     const course = schedules[outbound.course];
@@ -96,7 +94,13 @@ test("a wide-view car remains visible across the boundary between two road packs
     return [{ point, start, id: `road-${outbound.course}-${vehicle}` }];
   })[0];
   if (!found) throw new Error("Missing unobstructed town-to-region pack witness");
+  return found;
+}
 
+test("a wide-view car remains visible across the boundary between two road packs", async ({
+  page,
+}) => {
+  const found = townRoadBoundary();
   await page.emulateMedia({ reducedMotion: "no-preference" });
   const start = Date.UTC(2026, 0, 1) + Math.round(found.start * 1000);
   await page.clock.install({ time: new Date(start - 1000) });
@@ -109,6 +113,43 @@ test("a wide-view car remains visible across the boundary between two road packs
   await expect(car).toBeInViewport();
   await expect(car).toHaveCount(1);
   await expect(car).not.toHaveClass(/(^|\s)vehicle(\s|$)/);
+});
+
+test("following a car keeps it centred when a new road pack replaces its canvas", async ({
+  page,
+}) => {
+  const { point, start, id } = townRoadBoundary();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const instant = Date.UTC(2026, 0, 1) + Math.round(start * 1000);
+  await page.clock.install({ time: new Date(instant - 1000) });
+  await page.clock.pauseAt(new Date(instant));
+  await page.goto(`/?view=${point.x},${point.y},5`);
+  const car = page.locator(`[data-vehicle="${id}"]:visible`);
+  await expect(car).toBeInViewport();
+  await expect(car).toHaveClass(/(^|\s)vehicle(\s|$)/);
+  await page.waitForLoadState("networkidle");
+  await car.focus();
+  await page.keyboard.press("Enter");
+  await page.clock.runFor(64);
+  const caption = page.locator(".drive-follow strong");
+  await expect(caption).toHaveText(/^(Kleinwagen|Kombi|Betonmischer)$/);
+  const title = (await caption.textContent()) ?? "";
+  const before = await car.evaluate((node) => (node as HTMLElement).style.transform);
+  await page.clock.runFor(384);
+  await expect(car).toHaveClass("road-vehicle");
+  await expect(car).toBeInViewport();
+  expect(await car.evaluate((node) => (node as HTMLElement).style.transform)).not.toBe(before);
+  const error = await car.evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    const map = node.closest(".map-canvas")?.getBoundingClientRect();
+    if (!map) throw new Error("Missing map canvas");
+    return Math.hypot(
+      box.x + box.width / 2 - map.x - map.width / 2,
+      box.y + box.height / 2 - map.y - map.height / 2,
+    );
+  });
+  expect(error).toBeLessThan(3);
+  await expect(caption).toHaveText(title);
 });
 
 test("a parked car in Gartenstraße pulls away from its home", async ({ page }) => {

@@ -57,7 +57,7 @@ export default function Atlas({
     setDrawer(true);
   }, [watchedActivity]);
   const watched = watchedActivity?.id ?? null;
-  const visiblePins = poi && (!watched || scenePins);
+  const visiblePins = poi && (!watchedActivity || scenePins);
   const ready = activities !== null;
   const [failed, setFailed] = useState(false);
   const [releaseChanged, setReleaseChanged] = useState(false);
@@ -217,6 +217,11 @@ export default function Atlas({
             ref={host}
             className="map-canvas"
             aria-label="Ortskarte, mit Pfeiltasten verschieben"
+            aria-description={
+              editor
+                ? undefined
+                : "Mit der Eingabetaste zu den Figuren und Fahrzeugen. Mit Pfeiltasten wechseln, mit Eingabetaste auswählen, mit Escape zur Karte zurückkehren."
+            }
           >
             <div className="opening-map" aria-hidden="true" />
           </section>
@@ -241,6 +246,7 @@ export default function Atlas({
           </div>
           <ActivityCaption
             activity={watchedActivity}
+            tracking={tracking}
             driveStatus={tracking ? driveStatus : null}
             dismiss={() => {
               api.current?.saveView();
@@ -256,7 +262,7 @@ export default function Atlas({
               ready={ready}
               toggleLabels={() => setLabels(!labels)}
               togglePoi={() => {
-                if (watched) setScenePins(true);
+                if (watchedActivity) setScenePins(true);
                 setPoi(!visiblePins);
               }}
               togglePlaying={() => {

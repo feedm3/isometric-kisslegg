@@ -2,7 +2,8 @@ import * as L from "leaflet";
 import { containsPoint } from "./map-footprint";
 
 export type Tracking = false | "following" | "waiting";
-type FollowPoint = (elapsed: number) => number[] | undefined;
+// A temporary gap waits for the same actor. A completed trip ends in place.
+export type FollowPoint = (elapsed: number) => number[] | undefined | null;
 
 export function followCamera(
   map: L.Map,
@@ -10,8 +11,9 @@ export function followCamera(
   coordinate: (xy: number[]) => L.LatLng,
   signal: AbortSignal,
   changed: (state: Tracking) => void,
+  finished: () => void,
 ) {
-  let selected: FollowPoint | undefined;
+  let selected: { point: FollowPoint; minZoom: number } | undefined;
   let frame = 0;
   let moved = false;
   let lastSettle = 0;
@@ -36,12 +38,18 @@ export function followCamera(
   }
   function update() {
     cancelAnimationFrame(frame);
-    if (!selected || document.hidden || signal.aborted) return;
-    const elapsed = seconds();
-    const point = selected(elapsed);
+    if (!selected || document.hidden || signal.aborted || zooming) return;
+    // The map can temporarily cross a visibility threshold during a pinch.
+    // Release only once the settled view can no longer draw this actor.
+    const point = map.getZoom() < selected.minZoom ? null : selected.point(seconds());
+    if (point === null) {
+      stop();
+      finished();
+      return;
+    }
     const inside = point && containsPoint(point[0], point[1]);
     publish(inside ? "following" : "waiting");
-    if (inside && !zooming && !contacts.size && !mouseDown) {
+    if (inside && !contacts.size && !mouseDown) {
       const target = map.project(coordinate(point));
       const bounds = map.options.maxBounds;
       if (bounds instanceof L.LatLngBounds) {
@@ -119,7 +127,11 @@ export function followCamera(
   };
   const zoomEnd = () => {
     zooming = false;
-    if (!playing) update();
+    // Let the renderers refresh the visible road patches before sampling.
+    if (selected) {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(update);
+    }
   };
   map.on("zoomstart", zoomStart).on("zoomend", zoomEnd);
   function stop() {
@@ -149,9 +161,9 @@ export function followCamera(
   );
   return {
     active: () => !!selected,
-    start(point: FollowPoint) {
+    start(point: FollowPoint, minZoom = -Infinity) {
       resetTouches();
-      selected = point;
+      selected = { point, minZoom };
       update();
     },
     stop,

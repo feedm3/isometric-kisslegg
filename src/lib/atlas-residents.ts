@@ -1,9 +1,10 @@
 import { cells as cellDirectory, cellSize } from "../data/atlas-residents.json";
 import witnesses from "../data/resident-discoveries.json";
+import { bindActor } from "./map-actor";
 import { fetchMapAsset } from "./map-asset";
 import { fitWorldPeriod } from "./map-clock";
 import { loadMapTexture, type MapTexture } from "./map-texture";
-import { residentDiscovery } from "./resident-discoveries";
+import { residentDiscovery, residentTitles } from "./resident-discoveries";
 import { minimumRepeatDistance } from "./resident-spacing";
 import { groundOrder, type StreetScene, type View } from "./street-sprites";
 
@@ -129,7 +130,9 @@ function residentActor(pane: HTMLElement, cell: string, row: Row) {
     canvas.setAttribute("role", "button");
     canvas.setAttribute("aria-label", discovery.title);
     canvas.tabIndex = 0;
-  } else canvas.setAttribute("aria-hidden", "true");
+  } else {
+    bindActor(canvas, { title: residentTitles[style], point: [x, y], zoom: 5.5 });
+  }
   const ctx = canvas.getContext("2d");
   if (!ctx) throw Error("Canvas unavailable");
   pane.append(canvas);

@@ -1,4 +1,5 @@
 import { WORLD_LOOP_SECONDS } from "./map-clock";
+import { containsPoint } from "./map-footprint";
 
 export type RoadSchedule = {
   purpose: "through" | "home";
@@ -10,6 +11,27 @@ export type RoadSchedule = {
 };
 
 export type RoadSchedules = Record<string, RoadSchedule>;
+
+export type RoadLookup = (course: string, pose: number) => number[] | undefined | null;
+
+// The canvas may be replaced at every patch edge or disappear behind a roof.
+// Follow the vehicle's timetable across the live patches, independent of artwork.
+export function roadCamera(
+  lookup: RoadLookup,
+  course: string,
+  schedule: RoadSchedule,
+  phase: number,
+) {
+  let previous = -1;
+  return (elapsed: number) => {
+    const pose = roadPosition(schedule, elapsed, phase);
+    // Both ends of the route are offstage. A resumed tab may skip the exit.
+    if (pose < previous - 1) return null;
+    previous = pose;
+    const point = lookup(course, pose);
+    return point && !containsPoint(point[0], point[1]) ? null : point;
+  };
+}
 
 export function roadPosition(schedule: RoadSchedule, elapsed: number, phase: number) {
   const lapSeconds = WORLD_LOOP_SECONDS / schedule.laps;

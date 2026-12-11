@@ -20,6 +20,8 @@ const venues = [
 test("travellers, musicians and care-home residents can be found on their surveyed grounds", async ({
   page,
 }, testInfo) => {
+  // Pin the ICE to its platform so its oversized canvas overlaps the traveller.
+  await page.clock.setFixedTime(new Date(0));
   for (const [id, title, x, y, colour] of venues) {
     await page.goto(`/?view=${x},${y},6`);
     const actor = page.getByRole("button", { name: title, exact: true });
@@ -38,7 +40,22 @@ test("travellers, musicians and care-home residents can be found on their survey
     }, colour);
     expect(Math.hypot(witness.x - x, witness.y - y)).toBeLessThan(2);
     expect(witness.propPixels).toBeGreaterThan(8);
-    await actor.tap();
+    if (id === "bahnsteig-wartezeit") {
+      // A locator tap insists the target owns the DOM hit box. On the map
+      // the nearest painted pixel decides, even through a transparent coach.
+      const box = await actor.boundingBox();
+      if (!box) throw Error("Missing traveller");
+      const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      await expect
+        .poll(() =>
+          page.evaluate(
+            ({ x, y }) => document.elementFromPoint(x, y)?.getAttribute("data-route"),
+            point,
+          ),
+        )
+        .toBe("ice");
+      await page.touchscreen.tap(point.x, point.y);
+    } else await actor.tap();
     await expect(page).toHaveURL(new RegExp(`#${id}$`));
     await expect(page.locator(".discovery-caption")).toContainText(title);
     await page.waitForLoadState("networkidle");

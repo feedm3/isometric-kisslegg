@@ -1,10 +1,12 @@
+import atlas from "../data/atlas.json";
+import { bindActor } from "./map-actor";
 import { fetchMapAsset, mapAsset, mapImage } from "./map-asset";
 import { WORLD_LOOP_SECONDS } from "./map-clock";
 import { containsPoint, tileCoverage } from "./map-footprint";
 import { maskedSprites } from "./masked-sprites";
 import { modelPainter } from "./model-art";
 import { groundOrder, type StreetScene, type View } from "./street-sprites";
-import { type RoadSchedules, roadPosition } from "./traffic";
+import { type RoadLookup, type RoadSchedules, roadCamera, roadPosition } from "./traffic";
 
 type Patch = [string, number, number, number, number];
 type RoadIndex = {
@@ -15,6 +17,7 @@ type RoadIndex = {
   kinds: string[];
   positionScale: number;
   patches: Patch[];
+  coursePatches: Record<string, [first: number, end: number, patch: number][]>;
   wideViewPatches: string[];
 };
 type Lane = {
@@ -22,7 +25,7 @@ type Lane = {
   length: number;
   first: number;
   course: string;
-  kind: string;
+  kind: "car" | "wagon" | "truck";
   ref: string | null;
   name: string;
   town: boolean;
@@ -30,7 +33,9 @@ type Lane = {
 type Header = { origin: [number, number]; poses: number; routes: Lane[] };
 
 const directory = "road-life";
-const regionalTrafficScale = Math.SQRT1_2 / 2;
+const regionalTrafficZoom = 1.5;
+const regionalTrafficScale = 2 ** (regionalTrafficZoom - atlas.nativeZoom);
+const vehicleTitles = { car: "Kleinwagen", wagon: "Kombi", truck: "Betonmischer" };
 
 async function file(name: string, signal: AbortSignal) {
   const response = await fetchMapAsset(`${directory}/${name}`, { signal });
@@ -54,6 +59,7 @@ async function roadPatch(
   atEdge: boolean,
   index: RoadIndex,
   schedules: RoadSchedules,
+  lookup: RoadLookup,
   templates: ReturnType<typeof maskedSprites>,
   signal: AbortSignal,
 ) {
@@ -78,11 +84,34 @@ async function roadPatch(
     if (group) group.push(lane);
     else byCourse.set(lane.course, [lane]);
   }
-  function makeSprite(id: string, vehicle: number) {
+  function sample(sections: Lane[], pose: number) {
+    const lane = sections.find(({ first, length }) => first <= pose && pose < first + length - 1);
+    if (!lane) return;
+    const local = pose - lane.first;
+    const whole = Math.floor(local);
+    const offset = start + 6 * (lane.offset + whole);
+    const next = offset + 6;
+    const frac = local - whole;
+    const x0 = data.getInt16(offset, true),
+      y0 = data.getInt16(offset + 2, true);
+    const x =
+      header.origin[0] + (x0 + frac * (data.getInt16(next, true) - x0)) / index.positionScale;
+    const y =
+      header.origin[1] + (y0 + frac * (data.getInt16(next + 2, true) - y0)) / index.positionScale;
+    const frame = data.getUint16(frac < 0.5 ? offset + 4 : next + 4, true);
+    return { lane, frame, x, y };
+  }
+  function makeSprite({ course, kind }: Lane, vehicle: number, phase: number) {
     const canvas = document.createElement("canvas");
     canvas.style.width = canvas.style.height = `${index.cell / 2}px`;
-    canvas.setAttribute("aria-hidden", "true");
-    canvas.dataset.vehicle = id;
+    canvas.dataset.vehicle = `road-${course}-${vehicle}`;
+    const schedule = schedules[course];
+    bindActor(canvas, {
+      title: vehicleTitles[kind],
+      minZoom: schedule.wideView ? 0 : regionalTrafficZoom,
+      location: schedule.purpose === "home" ? "Anwohnerverkehr" : "Durchgangsverkehr",
+      createTrack: () => roadCamera(lookup, course, schedule, phase),
+    });
     const paint = modelPainter(
       canvas,
       index.cell,
@@ -146,27 +175,12 @@ async function roadPatch(
           hide();
           return;
         }
-        const pose = roadPosition(schedule, time, phase);
-        const lane = sections.find(
-          ({ first, length }) => first <= pose && pose < first + length - 1,
-        );
-        if (!lane) {
+        const point = sample(sections, roadPosition(schedule, time, phase));
+        if (!point) {
           hide();
           return;
         }
-        const local = pose - lane.first;
-        const whole = Math.floor(local);
-        const offset = start + 6 * (lane.offset + whole);
-        const next = offset + 6;
-        const frac = local - whole;
-        const x0 = data.getInt16(offset, true),
-          y0 = data.getInt16(offset + 2, true);
-        const x =
-          header.origin[0] + (x0 + frac * (data.getInt16(next, true) - x0)) / index.positionScale;
-        const y =
-          header.origin[1] +
-          (y0 + frac * (data.getInt16(next + 2, true) - y0)) / index.positionScale;
-        const frame = data.getUint16(frac < 0.5 ? offset + 4 : next + 4, true);
+        const { lane, frame, x, y } = point;
         if (
           !frame ||
           x < view.left ||
@@ -178,13 +192,20 @@ async function roadPatch(
           hide();
           return;
         }
-        sprite ??= makeSprite(`road-${course}-${vehicle}`, vehicle);
+        sprite ??= makeSprite(lane, vehicle, phase);
         sprite.draw(lane, frame, x, y, view.density ?? 2);
       };
     });
   });
-  return (time: number, view: View) => {
-    for (const draw of actors) draw(time, view);
+  return {
+    draw(time: number, view: View) {
+      for (const draw of actors) draw(time, view);
+    },
+    pointAt(course: string, pose: number) {
+      const sections = byCourse.get(course);
+      const point = sections && sample(sections, pose);
+      if (point) return [point.x, point.y];
+    },
   };
 }
 
@@ -225,7 +246,7 @@ export async function regionalTraffic(
   const wideViewPatches = new Set(index.wideViewPatches);
   const loaded = new Map<
     string,
-    { node: HTMLDivElement; abort: AbortController; draw?: StreetScene }
+    { pointAt?: RoadLookup; node: HTMLDivElement; abort: AbortController; draw?: StreetScene }
   >();
   const failed = new Set<string>();
   let reportedFailure = false;
@@ -240,6 +261,47 @@ export async function regionalTraffic(
     previous = undefined;
   }
   signal.addEventListener("abort", clear, { once: true });
+  function loadPatch(name: string, atEdge: boolean) {
+    if (loaded.has(name) || failed.has(name)) return;
+    const patch = {
+      node: document.createElement("div"),
+      abort: new AbortController(),
+      draw: undefined as StreetScene | undefined,
+    };
+    loaded.set(name, patch);
+    pane.append(patch.node);
+    roadPatch(patch.node, name, atEdge, index, schedules, lookup, templates, patch.abort.signal)
+      .then((renderer) => {
+        if (patch.abort.signal.aborted) return;
+        Object.assign(patch, renderer);
+        if (reportedFailure && failed.size === 0) {
+          reportedFailure = false;
+          reportFailure(false);
+        }
+        refresh();
+      })
+      .catch(() => {
+        if (patch.abort.signal.aborted) return;
+        failed.add(name);
+        patch.node.remove();
+        loaded.delete(name);
+        if (!reportedFailure) {
+          reportedFailure = true;
+          reportFailure(true);
+        }
+      });
+  }
+  // Following normally uses a visible patch. After a clock jump, load only
+  // the patch containing the new pose, even if it is far outside the old view.
+  function lookup(course: string, pose: number) {
+    const span = index.coursePatches[course].find(([first, end]) => first <= pose && pose < end);
+    if (!span) return null;
+    const [name, l, t, r, b] = index.patches[span[2]];
+    if (failed.has(name) || signal.aborted) return null;
+    const patch = loaded.get(name);
+    if (!patch) loadPatch(name, tileCoverage(l, t, r, b) !== "inside");
+    return patch?.pointAt?.(course, pose);
+  }
   function paint(time: number, view: View) {
     if (previous !== view) {
       previous = view;
@@ -264,34 +326,7 @@ export async function regionalTraffic(
         loaded.delete(name);
       }
       for (const [name, atEdge] of wanted) {
-        if (loaded.has(name) || failed.has(name)) continue;
-        const patch = {
-          node: document.createElement("div"),
-          abort: new AbortController(),
-          draw: undefined as StreetScene | undefined,
-        };
-        loaded.set(name, patch);
-        pane.append(patch.node);
-        roadPatch(patch.node, name, atEdge, index, schedules, templates, patch.abort.signal)
-          .then((draw) => {
-            if (patch.abort.signal.aborted) return;
-            patch.draw = draw;
-            if (reportedFailure && failed.size === 0) {
-              reportedFailure = false;
-              reportFailure(false);
-            }
-            refresh();
-          })
-          .catch(() => {
-            if (patch.abort.signal.aborted) return;
-            failed.add(name);
-            patch.node.remove();
-            loaded.delete(name);
-            if (!reportedFailure) {
-              reportedFailure = true;
-              reportFailure(true);
-            }
-          });
+        loadPatch(name, atEdge);
       }
     }
     for (const patch of loaded.values()) patch.draw?.(time, view);

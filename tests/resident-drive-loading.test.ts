@@ -15,7 +15,7 @@ const open = residentDrive("grosse-landpartie");
 
 function fixture(carAvailable = true) {
   const car = { dataset: {}, removeAttribute: vi.fn(), setAttribute: vi.fn() };
-  const slot = { querySelector: () => (carAvailable ? car : null) };
+  const slot = { dataset: {}, querySelector: () => (carAvailable ? car : null) };
   vi.stubGlobal("document", { createElement: () => slot });
   const container = { append: vi.fn() };
   const controller = new AbortController();

@@ -1,4 +1,5 @@
 import routes from "../data/bikepark.json";
+import { bindActor } from "./map-actor";
 import { fitWorldPeriod } from "./map-clock";
 import type { StreetScene, View } from "./street-sprites";
 
@@ -123,6 +124,24 @@ function drawRider(
   ctx.fill();
 }
 
+function bikeTrack(style: (typeof styles)[number]) {
+  const route = routes[style.route];
+  const length = route[route.length - 1][2];
+  let segment = 0;
+  return (elapsed: number) => {
+    // Fixed lap phases keep riders apart where the two circuits approach each other.
+    const distance = ((style.offset + elapsed / lapSeconds) % 1) * length;
+    if (distance < route[segment][2]) segment = 0;
+    while (segment + 2 < route.length && distance >= route[segment + 1][2]) segment++;
+    const [x, y, d] = route[segment];
+    const [nx, ny, nd] = route[segment + 1];
+    const f = (distance - d) / (nd - d);
+    const dx = nx - x;
+    const dy = ny - y;
+    return { groundX: x + dx * f, groundY: y + dy * f, dx, dy, distance, segment };
+  };
+}
+
 export function bikeRiders(pane: HTMLElement): StreetScene {
   const riders = styles.map((style, index) => {
     const shadow = document.createElement("span");
@@ -132,19 +151,23 @@ export function bikeRiders(pane: HTMLElement): StreetScene {
     const canvas = document.createElement("canvas");
     canvas.className = "bike-rider";
     canvas.dataset.actor = `bikepark:${index + 1}`;
-    canvas.setAttribute("aria-hidden", "true");
     canvas.width = canvas.height = 1;
     pane.append(canvas);
-    const route = routes[style.route];
+    const at = bikeTrack(style);
+    bindActor(canvas, {
+      pointAt(elapsed) {
+        // Keep the ground in frame through a backflip.
+        const { groundX, groundY } = at(elapsed);
+        return [groundX, groundY];
+      },
+    });
     return {
       ...style,
+      at,
       canvas,
       shadow,
       jumps: jumps.filter((jump) => jump.route === style.route),
       ctx: canvas.getContext("2d"),
-      route,
-      length: route[route.length - 1][2],
-      segment: 0,
       lastPose: -1,
     };
   });
@@ -152,17 +175,7 @@ export function bikeRiders(pane: HTMLElement): StreetScene {
   let paintedDensity = 0;
   function draw(elapsed: number) {
     for (const rider of riders) {
-      const { route } = rider;
-      // Fixed lap phases keep riders apart where the two circuits approach each other.
-      const distance = ((rider.offset + elapsed / lapSeconds) % 1) * rider.length;
-      if (distance < route[rider.segment][2]) rider.segment = 0;
-      while (rider.segment + 2 < route.length && distance >= route[rider.segment + 1][2])
-        rider.segment++;
-      const [x, y, d] = route[rider.segment],
-        [nx, ny, nd] = route[rider.segment + 1];
-      const f = (distance - d) / (nd - d);
-      const groundX = x + (nx - x) * f;
-      const groundY = y + (ny - y) * f;
+      const { groundX, groundY, dx, dy, distance, segment } = rider.at(elapsed);
       const jump = rider.jumps.find(
         ({ lip, flight }) => distance >= lip - runUp && distance < lip + flight,
       );
@@ -178,7 +191,7 @@ export function bikeRiders(pane: HTMLElement): StreetScene {
             rider.backflip && jump.trick
               ? 360 * t * t * (3 - 2 * t)
               : 14 * Math.sin(2 * Math.PI * t);
-          angle = -Math.sign(nx - x) * turn;
+          angle = -Math.sign(dx) * turn;
         }
         rider.shadow.style.transform = `translate3d(${groundX - 4}px,${groundY - 1.5}px,0) scale(${1 - lift / 40})`;
       }
@@ -186,9 +199,9 @@ export function bikeRiders(pane: HTMLElement): StreetScene {
       rider.canvas.style.transform = `translate3d(${groundX - 11}px,${groundY - 16 - lift}px,0)${angle ? ` rotate(${angle}deg)` : ""}`;
       // Reuse the painted sprite between pedal strokes and throughout a jump.
       const pedal = jump ? 0 : Math.floor(distance * 1.72) % 4;
-      const pose = rider.segment * 4 + pedal;
+      const pose = segment * 4 + pedal;
       if (rider.ctx && pose !== rider.lastPose) {
-        drawRider(rider.ctx, nx - x, ny - y, (pedal * Math.PI) / 2, rider.jersey, rider.helmet);
+        drawRider(rider.ctx, dx, dy, (pedal * Math.PI) / 2, rider.jersey, rider.helmet);
         rider.lastPose = pose;
       }
     }

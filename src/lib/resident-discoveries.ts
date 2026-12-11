@@ -1,4 +1,4 @@
-const titles = [
+export const residentTitles = [
   "Noch eine Seite auf der Gartenbank",
   "Eine Gießkanne für die Blumen",
   "Mit dem Besen über den Hof",
@@ -29,7 +29,7 @@ export function residentDiscovery(site: {
 }) {
   return {
     id: site.id,
-    title: titles[site.styleIndex],
+    title: residentTitles[site.styleIndex],
     location: site.location,
     discovery: true,
     ambient: true,

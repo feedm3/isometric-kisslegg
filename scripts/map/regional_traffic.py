@@ -47,6 +47,28 @@ RAIL_TIMETABLE_SOURCES = (
 )
 
 
+def course_patches(out, patches):
+    """Locate a vehicle after a clock jump without fetching all road geometry."""
+    courses = defaultdict(list)
+    for index, (name, *_) in enumerate(patches):
+        with gzip.open(out / f"{name}.pack", "rb") as stream:
+            size = struct.unpack("<I", stream.read(4))[0]
+            for lane in json.loads(stream.read(size))["routes"]:
+                first = lane["first"]
+                end = first + lane["length"] - 1
+                courses[lane["course"]].append((first, end, index))
+    result = {}
+    for course, lanes in sorted(courses.items()):
+        spans = []
+        for first, end, index in sorted(lanes):
+            if spans and spans[-1][1:] == [first, index]:
+                spans[-1][1] = end
+            else:
+                spans.append([first, end, index])
+        result[course] = spans
+    return result
+
+
 def reservation_digest():
     digest = hashlib.sha256()
     for path in (*RESERVATION_SOURCES, *RAIL_TIMETABLE_SOURCES):
@@ -336,6 +358,7 @@ def write_assets(terrain, objects, out):
                 "positionScale": POSITION_SCALE,
                 "patches": index,
                 "wideViewPatches": wide_view_patches,
+                "coursePatches": course_patches(out, index),
             },
             separators=(",", ":"),
         )

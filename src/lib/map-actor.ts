@@ -1,0 +1,233 @@
+import type { MapActivity, RegisteredActivity } from "./map-activities";
+
+type MapActor = {
+  id?: string;
+  title?: string;
+  location?: string;
+  point?: number[];
+  zoom?: number;
+  minZoom?: number;
+  pointAt?: MapActivity["pointAt"];
+  createTrack?: () => NonNullable<MapActivity["pointAt"]>;
+};
+
+const actors = new WeakMap<HTMLCanvasElement, MapActor>();
+const selector = "canvas[data-map-activity], canvas[data-map-actor]";
+
+export function bindActor(canvas: HTMLCanvasElement, actor: MapActor) {
+  actors.set(canvas, actor);
+  canvas.dataset.mapActor = "";
+  const title =
+    actor.title ?? canvas.closest<HTMLElement>("[data-scene-title]")?.dataset.sceneTitle;
+  canvas.removeAttribute("aria-hidden");
+  canvas.setAttribute("role", "button");
+  canvas.setAttribute("aria-label", title ?? "Kartenszene ansehen");
+  canvas.tabIndex = -1;
+}
+
+// A canvas can be much larger than its drawing. Read only the small area around
+// the press, excluding the CSS padding around a cropped high-resolution model.
+function hitDistance(canvas: HTMLCanvasElement, x: number, y: number, radius: number) {
+  if (
+    canvas.hidden ||
+    canvas.inert ||
+    !canvas.width ||
+    !canvas.height ||
+    canvas.style.opacity === "0"
+  )
+    return Infinity;
+  const box = canvas.getBoundingClientRect();
+  if (
+    !box.width ||
+    !box.height ||
+    x < box.left - radius ||
+    x > box.right + radius ||
+    y < box.top - radius ||
+    y > box.bottom + radius
+  )
+    return Infinity;
+  // Riders rotate about the centre of a square canvas during a jump.
+  // Undo the rotation before testing its pixels.
+  if (canvas.style.transform.includes("rotate(")) {
+    const { a, b } = new DOMMatrix(canvas.style.transform);
+    const side = box.width / (Math.abs(a) + Math.abs(b));
+    const u = x - box.x - box.width / 2;
+    const v = y - box.y - box.height / 2;
+    x = box.x + side / 2 + u * a + v * b;
+    y = box.y + side / 2 + v * a - u * b;
+    box.width = box.height = side;
+  }
+  const style = canvas.style;
+  const px = style.padding
+    ? Number.parseFloat(style.paddingLeft) / Number.parseFloat(style.width)
+    : 0;
+  const py = style.padding
+    ? Number.parseFloat(style.paddingTop) / Number.parseFloat(style.height)
+    : 0;
+  const dx = (box.width * (1 - 2 * px)) / canvas.width;
+  const dy = (box.height * (1 - 2 * py)) / canvas.height;
+  const cx = x - box.left - px * box.width;
+  const cy = y - box.top - py * box.height;
+  const left = Math.max(0, Math.floor((cx - radius) / dx));
+  const top = Math.max(0, Math.floor((cy - radius) / dy));
+  const width = Math.min(canvas.width, Math.ceil((cx + radius) / dx)) - left;
+  const height = Math.min(canvas.height, Math.ceil((cy + radius) / dy)) - top;
+  if (width <= 0 || height <= 0) return Infinity;
+  const data = canvas.getContext("2d")?.getImageData(left, top, width, height).data;
+  if (!data) return Infinity;
+  let best = Infinity;
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i] < 48) continue;
+    const pixel = i >> 2;
+    const u = (left + (pixel % width) + 0.5) * dx - cx;
+    const v = (top + Math.floor(pixel / width) + 0.5) * dy - cy;
+    best = Math.min(best, u * u + v * v);
+  }
+  return Math.sqrt(best);
+}
+
+function actorAt(node: HTMLElement, event: MouseEvent) {
+  const { clientX, clientY, target } = event;
+  let nearest: HTMLCanvasElement | undefined;
+  let distance = window.matchMedia("(pointer: coarse)").matches ? 22 : 7;
+  if (target instanceof HTMLCanvasElement && target.matches(selector)) {
+    const d = hitDistance(target, clientX, clientY, distance);
+    if (d < 1) return target;
+    if (d < distance) {
+      nearest = target;
+      distance = d;
+    }
+  }
+  for (const canvas of node.querySelectorAll<HTMLCanvasElement>(selector)) {
+    if (canvas === target) continue;
+    const d = hitDistance(canvas, clientX, clientY, distance);
+    if (d < distance) {
+      nearest = canvas;
+      distance = d;
+    }
+  }
+  return nearest;
+}
+
+function painted(canvas: HTMLCanvasElement) {
+  return (
+    !canvas.hidden &&
+    !canvas.inert &&
+    canvas.width &&
+    canvas.height &&
+    canvas.style.opacity !== "0" &&
+    canvas
+      .getContext("2d")
+      ?.getImageData(0, 0, canvas.width, canvas.height)
+      .data.some((v, i) => i % 4 === 3 && v >= 48)
+  );
+}
+
+// A busy street can contain hundreds of actors. Enter from the map, then
+// use the arrows to browse the visible ones without adding a Tab stop per actor.
+function focusActor(node: HTMLElement, current?: HTMLCanvasElement, step = 1) {
+  const view = node.getBoundingClientRect();
+  const list = Array.from(node.querySelectorAll<HTMLCanvasElement>(selector));
+  let i = current ? list.indexOf(current) : -1;
+  for (let n = 0; n < list.length; n++) {
+    i = (i + step + list.length) % list.length;
+    const canvas = list[i];
+    const box = canvas.getBoundingClientRect();
+    if (
+      box.right <= view.left ||
+      box.left >= view.right ||
+      box.bottom <= view.top ||
+      box.top >= view.bottom ||
+      !box.width ||
+      !box.height ||
+      !painted(canvas)
+    )
+      continue;
+    canvas.focus({ preventScroll: true });
+    return;
+  }
+}
+
+export function actorPicker(
+  node: HTMLElement,
+  activities: RegisteredActivity[],
+  seconds: () => number,
+  pick: (activity: MapActivity) => void,
+  signal: AbortSignal,
+) {
+  const registered = new Map(activities.map((activity) => [activity.id, activity]));
+  function resolve(canvas?: HTMLCanvasElement): MapActivity | undefined {
+    if (!canvas) return;
+    const actor = actors.get(canvas);
+    const sceneId = canvas.closest<HTMLElement>("[data-scene-id]")?.dataset.sceneId;
+    const id = canvas.dataset.mapActivity ?? actor?.id ?? sceneId ?? "";
+    const scene = registered.get(id);
+    const picked = {
+      minZoom: actor?.minZoom ?? scene?.routeLayer?.minZoom ?? scene?.layer.minZoom,
+    };
+    // A gesture must never reuse the previous trip's lap guard.
+    const pointAt = actor?.createTrack?.() ?? actor?.pointAt;
+    // Keep authored drive stops and discovery views intact.
+    if (canvas.dataset.mapActivity || (!pointAt && !actor?.point && scene)) {
+      return scene && { ...scene, picked };
+    }
+    const title = scene?.title ?? actor?.title;
+    const point = actor?.point ?? pointAt?.(seconds());
+    if (!actor || !title || !point) return;
+    return {
+      id,
+      title,
+      picked,
+      location: actor.location ?? scene?.location ?? "",
+      pointAt,
+      view: { point, zoom: actor.zoom ?? 4.5 },
+    };
+  }
+  // Record the actor on contact. By release a fast car can have moved beyond
+  // the finger or handed over to the next road patch. Leaflet still decides
+  // whether the gesture was a click, a drag or a pinch.
+  let press: MapActivity | null | undefined;
+  node.addEventListener(
+    "pointerdown",
+    (event) => {
+      press =
+        event.isPrimary && event.button === 0 ? (resolve(actorAt(node, event)) ?? null) : null;
+    },
+    { capture: true, passive: true, signal },
+  );
+  node.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      const canvas = event.target;
+      if (canvas === node && event.key === "Enter") {
+        event.preventDefault();
+        if (!event.repeat) focusActor(node);
+        return;
+      }
+      if (!(canvas instanceof HTMLCanvasElement) || !canvas.matches(selector)) return;
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        node.focus({ preventScroll: true });
+        return;
+      }
+      if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
+        event.preventDefault();
+        event.stopPropagation();
+        focusActor(node, canvas, event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 1);
+        return;
+      }
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      if (event.repeat || !painted(canvas)) return;
+      const activity = resolve(canvas);
+      if (activity) pick(activity);
+    },
+    { signal },
+  );
+  return (event: MouseEvent) => {
+    const activity = press === undefined ? resolve(actorAt(node, event)) : press;
+    press = undefined;
+    if (activity) pick(activity);
+  };
+}

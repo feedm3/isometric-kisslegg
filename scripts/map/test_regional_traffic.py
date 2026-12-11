@@ -76,6 +76,18 @@ class RegionalTrafficTests(unittest.TestCase):
             raise ValueError("Road schedule does not match the manifest")
         cls.schedules = json.loads(gzip.decompress(schedule))
 
+    def test_camera_index_locates_every_exported_road_section(self):
+        manifest = json.loads((OUT / "index.json").read_text())
+        for name, lane, *_ in self.segments:
+            first = lane["first"]
+            end = first + lane["length"] - 1
+            owners = [
+                manifest["patches"][patch][0]
+                for a, b, patch in manifest["coursePatches"][lane["course"]]
+                if a <= first and end <= b
+            ]
+            self.assertEqual(owners, [name])
+
     def test_published_courses_link_their_poses_and_masks_across_pack_boundaries(self):
         courses = defaultdict(list)
         references = set()

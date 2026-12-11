@@ -28,7 +28,8 @@ export function residentDrive(id: string) {
   const drive = drives.find((trip) => trip.id === id);
   if (!drive || !Object.hasOwn(manifests, id))
     throw new Error(`Unknown neighbourhood drive: ${id}`);
-  const label = `${drive.title} folgen`;
+  const { title } = drive;
+  const label = `${title} folgen`;
   const load = lazyLoop(manifests[id], `resident-drive-${id}/actors`, undefined, "resident-drive");
 
   return async (
@@ -48,6 +49,7 @@ export function residentDrive(id: string) {
       const controller = new AbortController();
       request = controller;
       const slot = document.createElement("div");
+      slot.dataset.sceneTitle = title;
       load(slot, controller.signal, refresh)
         .then((scene) => {
           if (controller.signal.aborted || signal.aborted) return;
