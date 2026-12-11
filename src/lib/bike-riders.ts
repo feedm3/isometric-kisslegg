@@ -1,4 +1,5 @@
 import routes from "../data/bikepark.json";
+import { camera } from "../data/geometry.json";
 import { bindActor } from "./map-actor";
 import { fitWorldPeriod } from "./map-clock";
 import type { StreetScene, View } from "./street-sprites";
@@ -18,6 +19,10 @@ const jumps = [
 ];
 const runUp = 2.4;
 const lipHeight = 2.5;
+const wheel = Array.from({ length: 20 }, (_, i) => {
+  const angle = (i * Math.PI) / 10;
+  return [0.33 * Math.cos(angle), 0.35 + 0.33 * Math.sin(angle)];
+});
 
 function drawRamps(pane: HTMLElement, density: number) {
   for (const jump of jumps) {
@@ -78,50 +83,96 @@ function drawRider(
   const density = ctx.canvas.width / 22;
   ctx.setTransform(density, 0, 0, density, 0, 0);
   ctx.clearRect(0, 0, 22, 22);
-  const x = 11,
-    y = 16;
-  const length = Math.hypot(dx, dy) || 1;
-  const u = dx / length,
-    v = dy / length;
-  const rear = [x - 3.2 * u, y - 2.4 * v],
-    front = [x + 3.2 * u, y + 2.4 * v];
-  function line(color: string, width: number, ...points: number[][]) {
+  // Recover the ground heading before projecting a metre-sized bicycle.
+  // Both hands and shoes use the same local coordinates as the bars and cranks.
+  const [, , depth, height, scale] = camera;
+  const length = Math.hypot(dx, dy / depth) || 1;
+  const u = dx / length;
+  const v = dy / depth / length;
+  const near = u < 0 ? -1 : 1;
+  type Point = [number, number];
+  function at(along: number, across: number, z: number): Point {
+    return [
+      11 + scale * (along * u - across * v),
+      16 + scale * (depth * (along * v + across * u) - height * z),
+    ];
+  }
+  function line(color: string, width: number, ...points: Point[]) {
     ctx.beginPath();
     ctx.strokeStyle = color;
     ctx.lineWidth = width;
     ctx.lineJoin = ctx.lineCap = "round";
-    ctx.moveTo(points[0][0], points[0][1]);
-    for (const [px, py] of points.slice(1)) ctx.lineTo(px, py);
+    ctx.moveTo(...points[0]);
+    for (let i = 1; i < points.length; i++) ctx.lineTo(...points[i]);
     ctx.stroke();
   }
-  for (const [px, py] of [rear, front]) {
+  function oval(color: string, center: Point, rx: number, ry: number) {
     ctx.beginPath();
-    ctx.ellipse(px, py - 1.7, 0.7 + 1.2 * Math.abs(u), 1.8, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = "#263a36";
-    ctx.lineWidth = 0.8;
-    ctx.stroke();
+    ctx.ellipse(...center, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
   }
-  const seat = [x - u, y - 4.5];
-  line(
-    "#dca13f",
-    0.85,
-    [rear[0], rear[1] - 1.7],
-    seat,
-    [x, y - 2],
-    [front[0], front[1] - 3.7],
-    [front[0], front[1] - 1.7],
-  );
-  line("#344650", 1.15, seat, [x + 1.3 * u, y - 3.4], [x + Math.sin(phase) * u, y - 1.7]);
-  line(jersey, 2.6, seat, [x + 0.5 * u, y - 7]);
-  line("#bd896c", 1, [x + u, y - 6.7], [front[0], front[1] - 4.4]);
-  ctx.beginPath();
-  ctx.arc(x + 0.9 * u, y - 8.3, 1.45, 0, Math.PI * 2);
-  ctx.fillStyle = "#c99877";
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(x + 0.9 * u, y - 8.6, 1.7, Math.PI, 2 * Math.PI);
-  ctx.fillStyle = helmet;
-  ctx.fill();
+  const rubber = "#293b3a";
+  const metal = "#a0a9a0";
+  const rear = at(-0.56, 0, 0.35);
+  const front = at(0.56, 0, 0.35);
+  const seat = at(-0.17, 0, 0.81);
+  const crank = at(0, 0, 0.32);
+  const stem = at(0.41, 0, 0.99);
+  const hip = at(-0.14, 0, 0.91);
+  const shoulder = at(0.14, 0, 1.32);
+  function leg(side: number) {
+    const z = 0.34 + side * 0.15 * Math.sin(phase);
+    const reach = 0.15 * side * Math.cos(phase);
+    const pedal = at(reach, side * 0.15, z);
+    const knee = at(0.17 + reach * 0.63, side * 0.16, 0.65 + (z - 0.34) * 0.67);
+    line(metal, 0.17, crank, pedal);
+    line(side === near ? "#394e61" : "#283948", 0.61, hip, knee, pedal);
+    line("#ece2c3", 0.31, pedal, at(reach + 0.13, side * 0.15, z));
+  }
+  function arm(side: number) {
+    const elbow = at(0.23, side * 0.29, 1.09);
+    const hand = at(0.41, side * 0.27, 0.99);
+    line(jersey, 0.59, shoulder, at(0.14, side * 0.19, 1.32), elbow);
+    line("#c9906b", 0.42, elbow, hand);
+    oval(rubber, hand, 0.27, 0.23);
+  }
+
+  leg(-near);
+  for (const hub of [-0.56, 0.56]) {
+    // Orthographic wheels tilt with the track and become edge-on head first.
+    ctx.beginPath();
+    for (const [along, z] of wheel) ctx.lineTo(...at(hub + along, 0, z));
+    ctx.closePath();
+    ctx.strokeStyle = rubber;
+    ctx.lineWidth = 0.31;
+    ctx.stroke();
+    if (Math.abs(u) > 0.32) {
+      line(metal, 0.09, at(hub - 0.32, 0, 0.35), at(hub + 0.32, 0, 0.35));
+      line(metal, 0.09, at(hub, 0, 0.03), at(hub, 0, 0.67));
+    }
+  }
+  line("#d89135", 0.32, rear, seat, crank, rear);
+  line("#ecb742", 0.34, seat, stem, crank);
+  line(rubber, 0.29, front, stem);
+  line(rubber, 0.32, at(-0.29, 0, 0.82), at(-0.08, 0, 0.82));
+  line(rubber, 0.25, at(0.41, -0.32, 0.99), at(0.41, 0.32, 0.99));
+  arm(-near);
+  leg(near);
+  line("#344754", 1.26, hip, at(-0.05, 0, 1.01));
+  line(jersey, 1.5, at(-0.04, 0, 1.06), shoulder);
+  line("#eee3bf", 0.18, at(0.02, -0.18, 1.14), at(0.02, 0.18, 1.14));
+  arm(near);
+  oval("#644834", at(0.19, 0, 1.56), 0.64, 0.72);
+  if (v > -0.76) {
+    oval("#d49e79", at(0.28, 0, 1.54), 0.57, 0.62);
+    if (v > -0.14) oval(rubber, at(0.36, near * 0.07, 1.56), 0.08, 0.09);
+    if (v > 0.78) oval(rubber, at(0.36, -near * 0.07, 1.56), 0.08, 0.09);
+  }
+  oval(rubber, at(0.2, 0, 1.68), 0.82, 0.6);
+  oval(helmet, at(0.2, 0, 1.71), 0.82, 0.61);
+  line(helmet, 0.19, at(0.26, 0, 1.68), at(0.48, 0, 1.66));
+  line(rubber, 0.13, at(0.09, near * 0.1, 1.82), at(0.23, near * 0.1, 1.85));
 }
 
 function bikeTrack(style: (typeof styles)[number]) {

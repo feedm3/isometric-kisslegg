@@ -13,6 +13,7 @@ BASE, DETAIL = 2, 16
 PAINT = ["a74d3e", "41877e", "5b779b", "d59a50", "97799b", "dcd9c8", "f5f4f0"]
 SKIN = ["d9a47e", "b77a57", "efbd94", "bd8b6a"]
 WOOD, STEEL = "a47547", "9eaead"
+BOX_REACH = 0.39
 
 
 class Miniature:
@@ -119,6 +120,7 @@ def figure(m, role, shade, t):
             m.rod((0.22, side * 0.15, 0.12), elbow, 0.084, skin)
             m.rod(elbow, hand, 0.062, skin)
         m.oval((0, 0, 0.07), (0.41, 0.21, 0.115), skin)
+        m.oval((-0.31, 0, 0.045), (0.19, 0.20, 0.075), shirt)
         m.oval((0.41, 0, 0.17), (0.16, 0.14, 0.15), skin)
         m.oval((0.39, 0, 0.24), (0.16, 0.15, 0.13), shirt)
         m.rod((0.52, -0.095, 0.20), (0.52, 0.095, 0.20), 0.027, "465b62")
@@ -129,7 +131,12 @@ def figure(m, role, shade, t):
         if role != "sunbathe":
             reading = role == "beach-reader"
             m.oval((-0.15, 0, 0.22), (0.24, 0.24, 0.19), PAINT[(shade + 2) % 6])
-            m.rod((-0.15, 0, 0.27), (-0.17 if reading else -0.32, 0, 0.74), 0.19, skin)
+            m.rod(
+                (-0.15, 0, 0.27),
+                (-0.17 if reading else -0.32, 0, 0.74),
+                0.19,
+                "efe2be" if reading else skin,
+            )
             head = -0.12 if reading else -0.34
             m.oval((head, 0, 0.93), (0.16, 0.15, 0.19), skin)
             m.oval((head - 0.04, 0, 1.03), (0.16, 0.15, 0.12), hair)
@@ -137,11 +144,12 @@ def figure(m, role, shade, t):
                 knee = (0.27, side * 0.18, 0.34 if reading else 0.45)
                 m.rod((-0.12, side * 0.13, 0.22), knee, 0.096, skin)
                 m.rod(knee, (0.65, side * 0.20, 0.09), 0.075, skin)
+                m.oval((0.70, side * 0.20, 0.10), (0.12, 0.07, 0.059), skin)
                 elbow = (-0.01 if reading else -0.48, side * 0.27, 0.43)
                 hand = (
                     0.23 if reading else -0.62,
                     side * 0.19,
-                    0.51 if reading else 0.08,
+                    0.59 if reading else 0.10,
                 )
                 m.rod((head - 0.02, side * 0.16, 0.70), elbow, 0.079, skin)
                 m.rod(elbow, hand, 0.066, skin)
@@ -160,33 +168,50 @@ def figure(m, role, shade, t):
         m.oval((-0.18, 0, 0.17), (0.23, 0.21, 0.13), PAINT[(shade + 2) % 6])
         for side in (-1, 1):
             m.rod((-0.30, side * 0.11, 0.14), (-0.83, side * 0.15, 0.10), 0.075, skin)
-            m.rod((0.39, side * 0.17, 0.19), (0.04, side * 0.33, 0.23), 0.065, skin)
+            m.oval((-0.87, side * 0.15, 0.13), (0.065, 0.07, 0.11), skin)
+            elbow = (0.12, side * 0.32, 0.12)
+            m.rod((0.39, side * 0.17, 0.19), elbow, 0.075, skin)
+            m.rod(elbow, (-0.10, side * 0.13, 0.28), 0.063, skin)
         m.oval((0.65, 0, 0.24), (0.17, 0.15, 0.17), skin)
         m.oval((0.64, 0, 0.34), (0.165, 0.15, 0.12), hair)
         return
-    small = role in ("swing", "slide", "child")
+    small = role in ("swing", "slide", "child", "climb")
     scale = 0.72 if small else 1
 
     def p(x, y, z):
         return np.array([x, y, z]) * scale
 
     seated = role in ("swing", "slide", "fries")
-    squat = 0.24 * (1 - math.cos(t)) if role == "yoga" else 0
-    hip = 0.6 if seated else 0.90 - squat
+    walking = role in ("worker", "courier", "boxes", "shopper", "basket", "child")
+    squat = 0.13 * (1 - math.cos(t)) if role == "yoga" else 0
+    hip = 0.62 if seated else 0.90 - squat
     top = hip + 0.52
     if role == "yoga":
         m.box(0, 0, 0, 1.95, 0.76, 0.045, PAINT[(shade + 2) % 6])
     for s in (-1, 1):
-        step = (
-            s * stride * 0.31
-            if role in ("worker", "courier", "boxes", "shopper", "basket", "child")
-            else 0
-        )
-        knee = p(0.39 if seated else 0.13 + squat * 0.4, s * 0.13, hip - 0.36)
-        foot = p(0.40 if seated else step, s * (0.33 if role == "yoga" else 0.13), 0.10)
+        # The supporting foot stays on the ground while the other passes it.
+        step = s * stride * 0.31 if walking else 0
+        lift = 0.11 * max(0, s * math.cos(t)) if walking else 0
+        foot = p(step, s * 0.13, 0.075 + lift)
+        knee = p(step * 0.5 + 0.08 + lift, s * 0.13, 0.50 + lift)
+        if role == "yoga":
+            foot = p(0.06, s * 0.27, 0.12)
+            knee = p(0.14 + squat * 0.92, s * 0.21, 0.52 - squat / 2)
+        elif role == "climb":
+            reach = (1 + s * stride) / 2
+            foot = p(0.20 + reach * 0.22, s * 0.13, 0.08 + reach * 0.36)
+            knee = p(0.28 + reach * 0.09, s * 0.13, 0.53 + reach * 0.20)
+        elif seated:
+            knee = p(0.40, s * 0.13, hip - 0.04)
+            if role == "slide":
+                foot = p(0.80, s * 0.13, hip - 0.06)
+            elif role == "swing":
+                foot = p(0.66 + 0.11 * stride, s * 0.13, 0.31 + 0.13 * stride)
+            else:
+                foot = p(0.48, s * 0.13, 0.08)
         m.rod(p(0, s * 0.11, hip), knee, 0.099 * scale, "394c57")
         m.rod(knee, foot, 0.078 * scale, "435664")
-        m.oval(foot, [0.15 * scale, 0.09 * scale, 0.075 * scale], "574d42")
+        m.oval(foot, p(0.15, 0.09, 0.075), "574d42")
     m.oval(
         p(0, 0, hip + 0.26),
         p(0.18, 0.25, 0.36),
@@ -201,25 +226,62 @@ def figure(m, role, shade, t):
         p(0.177 if helmet else 0.151, 0.162, 0.117),
         "edc758" if helmet else hair,
     )
+    # Shade the face under the fringe or hard hat, with a small nose and
+    # eyes on the front only so the direction of travel reads at close zoom.
+    if helmet:
+        m.oval(p(0.09, 0, top + 0.32), p(0.15, 0.17, 0.031), "edc758")
+    else:
+        m.oval(p(-0.09, 0, top + 0.25), p(0.081, 0.146, 0.134), hair)
+    m.oval(p(0.156, 0, top + 0.22), p(0.035, 0.041, 0.039), skin)
     for s in (-1, 1):
-        elbow = p(0.13, s * 0.29, top - 0.24)
-        hand = p(0.13 - s * 0.17 * stride, s * 0.29, top - 0.48)
+        m.oval(p(0.141, s * 0.059, top + 0.252), p(0.018, 0.017, 0.019), "48362c")
+    # Keep props and hands on the same joint throughout each cycle.
+    bag_x = 0.08 - 0.11 * stride
+    bite = (1 - math.cos(t)) / 2
+    fry_hand = (0.30 - 0.13 * bite, 0.03, 1.26 + 0.015 * bite)
+    sampler = (0.36, -0.20, top - 0.22 + 0.12 * stride)
+    for s in (-1, 1):
+        swing = -s * stride if walking else 0
+        elbow = p(0.03 + 0.12 * swing, s * 0.29, top - 0.26)
+        hand = p(0.13 + 0.22 * swing, s * 0.29, top - 0.50)
         if role == "yoga":
-            lift = (1 + math.cos(t)) * 0.5
-            elbow = p(0.05, s * (0.40 + 0.17 * (1 - lift)), top + 0.23 * lift)
-            hand = p(0.06, s * (0.47 - 0.30 * lift), top + 0.15 + 0.50 * lift)
-        if role in ("boxes", "fries", "sample", "swing", "slide"):
-            hand = p(0.31, s * 0.20, top - (0.13 if role != "swing" else -0.18))
-        if role == "fries" and s == 1:
-            hand = p(0.20, s * 0.11, top + 0.12 * stride)
+            # Keep shoulders, elbows and wrists on a single arc during
+            # the seated-chair pose. Feet remain on the mat.
+            reach = 0.28 + 1.15 * (1 + math.cos(t)) / 2
+            elbow = p(0.30 * math.cos(reach), s * 0.24, top + 0.30 * math.sin(reach))
+            hand = p(0.62 * math.cos(reach), s * 0.19, top + 0.62 * math.sin(reach))
+        elif role in ("boxes", "handover", "accept"):
+            elbow = p(0.14, s * 0.28, top - 0.24)
+            hand = p(BOX_REACH, s * 0.208, top - 0.16)
+        elif role == "fries":
+            elbow = p(0.13, s * 0.26, top - 0.18)
+            hand = fry_hand if s == 1 else p(0.27, -0.18, 1.08)
+        elif role == "sample" and s == -1:
+            hand = sampler
+        elif role == "basket" and s == 1:
+            hand = (bag_x, 0.36, 0.90)
+        elif role == "guest" and s == -1:
+            hand = p(0.38, -0.26 - 0.12 * stride, top - 0.03 + 0.08 * stride)
+        elif role == "swing":
+            elbow = p(0.07, s * 0.43, top - 0.14)
+            # The ropes tilt with the seat. The child's hands slide only
+            # along those ropes, never through the air in front of them.
+            rise = 0.46
+            hand = (-rise * math.tan(0.43 * stride), s * 0.43, hip * scale + rise)
+        elif role == "slide":
+            hand = p(0.32, s * 0.26, top - 0.41)
+        elif role == "climb":
+            elbow = p(0.21, s * 0.28, top - 0.06)
+            hand = p(0.58, s * 0.22, top + 0.11 - s * stride * 0.09)
         m.rod(
             p(0, s * 0.19, top), elbow, 0.087 * scale, shirt if not helmet else "e5a944"
         )
         m.rod(elbow, hand, 0.066 * scale, skin)
-    if role == "boxes":
+        m.oval(hand, p(0.071, 0.066, 0.079), skin)
+    if role in ("boxes", "handover"):
         for i in range(3):
             m.box(
-                0.39,
+                BOX_REACH,
                 0,
                 top - 0.20 + i * 0.075,
                 0.43,
@@ -227,7 +289,7 @@ def figure(m, role, shade, t):
                 0.065,
                 "e6bf86" if i % 2 else "edd3a1",
             )
-            m.box(0.39, 0, top - 0.134 + i * 0.075, 0.15, 0.15, 0.009, "a14d37")
+            m.box(BOX_REACH, 0, top - 0.134 + i * 0.075, 0.15, 0.15, 0.009, "a14d37")
     if role == "sample":
         # A sample case stands just back from the lip of the basin.
         m.box(-0.67, 0.27, 0, 0.49, 0.32, 0.26, "5f796e")
@@ -235,22 +297,26 @@ def figure(m, role, shade, t):
         for i in (-1, 1):
             m.oval((-0.67 + i * 0.11, 0.27, 0.38), (0.053, 0.053, 0.085), "97b7ad")
             m.box(-0.67 + i * 0.11, 0.27, 0.445, 0.07, 0.07, 0.035, "e7dfc7")
-        m.rod(
-            (0.30, -0.20, top - 0.17),
-            (0.73, -0.22, 0.11 + 0.12 * (1 + stride)),
-            0.028,
-            STEEL,
-        )
-        m.oval((0.73, -0.22, 0.13 + 0.12 * (1 + stride)), (0.12, 0.12, 0.08), "7199a1")
+        cup = (0.73, -0.20, sampler[2] - 1.00)
+        m.rod(sampler, cup, 0.028, STEEL)
+        m.oval(cup, (0.12, 0.12, 0.08), "7199a1")
     if role == "basket":
-        m.oval((0.02, 0.35, 0.81), (0.065, 0.065, 0.22), "d8a85c")
-        m.oval((0.14, 0.36, 0.83), (0.061, 0.061, 0.24), "e4b770")
-        m.box(0.10, 0.31, 0.39, 0.39, 0.22, 0.35, "bb915d")
-        m.oval((0.13, 0.31, 0.76), (0.11, 0.08, 0.08), "74934c")
-        m.rod((0.02, 0.31, 0.67), (0.02, 0.31, 0.83), 0.022, "785b3d")
+        m.box(bag_x, 0.36, 0.33, 0.39, 0.22, 0.35, "bb915d")
+        m.oval((bag_x - 0.08, 0.38, 0.73), (0.065, 0.065, 0.20), "d8a85c")
+        m.oval((bag_x + 0.10, 0.37, 0.70), (0.061, 0.061, 0.16), "e4b770")
+        m.oval((bag_x + 0.04, 0.32, 0.70), (0.11, 0.08, 0.08), "74934c")
+        for side in (-1, 1):
+            m.rod(
+                (bag_x + side * 0.16, 0.27, 0.67), (bag_x, 0.36, 0.90), 0.019, "785b3d"
+            )
     if role == "fries":
-        hand_z = top + 0.12 * stride
-        m.rod((0.20, 0.11, hand_z), (0.16, 0.09, hand_z + 0.095), 0.019, "f5c55b")
+        if t <= math.pi:
+            m.rod(
+                fry_hand,
+                (fry_hand[0] - 0.025, 0.02, fry_hand[2] + 0.078),
+                0.019,
+                "f5c55b",
+            )
         m.box(0.28, -0.09, 1, 0.21, 0.17, 0.17, "bc4638")
         for i in range(5):
             m.box(
@@ -420,7 +486,7 @@ def playground(m, role, t):
         m.rod((0, -1.8, 2.74), (0, 1.8, 2.74), 0.103, "956843")
         ang = 0.43 * math.sin(t)
         x, z = 2.16 * math.sin(ang), 2.74 - 2.16 * math.cos(ang)
-        for y in (-0.24, 0.24):
+        for y in (-0.43, 0.43):
             m.rod((0, y, 2.74), (x, y, z), 0.027, "66716e")
         # A shallow basket seat with a braided rim and a web of ropes.
         rim = [
@@ -454,29 +520,38 @@ def artwork(role, shade, heading, phase, density):
         seat = playground(m, role, t)
         if seat:
             x, z = seat
-            east, north, lift = m.co * x, m.si * x, z - 0.60 * 0.72
+            east, north, lift = m.co * x, m.si * x, z - 0.62 * 0.72
             child_role, child_heading = "swing", heading
         else:
             # One depth-tested model keeps the child in front of the slide
             # and behind the appropriate posts throughout the circuit.
             keys = np.array(
                 [
-                    (0, -1.16, -1.86, 0),
+                    (0, -1.16, -2.02, 0.08),
+                    (12, -1.16, -1.00, 1.68),
                     (14, -1.16, -0.67, 1.96),
-                    (23, -0.45, 0, 1.96),
-                    (30, 2.62, -1.67, 0.13),
-                    (35, 2.70, -2.48, 0),
+                    (19, -1.16, 0, 1.96),
+                    (22, -0.81, 0, 1.61),
+                    (23, -0.55, 0, 1.61),
+                    (30, 2.62, -1.55, -0.24),
+                    (32, 2.67, -2.04, -0.24),
+                    (34, 2.68, -2.37, 0.05),
+                    (35, 2.70, -2.48, 0.05),
                     (54, -1.16, -2.48, 0),
-                    (60, -1.16, -1.86, 0),
+                    (60, -1.16, -2.02, 0.08),
                 ]
             )
             east, north, lift = (
                 np.interp(phase, keys[:, 0], axis) for axis in keys[:, 1:].T
             )
-            child_role = "slide" if 22 <= phase < 34 else "child"
+            child_role = (
+                "climb" if phase < 13 else "slide" if 22 <= phase < 34 else "child"
+            )
+            if child_role == "climb":
+                t = phase * math.pi / 2
             child_heading = (
                 8
-                if phase < 14
+                if phase < 19
                 else 0
                 if phase < 30
                 else 24
@@ -506,17 +581,26 @@ def artwork(role, shade, heading, phase, density):
                 ],
                 "e8dfbc" if i % 2 else "f4ecd0",
             )
-    elif role == "picnic":
-        m.box(0, 0, 0.75, 1.85, 0.72, 0.10, "bc915c")
-        for y in (-0.67, 0.67):
-            m.box(0, y, 0.42, 1.85, 0.29, 0.12, WOOD)
-        for x in (-0.66, 0.66):
+    elif role == "fries":
+        # Share the seat's origin and depth buffer with the diner so the
+        # knees fit beneath the table and the carton sits in the hand.
+        m.box(0.67, 0, 0.73, 0.72, 1.85, 0.08, "bc915c")
+        for x in (0, 1.34):
+            m.box(x, 0, 0.42, 0.29, 1.85, 0.10, WOOD)
+        for y in (-0.66, 0.66):
+            m.box(0.67, y, 0.35, 1.54, 0.09, 0.07, WOOD)
             for s in (-1, 1):
-                m.rod((x, s * 0.62, 0.02), (x, -s * 0.25, 0.75), 0.065, "78694e")
+                m.rod(
+                    (0.67 + s * 0.62, y, 0.02),
+                    (0.67 - s * 0.25, y, 0.75),
+                    0.065,
+                    "78694e",
+                )
+        figure(m, role, shade, t)
     else:
         figure(m, role, shade, t)
     alpha = np.uint8(m.z > -99) * 255
-    if role != "swim":
+    if role not in ("swim", "breaststroke"):
         # Cast each opaque sample onto the ground along the atlas light.
         ys, xs = np.nonzero(alpha)
         heights = m.z[ys, xs].clip(0)

@@ -33,7 +33,7 @@ if (constrained && engine !== "chromium") throw Error("The constrained profile r
 const extra = Number(process.env.BENCH_EXTRA ?? 10);
 const residentSelector = "canvas.neighbourhood-resident";
 const carSelector = "canvas.resident-drive[role=button]";
-const resultDir = resolve(".cache/neighbourhood-mobile");
+const resultDir = resolve(process.env.ATLAS_REVIEW_DIR ?? ".cache/neighbourhood-mobile");
 await mkdir(resultDir, { recursive: true });
 const exportPath = resolve(exportDir);
 const release = JSON.parse(

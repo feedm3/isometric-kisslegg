@@ -7,11 +7,18 @@ from neighbourhood_art import BLUE, CORAL, GOLD, HONEY, INK, LINEN, WOOD, Paint,
 
 def passengers(p, lift):
     # A ticket in one hand, a wheeled suitcase in the other.
-    person(p, -1.65, 0.3, 3, hands=((-0.81, -2.22), (1.07, -3.1 - lift * 0.45)))
-    y = -2.99 - lift * 0.45
-    p.poly([(-0.74, y), (0.25, y - 0.32), (0.19, y + 0.39), (-0.65, y + 0.53)], LINEN)
-    p.line([(-0.47, y + 0.10), (0.08, y - 0.08)], CORAL, 0.12)
-    p.line([(-3.43, -1.48), (-3.29, -2.19), (-2.61, -2.24), (-2.57, -1.59)], INK, 0.14)
+    ticket = (1.07, -3.1 - lift * 0.78)
+    p.shadow(-3.4, 0.24, 0.91, 0.24)
+    pose = person(p, -1.65, 0.3, 3, hands=((-1.15, -2.62), ticket))
+    x, y = pose(*ticket)
+    p.poly(
+        [(x, y), (x + 0.72, y - 0.31), (x + 0.84, y + 0.10), (x + 0.12, y + 0.40)],
+        LINEN,
+    )
+    p.line([(x + 0.18, y + 0.03), (x + 0.64, y - 0.16)], CORAL, 0.11)
+    p.line(
+        [(-3.43, -1.48), (-3.29, -2.19), pose(-1.15, -2.62), (-2.77, -1.59)], INK, 0.14
+    )
     p.poly(
         [(-4.06, -1.48), (-3.43, -1.72), (-2.44, -1.45), (-2.57, 0.30), (-3.98, 0.12)],
         "#568d87",
@@ -19,7 +26,9 @@ def passengers(p, lift):
     p.line([(-3.72, -1.26), (-3.83, -0.02)], "#9bbab0", 0.16)
     p.oval(-3.78, 0.23, 0.15, 0.15, INK)
     p.oval(-2.78, 0.29, 0.15, 0.15, INK)
-    # The second passenger looks up from the timetable and shades their eyes.
+    # A rucksack behind the shoulder, one hand holding the shoulder strap.
+    p.oval(3.43, -2.52, 0.54, 0.96, "#9d4c3f")
+    p.line([(3.09, -3.11), (3.81, -3.01)], CORAL, 0.18)
     person(
         p,
         2.6,
@@ -28,10 +37,9 @@ def passengers(p, lift):
         facing=-1,
         size=0.93,
         lean=0.15 * lift,
-        hands=((-0.72, -2.8), (0.94, -4.25 - 1.20 * lift)),
+        hands=((-0.59, -3.42), (0.98, -3.1 - 2.45 * lift)),
     )
-    p.oval(3.43, -2.52, 0.54, 0.96, "#9d4c3f")
-    p.line([(3.09, -3.11), (3.61, -3.01)], CORAL, 0.18)
+    p.line([(3.42, -3.33), (3.03, -3.35), (3.05, -2.66)], "#8d453d", 0.18)
 
 
 def musicians(p, wave):
@@ -55,18 +63,20 @@ def musicians(p, wave):
         p.line([(-2.82, y), (-2.49, y - 0.09)], INK, 0.10)
         p.line([(-2.19, y - 0.10), (-1.84, y - 0.01)], INK, 0.10)
 
-    sway = 0.14 * wave
+    # Keep both feet planted. The free hand answers the greeting on the
+    # second half of the cycle while the other carries the case.
+    sway = 0.09 * wave
     person(
         p,
-        2.45 + sway,
+        2.45,
         0.71,
         0,
         facing=-1,
-        step=0.25 + 0.18 * wave,
-        hands=((-0.58, -2.72), (1.05, -3.4 - 0.21 * wave)),
+        lean=sway,
+        hands=((-0.58, -2.72), (1.36, -3.45 - 1.42 * max(0, -wave))),
     )
     # Closed moulded brass-instrument case. Its handle meets the lowered hand.
-    x, y = 2.98 + sway, -1.98
+    x, y = 3.03 + 0.54 * sway, -2.01
     p.line(
         [(x - 0.28, y + 0.42), (x - 0.18, y), (x + 0.28, y), (x + 0.37, y + 0.42)],
         INK,
@@ -118,10 +128,16 @@ def silver_hair(p, pose, facing=1):
 
 def reader(p, lift):
     # Slatted seat and a folded newspaper with a photo and turning cream page.
-    for x in (-1.95, 2.1):
-        p.line([(x, -1.37), (x + 0.19, 0.66)], INK, 0.26)
-    p.line([(-2.25, -2.46), (2.49, -2.60)], WOOD, 0.48)
-    p.line([(-2.35, -1.16), (2.53, -1.33)], HONEY, 0.54)
+    p.shadow(-0.32, 0.34, 3.12, 0.67)
+    for x in (-2.32, 2.19):
+        y = -0.07 * x
+        p.line([(x - 0.26, y - 2.77), (x - 0.12, y + 0.19)], INK, 0.22)
+        p.line([(x + 0.26, y - 1.05), (x + 0.31, y + 0.70)], INK, 0.26)
+        p.line([(x - 0.18, y - 0.50), (x + 0.30, y - 0.20)], WOOD, 0.17)
+    for y in (-2.68, -2.17):
+        p.line([(-2.99, y + 0.21), (2.61, y - 0.18)], WOOD, 0.39)
+    p.poly([(-2.97, -1.26), (2.63, -1.65), (3.17, -1.17), (-2.36, -0.78)], HONEY)
+    p.line([(-2.36, -0.78), (3.17, -1.17)], WOOD, 0.21)
     pose = person(
         p,
         -0.77,
@@ -129,7 +145,7 @@ def reader(p, lift):
         1,
         seated=True,
         size=1.03,
-        hands=((0.25, -3.36), (1.47, -3.31 + lift * 0.23)),
+        hands=((0.25, -3.36), (1.64, -3.31 - lift * 0.26)),
     )
     silver_hair(p, pose)
     y = -2.12 - lift * 0.22
@@ -160,16 +176,19 @@ def courtyard_chat(p, lift):
         size=0.96,
         hands=((-0.71, -2.73), (1.12 + lift * 0.38, -3.42 - lift * 0.56)),
     )
-    pose = person(
-        p, -1.57, 0.45, 4, lean=0.34, size=0.98, hands=((1.24, -2.57), (1.56, -2.49))
-    )
+    grips = ((0.91, -2.79), (2.04, -2.65))
+    p.shadow(-0.12, 0.50, 1.41, 0.34)
+    pose = person(p, -1.57, 0.45, 4, lean=0.34, size=0.98, hands=grips)
     silver_hair(p, pose)
-    for x, y in ((-0.52, 0.37), (0.72, 0.71), (1.27, -0.02)):
+    for x, y in ((-0.52, 0.37), (0.72, 0.71), (1.27, -0.02), (0.07, -0.32)):
         p.oval(x, y, 0.20, 0.24, INK)
         p.oval(x + 0.02, y, 0.07, 0.10, "#a6a2a3")
-    for x, y in ((-0.52, 0.37), (0.72, 0.71)):
-        p.line([(x, y - 0.18), (x + 0.35, -1.18), (x - 0.05, -2.09)], "#637d7e", 0.19)
-        p.line([(x - 0.20, -2.17), (x + 0.13, -2.10)], INK, 0.19)
+    for (x, y), grip in zip(((-0.52, 0.37), (0.72, 0.71)), grips):
+        gx, gy = pose(*grip)
+        pivot = x + 0.28, y - 1.65
+        p.line([(x, y - 0.18), pivot, (gx, gy)], "#637d7e", 0.19)
+        p.line([pivot, (x + 0.57, y - 0.78)], "#86a2a0", 0.16)
+        p.line([(gx - 0.19, gy), (gx + 0.19, gy + 0.07)], INK, 0.15)
     p.line([(-0.13, -1.17), (0.94, -0.99), (1.27, -0.17)], "#86a2a0", 0.18)
     p.poly(
         [(-0.27, -1.32), (0.33, -1.54), (1.04, -1.32), (0.86, -0.70), (-0.18, -0.88)],

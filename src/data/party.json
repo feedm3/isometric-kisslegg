@@ -14,9 +14,9 @@
   "density": 6,
   "columns": 24,
   "frame": {
-    "left": 13,
+    "left": 11,
     "top": 2,
-    "width": 33,
+    "width": 35,
     "height": 50
   },
   "anchorX": 28,
@@ -447,9 +447,9 @@
           ],
           "art": "party-detail/0-2.rgba.webp",
           "frame": {
-            "left": 25,
+            "left": 22,
             "top": 11,
-            "width": 68,
+            "width": 71,
             "height": 89
           }
         },
@@ -675,9 +675,9 @@
           ],
           "art": "party-detail/0-4.rgba.webp",
           "frame": {
-            "left": 49,
+            "left": 43,
             "top": 23,
-            "width": 136,
+            "width": 142,
             "height": 177
           }
         },

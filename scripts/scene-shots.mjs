@@ -17,7 +17,7 @@ export const sceneShots = {
   "schlosspark-enten": { selector: ".pond-duck", width: 65 },
   grundschule: { selector: '.schoolyard-person[data-route^="climb-"]', width: 195 },
   fahrradschule: { selector: '.cycling-lesson[data-route^="child-"]', width: 130 },
-  "bikepark-runden": { selector: ".bike-rider", width: 105 },
+  "bikepark-runden": { selector: ".bike-rider", width: 53, offsetY: 3 },
   segelflug: {
     selector: ".sailplane",
     width: 435,

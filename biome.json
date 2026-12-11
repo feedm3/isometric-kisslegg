@@ -31,6 +31,7 @@
       "!src/data/encounter-loops.json",
       "!src/data/atlas-residents.json",
       "!src/data/resident-discoveries.json",
+      "!src/data/resident-art.json",
       "!src/data/resident-drives.json",
       "!src/data/resident-drives",
       "!src/data/venues",

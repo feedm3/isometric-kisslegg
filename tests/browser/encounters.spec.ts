@@ -83,7 +83,9 @@ test("the base dog scene works without the close-up sheet and comes back on a la
   await page.emulateMedia({ reducedMotion: "reduce" });
   const detail = "**/map/encounters/fliegende-scheibe/close.rgba.webp";
   await page.route(detail, (route) => route.abort());
-  await page.goto("/?view=1681,585,6");
+  const site = encounters.find((entry) => entry.id === "fliegende-scheibe");
+  if (!site) throw Error("Missing dog scene");
+  await page.goto(`/?view=${site.point.join(",")},6`);
   const dog = page.locator('canvas[data-map-activity="fliegende-scheibe"]');
   await expect.poll(() => painted(dog)).toBe(true);
   await expect(dog).toHaveJSProperty("width", 43);

@@ -35,6 +35,16 @@ EAST = np.array([math.cos(ROT), math.sin(ROT)])
 NORTH = np.array([-EAST[1], EAST[0]])
 SCHOOL_ID = 4166169783
 BOUNDS = (2944, 740, 3224, 952)
+NET_LEVELS = (
+    (3.38, 0.22),
+    (2.65, 1.06),
+    (2.13, 1.92),
+    (1.66, 2.80),
+    (1.21, 3.65),
+    (0.76, 4.48),
+    (0.18, 5.83),
+)
+NET_SIDES = 14
 
 
 CANOPY_EDGES = [
@@ -425,16 +435,10 @@ class Schoolyard:
             return (r * math.cos(a), r * math.sin(a), z)
 
         # Rings cast oblique, widening shadows onto the ochre safety surface.
-        for r, z in [
-            (3.38, 0.22),
-            (2.65, 1.06),
-            (2.13, 1.92),
-            (1.66, 2.8),
-            (1.21, 3.65),
-            (0.76, 4.48),
-        ]:
-            for k in range(14):
-                a, b = math.tau * k / 14, math.tau * (k + 1) / 14
+        sides = NET_SIDES
+        for r, z in NET_LEVELS[:-1]:
+            for k in range(sides):
+                a, b = math.tau * k / sides, math.tau * (k + 1) / sides
                 self.face(
                     [
                         (
@@ -453,22 +457,12 @@ class Schoolyard:
                 )
         self.tube((0.0, 0.0, 0.09), (0.0, 0.0, 6.05), 0.13, "8b9082")
         self.tube((0.0, 0.0, 5.96), (0.0, 0.0, 6.17), 0.16, "c46b47")
-        levels = [
-            (3.38, 0.22),
-            (2.65, 1.06),
-            (2.13, 1.92),
-            (1.66, 2.80),
-            (1.21, 3.65),
-            (0.76, 4.48),
-            (0.18, 5.83),
-        ]
-        sides = 14
-        for row, (r, z) in enumerate(levels):
+        for row, (r, z) in enumerate(NET_LEVELS):
             for k in range(sides):
                 a = math.tau * (k + 0.5 * (row % 2)) / sides
                 self.tube(at(r, a, z), at(r, a + math.tau / sides, z), 0.053, "426a64")
-                if row + 1 < len(levels):
-                    rr, zz = levels[row + 1]
+                if row + 1 < len(NET_LEVELS):
+                    rr, zz = NET_LEVELS[row + 1]
                     for sign in (-1, 1):
                         self.tube(
                             at(r, a, z),
@@ -485,6 +479,28 @@ class Schoolyard:
                         self.tube(at(0.13, a, z), at(radius, a, z), 0.042, "536461")
 
 
+def climb_anchor(row, side):
+    # Face the middle of one straight rope. The next ring has a vertex ahead.
+    radius, level = NET_LEVELS[row]
+    angle = math.tau * (side + 0.5 * (1 - row % 2)) / NET_SIDES
+    r = radius * math.cos(math.pi / NET_SIDES) + 0.08
+    return (
+        "climb",
+        r * math.cos(angle),
+        r * math.sin(angle),
+        level - 0.08,
+        angle + math.pi,
+    )
+
+
+def hop_height(phase, period):
+    # Four tenths in the air with a short bend before takeoff and after landing.
+    t = (phase - 0.5) * period
+    if abs(t) < 0.2:
+        return 4.905 * (0.2**2 - t**2)
+    return -0.13 * math.sin(math.pi * min(1, (abs(t) - 0.2) / 0.32))
+
+
 def pupil(role, index, heading, beat, scale=1):
     pixels, depth, oval = figure(
         heading,
@@ -498,6 +514,15 @@ def pupil(role, index, heading, beat, scale=1):
     coat, pants, skin, hair = WARDROBES[index % len(WARDROBES)]
     adult = role == "teacher"
     unit = 1.0 if adult else 0.79
+    climbing = role == "climb"
+    hopping = role == "hop"
+    # Keep the ray-cast ground shadow still during a jump.
+    lift = max(0, beat) / unit if hopping else 0
+    bend = max(0, -beat) / unit if hopping else 0
+    if climbing:
+        bend = 0.06 + 0.07 * (1 - beat)
+    lean = 0.34 if climbing else 0.6 * bend
+    up = lift - bend
     if not adult:
         coat = PAINT[len(MATERIALS) + index % 5]
 
@@ -512,29 +537,40 @@ def pupil(role, index, heading, beat, scale=1):
 
     for sign in (-1, 1):
         reach = sign * beat
-        foot = (
-            0.19 + 0.12 * reach if role == "climb" else 0.28 * reach,
-            sign * 0.14,
-            0.16 + (0.24 + 0.20 * reach if role == "climb" else 0.06 * max(reach, 0)),
-        )
-        hip = (0, sign * 0.14, 0.91)
-        knee = ((foot[0] + 0.22) * 0.65, sign * 0.16, (foot[2] + 0.91) * 0.51)
+        foot = (0.10 if climbing else 0.04, sign * 0.14, 0.11 + lift)
+        hip = (0.32 * lean, sign * 0.14, 0.91 + up)
+        knee = (0.10 + bend + 0.5 * lift, sign * 0.16, (foot[2] + hip[2]) / 2)
         limb(hip, knee, 0.125, pants)
         limb(knee, foot, 0.105, pants)
         shape(foot, (0.16, 0.11, 0.09), "443e38")
-        shoulder = (0.02, sign * 0.23, 1.36)
-        if role == "climb":
-            hand = (0.39, sign * 0.25, 1.51 + 0.27 * reach)
+        shoulder = (lean, sign * 0.23, 1.36 + up)
+        if climbing:
+            # Slide one grip at a time along the adjoining upper edges.
+            r, z = NET_LEVELS[index + 1]
+            rr, zz = NET_LEVELS[index + 2]
+            across = 0.19 + 0.16 * max(reach, 0)
+            forward = r * math.cos(math.pi / NET_SIDES) + 0.08 - rr
+            hand = (
+                forward / unit + across * math.tan(math.pi / NET_SIDES),
+                sign * across,
+                (zz - z + 0.08) / unit,
+            )
         elif adult:
             hand = (0.12, sign * 0.31, 0.94)
+        elif hopping:
+            hand = (0.26 - bend, sign * (0.38 + lift), 1.06 + up + 2.6 * lift)
         else:
-            hand = (0.23 + 0.17 * reach, sign * 0.34, 1.12 + 0.17 * reach)
-        elbow = (0.13, sign * 0.34, (1.36 + hand[2]) * 0.5 - 0.13)
+            hand = (0.35, sign * (0.075 + 0.26 * beat**2), 1.32 + 0.08 * beat)
+        elbow = (
+            (shoulder[0] + hand[0]) / 2,
+            sign * max(0.34, abs(hand[1])),
+            (shoulder[2] + hand[2]) * 0.5 - 0.13,
+        )
         limb(shoulder, elbow, 0.103, coat)
         limb(elbow, hand, 0.084, skin)
-    shape((0, 0, 1.14), (0.235, 0.30, 0.39), coat)
-    shape((0.035, 0, 1.65), (0.197, 0.202, 0.234), skin)
-    shape((-0.025, 0, 1.765), (0.202, 0.208, 0.148), hair)
+    shape((0.70 * lean, 0, 1.14 + up), (0.235, 0.30, 0.39), coat)
+    shape((lean + 0.035, 0, 1.65 + up), (0.197, 0.202, 0.234), skin)
+    shape((lean - 0.025, 0, 1.765 + up), (0.202, 0.208, 0.148), hair)
     return pixels, depth
 
 
@@ -619,25 +655,12 @@ def bake_schoolyard(height, scene, models, out):
 
     # Climbers face the mast on distinct sides of the net, resting their
     # feet on a ring between reaches. The children on the painted circles hop.
-    actors = []
-    for angle, level in [(-2.70, 0.96), (-1.30, 1.81), (-0.08, 2.69), (2.10, 3.52)]:
-        radius = np.interp(
-            level, [0.22, 1.06, 1.92, 2.80, 3.65], [3.38, 2.65, 2.13, 1.66, 1.21]
-        )
-        actors.append(
-            (
-                "climb",
-                radius * math.cos(angle),
-                radius * math.sin(angle),
-                level,
-                angle + math.pi,
-            )
-        )
+    actors = [climb_anchor(i, side) for i, side in enumerate((-6, -3, 0, 4), 1)]
     actors += [
         ("hop", -1.6, 13.3, 0, 0.4),
-        ("hop", 2.5, 8.6, 0, 2.7),
-        ("play", -3.3, 6.6, 0, -0.8),
-        ("play", 0.6, 14.4, 0, -2.4),
+        ("hop", 2.2, 8.6, 0, -2.8),
+        ("play", -3.3, 6.6, 0, 0.35),
+        ("play", 0.6, 14.4, 0, -2.68),
         ("teacher", 8.6, 1.5, 0, 2.8),
         ("teacher", -9.8, 7.8, 0, -0.3),
         ("teacher", -10.8, 8.4, 0, -0.5),
@@ -660,24 +683,12 @@ def bake_schoolyard(height, scene, models, out):
         positions = []
         for j in range(count):
             beat = math.sin(math.tau * j / count)
-            xx, yy, zz = x, y, lift
-            if role == "climb":
-                # Follow the cone inward when moving up to the next rope ring.
-                rise = 0.40 * (1 - math.cos(math.tau * j / count))
-                xx += 0.56 * rise * math.cos(yaw)
-                yy += 0.56 * rise * math.sin(yaw)
-                zz += rise
-                beat = math.sin(2 * math.tau * j / count)
-            elif role == "play":
-                xx += 0.42 * beat
-            e, n = world(xx, yy)
-            z = ground(height, e, n) + 0.10 + zz
             if role == "hop":
-                z += 0.36 * max(0, beat)
+                beat = hop_height(j / count, routes[-1]["period"])
+            e, n = world(x, y)
+            z = ground(height, e, n) + (lift if role == "climb" else 0.04)
             px, py = (round(v * 4) for v in project(e, n, z))
             pixels, depth = pupil(role, i, ROT + yaw, beat)
-            if role == "hop" and beat > 0:
-                pixels[pixels == 1] = 0
             row = round((py / 4 - t) * DENSITY) - AY
             col = round((px / 4 - l) * DENSITY) - AX
             foreground = visible_depth[row : row + CELL, col : col + CELL]
@@ -687,8 +698,6 @@ def bake_schoolyard(height, scene, models, out):
             if np.count_nonzero(sprite > 1) < np.count_nonzero(pixels > 1) * 0.52:
                 raise ValueError(f"{role} {i + 1} is hidden in the courtyard")
             high_pixels, high_z = pupil(role, i, ROT + yaw, beat, scale)
-            if role == "hop" and beat > 0:
-                high_pixels[high_pixels == 1] = 0
             rows = (
                 (py / 4 - t) * DENSITY + (np.arange(CELL * scale) + 0.5) / scale - AY
             ).astype(int)
@@ -726,7 +735,9 @@ def bake_schoolyard(height, scene, models, out):
             }
         )
     columns = 16
-    frame = save_figure_sheet(frames, out / "schoolyard.rgba.webp", CELL, columns, PAINT)
+    frame = save_figure_sheet(
+        frames, out / "schoolyard.rgba.webp", CELL, columns, PAINT
+    )
     write_poses(out / "schoolyard.bin", poses)
     manifest = {
         "bounds": list(BOUNDS),

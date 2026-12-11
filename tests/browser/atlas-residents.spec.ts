@@ -268,3 +268,42 @@ test("neighbouring gardens keep repeated gestures apart at street and town zoom"
     expect(result.nearest).toBeGreaterThan(Math.min(460, Math.max(240, result.size * 0.85)) - 20);
   }
 });
+
+test("the shared Bachmühle garden opens on two neighbours and their planted bed", async ({
+  page,
+}) => {
+  const { point, id } = witness("Bachmühle");
+  await page.goto(view(point, 6));
+  const scene = page.locator(`${actors}[data-map-activity="${id}"]`);
+  await expect(scene).toHaveAttribute("data-density", "12");
+  const parts = await scene.evaluate((canvas: HTMLCanvasElement) => {
+    const { width, height } = canvas;
+    const pixels = canvas.getContext("2d")?.getImageData(0, 0, width, height).data;
+    if (!pixels) throw Error("No garden");
+    // Opaque coat colours to opposite sides of a timber planter in front.
+    const areas = [
+      { rgb: [217, 96, 77], count: 0, x: 0, y: 0 },
+      { rgb: [121, 146, 179], count: 0, x: 0, y: 0 },
+      { rgb: [189, 121, 74], count: 0, x: 0, y: 0 },
+    ];
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i + 3] < 250) continue;
+      for (const area of areas) {
+        if (area.rgb.some((c, k) => Math.abs(c - pixels[i + k]) > 3)) continue;
+        area.count++;
+        area.x += (i / 4) % width;
+        area.y += Math.floor(i / 4 / width);
+      }
+    }
+    return areas.map(({ count, x, y }) => ({ count, x: x / count / width, y: y / count / height }));
+  });
+  const [gardener, visitor, planter] = parts;
+  for (const part of parts) expect(part.count).toBeGreaterThan(50);
+  expect(visitor.x - gardener.x).toBeGreaterThan(0.3);
+  expect(planter.x).toBeGreaterThan(gardener.x);
+  expect(planter.x).toBeLessThan(visitor.x);
+  expect(planter.y).toBeGreaterThan(Math.max(gardener.y, visitor.y));
+  await scene.tap();
+  await expect(page).toHaveURL(new RegExp(`#${id}$`));
+  await expect(page.locator(".discovery-caption")).toContainText("Ein Gruß am Hochbeet");
+});

@@ -1,4 +1,5 @@
 import { cells as cellDirectory, cellSize } from "../data/atlas-residents.json";
+import { baseFrames, crops, detailFrames } from "../data/resident-art.json";
 import witnesses from "../data/resident-discoveries.json";
 import { bindActor } from "./map-actor";
 import { fetchMapAsset } from "./map-asset";
@@ -10,9 +11,8 @@ import { groundOrder, type StreetScene, type View } from "./street-sprites";
 
 // Every figure fits the 12 × 12 native pixels checked against the town survey.
 const size = 12;
-const frames = 8;
 const periods = [
-  6.8, 4.7, 3.8, 2.6, 4.1, 5, 4.8, 3.7, 4.2, 2.9, 3.6, 4.6, 3.4, 3, 5, 4.5, 6, 3.6, 7.5, 4.7,
+  6.8, 4.7, 3.8, 4.8, 3.3, 5, 4.2, 3.7, 4.2, 2.9, 3.6, 4.6, 3.4, 3, 5, 4.5, 6, 3.6, 7.5, 4.7,
 ];
 const occupied = cellDirectory.map((key) => {
   const [col, row] = key.split("_").map(Number);
@@ -151,6 +151,7 @@ function residentActor(pane: HTMLElement, cell: string, row: Row) {
       canvas.width = canvas.height = 0;
     },
     draw(time: number, image: MapTexture, sourceDensity: number, targetDensity: number) {
+      const frames = sourceDensity === 2 ? baseFrames : detailFrames;
       const frame = Math.floor((time / period + phase / 256) * frames) % frames;
       const backing = Math.min(sourceDensity, targetDensity) * size;
       if (canvas.width === backing && previousFrame === frame && previousImage === image) return;
@@ -160,18 +161,14 @@ function residentActor(pane: HTMLElement, cell: string, row: Row) {
         canvas.width = canvas.height = backing;
       } else ctx.clearRect(0, 0, backing, backing);
       canvas.dataset.density = String(sourceDensity);
-      const n = sourceDensity * size;
-      ctx.drawImage(
-        image,
-        frame * n,
-        sourceDensity === 2 ? style * n : 0,
-        n,
-        n,
-        0,
-        0,
-        backing,
-        backing,
-      );
+      if (sourceDensity === 2) {
+        const n = size * sourceDensity;
+        ctx.drawImage(image, frame * n, style * n, n, n, 0, 0, backing, backing);
+        return;
+      }
+      const [x, y, w, h] = crops[sourceDensity === 6 ? 6 : 12][style];
+      const scale = backing / (size * sourceDensity);
+      ctx.drawImage(image, frame * w, 0, w, h, x * scale, y * scale, w * scale, h * scale);
     },
   };
 }
@@ -209,7 +206,7 @@ export async function atlasResidents(
 
   function selectBooks(needed: Set<string>) {
     // Keep an already decoded base across an empty garden cell. Keep the two
-    // most recently departed strips for a short reversal (at most 1.27 MiB).
+    // most recently departed strips for a short reversal (at most 1.4 MiB).
     // A pending transfer still cancels when its last visible figure leaves.
     spareDetails = spareDetails.filter((name) => !needed.has(name));
     for (const [name, entry] of books.entries) {

@@ -12,6 +12,7 @@ from road_lanes import permission
 from shapely import LineString, Point
 from shopping import rounded
 from sources import ROOT
+from venue_models import BOX_REACH
 from venue_survey import pixel, world
 from world_time import WORLD_LOOP_SECONDS
 
@@ -139,6 +140,13 @@ def tour(
     walk = [
         rounded([world(p) for p in points], 0.4) for points in (walk_start, walk_end)
     ]
+    if pizza:
+        # Stand opposite the driver, one arm's reach either side of the
+        # cartons. Swapping the carrier must leave the stack in place.
+        _, _, approach = sample(walk[1], 1)
+        angle = approach * math.tau / 32
+        offset = 2 * BOX_REACH * np.array([math.cos(angle), math.sin(angle)])
+        doorstep = pixel(world(walk_end[-1]) + offset)
     # At home the driver walks from the doorway to the car. At the destination
     # they walk from the car to the doorway, stay, and walk back.
     walk_a, walk_b = (p.length / 1.35 for p in walk)
@@ -200,25 +208,22 @@ def tour(
             line = walk[0] if stage in (1, 2, 7, 9) else walk[1]
             progress = 1 if stage in (1, 4) else 0
             if pizza and stage == 4:
-                who = "boxes" if f < 0.5 else "courier"
+                who = "handover" if f < 0.5 else "accept" if f < 0.65 else "wait"
         px, py, h = sample(line, progress)
         if stage in (5, 8):
             h += 16
-        people.append((px, py, who, 3, h, round(progress * line.length * 9) % 12, 0))
+        travel = f * line.length
+        gait = 0 if stage == 4 else round(travel * 12 / 1.4) % 12
+        people.append((px, py, who, 3, h, gait, 0))
         if pizza:
-            receivers.append(
-                (
-                    walk_end[-1][0] - 2.3,
-                    walk_end[-1][1] - 0.8,
-                    ("boxes" if stage == 5 or (stage == 4 and f >= 0.5) else "courier")
-                    if stage in (3, 4) or (stage == 5 and f < 0.5)
-                    else None,
-                    1,
-                    16,
-                    0,
-                    0,
-                )
-            )
+            receiver = None
+            if stage == 3 or (stage == 4 and f < 0.35):
+                receiver = "wait"
+            elif stage == 4:
+                receiver = "accept" if f < 0.5 else "handover"
+            elif stage == 5 and f < 0.5:
+                receiver = "handover"
+            receivers.append((*doorstep, receiver, 1, approach + 16, 0, 0))
     car_id = car_role if start_seconds is None else scene.key + "-car"
     if cars[0][:2] != cars[-1][:2] or cars[0][4] != cars[-1][4]:
         raise ValueError(f"Disconnected wrap for {scene.key}")

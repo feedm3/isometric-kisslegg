@@ -332,7 +332,11 @@ class Schedule:
             return *pose(self.walk, s * 1.35), "courier", round(s * 10) % 12
         if s < self.walk_time + self.trip.dwell:
             if self.trip.destination == PARTY:
-                return *pose(self.walk, self.walk.length), "courier", round(s * 3) % 12
+                # Turn from the approach towards the table rather than
+                # continuing the walk cycle in place during the conversation.
+                x, y = self.walk.coords[-1]
+                angle = math.atan2(357.40 - y, -219.79 - x)
+                return x, y, angle, "guest", round(s * 3) % 12
             return None
         d = (2 * self.walk_time + self.trip.dwell - s) * 1.35
         return (

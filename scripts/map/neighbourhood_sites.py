@@ -6,7 +6,9 @@ import xml.etree.ElementTree as ET
 
 import numpy as np
 from household_ground import hardstanding, planted_ground
+from neighbourhood_art import flower_roots
 from raster import WIDTH, ground, project
+from region_sources import inverse
 from roads import ROAD
 from shapely import LineString, Point, Polygon, STRtree, union_all
 from shapely.ops import nearest_points
@@ -14,6 +16,16 @@ from sources import CACHE, ORIGIN, OSM, ROOT, archive
 
 STREETS = ("Blumenstraße", "Gartenstraße")
 RADIUS = 24  # Distance from a house centroid to the street centreline, in metres.
+
+
+def flower_bed_side(garden):
+    """Keep the anchor but turn the gardener towards the better-supported lawn."""
+
+    def support(side):
+        samples = np.array([inverse(x, y, 0) for x, y in flower_roots(side)])
+        return planted_ground(garden + samples - inverse(0, 0, 0)).sum()
+
+    return max((1, -1), key=support)
 
 
 def garden_sites():

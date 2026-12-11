@@ -58,8 +58,8 @@ the guide pins. **Leben auf der Karte** pauses or resumes walkers, drivers, mall
 
 Choose **Überrasch mich** (the dice in the header) to visit a listed or hidden
 activity. The picker varies the activity before repeating a garden routine at
-another address. Look for a dog catching a disc in the Schlosspark, a football
-game near Sebastian-Kneipp-Straße and a coffee break by the Zellersee.
+another address. Look for a dog catching a disc in Burg, a football
+game at Am Sonnenbühl and a lakeside picnic by the Zellersee.
 
 Tap a person, animal or vehicle to see its German scene or activity name.
 A ring marks the selected moving actor. On connected errands the camera

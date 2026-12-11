@@ -6,10 +6,43 @@ from unittest.mock import patch
 
 import numpy as np
 from PIL import Image
+from pose_stream import read_poses
 from raster import project
 from schoolyard import Schoolyard
 from shapely import Point, Polygon
 from sources import ROOT
+
+
+class PlaygroundTest(unittest.TestCase):
+    def test_hopping_feet_clear_the_ground_while_their_shadow_remains(self):
+        manifest = json.loads((ROOT / "src/data/schoolyard.json").read_text())
+        poses = read_poses(ROOT / "public/map/schoolyard.bin", "<i2")
+        detail = manifest["details"][-1]
+        density = manifest["density"] * detail["scale"]
+        jumpers = [r for r in manifest["routes"] if r["id"].startswith("hop-")]
+        self.assertEqual(len(jumpers), 2)
+        for actor in jumpers:
+            group = detail["groups"][manifest["routes"].index(actor)]
+            with Image.open(ROOT / "public/map" / group["art"]) as sheet:
+                rows = np.split(
+                    np.array(sheet), sheet.height // group["frame"]["height"]
+                )
+            frames = [
+                frame
+                for row in rows
+                for frame in np.split(row, detail["columns"], axis=1)
+            ]
+            feet, shadows = [], []
+            for index in range(actor["length"]):
+                alpha = frames[index][:, :, 3]
+                y = poses[actor["offset"] + index, 1] / manifest["positionScale"]
+                feet.append(y + np.where(alpha == 255)[0].max() / density)
+                shadows.append(
+                    y + np.where((alpha > 0) & (alpha < 255))[0].max() / density
+                )
+            self.assertLess(np.ptp(shadows), 0.05)
+            self.assertGreater(np.ptp(feet), 0.40)
+            self.assertLess(np.ptp(feet), 0.9)
 
 
 class EntranceTest(unittest.TestCase):

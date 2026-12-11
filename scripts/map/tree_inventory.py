@@ -1,19 +1,19 @@
 """Prepare the pinned HeiGIT tree crowns for all 2 km atlas survey tiles."""
 
+import argparse
 import gzip
 import hashlib
 import json
 import math
-import shutil
 import sqlite3
 import struct
 import tempfile
-import urllib.request
 from contextlib import closing
 from functools import lru_cache
 from pathlib import Path
 from typing import NamedTuple
 
+from source_download import source_download
 from sources import CACHE, ORIGIN, ROOT
 
 OUTPUT = ROOT / "data/tree-inventory.json.gz"
@@ -76,27 +76,6 @@ def verify_archive(path):
         ).hexdigest()
     if digest != SOURCE["md5"]:
         raise ValueError(f"{path} does not match the heiDATA checksum")
-
-
-def prepare_archive():
-    if ARCHIVE.exists():
-        verify_archive(ARCHIVE)
-        return ARCHIVE
-    CACHE.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=CACHE, prefix="tree-source-") as directory:
-        temporary = Path(directory) / ARCHIVE.name
-        print(
-            f"Downloading pinned HeiGIT GeoPackage ({SOURCE['bytes']:,} bytes)",
-            flush=True,
-        )
-        with (
-            urllib.request.urlopen(SOURCE["url"], timeout=90) as response,
-            temporary.open("wb") as target,
-        ):
-            shutil.copyfileobj(response, target, length=1024 * 1024)
-        verify_archive(temporary)
-        temporary.replace(ARCHIVE)
-    return ARCHIVE
 
 
 def survey_tiles():
@@ -204,10 +183,14 @@ def read_inventory():
 
 
 def main():
-    archive = prepare_archive()
-    uri = f"{archive.as_uri()}?mode=ro&immutable=1"
-    with closing(sqlite3.connect(uri, uri=True)) as database:
-        inventory = extract_inventory(database)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--keep-downloads", action="store_true", help="Cache new archives for offline reuse")
+    args = parser.parse_args()
+    with source_download(ARCHIVE, SOURCE["url"], args.keep_downloads) as archive:
+        verify_archive(archive)
+        uri = f"{archive.as_uri()}?mode=ro&immutable=1"
+        with closing(sqlite3.connect(uri, uri=True)) as database:
+            inventory = extract_inventory(database)
     write_inventory(inventory)
 
 

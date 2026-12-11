@@ -11,6 +11,7 @@ from party import (
     INTO_PARK,
     STAGE,
     cast,
+    drum_stroke,
     position,
 )
 from pose_stream import read_poses
@@ -18,6 +19,25 @@ from sources import ROOT
 
 
 class PartyTests(unittest.TestCase):
+    def test_alternating_sticks_touch_the_skin_inside_the_drum_rim(self):
+        hits = []
+        for side in (-1, 1):
+            tips = []
+            lengths = []
+            for angle in np.linspace(0, 2 * np.pi, 16, endpoint=False):
+                hand, tip = drum_stroke(side, np.sin(angle))
+                lengths.append(np.linalg.norm(np.subtract(hand, tip)))
+                tips.append(tip)
+            self.assertLess(np.ptp(lengths), 1e-5)
+            heights = np.array(tips)[:, 2]
+            i = np.argmin(heights)
+            x, y, z = tips[i]
+            self.assertLess(((x - 0.36) / 0.30) ** 2 + (y / 0.37) ** 2, 1)
+            self.assertAlmostEqual(z, 1.305, delta=0.02)
+            self.assertGreater(heights.max() - z, 0.25)
+            hits.append(i)
+        self.assertEqual(abs(hits[0] - hits[1]), 8)
+
     def test_audience_watches_the_stage_from_the_park_side(self):
         guests = cast()
         for guest in guests:

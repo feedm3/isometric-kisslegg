@@ -4,6 +4,7 @@ import json
 import math
 import unittest
 
+import cv2
 import numpy as np
 from authored_traffic import RELATIVE_ANCHOR_ERROR
 from concrete_yard import (
@@ -25,6 +26,20 @@ from sources import OSM, ROOT
 
 
 class MixerJourney(unittest.TestCase):
+    def test_workers_have_no_detached_hands_during_inspection_or_walking(self):
+        poses = read_poses(OUT / "actors.bin")
+        codes = np.fromfile(OUT / "models/frames.bin", dtype="<i2")
+        frames = poses[CYCLE * 8 :, 2]
+        for model in np.unique(np.abs(codes[frames])):
+            with Image.open(OUT / f"models/{model - 1}.rgba.webp") as sheet:
+                alpha = np.asarray(sheet)[:, :, 3]
+            _, _, areas, _ = cv2.connectedComponentsWithStats(alpha)
+            # Ignore background and single-sample aliasing flecks. A detached
+            # hand covers well over 100 samples at inspection density.
+            self.assertEqual(
+                np.count_nonzero(areas[1:, cv2.CC_STAT_AREA] > 10), 1, model
+            )
+
     def test_worker_paths_clear_the_mixer_at_any_phase(self):
         mixer = list(mixer_journey())
         truck = np.array([xy for xy, _ in mixer])

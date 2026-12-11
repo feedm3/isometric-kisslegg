@@ -18,8 +18,19 @@ from traffic import visible_pixels
 CELL, DENSITY, COLUMNS = 64, 8, 16
 ANCHOR = CELL // 2
 POSITION_SCALE, HEADINGS = 4, 32
-PAINT = ("35624c", "edba57", "e9dfc6", "925b44", "b6ab93", "655343", "aa825a", "bd864e")
-GREEN, GOLD, CREAM, CHESTNUT, GREY, UMBER, FAWN, OCHRE = PAINT
+PAINT = (
+    "35624c",
+    "edba57",
+    "e9dfc6",
+    "925b44",
+    "b6ab93",
+    "655343",
+    "aa825a",
+    "bd864e",
+    "475989",
+    "26242a",
+)
+GREEN, GOLD, CREAM, CHESTNUT, GREY, UMBER, FAWN, OCHRE, BLUE, INK = PAINT
 
 
 @lru_cache(maxsize=2 * HEADINGS)
@@ -63,9 +74,19 @@ def mallard(drake, direction, scale=1):
     oval((0.14, 0, 0.13), (0.151, 0.136, 0.14), CHESTNUT if drake else FAWN)
     for side in (-1, 1):
         oval((-0.083, side * 0.081, 0.155), (0.184, 0.067, 0.055), UMBER)
+        # The white-edged blue speculum peeks out near the folded wing tip.
+        oval((-0.151, side * 0.109, 0.183), (0.08, 0.033, 0.022), CREAM)
+        oval((-0.151, side * 0.111, 0.191), (0.059, 0.032, 0.020), BLUE)
+        if not drake:
+            for x in (-0.051, 0.008, 0.061):
+                oval((x, side * 0.094, 0.202), (0.025, 0.029, 0.009), FAWN)
     if drake:
         oval((0.174, 0, 0.234), (0.093, 0.099, 0.035), CREAM)
     oval((0.195, 0, 0.304), (0.113, 0.106, 0.119), GREEN if drake else FAWN)
+    for side in (-1, 1):
+        if not drake:
+            oval((0.175, side * 0.097, 0.329), (0.072, 0.013, 0.017), UMBER)
+        oval((0.235, side * 0.093, 0.331), (0.018, 0.016, 0.018), INK)
     oval((0.321, 0, 0.285), (0.094, 0.061, 0.031), GOLD if drake else OCHRE)
     pixels[depth < 0] = 0
     return pixels, depth

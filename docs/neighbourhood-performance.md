@@ -99,10 +99,14 @@ The reference export was captured before the neighbourhood changes, with release
 
 ## Reproducing the measurements
 
-Keep each exported build in its own directory named `out`. For example, copy the pre-feature export to `.cache/neighbourhood-mobile/baseline/out` before rebuilding. Run the measurement from the checkout root and use an idle machine for each comparison. The harness writes JSON reports and representative screenshots into `.cache/neighbourhood-mobile`. Each report records browser version, release ID, cold and warm bytes per asset group, frame interval percentiles and visible canvases.
+Use `pnpm review:run` for one-off comparisons. Its temporary directory holds the baseline export, JSON reports and representative screenshots until the command exits. Copy any results you need to keep before leaving the shell. Run from the checkout root on an idle machine. Each report records browser version, release ID, cold and warm bytes per asset group, frame interval percentiles and visible canvases.
 
 ```sh
-node scripts/benchmark/neighbourhood.mjs .cache/neighbourhood-mobile/baseline/out baseline district
+pnpm review:run sh
+mkdir -p "$ATLAS_REVIEW_DIR/baseline"
+cp -R out "$ATLAS_REVIEW_DIR/baseline/out"
+# Build the candidate in the checkout, then measure both versions.
+node scripts/benchmark/neighbourhood.mjs "$ATLAS_REVIEW_DIR/baseline/out" baseline district
 node scripts/benchmark/neighbourhood.mjs out feature district
 node scripts/benchmark/neighbourhood.mjs out feature opening
 node scripts/benchmark/neighbourhood.mjs out feature party
@@ -113,7 +117,9 @@ BENCH_REPEAT=1 node scripts/benchmark/neighbourhood.mjs out feature revisit
 BENCH_LOW_END=1 BENCH_REPEAT=2 node scripts/benchmark/neighbourhood.mjs out feature-low district
 BENCH_LOW_END=1 BENCH_REPEAT=1 node scripts/benchmark/neighbourhood.mjs out feature-low follow
 BENCH_LOW_END=1 BENCH_REPEAT=1 node scripts/benchmark/neighbourhood.mjs out feature-low stress
-PLAYWRIGHT_BROWSERS_PATH=.cache/browsers/playwright node scripts/benchmark/neighbourhood.mjs out feature party webkit
+node scripts/benchmark/neighbourhood.mjs out feature party webkit
+# Copy the reports you need to keep, then exit the review shell.
+exit
 ```
 
 Install Playwright's matching WebKit build or point `PLAYWRIGHT_BROWSERS_PATH` at an existing installation. Chrome uses the installed stable channel by default. Change the sample duration or repeat count with `BENCH_SAMPLE_MS` and `BENCH_REPEAT`. The synthetic scenario also accepts `BENCH_EXTRA`. The revisit scenario alternates the airfield and garden six times in one document and records the resident-area canvas count, backing size and cumulative transfer on each return.

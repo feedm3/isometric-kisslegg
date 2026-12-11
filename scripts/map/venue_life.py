@@ -23,16 +23,25 @@ def stationary(scene, name, xy, role, shade, heading, period=1, phases=(0,)):
     scene.track(name, period, [(*xy, role, shade, heading, p, 0) for p in phases])
 
 
-def there_and_back(scene, name, xy, end, role, shade, heading, period, start=0):
+def there_and_back(scene, name, xy, end, role, shade, period, start=0):
     poses = []
+    delta = world(end) - world(xy)
+    heading = round(math.atan2(delta[1], delta[0]) * 32 / math.tau)
+    length = np.linalg.norm(delta)
+    swimming = role in ("swim", "breaststroke")
+    stride = 1.04 if role == "child" else 1.40
     for i in range(120):
         step = (i + start) % 120
         t = step / 120
         # A gentle turn at each end of the lane.
         along = (1 - math.cos(math.tau * t)) * 0.5
         u, v = np.array(xy) + (np.array(end) - xy) * along
+        # Slow feet together with the body at each turn, without stalling
+        # a swimmer's stroke. A return leg always moves face first.
+        walk = along if t < 0.5 else 1 - along
+        phase = step if swimming else round(walk * length * 12 / stride)
         poses.append(
-            (u, v, role, shade, heading + (16 if t > 0.5 else 0), step % 12, 0)
+            (u, v, role, shade, heading + (16 if t >= 0.5 else 0), phase % 12, 0)
         )
     scene.track(name, period, poses)
 
@@ -119,9 +128,9 @@ def hotel(scene):
             (cx + dx, cy + dy),
             "yoga",
             i % 6,
-            25 if i == 0 else 9,
+            22 if i == 0 else 6,
             10,
-            [(p + (i % 3)) % 12 for p in range(12)],
+            [(p - (i % 3)) % 12 for p in range(12)],
         )
     scene.parked(HOTEL_PARKING)
     return [cx, cy + 4]
@@ -129,11 +138,9 @@ def hotel(scene):
 
 def works(scene):
     scene.fixtures = basin_bridges().save(scene)
-    there_and_back(scene, "inspection", (5178, 3091), (5210, 3090), "worker", 1, 30, 23)
+    there_and_back(scene, "inspection", (5178, 3091), (5210, 3090), "worker", 1, 23)
     stationary(scene, "sample-bottle", (5232, 3132), "sample", 2, 27, 6, range(12))
-    there_and_back(
-        scene, "basin-round", (5240, 3193), (5286, 3217), "worker", 3, 25, 32
-    )
+    there_and_back(scene, "basin-round", (5240, 3193), (5286, 3217), "worker", 3, 32)
     scene.parked(WORKS_PARKING)
     return [5215, 3130]
 
@@ -147,16 +154,15 @@ def beach(scene):
         atlas_point(-271.3, 1014.7),
         "swim",
         1,
-        26,
         22,
     )
     # Separate strokes and departure phases keep the lake bathers independent.
-    for i, (xy, end, heading, stroke, period, start) in enumerate(
+    for i, (xy, end, stroke, period, start) in enumerate(
         [
-            ((-243.3, 1106.2), (-236.2, 1108.0), 1, "breaststroke", 23, 16),
-            ((-231.1, 1116.3), (-225.2, 1121.2), 4, "swim", 19, 70),
-            ((-234.1, 1117.5), (-238.8, 1123.8), 11, "swim", 25, 44),
-            ((-223.5, 1115.4), (-217.8, 1112.0), 29, "breaststroke", 28, 93),
+            ((-243.3, 1106.2), (-236.2, 1108.0), "breaststroke", 23, 16),
+            ((-231.1, 1116.3), (-225.2, 1121.2), "swim", 19, 70),
+            ((-234.1, 1117.5), (-238.8, 1123.8), "swim", 25, 44),
+            ((-223.5, 1115.4), (-217.8, 1112.0), "breaststroke", 28, 93),
         ]
     ):
         there_and_back(
@@ -166,7 +172,6 @@ def beach(scene):
             atlas_point(*end),
             stroke,
             i,
-            heading,
             period,
             start,
         )
@@ -182,14 +187,15 @@ def beach(scene):
     ):
         stationary(scene, f"towel-{i}", atlas_point(x, y), role, i, (3 + i * 5) % 32)
     for i, (x, y) in enumerate([(-438, -427), (-431, -436)]):
-        stationary(scene, f"kiosk-table-{i}", (x, y), "picnic", 0, 4)
+        # Take opposite sides of the two tables, both 0.67 m from the centre.
+        side = -1 if i == 0 else 1
         stationary(
             scene,
             f"pommes-{i}",
-            (x + 1, y + 2),
+            (x + side * 2.4, y + side * 0.5),
             "fries",
             3 + i,
-            20,
+            28 if i == 0 else 12,
             5 + i,
             [(phase + 5 * i) % 12 for phase in range(12)],
         )
@@ -200,11 +206,11 @@ def beach(scene):
 def park(scene):
     x, y = atlas_point(179.9, 403.8)
     stationary(
-        scene, "swing", atlas_point(174.5, 414), "swing-set", 2, 0, 3.8, range(12)
+        scene, "swing", atlas_point(174.5, 414), "swing-set", 2, 19, 3.8, range(12)
     )
     stationary(scene, "decks", atlas_point(174.75, 403.8), "play-decks", 0, 0)
     stationary(scene, "tower", (x, y), "slide-tower", 0, 0, 10, range(60))
-    there_and_back(scene, "tag", (x - 5, y + 14), (x + 14, y + 18), "child", 1, 29, 6)
+    there_and_back(scene, "tag", (x - 5, y + 14), (x + 14, y + 18), "child", 1, 6)
     # Visitors park along Parkstraße, outside the park paths.
     scene.parked(PARK_PARKING)
     return [x - 8, y + 1]

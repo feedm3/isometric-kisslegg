@@ -110,6 +110,16 @@ def position(guest, angle):
     return *world_xy(x, y), math.atan2(heading[1], heading[0])
 
 
+def drum_stroke(sign, beat):
+    # Alternate left and right, hinging a fixed-length stick at each wrist.
+    # The low point meets the skin at z = 1.30, just inside the rim.
+    lift = (1 + sign * beat) / 2
+    hand = (0.32, sign * 0.30, 1.37 + 0.15 * lift)
+    dz = -0.07 + 0.22 * lift
+    tip = (hand[0] + math.sqrt(0.26**2 - 0.17**2 - dz**2), sign * 0.13, hand[2] + dz)
+    return hand, tip
+
+
 def guest_sprite(index, role, heading, angle, scale=1):
     pixels, depth, oval = figure(
         heading, CELL * scale, DENSITY * scale, AX * scale, AY * scale, PAINT
@@ -176,7 +186,7 @@ def guest_sprite(index, role, heading, angle, scale=1):
         elif role == "clap":
             hand = (
                 0.40,
-                sign * (0.10 + 0.26 * (1 + off) / 2),
+                sign * (0.082 + 0.27 * off**2),
                 waist + 0.65 + 0.12 * beat,
             )
         elif role == "cheer":
@@ -187,14 +197,14 @@ def guest_sprite(index, role, heading, angle, scale=1):
             hand = (0.39 if sign == 1 else 0.27, sign * 0.11, waist + 0.58)
         elif role == "guitar":
             hand = (
-                0.36,
-                sign * 0.26,
-                waist + 0.34 + (0.1 * beat if sign == -1 else 0.19),
+                (0.45, -0.14, 1.12 + 0.12 * beat)
+                if sign < 0
+                else (0.37, 0.33 + 0.05 * off, 1.47 + 0.04 * off)
             )
         elif role == "drum":
-            hand = (0.38, sign * 0.27, waist + 0.45 + sign * 0.17 * beat)
+            hand, tip = drum_stroke(sign, beat)
         else:
-            hand = (0.37, sign * (0.24 + 0.055 * beat), waist + 0.38)
+            hand = (0.37, sign * (0.32 + 0.06 * beat), 1.24)
         elbow = (
             0.17,
             sign * max(0.34, abs(hand[1])),
@@ -204,7 +214,7 @@ def guest_sprite(index, role, heading, angle, scale=1):
         stroke(elbow, hand, 0.079, skin)
         oval(hand, (0.095, 0.088, 0.10), skin)
         if role == "drum":
-            stroke(hand, (0.54, sign * 0.14, hand[2] + 0.12), 0.033, CREAM)
+            stroke(hand, tip, 0.028, CREAM)
     if role == "accordion":
         oval((0.34, 0, 1.22), (0.19, 0.32 + 0.06 * beat, 0.225), BERRY)
         for k in (-2, -1, 0, 1, 2):
@@ -214,9 +224,13 @@ def guest_sprite(index, role, heading, angle, scale=1):
             (0.17, 0, head - 0.07), (0.59, 0.02, head - 0.12 + 0.08 * beat), 0.075, GOLD
         )
         oval((0.68, 0, head - 0.12 + 0.08 * beat), (0.14, 0.20, 0.205), GOLD)
+        oval((0.78, 0, head - 0.12 + 0.08 * beat), (0.06, 0.15, 0.155), "70524b")
     elif role == "guitar":
         oval((0.30, -0.14, 1.07), (0.13, 0.25, 0.27), GOLD)
+        oval((0.31, 0.046, 1.21), (0.118, 0.15, 0.185), GOLD)
+        oval((0.426, -0.06, 1.14), (0.033, 0.071, 0.071), "443e38")
         stroke((0.31, -0.04, 1.18), (0.37, 0.54, 1.64), 0.057, "70524b")
+        oval((0.37, 0.56, 1.66), (0.065, 0.091, 0.085), GOLD)
     elif role == "drum":
         oval((0.36, 0, 1.02), (0.31, 0.38, 0.26), BERRY)
         oval((0.36, 0, 1.23), (0.30, 0.37, 0.075), CREAM)

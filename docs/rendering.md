@@ -261,8 +261,12 @@ overlap and image quality.
 
 The committed `data/tree-inventory.json.gz` and
 `data/tree-vegetation.json.gz` are sufficient to rebuild the tree survey
-with the atlas's normal LGL archives. Original archives stay in the
-ignored cache. To refresh the data:
+with the atlas's normal LGL archives. Both tree refresh commands reuse files
+already in the source cache. By default they discard each newly downloaded
+archive after processing it. For repeated offline rebuilds, pass
+`--keep-downloads` to the refresh command to retain verified downloads.
+
+To refresh the data:
 
 1. Run `.venv/bin/python scripts/map/tree_inventory.py` to verify the
    pinned HeiGIT archive and clip it to the 41 survey tiles. The original
@@ -698,3 +702,20 @@ The household generator counts residential, mixed residential and agricultural r
 To add a gesture, draw its phases in the household, public venue or countryside art generator, keep all poses inside the surveyed sprite rectangle, and give the style a period and a German title. Reuse an existing style's textures across many locations. A signed map cell key identifies a 256 × 256 native-pixel area. Each row stores the x and y ground anchor, style and animation phase. A repeated household gesture also has a fifth value giving its spacing in native pixels. A few sites in every inhabited area and the wildlife sites also have stable hidden discovery links. The sidebar draws only non-ambient activities.
 
 At close zoom the resident renderer fetches the cells intersecting the camera and reuses the same detail strip for every visible instance of a style. At wider zoom the base sheet supplies small stationary figures. A bake-time spacing pass compares identical gestures across cell boundaries and both household layers. Each repeated figure stores its distance to a higher-priority instance. Zooming out hides close repeats without moving actors when the camera pans. When the camera leaves an area the renderer drops its canvases and cancels outstanding requests for that area. The existing motion control pauses all household and wildlife gestures. The [mobile measurements](neighbourhood-performance.md) cover town and village cameras as well as the original neighbourhood.
+
+### Ground contact and resident animation
+
+The court must contain the broom's entire sweep. Garden beds, the laundry
+line, feeder and flowers must clear mapped paving. The generator projects
+these parts of the artwork back onto the ground plane, allowing for anchor
+rounding. When a prop crosses the edge it tries nearby positions in 20 cm
+steps, repeating the house, street, ground and visibility checks. Update
+`WORK_AREAS` in `atlas_residents.py` when changing those footprints.
+The illustrated plants, furniture and people are fictional.
+
+The atlas-wide resident base sheet carries eight phases. At 6× and 12×
+the same cycle uses sixteen phases. Each style shares one crop across its
+poses at each density. Rebuild `src/data/resident-art.json` and the WebP
+strips together with `atlas_resident_art.py`. The client restores the offset
+inside the original 12 × 12 native pixel canvas so a detail upgrade keeps
+the same ground contact and picking bounds.

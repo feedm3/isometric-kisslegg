@@ -6,11 +6,12 @@ Run .venv/bin/python scripts/map/neighbourhood.py after the town scenery build.
 import hashlib
 import json
 import math
+from functools import partial
 from tempfile import TemporaryDirectory
 
 import numpy as np
 from neighbourhood_art import AX, AY, SIZE, artwork
-from neighbourhood_sites import RADIUS, STREETS, garden_sites
+from neighbourhood_sites import RADIUS, STREETS, flower_bed_side, garden_sites
 from PIL import Image
 from raster import WIDTH, ground
 from resident_spacing import PILOT_GESTURES
@@ -128,13 +129,27 @@ def baked_frames(
     kind, point, garden, shade, terrain, depth, *, paint=artwork, frames=FRAMES
 ):
     u, v = point
-    z = ground(terrain, *garden)
     # Closest depth samples come from the same LoD2 roofs, crowns and terrain
     # as the published town. Each painted part carries its own local height.
     density = depth.shape[1] / WIDTH
-    xx = ((u - AX + (np.arange(SIZE * CLOSE) + 0.5) / CLOSE) * density).astype(int)
-    yy = ((v - AY + (np.arange(SIZE * CLOSE) + 0.5) / CLOSE) * density).astype(int)
-    foreground = depth[np.ix_(yy, xx)]
+    axis = (np.arange(SIZE * CLOSE) + 0.5) / CLOSE
+    xx = np.floor((u - AX + axis) * density).astype(int)
+    yy = np.floor((v - AY + axis) * density).astype(int)
+    if (
+        xx[0] >= 0
+        and yy[0] >= 0
+        and xx[-1] < depth.shape[1]
+        and yy[-1] < depth.shape[0]
+    ):
+        z = ground(terrain, *garden)
+        foreground = depth[np.ix_(yy, xx)]
+    else:
+        # A regional site can also lie beyond the limits of the town DGM.
+        from venue_survey import elevation
+        from venue_survey import foreground as regional_foreground
+
+        z = elevation(u, v)
+        foreground = regional_foreground(u, v, axis - AX, axis - AY)
     result = []
     fractions = []
     for frame in range(frames):
@@ -199,8 +214,12 @@ def bake(output):
                 hashlib.sha256(h["house"].encode()).digest()[:4], "little"
             )
             point = h["point"]
+            paint = artwork
+            if key in {"blumenpflege", "blumendusche"}:
+                side = flower_bed_side(h["garden"])
+                paint = partial(artwork, bed_side=side)
             high, visible = baked_frames(
-                key, point, h["garden"], seed % 6, terrain, depth
+                key, point, h["garden"], seed % 6, terrain, depth, paint=paint
             )
             offset = len(base)
             base.extend(

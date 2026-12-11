@@ -133,33 +133,57 @@ def worker(heading, gait, density, role):
     size = (CELL if density == BASE else 16) * density
     pixels, depth, oval = figure(heading, size, density, size / 2, size / 2, PAINT)
     swing = math.sin(gait * math.tau / 8) if gait < 8 else 0
-    reach = 0.26 * math.sin((gait - 8) * math.tau / 4) if gait >= 8 else 0
+    # At the inspection stops the left hand steadies a stock sheet while
+    # the right hand runs down the list. Keep the sheet on the walk back.
+    checking = gait >= 8
+    mark = math.sin((gait - 8) * math.tau / 4) if checking else 0
+    board = (0.39, 0.06, 1.21) if checking else (0.34, 0.24, 1.07)
+    bx, by, bz = board
+    oval(board, (0.18, 0.16, 0.035), PAINT[5])
+    oval((bx, by, bz + 0.018), (0.16, 0.14, 0.032), PAINT[1])
+    oval((bx + 0.13, by, bz + 0.04), (0.024, 0.075, 0.019), PAINT[6])
+
+    def limb(start, end, radius, colour):
+        for fraction in (0, 0.25, 0.5, 0.75, 1):
+            joint = tuple(
+                a + fraction * (b - a) for a, b in zip(start, end, strict=True)
+            )
+            oval(joint, (radius,) * 3, colour)
+
     for side in (-1, 1):
-        oval(
-            (side * 0.14 * swing, side * 0.13, 0.5),
-            (0.12, 0.115, 0.45),
-            PAINT[2],
-            -0.58 * swing * side,
-        )
-        oval(
-            (side * 0.31 * swing + 0.04, side * 0.13, 0.11),
-            (0.19, 0.12, 0.10),
-            PAINT[5],
-        )
-        oval(
-            (-0.14 * side * swing + 0.08, side * 0.29, 1.22),
-            (0.105, 0.11, 0.31),
-            PAINT[0],
-            0.47 * swing * side,
-        )
-        oval(
-            (-0.26 * side * swing + 0.12 + reach, side * 0.27, 1.02 + abs(reach)),
-            (0.11, 0.105, 0.12),
-            PAINT[3],
-        )
+        stride = side * swing
+        lift = 0.1 * max(0, side * math.cos(gait * math.tau / 8)) if not checking else 0
+        knee = (0.14 * stride + lift, side * 0.13, 0.5)
+        ankle = (0.30 * stride, side * 0.13, 0.13 + lift)
+        limb((0, side * 0.13, 0.89), knee, 0.12, PAINT[2])
+        limb(knee, ankle, 0.102, PAINT[2])
+        oval((ankle[0] + 0.05, ankle[1], 0.11 + lift), (0.19, 0.12, 0.10), PAINT[5])
+        shoulder = (0, side * 0.25, 1.38)
+        if side > 0:
+            elbow = (0.07, 0.32, 1.1)
+            hand = (bx - 0.045, by + 0.13, bz - 0.02)
+        elif checking:
+            elbow = (0.09, -0.3, 1.12)
+            hand = (bx + 0.075 * mark, by - 0.105, bz + 0.11)
+            oval(
+                (hand[0], hand[1] + 0.06, bz + 0.14),
+                (0.019, 0.019, 0.106),
+                PAINT[5],
+                0,
+                -0.41,
+            )
+        else:
+            elbow = (-0.14 * stride, -0.32, 1.13)
+            hand = (-0.26 * stride + 0.12, -0.3, 0.94 + 0.13 * swing**2)
+        limb(shoulder, elbow, 0.106, PAINT[0])
+        limb(elbow, hand, 0.083, PAINT[0])
+        oval(hand, (0.094, 0.09, 0.09), PAINT[3])
     oval((0, 0, 1.18), (0.24, 0.32, 0.40), PAINT[0] if role != 2 else PAINT[1])
     oval((0, 0, 1.13), (0.245, 0.324, 0.068), PAINT[1])
     oval((0.02, 0, 1.62), (0.18, 0.18, 0.22), PAINT[3])
+    oval((0.181, 0, 1.59), (0.052, 0.044, 0.038), PAINT[3])
+    for side in (-1, 1):
+        oval((0.18, side * 0.066, 1.63), (0.02, 0.019, 0.021), PAINT[5])
     oval((0.025, 0, 1.75), (0.235, 0.215, 0.047), PAINT[4])
     oval((-0.01, 0, 1.80), (0.183, 0.18, 0.13), PAINT[4])
     palette = np.array(

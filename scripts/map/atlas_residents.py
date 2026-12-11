@@ -20,7 +20,7 @@ from household_facilities import facilities
 from household_ground import hardstanding, planted_ground
 from raster import HEIGHT, WIDTH, ground, project
 from region_scene import Terrain
-from region_sources import LOCK, cells, filepath
+from region_sources import LOCK, cells, filepath, inverse
 from resident_spacing import PILOT_GESTURES, annotate_household_spacing
 from roads import ROAD
 from shapely import (
@@ -251,6 +251,43 @@ def placement_candidates(shape, household, fine=False):
     return np.array(coords)
 
 
+# Ground contact envelopes in native artwork pixels. Include the lateral
+# travel of the broom and the full plan of both beds, not the airborne hands.
+WORK_AREAS = {
+    1: ((-0.2, 0.94), (3.02, 0.1), (4.65, 1.31), (1.15, 2.2)),
+    2: ((-2.25, -0.15), (2.85, -0.15), (2.85, 1.5), (-2.25, 1.5)),
+    3: ((-2.1, 1.96), (1.66, 1), (3.1, 1.62), (-0.75, 2.7)),
+    6: ((-3.98, -0.62), (4.43, 0.03), (4.43, 0.42), (-3.98, -0.22)),
+    7: ((2.13, 0.36), (2.59, 0.36), (2.59, 0.74), (2.13, 0.74)),
+    8: ((3.34, 0.12), (4.58, 0.12), (4.58, 0.51), (3.34, 0.51)),
+}
+# Convert the contact points once. Buffer by the maximum shift from rounding
+# the published anchor to quarter pixels (at most 6.3 cm on level ground).
+WORK_OFFSETS = {
+    style: np.array([inverse(u, v, 0) for u, v in corners]) - inverse(0, 0, 0)
+    for style, corners in WORK_AREAS.items()
+}
+
+
+def fits_surface(xy, style):
+    """Fit the entire working area within a court or clear of its paving."""
+    if style not in WORK_OFFSETS:
+        return True
+    patch = Polygon(xy + WORK_OFFSETS[style]).buffer(0.065)
+    paving = hardstanding()
+    if style == 2:
+        return len(paving.query(patch, predicate="covered_by")) > 0
+    return len(paving.query(patch, predicate="intersects")) == 0
+
+
+def adjustments(xy):
+    # A broom near a kerb may need only a small step into the court. Try
+    # neighbouring positions before jumping to the next footprint edge.
+    offsets = np.mgrid[-12:13, -12:13].reshape(2, -1).T * 0.2
+    order = np.argsort(np.linalg.norm(offsets, axis=1), kind="stable")
+    return xy + offsets[order[1:]]
+
+
 class Placement:
     def __init__(self, obstacles, buildings, approaches, pilot):
         self.obstacles = obstacles
@@ -316,6 +353,9 @@ class Placement:
 
     def find(self, ident, shape, function, preferred, fine=False):
         xy = placement_candidates(shape, ident, fine)
+        return self.choose(ident, shape, function, preferred, xy)
+
+    def choose(self, ident, shape, function, preferred, xy, *, adjusting=False):
         pts = points(xy)
         bad = self.obstacles.query(pts, predicate="dwithin", distance=1.8)
         wall_dist = distance(shape, pts)
@@ -360,8 +400,8 @@ class Placement:
         choices = (
             garden & quiet,  # reading on a bench
             garden,  # watering flowers
-            court & ~quiet if not mixed else court & behind,  # sweeping paved court
-            garden & front,  # greeting over the front gate
+            court & (behind if mixed else ~quiet),  # sweeping paved court
+            garden & front,  # greeting at a raised bed
             garden & quiet,
             garden & behind,  # knitting, setting tea
             garden & behind,
@@ -391,9 +431,12 @@ class Placement:
             ),
         )
         inspected = {}
-        for style in styles:
+        for style in [preferred] if adjusting else styles:
             matches = np.flatnonzero(choices[style])
-            matches = matches[np.argsort(abs(wall_dist[matches] - 4.5), kind="stable")]
+            if not adjusting:
+                matches = matches[
+                    np.argsort(abs(wall_dist[matches] - 4.5), kind="stable")
+                ]
             for i in matches:
                 if i not in inspected:
                     x, y = xy[i]
@@ -414,7 +457,19 @@ class Placement:
                     k != style or math.dist(point, (u, v)) >= REPEAT_SPACING
                     for u, v, k in neighbours
                 ):
-                    return *point, style
+                    if fits_surface(xy[i], style):
+                        return *point, style
+                    if not adjusting:
+                        nearby = self.choose(
+                            ident,
+                            shape,
+                            function,
+                            style,
+                            adjustments(xy[i]),
+                            adjusting=True,
+                        )
+                        if nearby:
+                            return nearby
         return None
 
 

@@ -9,7 +9,6 @@ from functools import cache
 import numpy as np
 from authored_traffic import FPS, overlaps, reserve, schedule_phase, write_reservations
 from driver_journeys import write_journeys
-from figures import SHADES
 from lossless_webp import save_lossless_webp
 from PIL import Image, ImageDraw, ImageFont
 from pose_stream import write_poses
@@ -19,7 +18,7 @@ from regional_traffic import BLOCK, road_surface, survey_depth
 from shapely import LineString, box
 from sources import CACHE, ROOT
 from traffic import car
-from walkers import ANCHOR_X, ANCHOR_Y, MATERIALS, person
+from venue_models import SIZE, artwork
 from world_time import WORLD_LOOP_SECONDS
 
 # Local metres, rotated onto each car park, relative to a modelled entrance. Each row has
@@ -31,7 +30,7 @@ SITES = {
         "name": "Feneberg",
         "colours": ("fff4de", "be302a"),
         "sign": (-20, 13),
-        "carts": (-8, 8),
+        "carts": (-6.1, 8),
         "rows": [
             (-15, 14, "1203041"),
             (-4.2, 14, "0310002"),
@@ -107,7 +106,7 @@ SITES = {
         "colours": ("245487", "ffe04f"),
         "sign": (-2, 6),
         "carts": (2, 4),
-        "flowers": (-1.8, 3.2),
+        "flowers": (1, 2.7),
         "rows": [(-1.5, 10, "1200301"), (-13.4, 10, "3102010"), (-29, 9.5, "0210320")],
         "arrival": [(-7, 34), (-7, 18.55)],
         "visitor_bays": {"customer": (0, 3), "errand": (1, 6), "waiting": (0, 5)},
@@ -170,6 +169,7 @@ def parked_spaces(site):
 class Court:
     def __init__(self, site, terrain, height, town, tile, timetable):
         self.site = site
+        self.walks = [rounded(site[key], 0.7) for key in ("walk", "other")]
         a = math.radians(site["angle"])
         self.axes = np.array([[math.cos(a), math.sin(a)], [-math.sin(a), math.cos(a)]])
         self.terrain, self.height = terrain, height
@@ -228,6 +228,13 @@ class Court:
         )
 
     def box(self, x, y, w, h, z, top, colour, side):
+        # Check the whole stand, post or trolley, including protruding
+        # handles. A shopper must be able to pass carrying a bag at one side.
+        footprint = box(x, y, x + w, y + h)
+        if any(path.distance(footprint) < 0.55 for path in self.walks):
+            raise ValueError(
+                f"{self.site['name']}: obstacle in walking route at {x},{y}"
+            )
         corners = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
         for a, b in zip(corners, corners[1:] + corners[:1], strict=True):
             self.face([(*a, z), (*b, z), (*b, top), (*a, top)], side)
@@ -337,7 +344,24 @@ class Court:
         x, y = self.site["carts"]
         for i in range(5):
             cy = y + 0.42 * i
+            for dx in (0.03, 0.53):
+                # The rear casters and uprights sit beneath the handle.
+                # Only the leading trolley's front is exposed.
+                for dy in (0.02, 0.64) if i == 4 else (0.02,):
+                    self.box(x + dx, cy + dy, 0.06, 0.11, 0, 0.13, "586362", "394748")
+                    self.box(
+                        x + dx,
+                        cy + dy,
+                        0.06,
+                        0.06,
+                        0.12,
+                        0.96 if dy < 0.1 else 0.82,
+                        "bfc9c3",
+                        "738885",
+                    )
+                self.box(x + dx, cy, 0.06, 0.75, 0.15, 0.20, "a5b3b0", "738885")
             self.box(x, cy, 0.62, 0.75, 0.45, 0.82, "bdc6bf", "929f9b")
+            self.box(x + 0.05, cy + 0.06, 0.52, 0.64, 0.82, 0.83, "7a8e8d", "82998d")
             self.box(x - 0.04, cy, 0.70, 0.08, 0.90, 1.0, *self.site["colours"])
         if stand := self.site.get("flowers"):
             x, y = stand
@@ -406,29 +430,16 @@ def rounded(points, radius):
 
 
 @cache
-def art(role, heading, stride):
+def art(role, heading, stride, returning):
     d = ACTOR_DENSITY
     if role == "car":
         rgb, z = car(heading * math.tau / 32, (130, 151, 162), False, d)
         return np.dstack((rgb, np.uint8(z > -99) * 255)), z
-    pixels, z = person(role, heading, stride, d // 3)
-    palette = [(0, 0, 0, 0), (65, 58, 48, 60)]
-    for colour in MATERIALS:
-        for tone in SHADES:
-            palette.append(
-                (
-                    *np.clip(
-                        np.array(tuple(bytes.fromhex(colour))) * tone, 0, 255
-                    ).astype(int),
-                    255,
-                )
-            )
-    rgba = np.zeros((18 * d, 18 * d, 4), np.uint8)
-    heights = np.full(rgba.shape[:2], -100, np.float32)
-    l, t = 9 * d - ANCHOR_X * (d // 3), 9 * d - ANCHOR_Y * (d // 3)
-    rgba[t : t + len(z), l : l + len(z)] = np.array(palette, np.uint8)[pixels]
-    heights[t : t + len(z), l : l + len(z)] = z
-    return rgba, heights
+    # Draw the same person in both directions. Their full bag appears
+    # only on leaving the shop. Retain the compact 18-pixel forecourt cell.
+    rgba, z = artwork("basket" if returning else "shopper", role, heading, stride, d)
+    pad = (SIZE - 18) * d // 2
+    return rgba[pad:-pad, pad:-pad].copy(), z[pad:-pad, pad:-pad].copy()
 
 
 def check_bay_clearance(site, paths):
@@ -475,7 +486,7 @@ def stage_pose(stages, time):
         for delta in (-0.05, 0.05)
     ]
     angle = math.atan2(*(b - a)[::-1]) + (math.pi if backwards else 0)
-    return xy, angle, visible, dist
+    return xy, angle, visible, dist, end < start
 
 
 def plan_customer(key, site, reservations):
@@ -521,7 +532,7 @@ def plan_customer(key, site, reservations):
     samples = np.array(
         [
             (*ground(xy), heading + angle)
-            for xy, heading, _, _ in (
+            for xy, heading, _, _, _ in (
                 stage_pose(car_trip, min(i / FPS, trip_duration)) for i in range(length)
             )
         ]
@@ -607,14 +618,18 @@ def bake(key, site, court, folder, timetable):
         routes.append(route)
         for tick in range(count):
             elapsed = min(tick / FPS, duration) if shared else tick * duration / count
-            xy, angle, visible, dist = stage_pose(stages, elapsed)
+            xy, angle, visible, dist, returning = stage_pose(stages, elapsed)
             if visible:
-                steps = 32 if role == "car" else 16
-                render_art = art(
-                    role,
-                    round((angle + site_angle) / math.tau * steps) % steps,
-                    int(dist / 0.16) % 10 if role != "car" else 0,
-                )
+                turn = (angle + site_angle) / math.tau
+                if role == "car":
+                    render_art = art(role, round(turn * 32) % 32, 0, False)
+                else:
+                    # The whole forecourt decodes at once. Keep the 16
+                    # pedestrian headings and eight phases at this density.
+                    steps = round((-dist if returning else dist) * 8 / 1.4)
+                    render_art = art(
+                        role, round(turn * 16) % 16 * 2, steps % 8 * 1.5, returning
+                    )
             else:
                 render_art = None
             write_pose(xy, render_art)

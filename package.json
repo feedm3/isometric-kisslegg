@@ -1,6 +1,6 @@
 {
   "name": "isometric-kisslegg",
-  "version": "0.16.0",
+  "version": "0.16.1",
   "private": true,
   "license": "MIT",
   "packageManager": "pnpm@12.25.1",
@@ -15,6 +15,7 @@
     "test:types": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "review:run": "sh scripts/review-run.sh",
     "preview": "node scripts/preview.mjs"
   },
   "dependencies": {
