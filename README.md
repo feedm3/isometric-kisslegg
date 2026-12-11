@@ -65,7 +65,11 @@ game at Am Sonnenbühl and a lakeside picnic by the Zellersee.
 <summary>Complete guide (spoiler)</summary>
 
 Activate the Kißlegg logo four times within three seconds to reveal every
-registered scene. Search by title or place. The browser remembers the unlock
+registered scene. The public list stays first. Use **Zu den Geheimtipps**
+to jump to the first of five chapters. Repeated motifs share a row with
+individual links to each location. Chapter totals count those links.
+Search by title or place to open matching groups. The [editorial order](src/lib/scene-guide.ts)
+is independent of the map layers and dice. The browser remembers the unlock
 in `localStorage` under `isometric-kisslegg.all-scenes`. With storage blocked,
 the complete guide stays available until the page closes or reloads. Visitors
 who prefer reduced motion get the confirmation without confetti.

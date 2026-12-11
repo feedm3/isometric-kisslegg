@@ -4,7 +4,7 @@ Maintain a self-contained, static German-language town atlas. Use English
 identifiers and documentation. Use pnpm, TypeScript, React, Next.js App Router
 and Biome for the browser application.
 
-- Before finishing a task that changes the repository, bump `version` in `package.json` once for the whole task. Use a patch for fixes, performance, artwork or maintenance, a minor for new features, and a major for breaking changes. Check the latest base branch to avoid reusing a version. Verify the fresh export shows that version in the header and include the bump when committing the task.
+- Before finishing a task that changes the repository, bump `version` in `package.json` once for the whole task. Use a patch for fixes, performance, artwork or maintenance, a minor for new features, and a major for breaking changes. Check the latest base branch to avoid reusing a version. Verify the fresh export shows that version in the “Über die Karte” dialog and include the bump when committing the task.
 - Run `pnpm test:lint`, `pnpm test:types`, `pnpm test` and `pnpm build` for application changes. Run `pnpm test:e2e` against the fresh export for interaction or rendering changes.
 - Read [the renderer guide](docs/rendering.md) before changing map assets, coordinate systems, occlusion or traffic routes.
 - Change the generator and regenerate affected outputs together. Keep the public map usable from a fresh checkout without a geodata download.

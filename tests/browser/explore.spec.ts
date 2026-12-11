@@ -148,7 +148,14 @@ test("four taps reveal the drawer without motion and a hidden story can be picke
   await expect(page.locator(".confetti i").first()).toHaveCSS("animation-name", "none");
   const drawer = page.getByRole("complementary");
   await expect(drawer).toBeVisible();
-  await drawer.getByRole("searchbox").fill("Kuckuck");
+  await drawer.getByRole("button", { name: "Zu den Geheimtipps" }).tap();
+  const first = drawer.getByRole("button", { name: /Alle mal lächeln/ });
+  await expect(first).toBeInViewport({ ratio: 1 });
+  const search = drawer.getByRole("searchbox");
+  const box = await search.boundingBox();
+  if (!box) throw Error("Missing guide search");
+  await expect.poll(async () => (await first.boundingBox())?.y).toBeGreaterThan(box.y + box.height);
+  await search.fill("Kuckuck");
   await drawer.getByRole("button", { name: /Kuckuck, Mama/ }).tap();
   await expect(page).toHaveURL("/#gummistiefel");
   await expect(drawer).toBeHidden();

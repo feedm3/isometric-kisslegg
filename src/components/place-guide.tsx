@@ -1,20 +1,27 @@
 import {
+  ArrowDown,
   ArrowLeft,
   ArrowUpRight,
+  Car,
+  ChevronDown,
   ChevronRight,
+  House,
   LocateFixed,
   MapPin,
+  PartyPopper,
   Pause,
+  PawPrint,
   Plane,
   Search,
   Sparkles,
   TrainFront,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { MapActivity } from "../lib/map-activities";
 import { mapAsset } from "../lib/map-asset";
 import type { Tracking } from "../lib/map-follow";
 import { type PlaceId, places } from "../lib/places";
+import { hiddenChapters } from "../lib/scene-guide";
 
 type GuideProps = {
   activities: MapActivity[];
@@ -56,6 +63,7 @@ function SceneRow({
       <button
         type="button"
         className="place-row scene-row"
+        ref={active ? revealSelection : undefined}
         aria-current={active ? "location" : undefined}
         aria-pressed={activity.pointAt ? following : undefined}
         aria-description={activity.pointAt ? activity.location : undefined}
@@ -81,6 +89,68 @@ const groups = [
   { id: "flight", name: "Segelflug Wallmusried", Icon: Plane },
 ] as const;
 
+const chapterIcons = {
+  picks: Sparkles,
+  play: PartyPopper,
+  wildlife: PawPrint,
+  neighbours: House,
+  traffic: Car,
+};
+
+// Native disclosures remember manual toggles. Only open ancestors when a
+// selected target appears, for example after a dice pick or a shared link.
+function revealSelection(button: HTMLButtonElement | null) {
+  let group = button?.closest("details");
+  while (group) {
+    group.open = true;
+    group = group.parentElement?.closest("details");
+  }
+}
+
+function Motif({
+  sites,
+  searching,
+  ...actions
+}: SceneProps & { sites: MapActivity[]; searching: boolean }) {
+  const first = sites[0];
+  if (sites.length === 1) return <SceneRow activity={first} {...actions} />;
+  return (
+    <li>
+      <details className="scene-motif" open={searching}>
+        <summary className="place-row">
+          <GuideThumbnail id={first.thumbnail ?? first.id} />
+          <span>
+            <strong>{first.title}</strong>
+            <small>{sites.length} Fundstellen</small>
+          </span>
+          <ChevronDown className="chapter-chevron" size={16} aria-hidden="true" />
+        </summary>
+        <ul aria-label={first.title}>
+          {sites.map((site, index) => {
+            const start = sites.findIndex((other) => other.location === site.location);
+            const numbered = start !== index || sites[index + 1]?.location === site.location;
+            return (
+              <li key={site.id}>
+                <button
+                  type="button"
+                  className="place-row scene-row"
+                  ref={actions.watched === site.id ? revealSelection : undefined}
+                  aria-current={actions.watched === site.id ? "location" : undefined}
+                  onClick={() => actions.watch(site)}
+                >
+                  <MapPin size={14} aria-hidden="true" />
+                  {site.location}
+                  {numbered && ` · ${index - start + 1}`}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </details>
+    </li>
+  );
+}
+
 function SceneGuide({
   activities,
   unlocked,
@@ -88,19 +158,31 @@ function SceneGuide({
 }: SceneProps & Pick<GuideProps, "activities" | "unlocked">) {
   const [query, setQuery] = useState("");
   const term = query.trim().toLowerCase().replaceAll("ß", "ss");
-  const matches = activities.filter(
-    (activity) =>
-      (unlocked || !activity.ambient) &&
-      (!term ||
-        `${activity.title} ${activity.location}`
-          .toLowerCase()
-          .replaceAll("ß", "ss")
-          .includes(term)),
+  const chapters = useMemo(
+    () => (unlocked ? hiddenChapters(activities) : []),
+    [activities, unlocked],
   );
-  const secrets = matches.filter((a) => a.ambient && !a.group);
-  const residents = matches
-    .filter((a) => a.group === "residents")
-    .sort((a, b) => a.location.localeCompare(b.location, "de"));
+
+  const picks = useRef<HTMLDetailsElement>(null);
+  const matches = (activity: MapActivity) =>
+    !term ||
+    `${activity.title} ${activity.location}`.toLowerCase().replaceAll("ß", "ss").includes(term);
+  const listed = activities.filter((activity) => !activity.ambient && matches(activity));
+  const results = chapters.map((chapter) => {
+    const groups = chapter.groups
+      .map((sites) => sites.filter(matches))
+      .filter((sites) => sites.length);
+    return { ...chapter, groups, count: groups.reduce((n, sites) => n + sites.length, 0) };
+  });
+  const count = listed.length + results.reduce((n, section) => n + section.count, 0);
+
+  function jumpToPicks() {
+    const section = picks.current;
+    if (!section) return;
+    section.open = true;
+    section.querySelector("summary")?.focus({ preventScroll: true });
+    section.scrollIntoView({ block: "start" });
+  }
   function row(activity: MapActivity) {
     return <SceneRow key={activity.id} activity={activity} {...actions} />;
   }
@@ -119,24 +201,21 @@ function SceneGuide({
               event.target.closest("aside")?.scrollTo(0, 0);
             }}
           />
-          <output aria-label="Treffer">{matches.length}</output>
+          <output aria-label="Treffer">{count}</output>
         </div>
       )}
-      {unlocked && !matches.length && (
+      {unlocked && !term && (
+        <button type="button" className="jump-picks" onClick={jumpToPicks}>
+          <Sparkles size={16} aria-hidden="true" /> Zu den Geheimtipps{" "}
+          <ArrowDown size={15} aria-hidden="true" />
+        </button>
+      )}
+      {unlocked && !count && (
         <p>Keine Szene gefunden. Versuch einen anderen Ort oder Suchbegriff.</p>
       )}
       <ul className="scene-list" aria-label="Szenen">
-        {secrets.length > 0 && (
-          <li className="scene-section">
-            <h2 className="group-heading">
-              <Sparkles size={16} aria-hidden="true" />
-              Geheimtipps
-            </h2>
-            <ul aria-label="Geheimtipps">{secrets.map(row)}</ul>
-          </li>
-        )}
         {groups.map(({ id, name, Icon }) => {
-          const members = matches.filter((activity) => activity.group === id);
+          const members = listed.filter((activity) => activity.group === id);
           if (!members.length) return null;
           return (
             <li key={id} className={`scene-group group-${id}`}>
@@ -152,16 +231,28 @@ function SceneGuide({
             </li>
           );
         })}
-        {matches.filter((activity) => !activity.group && !activity.ambient).map(row)}
-        {residents.length > 0 && (
-          <li className="scene-section">
-            <h2 className="group-heading">
-              <MapPin size={16} aria-hidden="true" />
-              Menschen und Tiere
-            </h2>
-            <ul aria-label="Menschen und Tiere">{residents.map(row)}</ul>
-          </li>
-        )}
+        {listed.filter((activity) => !activity.group).map(row)}
+        {results.map(({ id, title, count, groups }) => {
+          if (!count) return null;
+          const Icon = chapterIcons[id];
+          return (
+            <li className={`scene-section chapter-${id}`} key={`${id}-${!!term}`}>
+              <details ref={id === "picks" ? picks : undefined} open={id === "picks" || !!term}>
+                <summary className="chapter-heading">
+                  <Icon size={17} aria-hidden="true" />
+                  {title}
+                  <span className="chapter-count">{count}</span>
+                  <ChevronDown className="chapter-chevron" size={16} aria-hidden="true" />
+                </summary>
+                <ul aria-label={title}>
+                  {groups.map((sites) => (
+                    <Motif key={sites[0].id} searching={!!term} sites={sites} {...actions} />
+                  ))}
+                </ul>
+              </details>
+            </li>
+          );
+        })}
       </ul>
       {!unlocked && activities.length > 0 && (
         <p className="scene-hint">

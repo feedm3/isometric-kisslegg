@@ -222,10 +222,7 @@ export default function Atlas({
           <span className="brand-name">Kißlegg</span>
         </button>
         <span className="mast-divider" />
-        <span className="atlas-title">
-          <span>Isometrischer Ortsatlas</span>{" "}
-          <small className="atlas-version">Version {version}</small>
-        </span>
+        <span className="atlas-title">Isometrischer Ortsatlas</span>
         {!editor && (
           <button
             type="button"
@@ -442,7 +439,7 @@ export default function Atlas({
           )}
         </aside>
       </div>
-      <AtlasInfo dialogRef={info} />
+      <AtlasInfo dialogRef={info} version={version} />
     </main>
   );
 }

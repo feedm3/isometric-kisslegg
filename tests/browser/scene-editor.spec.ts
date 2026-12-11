@@ -9,7 +9,7 @@ test("scene ideas round-trip through the editor, native map coordinates and JSON
 }) => {
   const [x, y] = atlas.points.palace;
   await page.goto(`/?editMode=true&view=${x},${y},4`);
-  await expect(page.locator("header")).toContainText(`Version ${version}`);
+  await expect(page.locator(".info-dialog .atlas-version")).toContainText(`Version ${version}`);
   const download = page.getByRole("button", { name: /Alle exportieren/ });
   await expect(download).toBeDisabled();
   const map = page.locator(".map-canvas");

@@ -6,7 +6,12 @@ test("the export revalidates HTML, caches versioned artwork and never caches mis
   request,
 }) => {
   const html = await page.goto("/");
-  await expect(page.locator("header .atlas-version")).toContainText(`Version ${version} · `);
+  await expect(page.locator("header")).not.toContainText(version);
+  await page.getByRole("button", { name: "Über die Karte" }).click();
+  const release = page.getByRole("dialog").locator(".atlas-version");
+  await expect(release).toBeVisible();
+  await expect(release).toContainText(`Version ${version} · `);
+  await page.keyboard.press("Escape");
   expect(html?.headers()["cache-control"]).toContain("must-revalidate");
   const etag = html?.headers().etag;
   if (!etag) throw Error("Missing document ETag");

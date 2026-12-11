@@ -6,6 +6,7 @@ import { mapActivities } from "../src/lib/map-activities";
 import { readMapLink } from "../src/lib/map-url";
 import { places } from "../src/lib/places";
 import { sceneBounds } from "../src/lib/scene-bounds";
+import { hiddenChapters } from "../src/lib/scene-guide";
 
 const activities = mapActivities(sceneBounds);
 
@@ -32,4 +33,17 @@ test("all scenes in the complete guide have a capture and three published thumbn
       expect(statSync(path).size, path).toBeGreaterThan(0);
     }
   }
+});
+
+test("the guide covers every hidden target once and ranks stories independently of paint order", () => {
+  const hidden = activities.filter((a) => a.ambient);
+  const chapters = hiddenChapters([...activities].reverse());
+  const sorted = chapters.flatMap((chapter) => chapter.groups.flat());
+  expect(sorted.map((a) => a.id).sort()).toEqual(hidden.map((a) => a.id).sort());
+  expect(sorted[0].id).toBe("hochzeitsfoto");
+  expect(sorted.at(-1)?.id).toBe("venue-parking");
+  const animals = chapters.find((section) => section.id === "wildlife")?.groups;
+  expect(animals?.length).toBe(4);
+  expect(new Set(animals?.flat().map((a) => a.title)).size).toBe(4);
+  expect(animals?.flat().some((a) => a.title.includes("Fuchs"))).toBe(true);
 });

@@ -1,7 +1,13 @@
 import { X } from "lucide-react";
 import type { RefObject } from "react";
 
-export function AtlasInfo({ dialogRef }: { dialogRef: RefObject<HTMLDialogElement | null> }) {
+export function AtlasInfo({
+  dialogRef,
+  version,
+}: {
+  dialogRef: RefObject<HTMLDialogElement | null>;
+  version: string;
+}) {
   return (
     <dialog ref={dialogRef} className="info-dialog" aria-labelledby="info-title">
       <div className="dialog-heading">
@@ -99,9 +105,12 @@ export function AtlasInfo({ dialogRef }: { dialogRef: RefObject<HTMLDialogElemen
           </div>
         </li>
       </ul>
-      <button type="button" className="done" onClick={() => dialogRef.current?.close()}>
-        Schließen
-      </button>
+      <footer className="info-footer">
+        <small className="atlas-version">Version {version}</small>
+        <button type="button" className="done" onClick={() => dialogRef.current?.close()}>
+          Schließen
+        </button>
+      </footer>
     </dialog>
   );
 }
