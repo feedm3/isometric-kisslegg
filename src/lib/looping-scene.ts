@@ -116,6 +116,8 @@ function actors(
       ...style,
       fixedPoint: route.point,
     });
+    if (route.repeatDistance !== undefined)
+      draw.canvas.dataset.repeatDistance = String(route.repeatDistance);
     if (route.length > 1 && !draw.canvas.dataset.mapActivity) {
       bindActor(draw.canvas, {
         title: style.sceneTitle,

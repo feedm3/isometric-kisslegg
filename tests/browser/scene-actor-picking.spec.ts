@@ -16,7 +16,11 @@ test("tapping an unlisted household shows its gesture at that house", async ({ p
   await expect(reader).toBeInViewport();
   await expect(page.locator(".actor-highlight")).toBeAttached();
   const zoomOut = page.getByRole("button", { name: "Verkleinern", exact: true });
-  for (let i = 0; i < 8; i++) await zoomOut.click();
+  // This repeated gesture is culled before the whole resident layer disappears.
+  for (let i = 0; i < 6; i++) await zoomOut.click();
+  await expect(reader).toBeHidden();
+  await expect(page.locator(".actor-highlight")).toHaveCount(0);
+  for (let i = 0; i < 2; i++) await zoomOut.click();
   await expect(reader).toBeHidden();
   await expect(page.locator(".actor-highlight")).toHaveCount(0);
   const zoomIn = page.getByRole("button", { name: "Vergrößern", exact: true });

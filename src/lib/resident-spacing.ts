@@ -6,5 +6,9 @@ export function minimumRepeatDistance(view: View) {
   const scale = view.scale ?? 1;
   const padding = 2 * (view.padding ?? 0);
   const shortSide = Math.min(view.right - view.left, view.bottom - view.top) - padding;
-  return Math.min(460 / scale, Math.max(240 / scale, 0.85 * shortSide));
+  return repeatSpacing(scale, shortSide * scale);
+}
+
+export function repeatSpacing(scale: number, shortSideCss: number) {
+  return Math.min(460, Math.max(240, 0.85 * shortSideCss)) / scale;
 }

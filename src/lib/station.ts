@@ -32,7 +32,16 @@ async function asset(name: string, signal: AbortSignal) {
   return response;
 }
 
-export async function stationTrains(pane: HTMLElement, signal: AbortSignal): Promise<StreetScene> {
+export type StationHandoff = {
+  preview?: (ctx: CanvasRenderingContext2D, route: number, distance: number) => void;
+  refreshRailway?: () => void;
+};
+
+export async function stationTrains(
+  pane: HTMLElement,
+  signal: AbortSignal,
+  handoff: StationHandoff,
+): Promise<StreetScene> {
   const sheet = mapImage();
   sheet.src = mapAsset("station/trains.webp");
   const [index, raw] = await Promise.all([
@@ -204,7 +213,7 @@ export async function stationTrains(pane: HTMLElement, signal: AbortSignal): Pro
     revealTracks();
   }
   const services = trains.map(
-    ({ id, actor, pitch, platformY, cars, position, routeIndex, length }) => {
+    ({ id, actor, pitch, platformY, cars, position, stationRoute, length }) => {
       const spacing = (cars - 1) / 2;
       // These disjoint tracks never cross. Order the formations at the common
       // platform cross section, then sort cars within their own train by depth.
@@ -221,13 +230,24 @@ export async function stationTrains(pane: HTMLElement, signal: AbortSignal): Pro
         bindActor(draw.canvas, actor);
         return {
           shift: (j - spacing) * pitch,
-          offset: index.routes[3 * routeIndex + (j === 0 ? 0 : j === cars - 1 ? 2 : 1)].offset,
+          offset: index.routes[stationRoute(j)].offset,
           draw,
         };
       });
       return { position, coaches, length };
     },
   );
+  // Wide views can reuse the loaded coach sheet until their smaller heading
+  // arrives. Use the clean frame, since the base map has no platform cutouts.
+  function preview(ctx: CanvasRenderingContext2D, route: number, distance: number) {
+    const canvas = ctx.canvas;
+    if (canvas.width !== index.cell || canvas.height !== index.cell) {
+      canvas.width = canvas.height = index.cell;
+      canvas.style.width = canvas.style.height = `${index.cell / index.density}px`;
+    }
+    const pose = index.routes[route].offset + Math.round(distance / index.step);
+    book.cleanFrame(ctx, data.getUint16(pose * 6 + 4, true));
+  }
   const paint: StreetScene = (elapsed, view) => {
     showTracks(view);
     for (const { position, coaches, length } of services) {
@@ -248,6 +268,11 @@ export async function stationTrains(pane: HTMLElement, signal: AbortSignal): Pro
           pose - whole,
         );
       }
+    }
+    if (handoff.preview !== preview) {
+      handoff.preview = preview;
+      // Retire the regional preview in the same frame, even when paused.
+      handoff.refreshRailway?.();
     }
   };
   paint.hide = () => {

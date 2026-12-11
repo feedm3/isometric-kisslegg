@@ -13,6 +13,7 @@ import { residentJourney, type StoryAt, venueJourney } from "./journey";
 import { lazyLoop } from "./lazy-loop";
 import type { FollowPoint } from "./map-follow";
 import { residentDiscovery, residentMinZoom } from "./resident-discoveries";
+import type { StationHandoff } from "./station";
 import type { StreetScene } from "./street-sprites";
 import { railBounds, trainMaskZoom, trains } from "./train-routes";
 
@@ -22,9 +23,15 @@ export type MapActivity = {
   location: string;
   pointAt?: FollowPoint;
   storyAt?: StoryAt;
-  picked?: { minZoom?: number; previewAt?: FollowPoint; anchor?: number[]; span?: number };
+  picked?: {
+    repeatDistance?: number;
+    minZoom?: number;
+    previewAt?: FollowPoint;
+    anchor?: number[];
+  };
   drive?: { phase: number; period: number; stops: { start: number; end: number; label: string }[] };
   discovery?: boolean;
+  ambient?: boolean;
   excludeFromSurprise?: boolean;
   activeSeconds?: string;
   group?: "rail" | "flight";
@@ -60,7 +67,6 @@ export type RegisteredActivity = MapActivity & {
   groupBounds?: number[];
   layer: StreetLayer;
   routeLayer?: StreetLayer;
-  ambient?: boolean;
 };
 
 export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
@@ -71,10 +77,11 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
     bounds: [region.bounds],
     error: "Ein Teil des Lebens auf der Karte konnte nicht geladen werden.",
   };
+  const handoff: StationHandoff = {};
   const stationLayer: StreetLayer = {
     displayRate: true,
     load: (pane, signal) =>
-      import("./station").then(({ stationTrains }) => stationTrains(pane, signal)),
+      import("./station").then(({ stationTrains }) => stationTrains(pane, signal, handoff)),
     minZoom: trainMaskZoom,
     bounds: station.bounds,
     error: "Die Züge konnten nicht geladen werden.",
@@ -83,7 +90,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
     displayRate: true,
     load: (pane, signal, refresh) =>
       import("./regional-trains").then(({ regionalTrains }) =>
-        regionalTrains(pane, signal, refresh),
+        regionalTrains(pane, signal, refresh, handoff),
       ),
     minZoom: -5,
     bounds: railBounds,

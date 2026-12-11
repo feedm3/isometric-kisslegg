@@ -5,26 +5,19 @@ import type { Tracking } from "../lib/map-follow";
 export function ActivityCaption({
   activity,
   tracking,
-  editor,
   preview,
   driveStatus,
   dismiss,
 }: {
   activity: MapActivity | null;
   tracking: Tracking;
-  editor: boolean;
   preview: boolean;
   driveStatus: string | null;
   dismiss: () => void;
 }) {
   if (!activity) return null;
   const following = !!tracking && !!activity.pointAt;
-  if (
-    !activity.picked &&
-    !activity.discovery &&
-    !((activity.drive || activity.storyAt || editor) && following)
-  )
-    return null;
+  if (!activity.picked && !activity.discovery && !activity.ambient && !following) return null;
   const Icon = activity.drive ? CarFront : following ? LocateFixed : MapPin;
   const close = following ? "Verfolgung beenden" : "Szenentitel schließen";
   const status =

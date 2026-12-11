@@ -2,6 +2,7 @@ import * as L from "leaflet";
 import atlas from "../data/atlas.json";
 import type { MapActivity } from "./map-activities";
 import type { FollowPoint } from "./map-follow";
+import { repeatSpacing } from "./resident-spacing";
 import { routePreview } from "./route-preview";
 
 // Anchor the indicator to the same map point as the camera. A vehicle may
@@ -15,16 +16,20 @@ export function mapSelection(map: L.Map, coord: (point: number[]) => L.LatLng, e
   let minimum = -Infinity;
   let span = 17;
   let fixed = false;
+  let repeatDistance = Infinity;
   function size() {
-    if (map.getZoom() < minimum) {
+    if (!ring) return;
+    const scale = map.getZoomScale(map.getZoom(), atlas.nativeZoom);
+    const { x, y } = map.getSize();
+    if (map.getZoom() < minimum || repeatDistance < repeatSpacing(scale, Math.min(x, y))) {
       ring?.remove();
       return;
     }
-    if (fixed && ring && !map.hasLayer(ring)) ring.addTo(map);
-    const diameter = Math.max(34, span * map.getZoomScale(map.getZoom(), atlas.nativeZoom));
+    if (fixed && !map.hasLayer(ring)) ring.addTo(map);
+    const diameter = Math.max(34, span * scale);
     ring?.getElement()?.style.setProperty("--diameter", `${diameter}px`);
   }
-  map.on("zoomend", size);
+  map.on("zoomend resize", size);
   function show(point: number[], time: number, visible = true) {
     if (preview) last = time;
     if (!visible) ring?.remove();
@@ -54,12 +59,20 @@ export function mapSelection(map: L.Map, coord: (point: number[]) => L.LatLng, e
     route = undefined;
   }
   return {
-    select(activity: MapActivity) {
+    select(activity: MapActivity, minZoom = -Infinity, groupBounds?: number[]) {
       clear();
-      minimum = activity.picked?.minZoom ?? -Infinity;
-      fixed = !!activity.picked?.anchor && !activity.pointAt;
-      span = activity.picked?.span ?? 17;
+      minimum = minZoom;
+      fixed = !!(activity.picked?.anchor || groupBounds) && !activity.pointAt;
+      repeatDistance = activity.picked?.repeatDistance ?? Infinity;
       if (preview) route = activity.picked?.previewAt ?? activity.pointAt;
+      // Frame the entire encounter whether opened via tap, dice or shared link.
+      if (groupBounds) {
+        const [l, t, r, b] = groupBounds;
+        span = Math.hypot(r - l, b - t);
+        return [(l + r) / 2, (t + b) / 2];
+      }
+      span = 17;
+      return activity.picked?.anchor;
     },
     show,
     hide() {

@@ -62,6 +62,9 @@ export const trains = formations.map(({ id, title }) => {
     pitch,
     platformY,
     routeIndex,
+    stationRoute(coach: number) {
+      return 3 * routeIndex + (coach === 0 ? 0 : coach === cars - 1 ? 2 : 1);
+    },
     length,
     position,
     railPose,

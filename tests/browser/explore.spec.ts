@@ -89,9 +89,43 @@ test("a narrow editor can switch from picking a position to inspecting a route b
   await expect(page.locator(".idea-pin")).toHaveCount(1);
 });
 
+test("long discovery names leave room for the close button on a narrow phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/#musikheim-probenpause");
+  const caption = page.locator(".discovery-caption");
+  await expect(caption).toContainText("Instrumentenkoffer");
+  await page.evaluate(() => document.fonts.ready);
+  expect(await caption.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
 test("the village walk frames a pedestrian even at the far end of the path", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.clock.setFixedTime(new Date(510000));
   await page.goto("/#spaziergang");
   await expect(page.locator('[data-route="herrenstrasse-east"]')).toBeInViewport();
+  await expect(page.locator(".discovery-caption strong")).toHaveText("Zu Fuß durchs Dorf");
+  await page.getByRole("button", { name: "Szenentitel schließen" }).tap();
+  await expect(page).toHaveURL(/\?view=[^#]+$/);
+});
+
+test("linked and listed cameras can be stopped with the mobile guide closed", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(new Date(0));
+  await page.goto("/#ice");
+  const caption = page.locator(".drive-follow");
+  const stop = caption.getByRole("button", { name: "Verfolgung beenden" });
+  await expect(caption.locator("strong")).toHaveText("ICE");
+  await stop.tap();
+  await expect(page).toHaveURL(/\?view=[^#]+$/);
+  await page.getByRole("button", { name: "Entdecken", exact: true }).tap();
+  await page
+    .getByRole("list", { name: "Szenen" })
+    .getByRole("button", { name: /^ASK 13 / })
+    .tap();
+  await expect(page.getByRole("complementary")).toBeHidden();
+  await expect(caption.locator("strong")).toHaveText("ASK 13");
+  await stop.tap();
+  await expect(caption).toHaveCount(0);
+  await expect(page.locator(".actor-highlight")).toHaveCount(0);
+  await expect(page).toHaveURL(/\?view=[^#]+$/);
 });

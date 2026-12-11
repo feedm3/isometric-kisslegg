@@ -94,7 +94,7 @@ function actorAt(node: HTMLElement, event: MouseEvent) {
   let distance = window.matchMedia("(pointer: coarse)").matches ? 22 : 7;
   if (target instanceof HTMLCanvasElement && target.matches(selector)) {
     const d = hitDistance(target, clientX, clientY, distance);
-    if (d < 1) return target;
+    if (d < 1) return { canvas: target, distance: d };
     if (d < distance) {
       nearest = target;
       distance = d;
@@ -108,7 +108,7 @@ function actorAt(node: HTMLElement, event: MouseEvent) {
       distance = d;
     }
   }
-  return nearest;
+  return nearest && { canvas: nearest, distance };
 }
 
 function painted(canvas: HTMLCanvasElement) {
@@ -167,8 +167,12 @@ export function actorPicker(
     const scene = registered.get(id);
     const picked: NonNullable<MapActivity["picked"]> = {
       anchor: actor?.point,
+      repeatDistance:
+        canvas.dataset.repeatDistance === undefined
+          ? undefined
+          : Number(canvas.dataset.repeatDistance),
       previewAt: actor?.previewAt,
-      minZoom: actor?.minZoom ?? scene?.routeLayer?.minZoom ?? scene?.layer.minZoom,
+      minZoom: actor?.minZoom,
     };
     // A gesture must never reuse the previous trip's lap guard.
     const pointAt = actor?.createTrack?.() ?? actor?.pointAt;
@@ -176,12 +180,6 @@ export function actorPicker(
     if (canvas.dataset.mapActivity || (!pointAt && !actor?.point && scene)) {
       if (canvas.dataset.mapActivity && scene?.discovery && "point" in scene.view) {
         picked.anchor = scene.view.point;
-        // Surround the full group without drawing through the animation.
-        if (scene.groupBounds) {
-          const [l, t, r, b] = scene.groupBounds;
-          picked.anchor = [(l + r) / 2, (t + b) / 2];
-          picked.span = Math.hypot(r - l, b - t);
-        }
       }
       return scene && { ...scene, picked };
     }
@@ -202,13 +200,36 @@ export function actorPicker(
   // the finger or handed over to the next road patch. Leaflet still decides
   // whether the gesture was a click, a drag or a pinch.
   let press: MapActivity | null | undefined;
+  let nearby = false;
+  let firstTap: { x: number; y: number } | undefined;
+  let secondTap = false;
+  let pending: number | undefined;
+  function cancel() {
+    window.clearTimeout(pending);
+    firstTap = undefined;
+    secondTap = false;
+  }
+  signal.addEventListener("abort", cancel, { once: true });
+  document.addEventListener(
+    "pointerdown",
+    (event) => {
+      const first = firstTap;
+      cancel();
+      secondTap =
+        !!first &&
+        event.pointerType === "touch" &&
+        event.isPrimary &&
+        Math.hypot(event.clientX - first.x, event.clientY - first.y) < 22;
+    },
+    { capture: true, signal },
+  );
   node.addEventListener(
     "pointerdown",
     (event) => {
-      press =
-        enabled() && event.isPrimary && event.button === 0
-          ? (resolve(actorAt(node, event)) ?? null)
-          : null;
+      const hit =
+        enabled() && event.isPrimary && event.button === 0 ? actorAt(node, event) : undefined;
+      press = resolve(hit?.canvas) ?? null;
+      nearby = event.pointerType === "touch" && !!hit && hit.distance >= 1;
     },
     { capture: true, passive: true, signal },
   );
@@ -242,10 +263,27 @@ export function actorPicker(
     },
     { signal },
   );
-  return (event: MouseEvent) => {
+  function click(event: MouseEvent, zoom: () => void) {
     if (!enabled()) return;
-    const activity = press === undefined ? resolve(actorAt(node, event)) : press;
+    const activity = press === undefined ? resolve(actorAt(node, event)?.canvas) : press;
     press = undefined;
-    if (activity) pick(activity);
-  };
+    if (secondTap) {
+      cancel();
+      // Some WebKit versions emit two mouse clicks after touch input. Give
+      // native double-click zoom first chance to cancel this fallback.
+      pending = window.setTimeout(zoom, 60);
+      return;
+    }
+    if (!activity) return;
+    // Leaflet recognizes a double tap within 200 ms. Only wait when the
+    // enlarged touch target found an actor beyond its painted pixels.
+    if (nearby) {
+      firstTap = { x: event.clientX, y: event.clientY };
+      pending = window.setTimeout(() => {
+        firstTap = undefined;
+        if (enabled()) pick(activity);
+      }, 220);
+    } else pick(activity);
+  }
+  return { click, cancel };
 }

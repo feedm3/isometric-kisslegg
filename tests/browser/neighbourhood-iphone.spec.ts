@@ -43,6 +43,9 @@ test("the party animates at inspection zoom and stays put while paused", async (
   expect(await poses()).not.toEqual(first);
   await page.screenshot({ path: info.outputPath("garden-party-retina.png") });
   await guests.first().tap();
+  // The centre of a guest's canvas can be transparent between poses.
+  // Let the enlarged touch target finish checking for a second tap.
+  await page.clock.runFor(250);
   await expect(page).toHaveURL(/#gartenfest$/);
   const caption = page.locator(".discovery-caption");
   await expect(caption).toContainText(party.title);

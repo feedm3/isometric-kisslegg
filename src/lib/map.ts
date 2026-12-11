@@ -125,14 +125,17 @@ export function createMap(node: HTMLElement, options: Options) {
   // Leaflet ignores setView during its CSS zoom. Apply relative inputs in order
   // once settled. An explicit destination supersedes previously queued motion.
   let interactive = false;
+  let destination: (() => void) | undefined;
   const cameraActions: Array<() => void> = [];
   let cameraFrame = 0;
   function scheduleView() {
-    if (!cameraActions.length || cameraFrame) return;
+    if ((!destination && !cameraActions.length) || cameraFrame) return;
     cameraFrame = requestAnimationFrame(() => {
       cameraFrame = 0;
       if (map.getPane("mapPane")?.classList.contains("leaflet-zoom-anim")) return;
-      cameraActions.shift()?.();
+      const action = destination ?? cameraActions.shift();
+      destination = undefined;
+      action?.();
       scheduleView();
     });
   }
@@ -159,9 +162,15 @@ export function createMap(node: HTMLElement, options: Options) {
       saveView();
     }, 100);
   }
-  function navigate(action: () => void, keepUrl = false) {
+  function stopWatching() {
+    // Closing a selection during a zoom must also cancel its pending camera
+    // move. Keep any relative zoom steps the visitor requested after it.
+    destination = undefined;
     tracking.stop();
     selection.clear();
+  }
+  function navigate(action: () => void, keepUrl = false) {
+    stopWatching();
     window.clearTimeout(urlTimer);
     endWheelGesture();
     cameraActions.length = 0;
@@ -179,8 +188,10 @@ export function createMap(node: HTMLElement, options: Options) {
       // Named destinations own their URL. Locating keeps the device fix private.
       if (keepUrl) window.clearTimeout(urlTimer);
     };
-    if (interactive) queueMotion(apply);
-    else apply();
+    if (interactive) {
+      destination = apply;
+      scheduleView();
+    } else apply();
   }
   map.on("zoomend", scheduleView);
   abort.signal.addEventListener("abort", () => cancelAnimationFrame(cameraFrame), { once: true });
@@ -217,7 +228,10 @@ export function createMap(node: HTMLElement, options: Options) {
   function watch(activity: MapActivity) {
     navigate(() => {
       const { view, pointAt, drive, storyAt } = activity;
-      selection.select(activity);
+      const scene = activities.find((entry) => entry.id === activity.id);
+      const minZoom =
+        activity.picked?.minZoom ?? scene?.routeLayer?.minZoom ?? scene?.layer.minZoom;
+      const anchor = selection.select(activity, minZoom, scene?.groupBounds);
       if ("point" in view) {
         const elapsed = clock.seconds();
         const point = storyAt?.(elapsed).point ?? pointAt?.(elapsed);
@@ -244,8 +258,8 @@ export function createMap(node: HTMLElement, options: Options) {
               selection.show(target, time, !story || !!story.actor);
             else selection.hide();
             return target;
-          }, activity.picked?.minZoom);
-        } else if (activity.picked?.anchor) selection.show(activity.picked.anchor, elapsed);
+          }, minZoom);
+        } else if (anchor) selection.show(anchor, elapsed);
       } else {
         const [l, t, r, b] = view.bounds;
         map.fitBounds(L.latLngBounds(coord([l, t]), coord([r, b])), {
@@ -264,7 +278,13 @@ export function createMap(node: HTMLElement, options: Options) {
     abort.signal,
     () => !placing,
   );
-  map.on("click", (event: L.LeafletMouseEvent) => pick(event.originalEvent));
+  map.on("click", (event: L.LeafletMouseEvent) =>
+    pick.click(event.originalEvent, () => {
+      if (map.doubleClickZoom.enabled())
+        map.setZoomAround(event.containerPoint, map.getZoom() + (map.options.zoomDelta ?? 0.5));
+    }),
+  );
+  map.on("dblclick zoomstart dragstart", pick.cancel);
   const initialActivity = activities.find((activity) => activity.id === options.initial);
   const initialPlace = places.find((place) => place.id === options.initial);
   if (initialActivity) watch(initialActivity);
@@ -557,8 +577,7 @@ export function createMap(node: HTMLElement, options: Options) {
   // Locating, resizing, and zooming in place keep the device fix out of URLs.
   // An intentional pan or a new destination starts sharing the map again.
   function startManualPan() {
-    tracking.stop();
-    selection.clear();
+    stopWatching();
     options.manualPan();
     if (locationView) panStart = map.getCenter();
   }
@@ -622,8 +641,7 @@ export function createMap(node: HTMLElement, options: Options) {
     home,
     restore,
     saveView: () => {
-      tracking.stop();
-      selection.clear();
+      stopWatching();
       saveView();
     },
     showTownOverview,

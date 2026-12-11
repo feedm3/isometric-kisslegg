@@ -286,7 +286,6 @@ export default function Atlas({
           )}
           <ActivityCaption
             activity={watchedActivity}
-            editor={!!editor}
             preview={!!editor && !placing && preview}
             tracking={tracking}
             driveStatus={tracking ? driveStatus : null}

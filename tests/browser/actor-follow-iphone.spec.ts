@@ -59,6 +59,65 @@ test("tapping ordinary traffic follows that same moving car until dismissed", as
   expect(await pane.getAttribute("style")).toBe(stopped);
 });
 
+test("a linked journey releases the camera when its driver leaves the visible zoom range", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(new Date(0));
+  await page.goto("/#einkauf-aldi");
+  const driver = page.locator('[data-route="aldi-driver"]');
+  const zoomOut = page.getByRole("button", { name: "Verkleinern", exact: true });
+  await expect(driver).toBeInViewport();
+  for (let i = 0; i < 5; i++) await zoomOut.tap();
+  await expect(driver).toBeInViewport();
+  await expect(page.locator(".drive-follow")).toContainText("Einkauf bei ALDI SÜD");
+  await zoomOut.tap();
+  await expect(driver).toBeHidden();
+  await expect(page.locator(".drive-follow,.actor-highlight")).toHaveCount(0);
+  await expect(page).toHaveURL(
+    (url) => !url.hash && url.searchParams.get("view")?.endsWith(",1.75") === true,
+  );
+});
+
+test("dismissing a pending follow preserves the next zoom input", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install({ time: new Date(-1000) });
+  await page.clock.pauseAt(new Date(0));
+  await page.goto("/?view=7181,4126,5");
+  // Hold the frame that would start the follow camera, as during a Leaflet zoom.
+  await page.locator('[data-route="aldi-driver"]').tap();
+  await page.getByRole("button", { name: "Verkleinern", exact: true }).tap();
+  await page.getByRole("button", { name: "Szenentitel schließen" }).tap();
+  await page.clock.runFor(450);
+  await expect(page.locator(".drive-follow,.actor-highlight")).toHaveCount(0);
+  await expect(page).toHaveURL((url) => url.searchParams.get("view")?.endsWith(",4.5") === true);
+});
+
+test("double tapping beside a resident zooms the map while a single tap still selects", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(new Date(10_000));
+  const view = "/?view=1246,1325,4";
+  const tapBeside = async (count: number, offset: number) => {
+    await page.goto(view);
+    const resident = page.locator('[data-actor="resident:1246:1325"]');
+    await expect(resident).toBeInViewport();
+    const box = await resident.boundingBox();
+    if (!box) throw Error("Missing reader");
+    for (let i = 0; i < count; i++)
+      await page.touchscreen.tap(box.x + box.width + offset, box.y + box.height / 2);
+  };
+  // Both the transparent canvas edge and the clear ground just outside it.
+  for (const offset of [-1, 6]) {
+    await tapBeside(2, offset);
+    await expect(page).toHaveURL((url) => url.searchParams.get("view")?.endsWith(",4.5") === true);
+    await expect(page.locator(".discovery-caption")).toHaveCount(0);
+  }
+  await tapBeside(1, 6);
+  await expect(page.locator(".discovery-caption")).toContainText("Noch eine Seite");
+});
+
 test("tapping an aircraft or coach opens the matching named camera", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.clock.setFixedTime(new Date(0));

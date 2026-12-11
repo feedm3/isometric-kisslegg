@@ -115,7 +115,7 @@ function visibleFiles<T>(
 }
 
 function residentActor(pane: HTMLElement, cell: string, row: Row) {
-  const [x, y, style, phase] = row;
+  const [x, y, style, phase, repeatDistance] = row;
   const canvas = document.createElement("canvas");
   // Use the ordinary map sprite positioning and ground ordering, including
   // where a resident stands behind a moving car in the same Leaflet pane.
@@ -124,6 +124,7 @@ function residentActor(pane: HTMLElement, cell: string, row: Row) {
   canvas.style.transform = `translate(${x - 5}px,${y - 8}px)`;
   canvas.style.zIndex = groundOrder(y);
   Object.assign(canvas.dataset, { cell, style, phase, x, y, actor: `resident:${x}:${y}` });
+  if (repeatDistance !== undefined) canvas.dataset.repeatDistance = String(repeatDistance);
   const discovery = discoveries.get(`${x},${y}`);
   if (discovery) {
     canvas.dataset.mapActivity = discovery.id;

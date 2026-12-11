@@ -57,6 +57,65 @@ test("maximum zoom paints Retina park guests, mixers and train carriages", async
   }
 });
 
+for (const inward of [true, false]) {
+  test(`the ICE stays painted while zooming ${inward ? "into" : "out of"} the station layer`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.clock.setFixedTime(new Date("2026-01-01T10:00:00Z"));
+    await page.goto(`/?view=1034,-80,${inward ? -0.25 : 0.25}`);
+    const train = page.locator('canvas[data-route="ice"]:visible');
+    const painted = () =>
+      train.evaluateAll(
+        (coaches) =>
+          coaches.filter((node) => {
+            const c = node as HTMLCanvasElement;
+            return c
+              .getContext("2d")
+              ?.getImageData(0, 0, c.width, c.height)
+              .data.some((v, i) => i % 4 === 3 && v > 150);
+          }).length,
+      );
+    await expect.poll(painted).toBe(4);
+    const source = inward ? "**/station/trains.pack" : "**/railway-art/ice-*.webp";
+    const gate = Promise.withResolvers<void>();
+    await page.route(source, async (route) => {
+      await gate.promise;
+      await route.continue();
+    });
+    const loading = page.waitForRequest(source);
+    try {
+      await page
+        .getByRole("button", {
+          name: inward ? "Vergrößern" : "Verkleinern",
+          exact: true,
+        })
+        .click();
+      await loading;
+      await expect(page).toHaveURL(
+        (url) => url.searchParams.get("view")?.endsWith(inward ? ",0.25" : ",-0.25") === true,
+      );
+      expect(await painted()).toBe(4);
+    } finally {
+      gate.resolve();
+    }
+    const settled = inward ? ".train-car" : ".rural-coach";
+    await expect(page.locator(`${settled}[data-route="ice"]:visible`)).toHaveCount(4);
+    if (!inward) {
+      // The temporary station sheet uses its full cell. The loaded heading
+      // replaces it with a tight crop even while the clock is stopped.
+      await expect
+        .poll(() =>
+          train.evaluateAll((coaches) =>
+            coaches.every((node) => (node as HTMLCanvasElement).width < 100),
+          ),
+        )
+        .toBe(true);
+    }
+    await expect.poll(painted).toBe(4);
+  });
+}
+
 test("the schoolyard keeps its Retina artwork through a reversing pinch", async ({ page }) => {
   await page.goto("/?view=3147,879,6");
   const decor = page.locator(".schoolyard-decor");

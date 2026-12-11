@@ -93,4 +93,5 @@ test("the base dog scene works without the close-up sheet and comes back on a la
   await page.goto("/#fliegende-scheibe");
   await expect.poll(() => painted(dog)).toBe(true);
   await expect(page.locator(".discovery-caption")).toContainText("Fang die Scheibe!");
+  await expect(page.locator(".actor-highlight")).toBeAttached();
 });

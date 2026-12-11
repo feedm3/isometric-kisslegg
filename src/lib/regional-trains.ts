@@ -2,6 +2,7 @@ import { bindActor } from "./map-actor";
 import { tileCoverage } from "./map-footprint";
 import { modelImage } from "./model-art";
 import { railMasks } from "./rail-masks";
+import type { StationHandoff } from "./station";
 import { groundOrder, type StreetScene, type View } from "./street-sprites";
 import { trainMaskScale, trains } from "./train-routes";
 
@@ -13,6 +14,7 @@ function ruralCoach(
   i: number,
   masks: ReturnType<typeof railMasks>,
   refresh: () => void,
+  handoff: StationHandoff,
 ) {
   const part = i === 0 ? "rear" : i === train.cars - 1 ? "front" : "coach";
   const canvas = document.createElement("canvas");
@@ -48,8 +50,9 @@ function ruralCoach(
     draw(center: number, view: View) {
       const distance = center + shift;
       const masked = (view.scale ?? 1) >= trainMaskScale;
-      // The station renderer has per-pose foreground cutouts for the yard.
-      if (masked && distance >= 0 && distance <= train.length) return hide();
+      const inYard = distance >= 0 && distance <= train.length;
+      // Keep an existing wide-view coach moving until the first station paint.
+      if (masked && inYard && (handoff.preview || !requested)) return hide();
       const { x, y, heading } = train.railPose(distance);
       if (
         x + 48 < view.left ||
@@ -61,7 +64,7 @@ function ruralCoach(
         return hide();
       const angle = part === "rear" ? (heading + 128) % 256 : heading;
       // Allow 25% enlargement of the small art before loading the 16x model.
-      const detailed = masked && (view.density ?? 1) > 2.5;
+      const detailed = masked && !inYard && (view.density ?? 1) > 2.5;
       const sourceDensity = detailed ? 16 : 2;
       const file = `${train.id}-${Number(part !== "coach")}-${angle}.webp`;
       const path = `${detailed ? "vehicle-art" : "railway-art"}/${file}`;
@@ -88,13 +91,17 @@ function ruralCoach(
       }
       const loaded = requested.pixels ? requested : fallback?.pixels ? fallback : undefined;
       const model = loaded ?? painted;
-      if (!model?.image) return;
-      const modelSamples = loaded ? (loaded === requested ? sourceDensity : 2) : paintedSamples;
-      const density = Math.max(1, Math.min(16, Math.ceil(view.density ?? 1)));
-      const mask = masked ? masks.at(train.id, part, distance) : undefined;
-      canvas.hidden = false;
       canvas.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
       canvas.style.zIndex = groundOrder(y);
+      if (!model?.image) {
+        canvas.hidden = !inYard || !handoff.preview;
+        if (inYard) handoff.preview?.(ctx, train.stationRoute(i), distance);
+        return;
+      }
+      const modelSamples = loaded ? (loaded === requested ? sourceDensity : 2) : paintedSamples;
+      const density = Math.max(1, Math.min(16, Math.ceil(view.density ?? 1)));
+      const mask = masked && !inYard ? masks.at(train.id, part, distance) : undefined;
+      canvas.hidden = false;
       if (painted === model && previousMask === mask && previousDensity === density) return;
       painted = model;
       paintedSamples = modelSamples;
@@ -120,7 +127,9 @@ export async function regionalTrains(
   pane: HTMLElement,
   signal: AbortSignal,
   refresh: () => void,
+  handoff: StationHandoff,
 ): Promise<StreetScene> {
+  handoff.refreshRailway = refresh;
   let pendingRefresh = 0;
   function refreshWhenReady() {
     if (pendingRefresh || signal.aborted) return;
@@ -133,7 +142,7 @@ export async function regionalTrains(
   const fleets = trains.map((train) => ({
     train,
     coaches: Array.from({ length: train.cars }, (_, i) =>
-      ruralCoach(pane, train, i, masks, refreshWhenReady),
+      ruralCoach(pane, train, i, masks, refreshWhenReady, handoff),
     ),
   }));
   const hide = () => {

@@ -276,6 +276,7 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
   transform: translateX(-50%);
   max-width: calc(100% - 122px);
   width: max-content;
+  overflow-wrap: anywhere;
   display: flex;
   align-items: center;
   gap: 9px;
