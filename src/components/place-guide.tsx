@@ -108,7 +108,8 @@ function SceneGuide({ activities, ...actions }: SceneProps & { activities: MapAc
       {activities.length > 0 && (
         <p className="scene-hint">
           Schau beim Heranzoomen auch in die Gärten, auf die Wiesen und ans Wasser. Tippe auf
-          Menschen, Tiere oder Fahrzeuge, um sie zu beobachten und ihnen zu folgen.
+          Menschen, Tiere oder Fahrzeuge, um ihnen zu folgen. Der Würfel oben führt dich auch zu
+          versteckten Szenen.
         </p>
       )}
     </>

@@ -56,7 +56,16 @@ links directly to that place. Open **Ebenen** beside the zoom controls to change
 hamlets and farmsteads. **Sehenswürdigkeiten** independently controls
 the guide pins. **Leben auf der Karte** pauses or resumes walkers, drivers, mallards, park guests and bike-park riders. Open **Zum Parkfest** in the Neues Schloss or Schlosspark guide to see the 50-person gathering. Reduced-motion preferences start the map paused.
 
+Choose **Überrasch mich** (the dice in the header) to visit a listed or hidden
+activity. The picker varies the activity before repeating a garden routine at
+another address. Look for a dog catching a disc in the Schlosspark, a football
+game near Sebastian-Kneipp-Straße and a coffee break by the Zellersee.
+
 Tap a person, animal or vehicle to see its German scene or activity name.
+A ring marks the selected moving actor. On connected errands the camera
+follows the driver to the door, waits there while they are inside, and follows
+them back to the same vehicle. This includes the pizza delivery, local
+supermarket customers, shopping tours and two neighbourhood visits.
 With the map focused, press Enter to browse visible actors, use the arrow keys
 to move between them, then press Enter to select one or Escape to return to the map.
 The camera follows the selected route, including stops and stretches hidden by
@@ -86,6 +95,12 @@ hidden one, then choose **Speichern**. A second click before saving moves the
 pin. Select a saved pin or list entry to revise or delete it. On a phone,
 **Ideen** opens the list.
 
+Switch from **Ort setzen** to **Erkunden** to inspect traffic without changing
+a draft. Select a moving actor to see the last 30 seconds in blue and the next
+30 seconds in dashed orange. **Route** toggles both lines. The preview stops
+at gaps and at the edge of loaded road geometry. It never requests extra roads.
+Switch back to **Ort setzen** to release the camera and move the pin.
+
 Saved ideas stay in this browser on this origin. **Alle exportieren** downloads
 the whole list as JSON. Hand the file to the implementing agent. Each point is
 an approximate anchor in native atlas pixels and each relative link opens a
@@ -95,6 +110,14 @@ normal map view. The agent should choose a suitable nearby location, follow
 returns to the public guide. Editing never publishes scenes.
 
 ## How it works
+
+The [mobile performance audit](docs/mobile-performance.md) compares zoom
+gestures across three locations in iPhone WebKit and throttled Chromium.
+To recreate the hidden encounter sheets, run
+`.venv/bin/python scripts/map/encounters.py` after baking the town scenery.
+The shopping and venue generators refresh the connected camera paths.
+Use `.venv/bin/python scripts/map/driver_journeys.py` to recreate just the
+camera data from the published pose packs.
 
 The offline renderer reads the state's 3D building survey, terrain and surface
 heights together with local OpenStreetMap features. It draws one orthographic

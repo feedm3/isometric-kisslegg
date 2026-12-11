@@ -86,6 +86,10 @@ The playground remodel uses the [2018 Schlosspark visitor photograph](https://sp
 
 The neighbourhood uses the LGL LoD2 residential building footprints, terrain and foreground survey credited above. Street names and routes use the credited OpenStreetMap extracts. The garden-site generator excludes surveyed buildings and mapped transport and water features. It uses the credited near-infrared vegetation, low canopy-height observations and courtyard polygons to distinguish planting, play and sweeping sites. The households, garden activities, car liveries, visits, parking choices and timetables are fictional. The original miniature artwork is available under CC BY 4.0. OSM-derived road geometry retains ODbL 1.0 and LGL-derived positions retain the LGL attribution and modification notice above.
 
+### Outdoor encounters
+
+The dog catching a flying disc, the children's football game and the lakeside coffee break are fictional. The original miniature artwork in `scripts/map/encounters.py` and `public/map/encounters` uses the atlas garden painter and is available under CC BY 4.0. The lawn, pitch and lakeshore locations use the credited OpenStreetMap town extract (ODbL 1.0). Their projection and visibility use the modified LGL terrain and foreground survey credited above (dl-de/by-2-0).
+
 ### Road and rail schedules
 
 Closed road itineraries, off-map rail extensions and the level-crossing positions use the pinned OpenStreetMap extracts credited above. The level-crossing extract stores OSM node IDs, projected local coordinates and distances along the survey track. Projection and clipping use the credited modified LGL elevation data. Routes, formation timetables, road volumes and closure windows are fictional. [Level-crossing extract](data/osm/rail-crossings.json)

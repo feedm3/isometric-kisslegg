@@ -1,3 +1,4 @@
+import { venueJourney } from "./journey";
 import { bindActor } from "./map-actor";
 import { mapAsset } from "./map-asset";
 import { fitWorldPeriod } from "./map-clock";
@@ -120,6 +121,7 @@ function actors(
         title: style.sceneTitle,
         point: route.point,
         pointAt: route.point ? undefined : pointAt,
+        ...venueJourney(style.actorScope.split("/")[0], route.id),
       });
     }
     return { ...route, at, draw };
@@ -223,6 +225,9 @@ function detailGroup(
   }
   return {
     select(detail: Detail | undefined, view: View) {
+      // The preview already contains every gesture. A newly exposed group
+      // doesn't need the close-up sheet for the zoom we are leaving.
+      if (view.deferDetail && !current) return;
       const padding = view.padding ?? 0;
       select(
         routes.some((route) => (route.repeatDistance ?? Infinity) >= minimumRepeatDistance(view)) &&

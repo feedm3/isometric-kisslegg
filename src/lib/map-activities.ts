@@ -1,5 +1,5 @@
-import atlas from "../data/atlas.json";
 import works from "../data/concrete-works-view.json";
+import encounters from "../data/encounters.json";
 import airfield from "../data/gliders.json";
 import neighbourhood from "../data/neighbourhood.json";
 import region from "../data/region.json";
@@ -9,10 +9,10 @@ import shopping from "../data/shopping.json";
 import station from "../data/station.json";
 import venues from "../data/venues/venue-views.json";
 import { flightSample } from "./glider-flight";
+import { residentJourney, type StoryAt, venueJourney } from "./journey";
 import { lazyLoop } from "./lazy-loop";
 import type { FollowPoint } from "./map-follow";
-import { residentDiscovery } from "./resident-discoveries";
-import { driveCamera } from "./resident-drives-camera";
+import { residentDiscovery, residentMinZoom } from "./resident-discoveries";
 import type { StreetScene } from "./street-sprites";
 import { railBounds, trainMaskZoom, trains } from "./train-routes";
 
@@ -21,9 +21,11 @@ export type MapActivity = {
   title: string;
   location: string;
   pointAt?: FollowPoint;
-  picked?: { minZoom?: number };
+  storyAt?: StoryAt;
+  picked?: { minZoom?: number; previewAt?: FollowPoint; anchor?: number[]; span?: number };
   drive?: { phase: number; period: number; stops: { start: number; end: number; label: string }[] };
   discovery?: boolean;
+  activeSeconds?: string;
   group?: "rail" | "flight";
   view: { bounds: number[] } | { point: number[]; zoom: number };
 };
@@ -42,6 +44,8 @@ type StreetLayer = {
 };
 
 export type SceneBounds = {
+  junction: { point: number[]; activeSeconds: string };
+  zaisenhofen: { point: number[]; activeSeconds: string };
   roadTraffic: number[][];
   parkfest: number[];
   ducks: number[];
@@ -52,6 +56,7 @@ export type SceneBounds = {
 };
 
 export type RegisteredActivity = MapActivity & {
+  groupBounds?: number[];
   layer: StreetLayer;
   routeLayer?: StreetLayer;
   ambient?: boolean;
@@ -61,7 +66,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
   const followZoom = 3.5;
   const residentLayer: StreetLayer = {
     load: async (...args) => (await import("./atlas-residents")).atlasResidents(...args),
-    minZoom: 2,
+    minZoom: residentMinZoom,
     bounds: [region.bounds],
     error: "Ein Teil des Lebens auf der Karte konnte nicht geladen werden.",
   };
@@ -208,6 +213,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       location,
       ambient: true,
       discovery,
+      groupBounds: discovery ? bounds[0] : undefined,
       view: { point, zoom: 5.5 },
       layer: {
         bounds,
@@ -236,7 +242,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       location: drive.location,
       ambient: true,
       drive,
-      pointAt: (elapsed: number) => driveCamera(drive.camera, elapsed + drive.phase),
+      ...residentJourney(drive),
       view: { point: drive.point, zoom: 4.5 },
       layer: {
         bounds: drive.bounds,
@@ -379,8 +385,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
         title,
         location,
         ambient,
-        pointAt:
-          "camera" in site ? (elapsed: number) => driveCamera(site.camera, elapsed) : undefined,
+        ...venueJourney(id),
         view: { point: site.point, zoom },
         layer: {
           load: lazyLoop<VenueManifest>(
@@ -399,6 +404,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       const folder = `shopping-${key}`;
       return {
         id: `einkauf-${key}`,
+        ...venueJourney(folder),
         ambient: true,
         title,
         location,
@@ -416,12 +422,40 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
         },
       };
     }),
+    ...encounters.map(({ id, title, location, point, bounds }) => ({
+      id,
+      title,
+      location,
+      ambient: true,
+      discovery: true,
+      groupBounds: bounds,
+      view: { point, zoom: 5.5 },
+      layer: {
+        bounds: [bounds],
+        minZoom: 2.5,
+        load: async (pane: HTMLElement, signal: AbortSignal, refresh: () => void) => {
+          const [{ default: loops }, { loopingScene }] = await Promise.all([
+            import("../data/encounter-loops.json"),
+            import("./looping-scene"),
+          ]);
+          signal.throwIfAborted();
+          return loopingScene(
+            loops[id as keyof typeof loops],
+            `encounters/${id}/actors`,
+            undefined,
+            "venue-actor",
+            { id, title },
+          )(pane, signal, refresh);
+        },
+        error: `Die Szene „${title}“ konnte nicht geladen werden.`,
+      },
+    })),
     {
       id: "spaziergang",
       ambient: true,
       title: "Zu Fuß durchs Dorf",
       location: "Herrenstraße",
-      view: { point: atlas.points.ochsen, zoom: 4 },
+      view: { bounds: bounds.walks[0] },
       layer: {
         load: async (pane, signal, refresh) =>
           (await import("./walkers")).walkers(pane, signal, refresh),
@@ -435,7 +469,8 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       ambient: true,
       title: "Autos an der Kreuzung",
       location: "Herrenstraße",
-      view: { point: atlas.points.junction, zoom: 4 },
+      view: { point: bounds.junction.point, zoom: 4 },
+      activeSeconds: bounds.junction.activeSeconds,
       layer: roadLayer,
     },
     {
@@ -443,7 +478,8 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       ambient: true,
       title: "Verkehr in Zaisenhofen",
       location: "Wangener Straße · L 265",
-      view: { point: [8229, 5323], zoom: 3 },
+      view: { point: bounds.zaisenhofen.point, zoom: 3 },
+      activeSeconds: bounds.zaisenhofen.activeSeconds,
       layer: roadLayer,
     },
   ];

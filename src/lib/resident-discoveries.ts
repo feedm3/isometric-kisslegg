@@ -1,3 +1,5 @@
+export const residentMinZoom = 2;
+
 export const residentTitles = [
   "Noch eine Seite auf der Gartenbank",
   "Eine Gießkanne für die Blumen",

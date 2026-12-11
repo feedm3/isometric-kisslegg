@@ -132,6 +132,7 @@ for (const [id, carId, arrive, wait, returnHome] of [
     await page.clock.fastForward(wait * 1000);
     expect(await position()).toBe(atDestination);
     if (id === "pizza-express") {
+      await expect(page.locator(".drive-follow")).toContainText("Pizzaübergabe");
       await expect
         .poll(() => painted(page.locator('[data-route="pizza-recipient"]')))
         .toBeGreaterThan(5);

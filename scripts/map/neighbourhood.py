@@ -124,7 +124,9 @@ def assign(houses):
     return groups
 
 
-def baked_frames(kind, point, garden, shade, terrain, depth):
+def baked_frames(
+    kind, point, garden, shade, terrain, depth, *, paint=artwork, frames=FRAMES
+):
     u, v = point
     z = ground(terrain, *garden)
     # Closest depth samples come from the same LoD2 roofs, crowns and terrain
@@ -135,8 +137,8 @@ def baked_frames(kind, point, garden, shade, terrain, depth):
     foreground = depth[np.ix_(yy, xx)]
     result = []
     fractions = []
-    for frame in range(FRAMES):
-        a = artwork(kind, frame / FRAMES, shade, CLOSE)
+    for frame in range(frames):
+        a = paint(kind, frame / frames, shade, CLOSE)
         rgba = np.array(a.image)
         painted = rgba[:, :, 3] > 0
         hidden = foreground > (z + np.asarray(a.height) / 32.0 + 0.20)
@@ -168,7 +170,7 @@ def sheet(frames, path):
         )
     # The half-size antialias introduces thousands of almost identical edge
     # colours; one palette for the whole motion cycle retains stable shading.
-    if path.name.endswith("-mid.rgba.webp"):
+    if path.name.endswith("mid.rgba.webp"):
         image = image.quantize(
             colors=255, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE
         ).convert("RGBA")

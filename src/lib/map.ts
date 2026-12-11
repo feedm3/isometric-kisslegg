@@ -12,12 +12,14 @@ import { MapBackdrop, paintTouchBackdrop } from "./map-backdrop";
 import { mapClock } from "./map-clock";
 import { followCamera, type Tracking } from "./map-follow";
 import { cloudMargin, containsPoint, tileCoverage } from "./map-footprint";
+import { mapSelection } from "./map-selection";
 import { AtlasTiles } from "./map-tiles";
 import { type MapView, maximumZoom, replaceMapView } from "./map-url";
 import { NetworkTracks } from "./network-tracks";
 import { type PlaceId, places, points } from "./places";
 import { sceneIdeaLayer } from "./scene-idea-layer";
 import { streetLife } from "./street-life";
+import { surprisePicker } from "./surprise";
 import { enableWheelZoom } from "./wheel-zoom";
 
 const villages = region.villages.filter(({ point: [x, y] }) => containsPoint(x, y));
@@ -93,6 +95,8 @@ export function createMap(node: HTMLElement, options: Options) {
     keyboard: true,
   });
   const coord = (pixel: number[]) => map.unproject(L.point(pixel[0], pixel[1]), atlas.nativeZoom);
+  const selection = mapSelection(map, coord, options.editMode);
+  let placing = options.editMode;
   const tracking = followCamera(
     map,
     clock.seconds,
@@ -100,11 +104,13 @@ export function createMap(node: HTMLElement, options: Options) {
     abort.signal,
     options.trackingChanged,
     () => {
+      selection.clear();
       options.manualPan();
       saveView();
     },
   );
   const activities = mapActivities(options.sceneBounds);
+  const surprise = surprisePicker(activities);
   const bounds = L.latLngBounds(coord([0, atlas.height]), coord([atlas.width, 0]));
   const [west, north, east, south] = footprint.bounds;
   const extent = L.latLngBounds(coord([west, south]), coord([east, north]));
@@ -155,6 +161,7 @@ export function createMap(node: HTMLElement, options: Options) {
   }
   function navigate(action: () => void, keepUrl = false) {
     tracking.stop();
+    selection.clear();
     window.clearTimeout(urlTimer);
     endWheelGesture();
     cameraActions.length = 0;
@@ -209,26 +216,36 @@ export function createMap(node: HTMLElement, options: Options) {
   });
   function watch(activity: MapActivity) {
     navigate(() => {
-      const { view, pointAt, drive } = activity;
+      const { view, pointAt, drive, storyAt } = activity;
+      selection.select(activity);
       if ("point" in view) {
-        const point = pointAt?.(clock.seconds());
+        const elapsed = clock.seconds();
+        const point = storyAt?.(elapsed).point ?? pointAt?.(elapsed);
         const inAtlas = point && containsPoint(point[0], point[1]);
         const zoom = activity.picked ? Math.max(map.getZoom(), view.zoom) : view.zoom;
         map.setView(coord(inAtlas ? point : view.point), zoom, { animate: false });
         if (!activity.id) saveView();
-        if (pointAt && drive) {
+        if (pointAt) {
           let previous: string | undefined;
-          tracking.start((elapsed) => {
-            const time = (elapsed + drive.phase) % drive.period;
-            const stop = drive.stops.find((s) => time >= s.start && time < s.end);
-            const status = stop?.label ?? "Unterwegs";
-            if (previous !== status) {
+          tracking.start((time) => {
+            const story = storyAt?.(time);
+            let status = story?.status;
+            if (!story && drive) {
+              const local = (time + drive.phase) % drive.period;
+              status =
+                drive.stops.find((s) => local >= s.start && local < s.end)?.label ?? "Unterwegs";
+            }
+            if (status && previous !== status) {
               previous = status;
               options.driveChanged(status);
             }
-            return pointAt(elapsed);
+            const target = story?.point ?? pointAt(time);
+            if (target && containsPoint(target[0], target[1]))
+              selection.show(target, time, !story || !!story.actor);
+            else selection.hide();
+            return target;
           }, activity.picked?.minZoom);
-        } else if (pointAt) tracking.start(pointAt, activity.picked?.minZoom);
+        } else if (activity.picked?.anchor) selection.show(activity.picked.anchor, elapsed);
       } else {
         const [l, t, r, b] = view.bounds;
         map.fitBounds(L.latLngBounds(coord([l, t]), coord([r, b])), {
@@ -239,10 +256,15 @@ export function createMap(node: HTMLElement, options: Options) {
       }
     }, true);
   }
-  if (!options.editMode) {
-    const pick = actorPicker(node, activities, clock.seconds, options.pickActivity, abort.signal);
-    map.on("click", (event: L.LeafletMouseEvent) => pick(event.originalEvent));
-  }
+  const pick = actorPicker(
+    node,
+    activities,
+    clock.seconds,
+    options.pickActivity,
+    abort.signal,
+    () => !placing,
+  );
+  map.on("click", (event: L.LeafletMouseEvent) => pick(event.originalEvent));
   const initialActivity = activities.find((activity) => activity.id === options.initial);
   const initialPlace = places.find((place) => place.id === options.initial);
   if (initialActivity) watch(initialActivity);
@@ -527,7 +549,13 @@ export function createMap(node: HTMLElement, options: Options) {
   limits();
   const setStreetLife = streetLife(map, activities, abort.signal, options.sceneError, clock);
   const traffic = map.getPane("traffic");
-  if (traffic && options.editMode) traffic.inert = true;
+  function setPlacing(value: boolean) {
+    placing = value;
+    if (traffic) traffic.inert = value;
+    if (value) map.doubleClickZoom.disable();
+    else map.doubleClickZoom.enable();
+  }
+  if (options.editMode) setPlacing(placing);
   function leaveRoomForGuide() {
     if (window.matchMedia("(max-width:760px)").matches) {
       map.panBy([0, Math.round(map.getSize().y * 0.26)], { animate: false });
@@ -537,6 +565,7 @@ export function createMap(node: HTMLElement, options: Options) {
   // An intentional pan or a new destination starts sharing the map again.
   function startManualPan() {
     tracking.stop();
+    selection.clear();
     options.manualPan();
     if (locationView) panStart = map.getCenter();
   }
@@ -563,12 +592,19 @@ export function createMap(node: HTMLElement, options: Options) {
   let location: L.CircleMarker | undefined;
   return {
     editor: options.editMode
-      ? sceneIdeaLayer(map, ({ x, y, zoom }) =>
-          navigate(() => {
-            map.setView(coord([x, y]), zoom, { animate: false });
-            leaveRoomForGuide();
-          }),
-        )
+      ? {
+          setPlacing,
+          setPreview: selection.setPreview,
+          ...sceneIdeaLayer(
+            map,
+            () => placing,
+            ({ x, y, zoom }) =>
+              navigate(() => {
+                map.setView(coord([x, y]), zoom, { animate: false });
+                leaveRoomForGuide();
+              }),
+          ),
+        }
       : null,
     locate: (point: number[] | null) => {
       location?.remove();
@@ -594,6 +630,7 @@ export function createMap(node: HTMLElement, options: Options) {
     restore,
     saveView: () => {
       tracking.stop();
+      selection.clear();
       saveView();
     },
     showTownOverview,
@@ -610,6 +647,7 @@ export function createMap(node: HTMLElement, options: Options) {
       }, true),
     showRegion,
     activities,
+    surprise: (current?: string) => surprise(clock.seconds(), current),
     watch,
     showPlaces: (nextSelected: PlaceId | null, names: boolean, pins: boolean) => {
       selected = nextSelected;

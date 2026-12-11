@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { version } from "../../package.json";
 import atlas from "../../src/data/atlas.json";
+import { readRoadAssets, witness } from "../road-assets";
 
 test("scene ideas round-trip through the editor, native map coordinates and JSON", async ({
   page,
@@ -141,4 +142,64 @@ test("dragging does not create an idea and keyboard placement works without stor
   await page.getByRole("button", { name: /Alle exportieren/ }).click();
   const data = JSON.parse(await readFile(await (await pending).path(), "utf8"));
   expect(data.scenes[0].description).toBe("Die Enten watscheln zum Teich.");
+});
+
+test("exploring a live route does not move an unsaved idea, and placement releases the car", async ({
+  page,
+}) => {
+  const car = witness(readRoadAssets(), (lane) => lane.name === "Wangener Straße", 8228, 5323);
+  const time = new Date(Date.UTC(2026, 0, 1) + Math.round(car.phase * 1000));
+  const view = `view=${car.x},${car.y},5`;
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(time);
+  await page.goto(`/?editMode=true&${view}`);
+  const map = page.locator(".map-canvas");
+  const carSprite = page.locator(`[data-vehicle="${car.id}"]`);
+  await expect(carSprite).toBeInViewport();
+  await map.click({ position: { x: 120, y: 178 } });
+  const draft = page.getByRole("textbox");
+  await draft.fill("Ein Hund wartet am Wegrand");
+  const pin = page.locator(".idea-pin");
+  const position = await pin.boundingBox();
+  await page.getByRole("button", { name: "Erkunden", exact: true }).click();
+  await page.waitForLoadState("networkidle");
+  const extraPatches: string[] = [];
+  page.on("request", (request) => {
+    if (/\/road-life\/.*\.pack/.test(request.url())) extraPatches.push(request.url());
+  });
+  await carSprite.click();
+  const ring = page.locator(".actor-highlight");
+  await expect(ring).toBeAttached();
+  const past = page.locator("path.route-past");
+  const next = page.locator("path.route-future");
+  await expect(past).toHaveAttribute("d", /L/);
+  await expect(next).toHaveAttribute("d", /L/);
+  expect(await next.getAttribute("d")).not.toBe(await past.getAttribute("d"));
+  await expect(page.getByRole("button", { name: "Route anzeigen" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByRole("button", { name: "Route anzeigen" }).click();
+  await expect(past).toHaveCount(0);
+  await expect(next).toHaveCount(0);
+  await expect(ring).toBeAttached();
+  await page.getByRole("button", { name: "Route anzeigen" }).click();
+  await expect(next).toHaveAttribute("d", /L/);
+  expect(extraPatches).toEqual([]);
+  await page.getByRole("button", { name: "Ort setzen" }).click();
+  await expect(draft).toHaveValue("Ein Hund wartet am Wegrand");
+  await expect(pin).toHaveCount(1);
+  const displacement = async () => {
+    const current = await pin.boundingBox();
+    if (!current || !position) throw Error("Missing draft marker");
+    return Math.hypot(current.x - position.x, current.y - position.y);
+  };
+  // The follow camera can center on a fractional CSS pixel.
+  expect(await displacement()).toBeLessThan(2);
+  await expect(ring).toHaveCount(0);
+  await expect(next).toHaveCount(0);
+  await expect(page.locator(".drive-follow")).toHaveCount(0);
+  await page.mouse.click(180, 236);
+  await expect.poll(displacement).toBeGreaterThan(50);
 });

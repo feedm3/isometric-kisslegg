@@ -1,4 +1,4 @@
-import { Download, MapPinPlus, Pencil, Trash2 } from "lucide-react";
+import { Download, MapPinPlus, MousePointer2, Pencil, Route, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { AtlasMap } from "../lib/map";
 import { containsPoint } from "../lib/map-footprint";
@@ -6,13 +6,55 @@ import { exportIdeas, loadIdeas, type SceneIdea, storeIdeas } from "../lib/scene
 
 type Draft = SceneIdea & { index: number };
 
+export function EditorTools({
+  placing,
+  change,
+  following,
+  preview,
+  togglePreview,
+}: {
+  placing: boolean;
+  change: (placing: boolean) => void;
+  following: boolean;
+  preview: boolean;
+  togglePreview: () => void;
+}) {
+  return (
+    <div className="editor-tools">
+      <fieldset className="tool mode-picker" aria-label="Kartenwerkzeug">
+        <button type="button" aria-pressed={!placing} onClick={() => change(false)}>
+          <MousePointer2 size={17} /> Erkunden
+        </button>
+        <button type="button" aria-pressed={placing} onClick={() => change(true)}>
+          <MapPinPlus size={17} /> Ort setzen
+        </button>
+      </fieldset>
+      {!placing && following && (
+        <button
+          type="button"
+          className="tool route-toggle"
+          aria-pressed={preview}
+          onClick={togglePreview}
+          aria-label="Route anzeigen"
+          title="Route anzeigen"
+        >
+          <Route size={18} />
+          <span>Route</span>
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function SceneEditor({
   editor,
+  placing,
   version,
   open,
   done,
 }: {
   editor: NonNullable<AtlasMap["editor"]>;
+  placing: boolean;
   version: string;
   open: () => void;
   done: () => void;
@@ -114,7 +156,11 @@ export function SceneEditor({
             In der Seitenleiste zeigen
           </label>
           <small>Ohne Häkchen ist die Szene nur auf der Karte zu entdecken.</small>
-          <p>Ein weiterer Klick auf die Karte verschiebt Markierung {draft.index + 1}.</p>
+          <p>
+            {placing
+              ? `Ein weiterer Klick auf die Karte verschiebt Markierung ${draft.index + 1}.`
+              : "Dein Entwurf bleibt beim Erkunden erhalten. Mit „Ort setzen“ kannst du die Markierung verschieben."}
+          </p>
           <div className="idea-actions">
             <button type="submit" className="idea-primary" disabled={!draft.description.trim()}>
               Speichern
@@ -140,8 +186,10 @@ export function SceneEditor({
       ) : (
         <>
           <p className="idea-hint">
-            <MapPinPlus size={21} />
-            Klicke auf die Karte, um eine Szene zu beschreiben. Der ungefähre Ort genügt.
+            {placing ? <MapPinPlus size={21} /> : <MousePointer2 size={21} />}
+            {placing
+              ? "Klicke auf die Karte, um eine Szene zu beschreiben. Der ungefähre Ort genügt."
+              : "Wähle eine Figur oder ein Fahrzeug auf der Karte. Mit „Route“ siehst du die letzten und die nächsten 30 Sekunden."}
           </p>
           <button
             type="button"
@@ -162,6 +210,7 @@ export function SceneEditor({
                 <button
                   type="button"
                   onClick={() => {
+                    open();
                     setOutside(false);
                     editor.focus(idea.view);
                     setDraft({ ...idea, index });

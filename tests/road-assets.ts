@@ -1,54 +1,7 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { gunzipSync } from "node:zlib";
-import { type RoadSchedules, roadPosition } from "../src/lib/traffic";
+import { readRoadAssets } from "../src/lib/road-assets";
+import { roadPosition } from "../src/lib/traffic";
 
-type Lane = {
-  course: string;
-  name: string;
-  ref: string;
-  kind: string;
-  town: boolean;
-  offset: number;
-  first: number;
-  length: number;
-};
-type Header = { origin: [number, number]; poses: number; routes: Lane[] };
-
-const file = (name: string) => readFileSync(join("public/map/road-life", name));
-
-export function readRoadAssets() {
-  const index: { schedule: string; positionScale: number; patches: [string, ...number[]][] } =
-    JSON.parse(file("index.json").toString());
-  const schedules: RoadSchedules = JSON.parse(gunzipSync(file(index.schedule)).toString());
-  const sections = index.patches.flatMap(([patch]) => {
-    const body = gunzipSync(file(`${patch}.pack`));
-    const headerSize = body.readUInt32LE(0);
-    const header: Header = JSON.parse(body.toString("utf8", 4, 4 + headerSize));
-    return header.routes.map((lane) => ({
-      ...lane,
-      patch,
-      sample(indexInCourse: number) {
-        const local = indexInCourse - lane.first;
-        const whole = Math.floor(local);
-        const first = 4 + headerSize + (lane.offset + whole) * 6;
-        const mix = local - whole;
-        const fromX = body.readInt16LE(first);
-        const fromY = body.readInt16LE(first + 2);
-        return {
-          x:
-            header.origin[0] +
-            (fromX + (mix ? mix * (body.readInt16LE(first + 6) - fromX) : 0)) / index.positionScale,
-          y:
-            header.origin[1] +
-            (fromY + (mix ? mix * (body.readInt16LE(first + 8) - fromY) : 0)) / index.positionScale,
-          frame: body.readUInt16LE(first + (mix >= 0.5 ? 10 : 4)),
-        };
-      },
-    }));
-  });
-  return { schedules, sections };
-}
+export { readRoadAssets };
 
 type RoadSection = ReturnType<typeof readRoadAssets>["sections"][number];
 

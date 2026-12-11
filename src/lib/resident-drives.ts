@@ -60,6 +60,8 @@ export function residentDrive(id: string) {
             throw new Error(`Missing car for neighbourhood drive: ${id}`);
           }
           car.dataset.mapActivity = id;
+          const driver = slot.querySelector<HTMLCanvasElement>(`canvas[data-route="${id}-driver"]`);
+          if (driver) driver.dataset.mapActivity = id;
           car.removeAttribute("aria-hidden");
           car.setAttribute("role", "button");
           car.setAttribute("aria-label", label);

@@ -14,9 +14,20 @@ test("tapping an unlisted household shows its gesture at that house", async ({ p
   );
   await expect(page).toHaveURL((url) => url.searchParams.get("view") === "1246,1325,5.5");
   await expect(reader).toBeInViewport();
+  await expect(page.locator(".actor-highlight")).toBeAttached();
+  const zoomOut = page.getByRole("button", { name: "Verkleinern", exact: true });
+  for (let i = 0; i < 8; i++) await zoomOut.click();
+  await expect(reader).toBeHidden();
+  await expect(page.locator(".actor-highlight")).toHaveCount(0);
+  const zoomIn = page.getByRole("button", { name: "Vergrößern", exact: true });
+  for (let i = 0; i < 8; i++) await zoomIn.click();
+  await expect(reader).toBeInViewport();
+  await expect(page.locator(".actor-highlight")).toBeAttached();
 });
 
-test("the shopper can be followed on foot until the shop entrance", async ({ page }) => {
+test("the ALDI driver enters the shop, walks back and drives off in the same follow", async ({
+  page,
+}) => {
   await page.clock.install({ time: new Date(-1000) });
   await page.clock.pauseAt(new Date(0));
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -28,19 +39,28 @@ test("the shopper can be followed on foot until the shop entrance", async ({ pag
   await expect(page.locator(".drive-follow")).toContainText("Einkauf bei ALDI SÜD");
   await toggleMotion(page);
   await page.clock.fastForward(10_000);
-  const offset = await driver.evaluate((node) => {
-    const map = node.closest(".map-canvas")?.getBoundingClientRect();
-    if (!map) throw Error("Missing map");
-    const box = node.getBoundingClientRect();
-    return Math.hypot(
-      box.x + box.width / 2 - map.x - map.width / 2,
-      box.y + box.height / 2 - map.y - map.height / 2,
-    );
-  });
-  expect(offset).toBeLessThan(3);
+  const centreError = (route: string) =>
+    page.locator(`[data-route="${route}"]`).evaluate((node) => {
+      const map = node.closest(".map-canvas")?.getBoundingClientRect();
+      if (!map) throw Error("Missing map");
+      const box = node.getBoundingClientRect();
+      return Math.hypot(
+        box.x + box.width / 2 - map.x - map.width / 2,
+        box.y + box.height / 2 - map.y - map.height / 2,
+      );
+    });
+  expect(await centreError("aldi-driver")).toBeLessThan(3);
   await page.clock.fastForward(15_000);
-  await expect(page.locator(".drive-follow")).toHaveCount(0);
-  await expect(page).toHaveURL(/\?view=/);
+  const caption = page.locator(".drive-follow");
+  await expect(caption).toContainText("Im Laden");
+  await expect(page.locator(".actor-highlight")).toHaveCount(0);
+  await page.clock.fastForward(25_000);
+  await expect(caption).toContainText("Zurück zum Auto");
+  expect(await centreError("aldi-driver")).toBeLessThan(3);
+  await page.clock.fastForward(34_000);
+  await expect(caption).toContainText("Rückfahrt");
+  expect(await centreError("aldi-customer-car")).toBeLessThan(3);
+  await expect(page).toHaveURL(/#einkauf-aldi$/);
 });
 
 test("keyboard selection follows a specific walker, duck and bike rider", async ({ page }) => {

@@ -60,6 +60,7 @@ async function roadPatch(
   index: RoadIndex,
   schedules: RoadSchedules,
   lookup: RoadLookup,
+  preview: RoadLookup,
   templates: ReturnType<typeof maskedSprites>,
   signal: AbortSignal,
 ) {
@@ -110,6 +111,7 @@ async function roadPatch(
       title: vehicleTitles[kind],
       minZoom: schedule.wideView ? 0 : regionalTrafficZoom,
       location: schedule.purpose === "home" ? "Anwohnerverkehr" : "Durchgangsverkehr",
+      previewAt: (time) => preview(course, roadPosition(schedule, time, phase)),
       createTrack: () => roadCamera(lookup, course, schedule, phase),
     });
     const paint = modelPainter(
@@ -134,8 +136,9 @@ async function roadPatch(
     );
     let currentLane: Lane | undefined;
     let lastOrder = "";
+    let detailActive = false;
     return {
-      draw(lane: Lane, frame: number, x: number, y: number, density: number) {
+      draw(lane: Lane, frame: number, x: number, y: number, view: View) {
         if (currentLane !== lane) {
           currentLane = lane;
           canvas.className = lane.town ? "road-vehicle vehicle" : "road-vehicle";
@@ -151,7 +154,8 @@ async function roadPatch(
           canvas.style.zIndex = order;
           lastOrder = order;
         }
-        paint(frame, density);
+        if (!view.deferDetail) detailActive = true;
+        paint(frame, detailActive ? (view.density ?? 2) : 2);
       },
       hide() {
         paint.release();
@@ -193,7 +197,7 @@ async function roadPatch(
           return;
         }
         sprite ??= makeSprite(lane, vehicle, phase);
-        sprite.draw(lane, frame, x, y, view.density ?? 2);
+        sprite.draw(lane, frame, x, y, view);
       };
     });
   });
@@ -270,7 +274,17 @@ export async function regionalTraffic(
     };
     loaded.set(name, patch);
     pane.append(patch.node);
-    roadPatch(patch.node, name, atEdge, index, schedules, lookup, templates, patch.abort.signal)
+    roadPatch(
+      patch.node,
+      name,
+      atEdge,
+      index,
+      schedules,
+      lookup,
+      preview,
+      templates,
+      patch.abort.signal,
+    )
       .then((renderer) => {
         if (patch.abort.signal.aborted) return;
         Object.assign(patch, renderer);
@@ -290,6 +304,13 @@ export async function regionalTraffic(
           reportFailure(true);
         }
       });
+  }
+  // Route inspection is read-only. Sampling the past must neither rewind the
+  // live camera nor start downloads for roads outside the current view.
+  function preview(course: string, pose: number) {
+    const span = index.coursePatches[course].find(([first, end]) => first <= pose && pose < end);
+    if (!span) return;
+    return loaded.get(index.patches[span[2]][0])?.pointAt?.(course, pose);
   }
   // Following normally uses a visible patch. After a clock jump, load only
   // the patch containing the new pose, even if it is far outside the old view.

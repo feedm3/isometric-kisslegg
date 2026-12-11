@@ -2,7 +2,7 @@ import * as L from "leaflet";
 import atlas from "../data/atlas.json";
 import type { MapView } from "./map-url";
 
-export function sceneIdeaLayer(map: L.Map, focus: (view: MapView) => void) {
+export function sceneIdeaLayer(map: L.Map, placing: () => boolean, focus: (view: MapView) => void) {
   // Keep the number visible even when the point is directly under a landmark label.
   map.createPane("ideas").style.zIndex = "675";
   function display(
@@ -16,11 +16,11 @@ export function sceneIdeaLayer(map: L.Map, focus: (view: MapView) => void) {
       pick({ x: Number(x.toFixed(2)), y: Number(y.toFixed(2)), zoom: map.getZoom() });
     }
     function click(event: L.LeafletMouseEvent) {
-      place(event.latlng);
+      if (placing()) place(event.latlng);
     }
     const node = map.getContainer();
     function keydown(event: KeyboardEvent) {
-      if (event.target === node && event.key === "Enter") place(map.getCenter());
+      if (placing() && event.target === node && event.key === "Enter") place(map.getCenter());
     }
     map.on("click", click);
     node.addEventListener("keydown", keydown);

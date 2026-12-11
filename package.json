@@ -1,6 +1,6 @@
 {
   "name": "isometric-kisslegg",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "private": true,
   "license": "MIT",
   "packageManager": "pnpm@12.25.1",

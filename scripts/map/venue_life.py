@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import numpy as np
 from authored_traffic import overlaps, reserve, write_reservations
+from driver_journeys import write_journeys
 from resident_drives import TRIPS, plan_drives
 from shopping import SITES, check_bay_clearance, parking_bay, rounded
 from sources import ROOT
@@ -410,6 +411,7 @@ def main():
     (ROOT / "src/data/venues/venue-views.json").write_text(
         json.dumps(catalog, separators=(",", ":")) + "\n"
     )
+    write_journeys()
 
 
 if __name__ == "__main__":

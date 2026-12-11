@@ -1,5 +1,5 @@
 "use client";
-import { BookOpen, Info, Map as MapIcon, Minus, Plus, X } from "lucide-react";
+import { BookOpen, Dices, Info, Map as MapIcon, Minus, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { AtlasMap } from "../lib/map";
@@ -13,7 +13,7 @@ import { ActivityCaption } from "./activity-caption";
 import { AtlasInfo } from "./atlas-info";
 import { LocationControl } from "./location-control";
 import { PlaceGuide } from "./place-guide";
-import { SceneEditor } from "./scene-editor";
+import { EditorTools, SceneEditor } from "./scene-editor";
 import { ViewOptions } from "./view-options";
 
 export default function Atlas({
@@ -29,6 +29,8 @@ export default function Atlas({
   const [selected, select] = useState<PlaceId | null>(null);
   const [drawer, setDrawer] = useState(false);
   const [editor, setEditor] = useState<AtlasMap["editor"]>(null);
+  const [placing, setPlacing] = useState(true);
+  const [preview, setPreview] = useState(true);
   const [sidebarHidden, setSidebarHidden] = useState(false);
   const openButton = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -48,14 +50,19 @@ export default function Atlas({
   const [tracking, setTracking] = useState<Tracking>(false);
   const [driveStatus, setDriveStatus] = useState<string | null>(null);
   const [watchedActivity, setWatchedActivity] = useState<MapActivity | null>(null);
-  const openEditor = useCallback(() => {
-    if (watchedActivity) {
+  const placeIdeas = useCallback((value: boolean) => {
+    api.current?.editor?.setPlacing(value);
+    setPlacing(value);
+    if (value) {
       api.current?.saveView();
       setWatchedActivity(null);
-    }
+    } else setDrawer(false);
+  }, []);
+  const openEditor = useCallback(() => {
+    placeIdeas(true);
     setSidebarHidden(false);
     setDrawer(true);
-  }, [watchedActivity]);
+  }, [placeIdeas]);
   const watched = watchedActivity?.id ?? null;
   const visiblePins = poi && (!watchedActivity || scenePins);
   const ready = activities !== null;
@@ -73,6 +80,10 @@ export default function Atlas({
     api.current?.focus(id);
   }, []);
   const openActivity = useCallback((activity: MapActivity, moveCamera = true) => {
+    if (api.current?.editor) {
+      api.current.editor.setPlacing(false);
+      setPlacing(false);
+    }
     replaceMapTarget(activity.id);
     select(null);
     setScenePins(false);
@@ -179,7 +190,7 @@ export default function Atlas({
     api.current?.showTownOverview();
   }
   return (
-    <main className={editor ? "atlas editing" : "atlas"}>
+    <main className={editor ? (placing ? "atlas editing placing" : "atlas editing") : "atlas"}>
       <header className="masthead">
         <button
           type="button"
@@ -195,8 +206,25 @@ export default function Atlas({
         </button>
         <span className="mast-divider" />
         <span className="atlas-title">
-          Isometrischer Ortsatlas <small className="atlas-version">Version {version}</small>
+          <span>Isometrischer Ortsatlas</span>{" "}
+          <small className="atlas-version">Version {version}</small>
         </span>
+        {!editor && (
+          <button
+            type="button"
+            className="surprise-button"
+            disabled={!ready}
+            aria-label="Überrasch mich"
+            title="Überrasch mich – auch mit versteckten Szenen"
+            onClick={() => {
+              const next = api.current?.surprise(watchedActivity?.title);
+              if (next) openActivity({ ...next, discovery: true });
+            }}
+          >
+            <Dices size={19} aria-hidden="true" />
+            <span>Überrasch mich</span>
+          </button>
+        )}
         <button
           type="button"
           className="info-button"
@@ -218,8 +246,8 @@ export default function Atlas({
             className="map-canvas"
             aria-label="Ortskarte, mit Pfeiltasten verschieben"
             aria-description={
-              editor
-                ? undefined
+              editor && placing
+                ? "Mit der Eingabetaste die Kartenmitte markieren."
                 : "Mit der Eingabetaste zu den Figuren und Fahrzeugen. Mit Pfeiltasten wechseln, mit Eingabetaste auswählen, mit Escape zur Karte zurückkehren."
             }
           >
@@ -244,8 +272,22 @@ export default function Atlas({
             <span>N</span>
             <i />
           </div>
+          {editor && (
+            <EditorTools
+              placing={placing}
+              change={placeIdeas}
+              following={!!tracking}
+              preview={preview}
+              togglePreview={() => {
+                editor.setPreview(!preview);
+                setPreview(!preview);
+              }}
+            />
+          )}
           <ActivityCaption
             activity={watchedActivity}
+            editor={!!editor}
+            preview={!!editor && !placing && preview}
             tracking={tracking}
             driveStatus={tracking ? driveStatus : null}
             dismiss={() => {
@@ -347,6 +389,7 @@ export default function Atlas({
           {editor ? (
             <SceneEditor
               editor={editor}
+              placing={placing}
               version={version}
               open={openEditor}
               done={() => setDrawer(false)}

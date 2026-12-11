@@ -1,4 +1,5 @@
 import regionalTraffic from "../../public/map/road-life/index.json";
+import atlas from "../data/atlas.json";
 import bikepark from "../data/bikepark.json";
 import cyclingSchool from "../data/cycling-school.json";
 import ducks from "../data/ducks.json";
@@ -7,10 +8,15 @@ import schoolyard from "../data/schoolyard.json";
 import walks from "../data/walks.json";
 import type { SceneBounds } from "./map-activities";
 import { tileCoverage } from "./map-footprint";
+import { trafficMoments } from "./road-assets";
 
-// Import only at export time or in tests. The client gets the rectangles, not the pose data.
+// Import only at export time or in tests. Keep pose data out of the client bundle.
 const bikePoints = bikepark.flat();
+const junction = atlas.points.junction;
+const zaisenhofen = [8229, 5323];
 export const sceneBounds: SceneBounds = {
+  junction: { point: junction, activeSeconds: trafficMoments(junction, 54) },
+  zaisenhofen: { point: zaisenhofen, activeSeconds: trafficMoments(zaisenhofen, 106) },
   parkfest: parkfest.bounds,
   ducks: ducks.bounds,
   schoolyard: { bounds: schoolyard.bounds, focus: schoolyard.focus },

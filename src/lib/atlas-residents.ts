@@ -4,7 +4,7 @@ import { bindActor } from "./map-actor";
 import { fetchMapAsset } from "./map-asset";
 import { fitWorldPeriod } from "./map-clock";
 import { loadMapTexture, type MapTexture } from "./map-texture";
-import { residentDiscovery, residentTitles } from "./resident-discoveries";
+import { residentDiscovery, residentMinZoom, residentTitles } from "./resident-discoveries";
 import { minimumRepeatDistance } from "./resident-spacing";
 import { groundOrder, type StreetScene, type View } from "./street-sprites";
 
@@ -131,7 +131,12 @@ function residentActor(pane: HTMLElement, cell: string, row: Row) {
     canvas.setAttribute("aria-label", discovery.title);
     canvas.tabIndex = 0;
   } else {
-    bindActor(canvas, { title: residentTitles[style], point: [x, y], zoom: 5.5 });
+    bindActor(canvas, {
+      title: residentTitles[style],
+      point: [x, y],
+      zoom: 5.5,
+      minZoom: residentMinZoom,
+    });
   }
   const ctx = canvas.getContext("2d");
   if (!ctx) throw Error("Canvas unavailable");

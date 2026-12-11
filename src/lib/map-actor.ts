@@ -8,6 +8,8 @@ type MapActor = {
   zoom?: number;
   minZoom?: number;
   pointAt?: MapActivity["pointAt"];
+  previewAt?: MapActivity["pointAt"];
+  storyAt?: MapActivity["storyAt"];
   createTrack?: () => NonNullable<MapActivity["pointAt"]>;
 };
 
@@ -154,6 +156,7 @@ export function actorPicker(
   seconds: () => number,
   pick: (activity: MapActivity) => void,
   signal: AbortSignal,
+  enabled: () => boolean,
 ) {
   const registered = new Map(activities.map((activity) => [activity.id, activity]));
   function resolve(canvas?: HTMLCanvasElement): MapActivity | undefined {
@@ -162,13 +165,24 @@ export function actorPicker(
     const sceneId = canvas.closest<HTMLElement>("[data-scene-id]")?.dataset.sceneId;
     const id = canvas.dataset.mapActivity ?? actor?.id ?? sceneId ?? "";
     const scene = registered.get(id);
-    const picked = {
+    const picked: NonNullable<MapActivity["picked"]> = {
+      anchor: actor?.point,
+      previewAt: actor?.previewAt,
       minZoom: actor?.minZoom ?? scene?.routeLayer?.minZoom ?? scene?.layer.minZoom,
     };
     // A gesture must never reuse the previous trip's lap guard.
     const pointAt = actor?.createTrack?.() ?? actor?.pointAt;
     // Keep authored drive stops and discovery views intact.
     if (canvas.dataset.mapActivity || (!pointAt && !actor?.point && scene)) {
+      if (canvas.dataset.mapActivity && scene?.discovery && "point" in scene.view) {
+        picked.anchor = scene.view.point;
+        // Surround the full group without drawing through the animation.
+        if (scene.groupBounds) {
+          const [l, t, r, b] = scene.groupBounds;
+          picked.anchor = [(l + r) / 2, (t + b) / 2];
+          picked.span = Math.hypot(r - l, b - t);
+        }
+      }
       return scene && { ...scene, picked };
     }
     const title = scene?.title ?? actor?.title;
@@ -180,6 +194,7 @@ export function actorPicker(
       picked,
       location: actor.location ?? scene?.location ?? "",
       pointAt,
+      storyAt: actor.storyAt,
       view: { point, zoom: actor.zoom ?? 4.5 },
     };
   }
@@ -191,14 +206,16 @@ export function actorPicker(
     "pointerdown",
     (event) => {
       press =
-        event.isPrimary && event.button === 0 ? (resolve(actorAt(node, event)) ?? null) : null;
+        enabled() && event.isPrimary && event.button === 0
+          ? (resolve(actorAt(node, event)) ?? null)
+          : null;
     },
     { capture: true, passive: true, signal },
   );
   node.addEventListener(
     "keydown",
     (event) => {
-      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (!enabled() || event.altKey || event.ctrlKey || event.metaKey) return;
       const canvas = event.target;
       if (canvas === node && event.key === "Enter") {
         event.preventDefault();
@@ -226,6 +243,7 @@ export function actorPicker(
     { signal },
   );
   return (event: MouseEvent) => {
+    if (!enabled()) return;
     const activity = press === undefined ? resolve(actorAt(node, event)) : press;
     press = undefined;
     if (activity) pick(activity);

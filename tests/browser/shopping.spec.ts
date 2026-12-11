@@ -31,6 +31,7 @@ test("each shop frames its own customers and loads its close-up forecourt on dem
 
   for (const key of ["aldi", "feneberg", "edeka", "netto"] as const) {
     await page.goto(`/#einkauf-${key}`);
+    await expect(page.locator(".drive-follow")).toContainText("Zu Fuß zum Eingang");
     const driver = page.locator(`[data-route="${key}-driver"]`);
     await expect(driver).toBeInViewport();
     await page.goto(`/?view=${shopping[key].point.join(",")},6`);

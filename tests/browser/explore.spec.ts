@@ -1,0 +1,97 @@
+import { devices, expect, test } from "@playwright/test";
+import { mapActivities } from "../../src/lib/map-activities";
+import { sceneBounds } from "../../src/lib/scene-bounds";
+import { readRoadAssets, witness } from "../road-assets";
+
+const car = witness(readRoadAssets(), (lane) => lane.name === "Wangener Straße", 8228, 5323);
+const time = new Date(Date.UTC(2026, 0, 1) + Math.round(car.phase * 1000));
+const view = `view=${car.x},${car.y},5`;
+
+const { viewport, deviceScaleFactor, isMobile, hasTouch, userAgent } = devices["iPhone 13"];
+test.use({
+  browserName: "webkit",
+  channel: "",
+  viewport,
+  deviceScaleFactor,
+  isMobile,
+  hasTouch,
+  userAgent,
+});
+test("the ring stays on the selected car, releases cleanly and never exposes editor routes", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date(+time - 1000) });
+  await page.clock.pauseAt(time);
+  await page.goto(`/?${view}`);
+  const sprite = page.locator(`[data-vehicle="${car.id}"]`);
+  await sprite.tap();
+  await page.clock.runFor(450);
+  const ring = page.locator(".actor-highlight");
+  await expect(ring).toBeAttached();
+  const distance = () =>
+    sprite.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const marker = document.querySelector(".actor-highlight");
+      if (!marker) throw Error("Missing ring");
+      const b = marker.getBoundingClientRect();
+      return Math.hypot(box.x + box.width / 2 - b.x, box.y + box.height / 2 - b.y);
+    });
+  expect(await distance()).toBeLessThan(5);
+  await page.clock.runFor(750);
+  expect(await distance()).toBeLessThan(5);
+  await expect(page.locator(".route-toggle,.route-future,.route-past")).toHaveCount(0);
+  await page.getByRole("button", { name: "Verfolgung beenden" }).tap();
+  await expect(ring).toHaveCount(0);
+});
+
+test("surprise reveals a hidden scene without adding it to the guide", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(time);
+  // First group is a registered resident discovery. Use the same deterministic
+  // random choice again to check that the picker advances to another title.
+  await page.addInitScript(() => {
+    Math.random = () => 0;
+  });
+  await page.goto("/");
+  const dice = page.getByRole("button", { name: "Überrasch mich" });
+  await dice.tap();
+  const scene = mapActivities(sceneBounds).find((a) => a.id === new URL(page.url()).hash.slice(1));
+  expect(scene?.ambient).toBe(true);
+  if (!scene) throw Error("Missing surprise");
+  await expect(page.locator(".discovery-caption strong")).toHaveText(scene.title);
+  await expect(page.locator(`canvas[data-map-activity="${scene.id}"]`)).toBeInViewport();
+  await page.getByRole("button", { name: "Entdecken", exact: true }).tap();
+  await expect(
+    page.getByRole("list", { name: "Szenen" }).getByText(scene.title, { exact: true }),
+  ).toHaveCount(0);
+  await dice.tap();
+  await expect(page.getByRole("complementary")).toBeHidden();
+  await expect(page.locator(".discovery-caption strong")).not.toHaveText(scene.title);
+  await expect(page).not.toHaveURL(new RegExp(`#${scene.id}$`));
+});
+
+test("a narrow editor can switch from picking a position to inspecting a route by touch", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(time);
+  await page.goto(`/?editMode=true&${view}`);
+  await page.getByRole("button", { name: "Erkunden", exact: true }).tap();
+  await page.locator(`[data-vehicle="${car.id}"]`).tap();
+  await expect(page.locator("path.route-future")).toHaveAttribute("d", /L/);
+  await expect(page.locator(".idea-pin")).toHaveCount(0);
+  await page.getByRole("button", { name: "Route anzeigen" }).tap();
+  await expect(page.locator(".route-key")).toHaveCount(0);
+  await page.getByRole("button", { name: "Ort setzen" }).tap();
+  await page.locator(".map-canvas").tap({ position: { x: 165, y: 278 } });
+  await expect(page.getByRole("textbox")).toBeVisible();
+  await expect(page.locator(".idea-pin")).toHaveCount(1);
+});
+
+test("the village walk frames a pedestrian even at the far end of the path", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(new Date(510000));
+  await page.goto("/#spaziergang");
+  await expect(page.locator('[data-route="herrenstrasse-east"]')).toBeInViewport();
+});

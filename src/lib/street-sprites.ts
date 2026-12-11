@@ -12,6 +12,9 @@ export type View = {
   bottom: number;
   scale?: number;
   density?: number;
+  // Keep the original Retina artwork during a zoom out, but use the base
+  // sheet for newly exposed actors until the camera settles or reverses.
+  deferDetail?: boolean;
   padding?: number;
 };
 // Current world phase in seconds, independent of when this view was opened.
@@ -149,6 +152,7 @@ export function streetSprite(
   const detail =
     book.model && modelPainter(node, cell, density, paintBase, book.model, glaze, book.cleanFrame);
   let lastFrame = -1;
+  let detailActive = false;
   let lastX = Number.NaN,
     lastY = Number.NaN,
     lastAlpha = Number.NaN;
@@ -162,6 +166,7 @@ export function streetSprite(
       y > view.bottom + viewPadding;
     if (node.hidden !== hidden) node.hidden = hidden;
     if (hidden) {
+      detailActive = false;
       detail?.release();
       return;
     }
@@ -178,7 +183,8 @@ export function streetSprite(
     const sampled = mix < 0.5 ? pose : next;
     const frame = fixedPoint ? sampled : data.getUint16(sampled * 6 + 4, true);
     if (detail) {
-      detail(frame, view.density ?? density, sampled);
+      if (!view.deferDetail) detailActive = true;
+      detail(frame, detailActive ? (view.density ?? density) : density, sampled);
       return;
     }
     if (lastFrame === frame) return;
@@ -195,6 +201,7 @@ export function streetSprite(
     canvas: node,
     hide() {
       node.hidden = true;
+      detailActive = false;
       detail?.release();
     },
   });

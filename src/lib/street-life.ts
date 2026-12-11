@@ -100,11 +100,13 @@ export function streetLife(
   }
   function viewport(center: L.LatLng, zoom: number): View {
     const scale = 2 ** (zoom - atlas.nativeZoom);
+    const density = scale * window.devicePixelRatio;
     const at = map.project(center, atlas.nativeZoom);
     const half = map.getSize().divideBy(2 * scale);
     const margin = 32 / scale + 16;
     return {
-      density: Math.max(startingDensity, scale * window.devicePixelRatio),
+      density: Math.max(startingDensity, density),
+      deferDetail: density < startingDensity,
       padding: margin,
       left: at.x - half.x - margin,
       top: at.y - half.y - margin,
@@ -120,6 +122,7 @@ export function streetLife(
       zoom: Math.max(map.getZoom(), event.zoom),
       view: {
         density: Math.max(from.density ?? 1, to.density ?? 1),
+        deferDetail: to.deferDetail,
         padding: Math.min(from.padding ?? 0, to.padding ?? 0),
         left: Math.min(from.left, to.left),
         top: Math.min(from.top, to.top),

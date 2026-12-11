@@ -8,6 +8,7 @@ from functools import cache
 
 import numpy as np
 from authored_traffic import FPS, overlaps, reserve, schedule_phase, write_reservations
+from driver_journeys import write_journeys
 from figures import SHADES
 from lossless_webp import save_lossless_webp
 from PIL import Image, ImageDraw, ImageFont
@@ -750,6 +751,7 @@ def main():
             "point": [round(x.item()), round(y.item())],
         }
     (ROOT / "src/data/shopping.json").write_text(json.dumps(catalog, indent=2) + "\n")
+    write_journeys()
 
 
 if __name__ == "__main__":

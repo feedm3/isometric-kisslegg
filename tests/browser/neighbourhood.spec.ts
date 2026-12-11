@@ -71,7 +71,7 @@ test("all hidden garden discoveries have painted artwork, and a distant opening 
 });
 
 for (const drive of drives) {
-  test(`${drive.id} stays with the same car through its full itinerary and parking stops`, async ({
+  test(`${drive.id} follows the full itinerary through parking stops and visits`, async ({
     page,
   }) => {
     await stopTime(page);
@@ -118,15 +118,25 @@ for (const drive of drives) {
       elapsed += 64;
       await expect(selected).toBeInViewport();
       await expect(status).toContainText(drive.title);
-      const centreError = await selected.evaluate((el) => {
+      // The clock opens one second into the world cycle. During a visit the
+      // driver (or the shop entrance) is in the centre and the car stays put.
+      const walk = drive.walking;
+      const door = walk?.track.at(-1);
+      const local = (1 + elapsed / 1000 + drive.phase) % drive.period;
+      const visiting =
+        walk && door && local >= walk.start + door[0] && local < walk.start + door[0] + walk.dwell;
+      const parkedAt = drive.stops[0].point;
+      const shift = visiting ? [door[1] - parkedAt[0], door[2] - parkedAt[1]] : [0, 0];
+      const centreError = await selected.evaluate((el, [dx, dy]) => {
         const a = el.getBoundingClientRect();
         const b = document.querySelector(".map-canvas")?.getBoundingClientRect();
         if (!b) throw Error("Missing viewport");
+        const scale = a.width / Number.parseFloat(el.style.width);
         return Math.hypot(
-          (a.left + a.right - b.left - b.right) / 2,
-          (a.top + a.bottom - b.top - b.bottom) / 2,
+          (a.left + a.right - b.left - b.right) / 2 + dx * scale,
+          (a.top + a.bottom - b.top - b.bottom) / 2 + dy * scale,
         );
-      });
+      }, shift);
       expect(centreError).toBeLessThan(12);
       visited.add(await position());
       if ("stop" in visit && visit.stop) {
