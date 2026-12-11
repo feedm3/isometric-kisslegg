@@ -1,0 +1,73 @@
+import airfield from "../src/data/gliders.json" with { type: "json" };
+
+// Crop widths are CSS pixels at the scene's camera zoom. Only thumbnail capture
+// uses the optional custom view. Browser tests always open the public hash.
+/** @type {Record<string, {selector: string, width: number, offsetY?: number, view?: string, captureTime?: Date}>} */
+export const sceneShots = {
+  betonwerk: { selector: '.works-actor[data-route="fahrmischer"]', width: 530, offsetY: -112 },
+  "hotel-yoga": { selector: '.venue-actor[data-route^="yoga-"]', width: 200 },
+  klaeranlage: { selector: '.venue-actor[data-route="sample-bottle"]', width: 155 },
+  strandbad: { selector: '.venue-actor[data-route^="swimmer-"]', width: 130 },
+  "schlosspark-spielplatz": { selector: '.venue-actor[data-route="tower"]', width: 185 },
+  "pizza-express": { selector: '.venue-actor[data-route="punto"]', width: 148 },
+  parkfest: { selector: '.party-guest[data-route="guitar-3"]', width: 280 },
+  ice: { selector: 'canvas[data-route="ice"]', width: 220 },
+  arverio: { selector: 'canvas[data-route="arverio"]', width: 175 },
+  bodo: { selector: 'canvas[data-route="bodo"]', width: 165 },
+  "schlosspark-enten": { selector: ".pond-duck", width: 65 },
+  grundschule: { selector: '.schoolyard-person[data-route^="climb-"]', width: 195 },
+  fahrradschule: { selector: '.cycling-lesson[data-route^="child-"]', width: 130 },
+  "bikepark-runden": { selector: ".bike-rider", width: 105 },
+  segelflug: {
+    selector: ".sailplane",
+    width: 435,
+    view: `?view=${airfield.point.join(",")},6`,
+    captureTime: new Date(0), // The first glider is still on the launch strip.
+  },
+};
+
+for (const { id, name } of airfield.fleet) {
+  sceneShots[id] = { selector: `.sailplane[data-model="${name}"]`, width: 122 };
+}
+
+// Freeze moving actors at a repeatable point on the world clock.
+export const shotTime = new Date("2026-01-01T10:00:10Z");
+
+// Runs in the browser. Choose the closest visible canvas with painted pixels.
+export function paintedFrame({ selector, width, offsetY = 0 }) {
+  const nodes = [...document.querySelectorAll(selector)];
+  const map = document.querySelector(".map-canvas").getBoundingClientRect();
+  const cx = map.left + map.width / 2;
+  const cy = map.top + map.height / 2;
+  const height = Math.round((width * 48) / 68);
+  const candidates = nodes
+    .filter((actor) => {
+      if (!actor.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+        return false;
+      const rect = actor.getBoundingClientRect();
+      if (
+        rect.right < map.left ||
+        rect.left > map.right ||
+        rect.bottom < map.top ||
+        rect.top > map.bottom
+      )
+        return false;
+      const pixels = actor
+        .getContext("2d")
+        .getImageData(0, 0, actor.width, actor.height).data;
+      return pixels.some((channel, index) => index % 4 === 3 && channel > 0);
+    })
+    .map((node) => {
+      const rect = node.getBoundingClientRect();
+      return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    });
+  candidates.sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy));
+  if (!candidates.length) return null;
+  const [actor] = candidates;
+  return {
+    x: Math.round(Math.max(map.left, Math.min(map.right - width, actor.x - width / 2))),
+    y: Math.round(Math.max(map.top, Math.min(map.bottom - height, actor.y + offsetY - height / 2))),
+    width,
+    height,
+  };
+}

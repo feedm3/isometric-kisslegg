@@ -183,10 +183,12 @@ thumbnails.
 Every landmark has a map pin. Stories have a pin when listed or selected
 through a direct link. The sidebar lists scenes. For
 scene thumbnails, add each listed activity’s ID, actor selector and crop width
-to `scripts/scene-previews.mjs`. Build the atlas, then run that script with Node.js
-and Playwright Chromium installed (or set `PLAYWRIGHT_CHROME_CHANNEL=chrome`).
+to `scripts/scene-shots.mjs`. The browser suite uses the same selector to check
+the public scene link. Build the atlas, then run `node scripts/scene-previews.mjs`
+with Playwright Chromium installed (or set `PLAYWRIGHT_CHROME_CHANNEL=chrome`).
 It photographs each paused activity from the local export and writes three
-WebP sizes into `public/map/guide`. Rebuild to include the new images.
+WebP sizes into `public/map/guide`. Set `captureTime` on a shot if the actor
+leaves the crop at the default ten-second mark. Rebuild to include the new images.
 
 To include a village already covered by the regional survey, adjust the
 clockwise spline controls in `scripts/map/footprint.py` and regenerate the
@@ -675,7 +677,7 @@ full 720-second cycle. Run these commands to regenerate the packs alone.
 After changing a trajectory, run its generator without the flag to update
 the public poses and manifests too, then rebuild the ordinary road timetable.
 
-Each activity ships its own cropped base sprite book, delta-coded poses and small close-view model strips. After exporting, run `node scripts/scene-previews.mjs hotel-yoga klaeranlage strandbad schlosspark-spielplatz pizza-express`, then build again to publish the guide images.
+Each activity ships its own cropped base sprite book, delta-coded poses and small close-view model strips. In `map-activities.ts`, set `ambient` to `false` for a listed venue or `true` for a hidden one. The loader requests the venue’s `forecourt.rgba.webp` only when its manifest declares `decor`. After exporting, run `node scripts/scene-previews.mjs hotel-yoga klaeranlage strandbad schlosspark-spielplatz pizza-express`, then build again to publish the guide images.
 
 ## Gartenstraße and Blumenstraße
 

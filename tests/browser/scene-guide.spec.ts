@@ -1,10 +1,27 @@
 import { expect, test } from "@playwright/test";
+import { paintedFrame, sceneShots, shotTime } from "../../scripts/scene-shots.mjs";
+import { mapActivities } from "../../src/lib/map-activities";
+import { sceneBounds } from "../../src/lib/scene-bounds";
+
+const listed = mapActivities(sceneBounds).filter(({ ambient }) => !ambient);
+
+for (const { id, title } of listed) {
+  test(`#${id} opens on a painted actor and selects its guide row`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.clock.setFixedTime(shotTime);
+    await page.goto(`/#${id}`);
+    const scenes = page.getByRole("list", { name: "Szenen" });
+    const row = scenes.getByRole("button").filter({ has: page.getByText(title, { exact: true }) });
+    await expect(row).toHaveAttribute("aria-current", "location");
+    await page.waitForFunction(paintedFrame, sceneShots[id]);
+  });
+}
 
 test("scene rows frame their activity and keep the guide ready for the next pick", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.clock.setFixedTime(new Date("2026-01-01T10:00:10Z"));
+  await page.clock.setFixedTime(shotTime);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Szenen", exact: true })).toBeVisible();
   const guide = page.getByRole("complementary");
@@ -27,59 +44,23 @@ test("scene rows frame their activity and keep the guide ready for the next pick
   await expect(
     scenes.getByRole("list", { name: "Bahnhof Kißlegg" }).getByRole("button"),
   ).toHaveCount(3);
-  for (const [title, hash, actor] of [
-    ["Betonwerk Rinninger", "betonwerk", ".works-actor"],
-    ["Parkfest mit Livemusik", "parkfest", ".party-guest"],
-    ["ICE", "ice", '.train-car[data-route="ice"]'],
-    ["Arverio", "arverio", '.train-car[data-route="arverio"]'],
-    ["bodo-Regionalzug", "bodo", '.train-car[data-route="bodo"], .rural-coach[data-route="bodo"]'],
-    ["Enten auf dem Teich", "schlosspark-enten", ".pond-duck"],
-    ["Große Pause", "grundschule", ".schoolyard-person"],
-    ["Radfahrstunde", "fahrradschule", ".cycling-lesson"],
-    ["Runden im Bikepark", "bikepark-runden", ".bike-rider"],
-  ]) {
-    const row = scenes.getByRole("button", { name: new RegExp(title) });
+  await expect(scenes.getByRole("button")).toHaveCount(listed.length);
+  for (const { id, title } of listed) {
+    const row = scenes.getByRole("button").filter({ has: page.getByText(title, { exact: true }) });
+    await row.scrollIntoViewIfNeeded();
     await expect
       .poll(() => row.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth))
       .toBeGreaterThan(0);
     await row.click();
-    await expect(page).toHaveURL(new RegExp(`#${hash}$`));
+    await expect(page).toHaveURL(`/#${id}`);
     await expect(row).toHaveAttribute("aria-current", "location");
-    await expect
-      .poll(() =>
-        page.locator(actor).evaluateAll((actors) => {
-          const map = document.querySelector(".map-canvas")?.getBoundingClientRect();
-          return (
-            map &&
-            actors.some((node) => {
-              const r = node.getBoundingClientRect();
-              return (
-                r.width > 0 &&
-                r.height > 0 &&
-                r.right > map.left &&
-                r.left < map.right &&
-                r.bottom > map.top &&
-                r.top < map.bottom &&
-                getComputedStyle(node).visibility === "visible" &&
-                Number(getComputedStyle(node).opacity) > 0 &&
-                node instanceof HTMLCanvasElement &&
-                node
-                  .getContext("2d")
-                  ?.getImageData(0, 0, node.width, node.height)
-                  .data.some((value, i) => i % 4 === 3 && value > 0)
-              );
-            })
-          );
-        }),
-      )
-      .toBe(true);
+    await page.waitForFunction(paintedFrame, sceneShots[id]);
   }
   await page.getByRole("button", { name: "Ebenen" }).click();
   await expect(page.getByRole("switch", { name: "Leben auf der Karte" })).not.toBeChecked();
   await page.reload();
-  await expect(scenes.getByRole("button", { name: /Runden im Bikepark/ })).toHaveAttribute(
-    "aria-current",
-    "location",
+  await expect(scenes.locator('[aria-current="location"] strong')).toHaveText(
+    listed[listed.length - 1].title,
   );
 });
 

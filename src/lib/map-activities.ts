@@ -117,76 +117,86 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
     ],
   ] as const;
   const venuesAndTrips = [
-    [
-      "hotel-yoga",
-      "Yoga im Hotelgarten",
-      "Hotel Sonnenstrahl",
-      5.25,
-      () => import("../data/venues/hotel-yoga.json"),
-    ],
-    [
-      "klaeranlage",
-      "Kontrollgang an den Klärbecken",
-      "Kläranlage Kißlegg · Löhle 4",
-      4.75,
-      () => import("../data/venues/klaeranlage.json"),
-    ],
-    [
-      "strandbad",
-      "Badetag",
-      "Strandbad am Obersee",
-      4.5,
-      () => import("../data/venues/strandbad.json"),
-    ],
-    [
-      "schlosspark-spielplatz",
-      "Schaukeln und Rutschen",
-      "Spielplatz im Schlosspark",
-      5.5,
-      () => import("../data/venues/schlosspark-spielplatz.json"),
-    ],
-    [
-      "pizza-express",
-      "Pizza Tour",
-      "Da Salvatore · Steinbeisstraße 7/1",
-      5.25,
-      () => import("../data/venues/pizza-express.json"),
-    ],
-    [
-      "einkaufsfahrt",
-      "Vom Hotel zum Einkauf",
-      "Sonnenstrahl · Feneberg",
-      5,
-      () => import("../data/venues/einkaufsfahrt.json"),
-    ],
-    [
-      "besorgung-aldi",
-      "Einkaufsfahrt zu ALDI",
-      "Siemensstraße",
-      5,
-      () => import("../data/venues/besorgung-aldi.json"),
-    ],
-    [
-      "besorgung-netto",
-      "Einkaufsfahrt zu Netto",
-      "Erlenweg",
-      5,
-      () => import("../data/venues/besorgung-netto.json"),
-    ],
-    [
-      "besorgung-edeka",
-      "Einkaufsfahrt zu EDEKA",
-      "Erlenweg",
-      5,
-      () => import("../data/venues/besorgung-edeka.json"),
-    ],
-    [
-      "venue-parking",
-      "Parkende Autos",
-      "Besucherparkplätze",
-      4,
-      () => import("../data/venues/venue-parking.json"),
-    ],
+    {
+      id: "hotel-yoga",
+      title: "Yoga im Hotelgarten",
+      location: "Hotel Sonnenstrahl",
+      zoom: 5.25,
+      ambient: false,
+      manifest: () => import("../data/venues/hotel-yoga.json"),
+    },
+    {
+      id: "klaeranlage",
+      title: "Kontrollgang an den Klärbecken",
+      location: "Kläranlage Kißlegg · Löhle 4",
+      zoom: 4.75,
+      ambient: false,
+      manifest: () => import("../data/venues/klaeranlage.json"),
+    },
+    {
+      id: "strandbad",
+      title: "Badetag",
+      location: "Strandbad am Obersee",
+      zoom: 4.5,
+      ambient: false,
+      manifest: () => import("../data/venues/strandbad.json"),
+    },
+    {
+      id: "schlosspark-spielplatz",
+      title: "Schaukeln und Rutschen",
+      location: "Spielplatz im Schlosspark",
+      zoom: 5.5,
+      ambient: false,
+      manifest: () => import("../data/venues/schlosspark-spielplatz.json"),
+    },
+    {
+      id: "pizza-express",
+      title: "Pizza Tour",
+      location: "Da Salvatore · Steinbeisstraße 7/1",
+      zoom: 5.25,
+      ambient: false,
+      manifest: () => import("../data/venues/pizza-express.json"),
+    },
+    {
+      id: "einkaufsfahrt",
+      title: "Vom Hotel zum Einkauf",
+      location: "Sonnenstrahl · Feneberg",
+      zoom: 5,
+      ambient: true,
+      manifest: () => import("../data/venues/einkaufsfahrt.json"),
+    },
+    {
+      id: "besorgung-aldi",
+      title: "Einkaufsfahrt zu ALDI",
+      location: "Siemensstraße",
+      zoom: 5,
+      ambient: true,
+      manifest: () => import("../data/venues/besorgung-aldi.json"),
+    },
+    {
+      id: "besorgung-netto",
+      title: "Einkaufsfahrt zu Netto",
+      location: "Erlenweg",
+      zoom: 5,
+      ambient: true,
+      manifest: () => import("../data/venues/besorgung-netto.json"),
+    },
+    {
+      id: "besorgung-edeka",
+      title: "Einkaufsfahrt zu EDEKA",
+      location: "Erlenweg",
+      zoom: 5,
+      ambient: true,
+      manifest: () => import("../data/venues/besorgung-edeka.json"),
+    },
+    {
+      id: "venue-parking",
+      title: "Parkende Autos",
+      location: "Besucherparkplätze",
+      zoom: 4,
+      ambient: true,
+      manifest: () => import("../data/venues/venue-parking.json"),
+    },
   ] as const;
   return [
     ...discoveries.map((site) => ({ ...residentDiscovery(site), layer: residentLayer })),
@@ -359,21 +369,24 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
         error: "Der Bikepark konnte nicht geladen werden.",
       },
     },
-    ...venuesAndTrips.map(([id, title, location, zoom, manifest]) => {
+    ...venuesAndTrips.map(({ id, title, location, zoom, ambient, manifest }) => {
       const site = venues[id];
+      type VenueManifest = Awaited<ReturnType<typeof manifest>>["default"];
       return {
         id,
         title,
         location,
-        ambient: id === "venue-parking" || id === "einkaufsfahrt" || id.startsWith("besorgung-"),
+        ambient,
         pointAt:
           "camera" in site ? (elapsed: number) => driveCamera(site.camera, elapsed) : undefined,
         view: { point: site.point, zoom },
         layer: {
-          load:
-            id === "strandbad" || id === "klaeranlage"
-              ? lazyLoop(manifest, `${id}/actors`, `${id}/forecourt.rgba`, "venue-actor")
-              : lazyLoop(manifest, `${id}/actors`, undefined, "venue-actor"),
+          load: lazyLoop<VenueManifest>(
+            manifest,
+            `${id}/actors`,
+            `${id}/forecourt.rgba`,
+            "venue-actor",
+          ),
           minZoom: 2.5,
           bounds: site.bounds,
           error: `Die Szene „${title}“ konnte nicht geladen werden.`,

@@ -188,7 +188,7 @@ function detailGroup(
 export function loopingScene<M extends LoopManifest>(
   manifest: M,
   name: string,
-  decorName: LoopDecor<NoInfer<M>>,
+  decorName: NoInfer<LoopDecor<M>>,
   actorClass: string,
   activity?: { id: string; title: string },
 ) {
@@ -197,7 +197,7 @@ export function loopingScene<M extends LoopManifest>(
     signal: AbortSignal,
     refresh: () => void,
   ): Promise<StreetScene> => {
-    const decorPath = decorName && `${decorName}.webp`;
+    const decorPath = manifest.decor && decorName ? `${decorName}.webp` : undefined;
     const baseDecor = decorPath ? mapAsset(decorPath) : "";
     const [base, decor] = await Promise.all([
       loadSprites(manifest, `/map/${name}.bin`, manifest.sheetPath ?? `${name}.rgba.webp`, signal),

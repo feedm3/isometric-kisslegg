@@ -3,7 +3,7 @@ import type { LoopDecor, LoopManifest } from "./looping-scene";
 export function lazyLoop<M extends LoopManifest>(
   loadManifest: () => Promise<{ default: M }>,
   name: string,
-  decor: LoopDecor<NoInfer<M>>,
+  decor: NoInfer<LoopDecor<M>>,
   actorClass: string,
 ) {
   return async (pane: HTMLElement, signal: AbortSignal, refresh: () => void) => {
