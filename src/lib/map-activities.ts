@@ -433,10 +433,11 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       id,
       title,
       location,
-      ambient: true,
+      ambient: !["schlossstoerche", "apfel-im-hut", "platsch-am-obersee"].includes(id),
       discovery: true,
       groupBounds: bounds,
-      view: { point, zoom: 5.5 },
+      // Leave space for the highlight ring on a narrow phone.
+      view: { point, zoom: id === "platsch-am-obersee" ? 5.75 : 6 },
       layer: {
         bounds: [bounds],
         minZoom: 2.5,

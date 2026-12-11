@@ -90,6 +90,51 @@ The neighbourhood uses the LGL LoD2 residential building footprints, terrain and
 
 The dog catching a flying disc, the children's football game and the lakeside coffee break are fictional. The original miniature artwork in `scripts/map/encounters.py` and `public/map/encounters` uses the atlas garden painter and is available under CC BY 4.0. The lawn, pitch and lakeshore locations use the credited OpenStreetMap extracts (ODbL 1.0). The football game uses [grass pitch 376216305](https://www.openstreetmap.org/way/376216305), identified by its soccer tag in the pinned Geofabrik extract. The atlas places the game and picnic using the credited LGL DOP20 colour-infrared imagery. The dog scene uses the [dog school address in Burg](https://www.dogelements.info/kontakt/kontakdaten/) and its [training ground description](https://www.dogelements.info/meine-hundeschule/neu-dogelements-bewegt/). An LGL DOP20 colour crop locates the grass east of Burg 2 (EPSG:25832 bounds 564590,5293930,564800,5294120 at 1050 × 950 pixels, SHA-256 `b0c0e17c3f0f69849842b16cb0601e925478b4821e5437f72e37c951a0b7539c`). The disc game is an illustration. The operator does not document that specific activity in these sources. Their projection and visibility use the modified LGL terrain and foreground survey credited above (dl-de/by-2-0).
 
+#### Six local stories
+
+The original art in `scripts/map/{stork,market,lakeside,meadow,pasture,wedding}_scene.py`
+and the resulting encounter sheets and guide illustrations are available under
+CC BY 4.0. The characters, gestures, dialogue implied by the titles, equipment
+details and timing are fictional. No source photographs appear in the sprites.
+The sources below establish the settings.
+
+- **Neues Schloss.** [Die Störche Oberschwabens](https://www.stoerche-oberschwaben.de/kisslegg.html)
+  documents breeding at the palace, including two young in 2018. The illustrated
+  nest is on the west ridge junction of the LGL LoD2 roof at 566040.705,
+  5293177.871, 670.978 m. The historical account does not pinpoint the nest
+  or establish present occupancy.
+- **Rathausplatz.** The [municipal market guide](https://www.kisslegg.de/gaeste/erleben-entdecken/kisslegger-marktleben)
+  confirms the Saturday food market. The apple and flower stalls fit inside
+  both the OSM marketplace and the DOP20-derived forecourt. The stand layout
+  and selection of goods are illustrative.
+- **Obersee.** The [municipal Strandbad leaflet, p. 2](https://www.kisslegg.de/fileadmin/Dateien/Website/Dateien/Brosch%C3%BCren_und_Prospekte/rz_strandbadflyer_2019_web.pdf#page=2)
+  lists the 1 m and 3 m diving boards and a separate raft. The scene uses the
+  southern platform with the projecting board near 565773, 5294147.
+- **St. Anna.** The [municipal recreation guide](https://www.kisslegg.de/gaeste/erleben-entdecken/ausflugsziele/familienfreizeitgelaende)
+  describes the play lawn. The handstand uses a grassy opening within
+  [OSM playground 202514794](https://www.openstreetmap.org/way/202514794).
+- **Oberriedgarten.** [OSM way 1222562119](https://www.openstreetmap.org/way/1222562119)
+  is tagged as pasture in the pinned Geofabrik extract. The orthophoto
+  shows open grass. The cow, calf and blue tit are imagined.
+- **Bärenweiler.** [Heimat Bärenweiler](https://heimat-baerenweiler.de/dein-veranstaltungsort/heiraten)
+  describes garden weddings and outdoor photography. The scene uses the
+  grass between the former hospital building and the path. The arch and
+  exact photography spot are artistic choices.
+
+The artists used LGL-BW DOP20 RGB for manual placement and clearance checks
+on 11 December 2026. Bounds are EPSG:25832 at 20 cm per pixel, from
+`WMS_LGL-BW_ATKIS_DOP_20_C`, layer `IMAGES_DOP_20_RGB`. The LGL and
+OpenStreetMap licences and modifications above apply.
+
+| Site | WMS bounding box | SHA-256 of JPEG |
+| --- | --- | --- |
+| Neues Schloss | 565990,5293110,566130,5293220 | `01cd47f6083d0da33c65692f92acf42fe61aaf2c3ad6e3db74fdfc249edf90a6` |
+| Rathausplatz | 565970,5293150,566040,5293210 | `5ead37f54d14a2a44f94a1a286927660d678bea9a80813c05aed7a0d372c1fdf` |
+| Obersee | 565692,5294048,565902,5294208 | `e3e47ac2e36526b5f522fba712748c5095405c3f02e0951a78507fafd46ab6ea` |
+| St. Anna | 565250,5293300,565400,5293455 | `cc1f545f472e4141f1cc5e446e166b6277820da0d5a045d3fa69ee0d19f88a4f` |
+| Oberriedgarten | 563628,5292555,563848,5292715 | `c5562ec968b79a1fa97b36760ab08ce432fad857bd92869b7eaba73e94bb19a8` |
+| Bärenweiler | 564870,5291580,565070,5291770 | `a4dc8782dce6f329dd901a514b312d6957cd86573984888feba49fbea1089264` |
+
 ### Road and rail schedules
 
 Closed road itineraries, off-map rail extensions and the level-crossing positions use the pinned OpenStreetMap extracts credited above. The level-crossing extract stores OSM node IDs, projected local coordinates and distances along the survey track. Projection and clipping use the credited modified LGL elevation data. Routes, formation timetables, road volumes and closure windows are fictional. [Level-crossing extract](data/osm/rail-crossings.json)

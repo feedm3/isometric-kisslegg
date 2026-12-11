@@ -61,6 +61,13 @@ activity. The picker varies the activity before repeating a garden routine at
 another address. Look for a dog catching a disc in Burg, a football
 game at Am Sonnenbühl and a lakeside picnic by the Zellersee.
 
+Visit the storks on the palace roof (`#schlossstoerche`), the Saturday market
+(`#apfel-im-hut`) and the diving platform (`#platsch-am-obersee`) from the
+scene list. Three more stories are tucked away on the St. Anna play lawn
+(`#handstand`), in a pasture at Oberriedgarten (`#hatschi`) and at a wedding
+in Bärenweiler (`#hochzeitsfoto`). The [site notes](ATTRIBUTION.md#six-local-stories)
+distinguish the real settings from the imagined encounters.
+
 Tap a person, animal or vehicle to see its German scene or activity name.
 A ring marks the selected moving actor. On connected errands the camera
 follows the driver to the door, waits there while they are inside, and follows

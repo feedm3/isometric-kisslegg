@@ -4,6 +4,21 @@ import airfield from "../src/data/gliders.json" with { type: "json" };
 // uses the optional custom view. Browser tests always open the public hash.
 /** @type {Record<string, {selector: string, width: number, offsetY?: number, view?: string, captureTime?: Date}>} */
 export const sceneShots = {
+  schlossstoerche: {
+    selector: 'canvas[data-route="schlossstoerche"]',
+    width: 108,
+    captureTime: new Date(2300),
+  },
+  "apfel-im-hut": {
+    selector: 'canvas[data-route="apfel-im-hut"]',
+    width: 238,
+    captureTime: new Date(2125),
+  },
+  "platsch-am-obersee": {
+    selector: 'canvas[data-route="platsch-am-obersee"]',
+    width: 298,
+    captureTime: new Date(0),
+  },
   betonwerk: { selector: '.works-actor[data-route="fahrmischer"]', width: 530, offsetY: -112 },
   "hotel-yoga": { selector: '.venue-actor[data-route^="yoga-"]', width: 200 },
   klaeranlage: { selector: '.venue-actor[data-route="sample-bottle"]', width: 155 },

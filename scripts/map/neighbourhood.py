@@ -141,7 +141,8 @@ def baked_frames(
         and xx[-1] < depth.shape[1]
         and yy[-1] < depth.shape[0]
     ):
-        z = ground(terrain, *garden)
+        # A surveyed roof ridge supplies its own support height.
+        z = garden[2] if len(garden) == 3 else ground(terrain, *garden)
         foreground = depth[np.ix_(yy, xx)]
     else:
         # A regional site can also lie beyond the limits of the town DGM.
@@ -169,7 +170,35 @@ def baked_frames(
     return result, round(float(min(fractions)), 3)
 
 
-def sheet(frames, path):
+def pack_motion(image, rect, count):
+    """Keep stationary pixels once above a grid of the moving regions."""
+    w, h = rect["width"], rect["height"]
+    rows = math.ceil(count / COLS)
+    poses = np.asarray(image).reshape(rows, h, COLS, w, 4)
+    first = poses[0, :, 0]
+    changed = np.any(poses != first[:, None], axis=(0, 2, 4))
+    y, x = np.where(changed)
+    if not len(x):
+        return image
+    left, top = int(x.min()), int(y.min())
+    width, height = int(np.ptp(x)) + 1, int(np.ptp(y)) + 1
+    size = max(w, width * COLS), h + rows * height
+    # Keep a regular sheet if splitting would save less than a third.
+    if size[0] * size[1] * 3 > image.width * image.height * 2:
+        return image
+    rect["motion"] = [left, top, width, height]
+    packed = Image.new("RGBA", size)
+    packed.paste(image.crop((0, 0, w, h)))
+    packed.paste(0, (left, top, left + width, top + height))
+    for i in range(count):
+        row, col = divmod(i, COLS)
+        u, v = col * w + left, row * h + top
+        patch = image.crop((u, v, u + width, v + height))
+        packed.paste(patch, (col * width, h + row * height))
+    return packed
+
+
+def sheet(frames, path, *, compact=False):
     boxes = [im.getbbox() for im in frames]
     l = min(b[0] for b in boxes)
     t = min(b[1] for b in boxes)
@@ -189,8 +218,11 @@ def sheet(frames, path):
         image = image.quantize(
             colors=255, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE
         ).convert("RGBA")
+    rect = {"left": l, "top": t, "width": width, "height": height}
+    if compact:
+        image = pack_motion(image, rect, len(frames))
     image.save(path, format="WEBP", lossless=True, exact=True, method=4)
-    return {"left": l, "top": t, "width": width, "height": height}
+    return rect
 
 
 def bake(output):

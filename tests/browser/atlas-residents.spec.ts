@@ -273,6 +273,9 @@ test("the shared Bachmühle garden opens on two neighbours and their planted bed
   page,
 }) => {
   const { point, id } = witness("Bachmühle");
+  // Both coats shift toward the centre during the wave. Compare their
+  // resting positions at the same instant on every run.
+  await page.clock.setFixedTime(new Date(3600));
   await page.goto(view(point, 6));
   const scene = page.locator(`${actors}[data-map-activity="${id}"]`);
   await expect(scene).toHaveAttribute("data-density", "12");

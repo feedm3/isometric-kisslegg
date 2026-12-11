@@ -26,7 +26,7 @@ type Book = {
   cell: number;
   columns: number;
   fixed?: boolean;
-  frame?: { left: number; top: number; width: number; height: number };
+  frame?: { left: number; top: number; width: number; height: number; motion?: number[] };
   routes: { offset: number; length: number; returnOffset?: number }[];
 };
 
@@ -131,9 +131,28 @@ export function streetSprite(
   if (!context) throw new Error("Canvas unavailable");
   const ctx = context;
   pane.append(node);
+  // Fixed miniatures may share a background above the moving crop grid.
+  const motion = book.fixed && book.frame?.motion;
+  if (motion) ctx.drawImage(sheet, 0, 0, width, height, 0, 0, width, height);
   function paintBase(target: CanvasRenderingContext2D, frame: number) {
     if (book.paintFrame) {
       book.paintFrame(target, frame);
+      return;
+    }
+    if (motion) {
+      const [x, y, w, h] = motion;
+      target.clearRect(x, y, w, h);
+      target.drawImage(
+        sheet,
+        (frame % columns) * w,
+        height + Math.floor(frame / columns) * h,
+        w,
+        h,
+        x,
+        y,
+        w,
+        h,
+      );
       return;
     }
     target.clearRect(0, 0, width, height);

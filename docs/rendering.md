@@ -719,3 +719,25 @@ poses at each density. Rebuild `src/data/resident-art.json` and the WebP
 strips together with `atlas_resident_art.py`. The client restores the offset
 inside the original 12 × 12 native pixel canvas so a detail upgrade keeps
 the same ground contact and picking bounds.
+
+### Outdoor encounters
+
+Run `.venv/bin/python scripts/map/encounters.py` with the surveyed town height
+and depth caches and regional geometry available. Each entry supplies a site
+in local metres and a painter for a 48-frame cycle. A third coordinate gives
+the surveyed support elevation relative to 640 m for the palace ridge. The
+same elevation drives both projection and foreground masking. Keep all painted
+parts inside the 38-pixel work area and at least 99% visible in every pose.
+The [source record](../ATTRIBUTION.md#six-local-stories) identifies each site.
+
+Fixed sheets share a crop over the whole cycle. When enough scenery stays
+still, `pack_motion` puts a single static image above a grid of animated
+patches. The optional `frame.motion` tuple records patch x, y, width and height
+within that crop, in sheet pixels. The sprite canvas draws the static region
+once and replaces the whole moving region at each pose, including transparent
+pixels. Base and detail sheets can make this choice independently.
+
+After building, run `pnpm review:run node scripts/scene-previews.mjs schlossstoerche apfel-im-hut platsch-am-obersee`
+and build again to include updated guide previews. All encounters also work
+with direct links and the surprise picker. Use the encounter tests to check
+the detail density, response sizes, fallback and individual gestures.

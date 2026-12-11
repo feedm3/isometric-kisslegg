@@ -1,16 +1,22 @@
-"""Bake three fictional outdoor encounters with the town's garden miniature painter.
+"""Bake fictional outdoor encounters with the town's garden miniature painter.
 
 Run .venv/bin/python scripts/map/encounters.py after the town and regional scenery builds.
 Each site uses local east/north metres relative to (566000, 5293000), the town
 terrain and depth survey, and the same ground anchor at all three art densities.
-Review #fliegende-scheibe, #doppelpass and #kaffeepause-am-see at zoom 6.
+Sites on roofs include the local LoD2 height above the atlas datum.
 """
 
 import math
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import lakeside_scene
+import market_scene
+import meadow_scene
 import numpy as np
+import pasture_scene
+import stork_scene
+import wedding_scene
 from neighbourhood import BASE, CLOSE, COLS, MIDDLE, baked_frames, sheet, write_json
 from neighbourhood_art import (
     AX,
@@ -272,6 +278,12 @@ def coffee(p, phase):
 
 # Camera target, projected from the reviewed lawn, pitch and lakeshore sites.
 SCENES = [
+    *stork_scene.SCENES,
+    *market_scene.SCENES,
+    *lakeside_scene.SCENES,
+    *meadow_scene.SCENES,
+    *pasture_scene.SCENES,
+    *wedding_scene.SCENES,
     # Open grass within the dog training ground east of Burg 2 (DOP20).
     (
         "fliegende-scheibe",
@@ -311,8 +323,12 @@ def bake(destination):
         folder = destination / "encounters" / key
         folder.mkdir(parents=True, exist_ok=True)
         # The town DGM's one-metre cells are centred on half metres.
-        inside = all(-999.5 <= c < 999.5 for c in site)
-        anchor = project(*site, ground(terrain, *site)) if inside else pixel(site)
+        if len(site) == 3:
+            anchor = project(*site)
+        elif all(-999.5 <= c < 999.5 for c in site):
+            anchor = project(*site, ground(terrain, *site))
+        else:
+            anchor = pixel(site)
         point = [round(float(c) * 8) / 8 for c in anchor]
 
         def paint(_kind, phase, _shade, density, artist=draw):
@@ -336,7 +352,7 @@ def bake(destination):
                 ]
             )
             path = folder / f"{suffix}.rgba.webp"
-            rect = sheet(frames, path)
+            rect = sheet(frames, path, compact=True)
             if density == CLOSE:
                 left = point[0] - AX + rect["left"] / CLOSE
                 top = point[1] - AY + rect["top"] / CLOSE
