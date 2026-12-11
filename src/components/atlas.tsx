@@ -16,6 +16,7 @@ import { LocationControl } from "./location-control";
 import { PlaceGuide } from "./place-guide";
 import { RouteTimeline } from "./route-timeline";
 import { EditorTools, SceneEditor } from "./scene-editor";
+import { SceneCelebration, useSceneUnlock } from "./scene-unlock";
 import { ViewOptions } from "./view-options";
 
 export default function Atlas({
@@ -50,6 +51,7 @@ export default function Atlas({
   const [playing, setPlaying] = useState(false);
   const [sceneErrors, setSceneErrors] = useState<string[]>([]);
   const [activities, setActivities] = useState<MapActivity[] | null>(null);
+  const { unlocked, celebrating, tryUnlock } = useSceneUnlock();
   const [tracking, setTracking] = useState<Tracking>(false);
   const [driveStatus, setDriveStatus] = useState<string | null>(null);
   const [watchedActivity, setWatchedActivity] = useState<MapActivity | null>(null);
@@ -166,7 +168,7 @@ export default function Atlas({
       api.current = map;
       setEditor(map.editor);
       syncMotion();
-      setActivities(map.activities.filter((activity) => !activity.ambient));
+      setActivities(map.activities);
       // createMap has already framed and started following the linked activity.
       if (target) syncLocation(false);
     } catch {
@@ -192,6 +194,12 @@ export default function Atlas({
     host.current?.focus({ preventScroll: true });
   }
   function overview() {
+    if (!editor && tryUnlock()) {
+      select(null);
+      toggleGuide(true);
+      guideHeading.current?.closest("aside")?.scrollTo(0, 0);
+      return;
+    }
     replaceMapTarget("");
     select(null);
     setWatchedActivity(null);
@@ -244,6 +252,7 @@ export default function Atlas({
           <span>Über die Karte</span>
         </button>
       </header>
+      {celebrating && activities && <SceneCelebration count={activities.length} />}
       <div className={`workspace${sidebarHidden ? " sidebar-hidden" : ""}`}>
         <section
           className="map-frame"
@@ -415,6 +424,7 @@ export default function Atlas({
             <PlaceGuide
               selected={selected}
               activities={activities ?? []}
+              unlocked={unlocked}
               tracking={tracking}
               watch={(activity) => {
                 if (tracking && watched === activity.id && activity.pointAt) {

@@ -4,16 +4,6 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { chromium } from "@playwright/test";
 import { paintedFrame, sceneShots, shotTime } from "./scene-shots.mjs";
 
-// Keep the optional supermarket captures available for the ambient shopping tours.
-const shots = { ...sceneShots };
-for (const key of ["feneberg", "netto", "edeka", "aldi"]) {
-  shots[`einkauf-${key}`] = {
-    selector: `.shopping-actor[data-route="${key}-driver"]`,
-    width: 190,
-    captureTime: new Date(0), // The driver is walking from the bay to the shop.
-  };
-}
-
 const preview = spawn(process.execPath, ["scripts/preview.mjs"], {
   env: { ...process.env, ATLAS_PREVIEW_PORT: "0" },
   stdio: ["ignore", "pipe", "inherit"],
@@ -24,7 +14,7 @@ try {
   const url = message.toString().trim().split(" ").at(-1);
   browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHROME_CHANNEL || undefined });
   await mkdir("public/map/guide", { recursive: true });
-  for (const [id, shot] of Object.entries(shots)) {
+  for (const [id, shot] of Object.entries(sceneShots)) {
     if (process.argv.length > 2 && !process.argv.slice(2).includes(id)) continue;
     const page = await browser.newPage({
       viewport: { width: 1400, height: 900 },

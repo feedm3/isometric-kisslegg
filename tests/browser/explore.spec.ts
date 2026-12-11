@@ -136,3 +136,27 @@ test("linked and listed cameras can be stopped with the mobile guide closed", as
   await expect(page.locator(".actor-highlight")).toHaveCount(0);
   await expect(page).toHaveURL(/\?view=[^#]+$/);
 });
+
+test("four taps reveal the drawer without motion and a hidden story can be picked", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const logo = page.getByRole("button", { name: "Kißlegg – zur Kartenübersicht" });
+  for (let i = 0; i < 4; i++) await logo.tap();
+  await expect(page.getByText(/Glückwunsch/)).toBeVisible();
+  await expect(page.locator(".confetti i").first()).toHaveCSS("animation-name", "none");
+  const drawer = page.getByRole("complementary");
+  await expect(drawer).toBeVisible();
+  await drawer.getByRole("searchbox").fill("Kuckuck");
+  await drawer.getByRole("button", { name: /Kuckuck, Mama/ }).tap();
+  await expect(page).toHaveURL("/#gummistiefel");
+  await expect(drawer).toBeHidden();
+  await page.reload();
+  await page.getByRole("button", { name: "Entdecken", exact: true }).tap();
+  await expect(drawer.getByRole("button", { name: /Kuckuck, Mama/ })).toHaveAttribute(
+    "aria-current",
+    "location",
+  );
+  await expect(page.getByText(/Glückwunsch/)).toHaveCount(0);
+});

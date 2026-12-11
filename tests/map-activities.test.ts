@@ -23,8 +23,8 @@ test("every baked venue has a registered activity", () => {
   expect(ids).toEqual(expect.arrayContaining(Object.keys(venues)));
 });
 
-test("all listed scenes have a capture and three published thumbnail sizes", () => {
-  const listed = activities.filter(({ ambient }) => !ambient).map(({ id }) => id);
+test("all scenes in the complete guide have a capture and three published thumbnail sizes", () => {
+  const listed = [...new Set(activities.map(({ id, thumbnail }) => thumbnail ?? id))];
   expect(Object.keys(sceneShots).sort()).toEqual(listed.sort());
   for (const id of listed) {
     for (const density of [1, 2, 3]) {

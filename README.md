@@ -61,6 +61,17 @@ activity. The picker varies the activity before repeating a garden routine at
 another address. Look for a dog catching a disc in Burg, a football
 game at Am Sonnenbühl and a lakeside picnic by the Zellersee.
 
+<details>
+<summary>Complete guide (spoiler)</summary>
+
+Activate the Kißlegg logo four times within three seconds to reveal every
+registered scene. Search by title or place. The browser remembers the unlock
+in `localStorage` under `isometric-kisslegg.all-scenes`. With storage blocked,
+the complete guide stays available until the page closes or reloads. Visitors
+who prefer reduced motion get the confirmation without confetti.
+
+</details>
+
 Visit the storks on the palace roof (`#schlossstoerche`), the Saturday market
 (`#apfel-im-hut`) and the diving platform (`#platsch-am-obersee`) from the
 scene list. Three more stories are tucked away on the St. Anna play lawn

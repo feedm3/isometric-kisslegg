@@ -1,3 +1,7 @@
+import encounters from "../src/data/encounters.json" with { type: "json" };
+import gardens from "../src/data/neighbourhood.json" with { type: "json" };
+import residents from "../src/data/resident-discoveries.json" with { type: "json" };
+import drives from "../src/data/resident-drives.json" with { type: "json" };
 import airfield from "../src/data/gliders.json" with { type: "json" };
 
 // Crop widths are CSS pixels at the scene's camera zoom. Only thumbnail capture
@@ -64,6 +68,72 @@ export const sceneShots = {
 for (const { id, name } of airfield.fleet) {
   sceneShots[id] = { selector: `.sailplane[data-model="${name}"]`, width: 122 };
 }
+
+// The complete guide shares one representative crop per repeated resident motif.
+// Each row still uses its own location and camera target.
+for (const { id, styleIndex } of residents) {
+  sceneShots[`resident-${styleIndex}`] ??= {
+    view: `#${id}`,
+    selector: `canvas[data-map-activity="${id}"]`,
+    width: 98,
+  };
+}
+for (const { id, bounds } of gardens) {
+  const [left, top, right, bottom] = bounds[0];
+  sceneShots[id] = {
+    selector: `.neighbourhood-resident[data-route^="${id}-"]`,
+    width: Math.max(100, (right - left) * 7, (bottom - top) * 10),
+  };
+}
+const moments = {
+  "endlich-da": 1750,
+  glanzparade: 1780,
+  gummistiefel: 1500,
+  bienenbart: 3000,
+  bluetenregen: 3000,
+  eisnase: 3125,
+  handstand: 2120,
+  hatschi: 2375,
+  hochzeitsfoto: 3000,
+  "fliegende-scheibe": 2250,
+};
+for (const { id, bounds: [left, top, right, bottom] } of encounters) {
+  sceneShots[id] ??= {
+    selector: `canvas[data-map-activity="${id}"]`,
+    width: Math.max((right - left) * 10, (bottom - top) * 13),
+    captureTime: new Date(moments[id] ?? 0),
+  };
+}
+for (const { id } of drives) {
+  sceneShots[id] = {
+    selector: `.resident-drive[data-route="${id}"]`,
+    width: 128,
+    captureTime: id === "besuch-beim-gartenfest" ? new Date(88500) : undefined,
+  };
+}
+for (const key of ["aldi", "feneberg", "edeka", "netto"]) {
+  sceneShots[`einkauf-${key}`] = {
+    selector: `.shopping-actor[data-route="${key}-driver"]`,
+    width: 190,
+    captureTime: new Date(0),
+  };
+  if (key !== "feneberg") {
+    sceneShots[`besorgung-${key}`] = {
+      selector: `.venue-actor[data-route^="besorgung-${key}-"]`,
+      width: 155,
+      captureTime: key === "edeka" ? undefined : new Date(0),
+    };
+  }
+}
+sceneShots.einkaufsfahrt = { selector: '.venue-actor[data-route="tour-car"]', width: 155 };
+sceneShots["venue-parking"] = { selector: '.venue-actor[data-route^="venue-parking-"]', width: 195 };
+sceneShots.spaziergang = { selector: ".walker", width: 90 };
+sceneShots.kreuzung = { selector: ".road-vehicle", width: 135 };
+sceneShots["zaisenhofen-verkehr"] = {
+  selector: ".road-vehicle",
+  width: 88,
+  captureTime: new Date(5000),
+};
 
 // Freeze moving actors at a repeatable point on the world clock.
 export const shotTime = new Date("2026-01-01T10:00:10Z");

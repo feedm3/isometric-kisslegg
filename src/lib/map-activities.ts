@@ -32,9 +32,10 @@ export type MapActivity = {
   drive?: { phase: number; period: number; stops: { start: number; end: number; label: string }[] };
   discovery?: boolean;
   ambient?: boolean;
+  thumbnail?: string;
   excludeFromSurprise?: boolean;
   activeSeconds?: string;
-  group?: "rail" | "flight";
+  group?: "rail" | "flight" | "residents";
   view: { bounds: number[] } | { point: number[]; zoom: number };
 };
 

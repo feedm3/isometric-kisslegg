@@ -183,7 +183,10 @@ thumbnails.
 Every landmark has a map pin. Stories have a pin when listed or selected
 through a direct link. The sidebar lists scenes. For
 scene thumbnails, add each listed activity’s ID, actor selector and crop width
-to `scripts/scene-shots.mjs`. The browser suite uses the same selector to check
+to `scripts/scene-shots.mjs`. The complete guide needs previews for ambient
+activities too. Repeated resident motifs share a representative thumbnail
+(`resident-<styleIndex>`) while each location keeps its own link. For the
+default guide, the browser suite uses the same selector to check
 the public scene link. Build the atlas, then run `node scripts/scene-previews.mjs`
 with Playwright Chromium installed (or set `PLAYWRIGHT_CHROME_CHANNEL=chrome`).
 It photographs each paused activity from the local export and writes three
