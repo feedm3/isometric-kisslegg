@@ -12,9 +12,10 @@ import { MapBackdrop, paintTouchBackdrop } from "./map-backdrop";
 import { mapClock } from "./map-clock";
 import { followCamera, type Tracking } from "./map-follow";
 import { cloudMargin, containsPoint, tileCoverage } from "./map-footprint";
+import { activateMarker } from "./map-marker";
 import { mapSelection } from "./map-selection";
 import { AtlasTiles } from "./map-tiles";
-import { type MapView, maximumZoom, replaceMapView } from "./map-url";
+import { type MapView, mapViewAt, maximumZoom, minimumZoom, replaceMapView } from "./map-url";
 import { NetworkTracks } from "./network-tracks";
 import { type PlaceId, places, points } from "./places";
 import { sceneIdeaLayer } from "./scene-idea-layer";
@@ -84,7 +85,7 @@ export function createMap(node: HTMLElement, options: Options) {
     scrollWheelZoom: false,
     trackResize: false, // The ResizeObserver also tracks changes to the guide width.
     attributionControl: false,
-    minZoom: -5,
+    minZoom: minimumZoom,
     maxZoom: maximumZoom,
     bounceAtZoomLimits: false,
     zoomSnap: 0.25,
@@ -145,8 +146,7 @@ export function createMap(node: HTMLElement, options: Options) {
   let panStart: L.LatLng | undefined;
   function saveView() {
     if (locationView || tracking.active()) return;
-    const { x, y } = map.project(map.getCenter(), atlas.nativeZoom);
-    replaceMapView({ x, y, zoom: map.getZoom() });
+    replaceMapView(mapViewAt(map.project(map.getCenter(), atlas.nativeZoom), map.getZoom()));
   }
   function scheduleMapUrl() {
     if (panStart && map.project(panStart).distanceTo(map.project(map.getCenter())) > 1)
@@ -328,7 +328,7 @@ export function createMap(node: HTMLElement, options: Options) {
   const tiles = new AtlasTiles({
     bounds: extent,
     noWrap: true,
-    minZoom: -5,
+    minZoom: minimumZoom,
     maxZoom: maximumZoom,
     tileSize: 256,
     keepBuffer: 1,
@@ -359,14 +359,7 @@ export function createMap(node: HTMLElement, options: Options) {
       marker.addTo(layer);
       return;
     }
-    marker.on("click", callback).addTo(layer);
-    marker.getElement()?.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        event.stopPropagation();
-        callback();
-      }
-    });
+    activateMarker(marker.addTo(layer), callback);
   }
   let nameCenter: L.Point | undefined;
   let nameZoom: number | undefined;
@@ -528,7 +521,7 @@ export function createMap(node: HTMLElement, options: Options) {
           Math.max(1, size.y - 24) / (south - north),
         ),
       );
-    const minimum = Math.max(-5, Math.min(1, Math.floor(fit * 4) / 4));
+    const minimum = Math.max(minimumZoom, Math.min(1, Math.floor(fit * 4) / 4));
     map.setMinZoom(Math.min(minimum, map.sharedView?.zoom ?? minimum));
     fitPanBounds(map.getZoom());
     options.zoomChanged(map.getZoom() < map.getMaxZoom(), map.getZoom() > map.getMinZoom());

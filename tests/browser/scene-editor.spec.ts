@@ -30,6 +30,7 @@ test("scene ideas round-trip through the editor, native map coordinates and JSON
   await description.fill("Eine Führung im Schlosshof");
   await expect(visibility).toBeChecked();
   await save.click();
+  await expect(download).toContainText("(1)");
   await expect(page.locator(".idea-pin")).toHaveCount(1);
 
   await page.mouse.click(center.x - 100, center.y + 85);
@@ -38,12 +39,14 @@ test("scene ideas round-trip through the editor, native map coordinates and JSON
   await page.mouse.click(center.x + 120, center.y - 80);
   await expect(visibility).not.toBeChecked();
   await save.click();
+  await expect(download).toContainText("(2)");
   await page.reload();
   await expect(page.locator(".idea-pin")).toHaveCount(2);
   await page.getByTitle("Szenenidee 1").click();
   await expect(description).toHaveValue("Eine Führung im Schlosshof");
   await description.fill("Eine Schlossführung");
   await save.click();
+  await expect(page.getByRole("button", { name: /Eine Schlossführung/ })).toBeVisible();
   await expect(download).toContainText("(2)");
   const pending = page.waitForEvent("download");
   await download.click();
@@ -108,6 +111,8 @@ test("touch editing keeps the map available and supports cancel and delete", asy
     await page.getByRole("button", { name: /Reh am Waldrand/ }).tap();
     page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "Idee löschen" }).tap();
+    await expect(list).toBeVisible();
+    await expect(page.locator(".idea-pin")).toHaveCount(0);
     await page.reload();
     await list.tap();
     await expect(page.getByRole("button", { name: /Alle exportieren/ })).toBeDisabled();
@@ -202,4 +207,81 @@ test("exploring a live route does not move an unsaved idea, and placement releas
   await expect(page.locator(".drive-follow")).toHaveCount(0);
   await page.mouse.click(180, 236);
   await expect.poll(displacement).toBeGreaterThan(50);
+});
+
+test("ideas from two tabs survive overlapping drafts and export together", async ({
+  page,
+  context,
+}) => {
+  const other = await context.newPage();
+  for (const [tab, description] of [
+    [page, "Fischer am See"],
+    [other, "Hund am Steg"],
+  ] as const) {
+    await tab.goto("/?editMode=true");
+    await expect(tab.getByRole("heading", { name: "Szenenideen" })).toBeVisible();
+    await tab.locator(".map-canvas").click({ position: { x: tab === page ? 300 : 425, y: 300 } });
+    await tab.getByRole("textbox").fill(description);
+  }
+  await other.getByRole("checkbox").uncheck();
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByRole("button", { name: /Fischer am See/ })).toBeVisible();
+  await other.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(other.getByRole("button", { name: /Hund am Steg/ })).toBeVisible();
+  await other.reload();
+  await expect(other.locator(".idea-pin")).toHaveCount(2);
+  await expect(page.locator(".idea-pin")).toHaveCount(2);
+  const pending = page.waitForEvent("download");
+  await page.getByRole("button", { name: /Alle exportieren/ }).click();
+  const data = JSON.parse(await readFile(await (await pending).path(), "utf8"));
+  expect(data.scenes).toMatchObject([
+    { description: "Fischer am See", showInSidebar: true },
+    { description: "Hund am Steg", showInSidebar: false },
+  ]);
+});
+
+test("a failed mobile save keeps the warning and export visible", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 760 });
+  await page.addInitScript(() => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key.includes("scene-ideas")) throw new DOMException("Full", "QuotaExceededError");
+      setItem.call(this, key, value);
+    };
+  });
+  await page.goto("/?editMode=true");
+  await expect(page.getByRole("button", { name: "Ideen", exact: true })).toBeVisible();
+  await page.locator(".map-canvas").click({ position: { x: 150, y: 270 } });
+  await page.getByRole("textbox").fill("Reh am Waldrand");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Browserspeicher" })).toBeVisible();
+  const pending = page.waitForEvent("download");
+  await page.getByRole("button", { name: /Alle exportieren/ }).click();
+  const data = JSON.parse(await readFile(await (await pending).path(), "utf8"));
+  expect(data.scenes).toMatchObject([{ description: "Reh am Waldrand" }]);
+});
+
+test("a stale edit cannot replace another tab's revision", async ({ page, context }) => {
+  await page.goto("/?editMode=true");
+  await expect(page.getByRole("heading", { name: "Szenenideen" })).toBeVisible();
+  await page.locator(".map-canvas").press("Enter");
+  await page.getByRole("textbox").fill("Im Park");
+  const save = page.getByRole("button", { name: "Speichern", exact: true });
+  await save.click();
+  await page.getByRole("button", { name: /Im Park/ }).click();
+  await page.getByRole("textbox").fill("Im Park jonglieren zwei Kinder");
+  const other = await context.newPage();
+  await other.goto("/?editMode=true");
+  await other.getByRole("button", { name: /Im Park/ }).click();
+  await other.getByRole("textbox").fill("Im Park übt ein Chor");
+  await other.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(other.getByRole("button", { name: /übt ein Chor/ })).toBeVisible();
+  await save.click();
+  await expect(page.getByRole("alert").filter({ hasText: "anderen Tab" })).toBeVisible();
+  await expect(page.getByRole("textbox")).toHaveValue("Im Park jonglieren zwei Kinder");
+  await page.getByRole("button", { name: "Als neue Idee speichern" }).click();
+  await expect(other.getByRole("button", { name: /jonglieren/ })).toBeVisible();
+  await other.reload();
+  await expect(other.getByRole("button", { name: /übt ein Chor/ })).toBeVisible();
+  await expect(other.getByRole("button", { name: /jonglieren/ })).toBeVisible();
 });

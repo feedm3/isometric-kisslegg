@@ -101,12 +101,18 @@ a draft. Select a moving actor to see the last 30 seconds in blue and the next
 at gaps and at the edge of loaded road geometry. It never requests extra roads.
 Switch back to **Ort setzen** to release the camera and move the pin.
 
-Saved ideas stay in this browser on this origin. **Alle exportieren** downloads
+Saved ideas stay in this browser on this origin. Open tabs share saved ideas.
+If another tab changes or deletes the idea you are editing, you can save your
+draft as a separate idea. When browser storage fails, export before reloading.
+
+**Alle exportieren** downloads
 the whole list as JSON. Hand the file to the implementing agent. Each point is
 an approximate anchor in native atlas pixels and each relative link opens a
 normal map view. The agent should choose a suitable nearby location, follow
 [the scene guide](docs/rendering.md#adding-models-and-scenes) and set
-`ambient` to the inverse of `showInSidebar`. Removing the query parameter
+`ambient` to the inverse of `showInSidebar`. For a hidden request, also set
+`excludeFromSurprise: true` so the dice cannot reveal it. Existing unlisted
+activities remain eligible unless explicitly excluded. Removing the query parameter
 returns to the public guide. Editing never publishes scenes.
 
 ## How it works

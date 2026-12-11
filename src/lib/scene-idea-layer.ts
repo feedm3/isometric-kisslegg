@@ -1,6 +1,7 @@
 import * as L from "leaflet";
 import atlas from "../data/atlas.json";
-import type { MapView } from "./map-url";
+import { activateMarker } from "./map-marker";
+import { type MapView, mapViewAt } from "./map-url";
 
 export function sceneIdeaLayer(map: L.Map, placing: () => boolean, focus: (view: MapView) => void) {
   // Keep the number visible even when the point is directly under a landmark label.
@@ -12,8 +13,7 @@ export function sceneIdeaLayer(map: L.Map, placing: () => boolean, focus: (view:
   ) {
     const layer = L.layerGroup().addTo(map);
     function place(position: L.LatLng) {
-      const { x, y } = map.project(position, atlas.nativeZoom);
-      pick({ x: Number(x.toFixed(2)), y: Number(y.toFixed(2)), zoom: map.getZoom() });
+      pick(mapViewAt(map.project(position, atlas.nativeZoom), map.getZoom()));
     }
     function click(event: L.LeafletMouseEvent) {
       if (placing()) place(event.latlng);
@@ -39,14 +39,7 @@ export function sceneIdeaLayer(map: L.Map, placing: () => boolean, focus: (view:
           iconAnchor: [16, 36],
         }),
       }).addTo(layer);
-      const edit = () => pick(view, index);
-      marker.on("click", edit);
-      marker.getElement()?.addEventListener("keydown", (event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          edit();
-        }
-      });
+      if (selectable) activateMarker(marker, () => pick(view, index));
     });
     return () => {
       node.removeEventListener("keydown", keydown);

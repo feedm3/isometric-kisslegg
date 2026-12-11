@@ -46,3 +46,10 @@ test("surprises skip a waiting train and the current scene, including across a r
   expect(new Set([first?.id, second?.id])).toEqual(new Set(["gartenfest", "parkfest"]));
   expect(next(0, current)?.id).toBe(first?.id);
 });
+
+test("map-only scenes stay out of surprises even when no other activity is available", () => {
+  const garden = mapActivities(sceneBounds).filter((entry) => entry.id === "gartenfest");
+  const hidden = garden.map((entry) => ({ ...entry, excludeFromSurprise: true }));
+  expect(surprisePicker(garden)(0)?.id).toBe("gartenfest");
+  expect(surprisePicker(hidden)(0)).toBeUndefined();
+});

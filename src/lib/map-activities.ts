@@ -25,6 +25,7 @@ export type MapActivity = {
   picked?: { minZoom?: number; previewAt?: FollowPoint; anchor?: number[]; span?: number };
   drive?: { phase: number; period: number; stops: { start: number; end: number; label: string }[] };
   discovery?: boolean;
+  excludeFromSurprise?: boolean;
   activeSeconds?: string;
   group?: "rail" | "flight";
   view: { bounds: number[] } | { point: number[]; zoom: number };
@@ -199,6 +200,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
     {
       id: "venue-parking",
       title: "Parkende Autos",
+      excludeFromSurprise: true,
       location: "Besucherparkplätze",
       zoom: 4,
       ambient: true,
@@ -377,14 +379,12 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
         error: "Der Bikepark konnte nicht geladen werden.",
       },
     },
-    ...venuesAndTrips.map(({ id, title, location, zoom, ambient, manifest }) => {
+    ...venuesAndTrips.map(({ id, zoom, manifest, ...details }) => {
       const site = venues[id];
       type VenueManifest = Awaited<ReturnType<typeof manifest>>["default"];
       return {
         id,
-        title,
-        location,
-        ambient,
+        ...details,
         ...venueJourney(id),
         view: { point: site.point, zoom },
         layer: {
@@ -396,7 +396,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
           ),
           minZoom: 2.5,
           bounds: site.bounds,
-          error: `Die Szene „${title}“ konnte nicht geladen werden.`,
+          error: `Die Szene „${details.title}“ konnte nicht geladen werden.`,
         },
       };
     }),

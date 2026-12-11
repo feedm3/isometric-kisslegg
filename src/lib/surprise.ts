@@ -10,7 +10,7 @@ export function surprisePicker(activities: MapActivity[], random = Math.random) 
   return (elapsed: number, current?: string) => {
     const groups = new Map<string, MapActivity[]>();
     for (const activity of activities) {
-      if (activity.id === "venue-parking" || activity.title === current) continue;
+      if (activity.excludeFromSurprise || activity.title === current) continue;
       if (activity.activeSeconds && activity.activeSeconds[Math.floor(elapsed)] !== "1") continue;
       if (activity.storyAt && !activity.storyAt(elapsed).actor) continue;
       if (activity.pointAt) {

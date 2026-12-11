@@ -5,6 +5,7 @@ import region from "../data/region.json";
 import { containsPoint } from "./map-footprint";
 import { points } from "./places";
 
+export const minimumZoom = -5;
 export const maximumZoom = 6;
 
 export type MapView = { x: number; y: number; zoom: number };
@@ -28,7 +29,7 @@ export function readMapLink(url: URL): { target: string; view: MapView | null } 
   const values = url.searchParams.get("view")?.split(",");
   if (values?.length === 3 && values.every((value) => value.trim())) {
     const [x, y, zoom] = values.map(Number);
-    if (zoom >= -5 && zoom <= maximumZoom) {
+    if (zoom >= minimumZoom && zoom <= maximumZoom) {
       if (inBounds(x, y, footprint.bounds)) return { target, view: { x, y, zoom } };
       // The former survey atlas accepted shared views through zoom 5.
       if (!target && zoom <= 5 && inBounds(x, y, region.bounds))
@@ -45,9 +46,17 @@ export function replaceMapTarget(target: string) {
   if (url.href !== window.location.href) history.replaceState(history.state, "", url);
 }
 
-export function replaceMapView({ x, y, zoom }: MapView) {
+export function mapViewAt({ x, y }: { x: number; y: number }, zoom: number): MapView {
+  return { x: Number(x.toFixed(2)), y: Number(y.toFixed(2)), zoom };
+}
+
+export function formatMapView({ x, y, zoom }: MapView) {
+  return [x, y, zoom].join(",");
+}
+
+export function replaceMapView(view: MapView) {
   const url = new URL(window.location.href);
   url.hash = "";
-  url.searchParams.set("view", [Number(x.toFixed(2)), Number(y.toFixed(2)), zoom].join(","));
+  url.searchParams.set("view", formatMapView(view));
   if (url.href !== window.location.href) history.replaceState(history.state, "", url);
 }
