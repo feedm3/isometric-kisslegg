@@ -25,12 +25,7 @@ SCHLOSSSTRASSE_CROSSINGS = {
 
 def shipped_poses():
     index = json.loads((OUT / "index.json").read_text())
-    cell = index["cell"]
-    alpha = np.asarray(Image.open(OUT / "vehicles.webp").convert("RGBA"))[:, :, 3]
-    frames = (
-        alpha.reshape(-1, cell, 16, cell).transpose(0, 2, 1, 3).reshape(-1, cell, cell)
-    )
-    mask_sizes = (np.count_nonzero(frames, axis=(1, 2)) + 7) // 8
+    mask_sizes = index["maskBytes"]
     for name, *_ in index["patches"]:
         raw = gzip.decompress((OUT / f"{name}.pack").read_bytes())
         header_size = struct.unpack_from("<I", raw)[0]
@@ -40,11 +35,11 @@ def shipped_poses():
             raw, dtype="<i2", count=header["poses"] * 3, offset=start
         ).reshape(-1, 3)
         xy = poses[:, :2].astype(float) / index["positionScale"] + header["origin"]
-        clips = [None, *((i, None) for i in range(len(frames)))]
+        clips = [None, *((i, None) for i in range(len(mask_sizes)))]
         offset = start + len(poses) * 6
         while offset < len(raw):
             base = raw[offset]
-            size = int(mask_sizes[base])
+            size = mask_sizes[base]
             clips.append((base, raw[offset + 1 : offset + 1 + size]))
             offset += 1 + size
         if offset != len(raw):
@@ -75,6 +70,15 @@ class RegionalTrafficTests(unittest.TestCase):
         ):
             raise ValueError("Road schedule does not match the manifest")
         cls.schedules = json.loads(gzip.decompress(schedule))
+
+    def test_mask_record_sizes_match_the_shipped_sprite_alpha(self):
+        index = json.loads((OUT / "index.json").read_text())
+        cell = index["cell"]
+        with Image.open(OUT / "vehicles.webp") as sheet:
+            alpha = np.asarray(sheet.convert("RGBA"))[:, :, 3]
+        frames = alpha.reshape(-1, cell, 16, cell).transpose(0, 2, 1, 3)
+        sizes = (np.count_nonzero(frames, axis=(2, 3)).ravel() + 7) // 8
+        self.assertEqual(index["maskBytes"], sizes.tolist())
 
     def test_camera_index_locates_every_exported_road_section(self):
         manifest = json.loads((OUT / "index.json").read_text())

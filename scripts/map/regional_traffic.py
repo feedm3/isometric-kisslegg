@@ -355,6 +355,7 @@ def write_assets(terrain, objects, out):
                 "cell": CELL,
                 "headings": HEADINGS,
                 "kinds": KINDS,
+                "maskBytes": [(len(x) + 7) // 8 for x, _, _ in sprites],
                 "positionScale": POSITION_SCALE,
                 "patches": index,
                 "wideViewPatches": wide_view_patches,

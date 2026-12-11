@@ -18,6 +18,7 @@ type Index = {
   decor: {
     density: number;
     file: string;
+    middle?: string;
     left: number;
     top: number;
     width: number;
@@ -105,37 +106,102 @@ export async function stationTrains(pane: HTMLElement, signal: AbortSignal): Pro
     },
   };
   const tracks = new Map<string, HTMLImageElement>();
+  const decoded = new WeakSet<HTMLImageElement>();
+  const failed = new Set<string>();
   let previous: View | undefined;
+  let visibleTier: number | undefined;
+  let targetTier = 2;
+  // The wide base strips have different crops and masks. Swap the whole
+  // visible set after decoding so translucent edges never disappear or double up.
+  function revealTracks() {
+    if (visibleTier === targetTier) return;
+    for (const tile of index.decor) {
+      const image = tracks.get(tile.file);
+      if (tile.density === targetTier && image && !decoded.has(image)) return;
+    }
+    visibleTier = targetTier;
+    for (const tile of index.decor) {
+      const image = tracks.get(tile.file);
+      if (!image) continue;
+      if (tile.density === visibleTier) image.hidden = false;
+      else {
+        image.remove();
+        tracks.delete(tile.file);
+      }
+    }
+  }
   function showTracks(view: View) {
     if (previous === view) return;
     previous = view;
-    const density = (view.density ?? 2) > 2 ? 16 : 2;
-    const wanted = new Set<string>();
-    for (const { file, density: level, left, top, width, height } of index.decor) {
-      if (
-        level !== density ||
-        left > view.right ||
-        left + width < view.left ||
-        top > view.bottom ||
-        top + height < view.top
-      )
-        continue;
-      wanted.add(file);
-      if (tracks.has(file)) continue;
-      const img = mapImage();
-      img.alt = "";
-      img.className = "station-track";
-      img.decoding = "async";
-      img.src = mapAsset(`station/${file}`);
-      img.style.cssText = `left:${left}px;top:${top}px;width:${width}px;height:${height}px`;
-      tracks.set(file, img);
-      pane.prepend(img);
+    const density = view.density ?? 2;
+    const inView = ({ left, top, width, height }: Index["decor"][number]) =>
+      left <= view.right &&
+      left + width >= view.left &&
+      top <= view.bottom &&
+      top + height >= view.top;
+    // Fingers can hover on either side of 2× for successive frames.
+    const baseLimit = visibleTier === undefined ? 2 : targetTier === 2 ? 2.125 : 1.875;
+    targetTier = density > baseLimit ? 16 : 2;
+    // If neither the preferred strip nor its sibling loads, use the other
+    // set of crops until the camera moves beyond the missing artwork.
+    const unavailable = ({ file, middle }: Index["decor"][number]) =>
+      failed.has(file) && (!middle || failed.has(middle));
+    if (
+      failed.size &&
+      index.decor.some((tile) => tile.density === targetTier && unavailable(tile) && inView(tile))
+    ) {
+      targetTier = targetTier === 2 ? 16 : 2;
     }
-    for (const [file, img] of tracks)
-      if (!wanted.has(file)) {
-        img.remove();
+    visibleTier ??= targetTier;
+    for (const tile of index.decor) {
+      const { file, middle, density: tier, left, top, width, height } = tile;
+      let img = tracks.get(file);
+      if (!inView(tile) || (tier !== targetTier && tier !== visibleTier) || unavailable(tile)) {
+        img?.remove();
         tracks.delete(file);
+        continue;
       }
+      if (tier !== targetTier) continue;
+      // The middle and close images have identical map bounds. A little
+      // hysteresis prevents repeated 16× decodes as fingers hover around 4×.
+      const lastSource = img?.dataset.source;
+      const middleLimit = lastSource ? (lastSource === file ? 3.75 : 4.25) : 4;
+      const useMiddle = density <= middleLimit || (view.deferDetail && lastSource !== file);
+      const source =
+        middle && !failed.has(middle) && (useMiddle || failed.has(file)) ? middle : file;
+      if (lastSource === source) continue;
+      if (!img) {
+        img = mapImage();
+        img.alt = "";
+        img.className = "station-track";
+        img.decoding = "async";
+        img.style.cssText = `left:${left}px;top:${top}px;width:${width}px;height:${height}px`;
+        tracks.set(file, img);
+        pane.prepend(img);
+      }
+      img.hidden = tier !== visibleTier;
+      img.dataset.source = source;
+      decoded.delete(img);
+      const current = img;
+      const stillCurrent = () => tracks.get(file) === current && current.onerror === onFailure;
+      const onFailure = () => {
+        if (!stillCurrent() || failed.has(source) || !previous) return;
+        failed.add(source);
+        const view = previous;
+        previous = undefined;
+        showTracks(view);
+      };
+      img.onerror = onFailure;
+      img.src = mapAsset(`station/${source}`);
+      if (img.hidden) {
+        void img.decode().then(() => {
+          if (!stillCurrent()) return;
+          decoded.add(current);
+          revealTracks();
+        }, onFailure);
+      }
+    }
+    revealTracks();
   }
   const services = trains.map(
     ({ id, actor, pitch, platformY, cars, position, routeIndex, length }) => {
@@ -186,8 +252,10 @@ export async function stationTrains(pane: HTMLElement, signal: AbortSignal): Pro
   };
   paint.hide = () => {
     previous = undefined;
+    visibleTier = undefined;
     for (const track of tracks.values()) track.remove();
     tracks.clear();
+    failed.clear();
     for (const { coaches } of services) for (const coach of coaches) coach.draw.hide();
   };
   return paint;

@@ -42,7 +42,6 @@ export function maskedSprites(
   };
   return {
     count,
-    maskSize: (base: number) => Math.ceil(template(base).pixels.length / 8),
     draw(
       context: CanvasRenderingContext2D,
       base: number,

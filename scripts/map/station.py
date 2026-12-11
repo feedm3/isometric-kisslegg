@@ -143,6 +143,19 @@ def station_track_limits():
     }
 
 
+def middle_track(strip, out, file):
+    """Keep the cropped detail strip's exact map bounds at four samples per pixel."""
+    middle = file.replace("track-detail-", "track-mid-")
+    size = tuple(math.ceil(edge / 4) for edge in strip.size)
+    # Average coverage across each group of fine rail/foreground samples.
+    # A small RGBA palette keeps antialiased edges inexpensive to transfer.
+    image = strip.resize(size, Image.Resampling.BOX)
+    image.quantize(colors=255, method=Image.Quantize.FASTOCTREE).save(
+        out / middle, format="WEBP", lossless=True
+    )
+    return middle
+
+
 def track_art(features, ways, project_xy, foreground, fine_depth, out):
     # Render static detail into cropped strips. Only the painted pixels enter
     # the depth test, keeping both the strips and their decoded textures small.
@@ -239,6 +252,7 @@ def track_art(features, ways, project_xy, foreground, fine_depth, out):
                         "top": top + crop[1] / density,
                         "width": (crop[2] - crop[0]) / density,
                         "height": (crop[3] - crop[1]) / density,
+                        **({"middle": middle_track(strip, out, file)} if density == 16 else {}),
                     }
                 )
     return decor

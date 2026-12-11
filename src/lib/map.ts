@@ -324,7 +324,7 @@ export function createMap(node: HTMLElement, options: Options) {
   }
   map.on("moveend", warmTownPreview);
   warmTownPreview();
-  paintTouchBackdrop(map, [regionPreview, townPreview, clouds], abort.signal);
+  paintTouchBackdrop(map, { region: regionPreview, town: townPreview, clouds }, abort.signal);
   const tiles = new AtlasTiles({
     bounds: extent,
     noWrap: true,

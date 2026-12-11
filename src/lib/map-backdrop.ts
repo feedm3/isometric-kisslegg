@@ -3,7 +3,11 @@ import * as L from "leaflet";
 // Under graphics-memory pressure Chromium can present a frame with missing
 // raster tiles in several Leaflet panes at once, including the overview pane.
 // Keep one opaque, viewport-sized surface below those panes on touch screens.
-export function paintTouchBackdrop(map: L.Map, paintings: MapBackdrop[], signal: AbortSignal) {
+export function paintTouchBackdrop(
+  map: L.Map,
+  layers: { region: MapBackdrop; town: MapBackdrop; clouds: MapBackdrop },
+  signal: AbortSignal,
+) {
   if (!window.matchMedia("(any-pointer: coarse)").matches) return;
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d", { alpha: false });
@@ -13,6 +17,48 @@ export function paintTouchBackdrop(map: L.Map, paintings: MapBackdrop[], signal:
   const container = map.getContainer();
   const sky = getComputedStyle(container).backgroundColor;
   container.prepend(canvas);
+  const paintings = [layers.region, layers.town, layers.clouds];
+  const sources = new WeakMap<HTMLImageElement, HTMLImageElement | ImageBitmap | null>();
+  const townVisibleAtStart = map.hasLayer(layers.town);
+  let townBitmap: ImageBitmap | undefined;
+
+  async function prepare(layer: MapBackdrop, image: HTMLImageElement) {
+    let source: HTMLImageElement | ImageBitmap = image;
+    if (!townVisibleAtStart && layer === layers.town && typeof createImageBitmap === "function") {
+      // Chromium can decode the full WebP again when it flushes a canvas draw,
+      // even after img.decode(). Avoid that spike when first reaching town in a
+      // gesture. Maps that open in town need no extra bitmap.
+      try {
+        const response = await fetch(image.src, {
+          mode: "same-origin",
+          cache: "only-if-cached",
+          signal,
+        });
+        if (response.ok) {
+          const bitmap = await createImageBitmap(await response.blob());
+          if (signal.aborted) {
+            bitmap.close();
+            return;
+          }
+          townBitmap = bitmap;
+          source = bitmap;
+        }
+      } catch {
+        // Cache-only reads are unavailable in some browsers. Reuse the loaded image.
+      }
+    }
+    if (signal.aborted) return;
+    if (source === image) {
+      try {
+        await image.decode();
+      } catch {
+        // A loaded image can still be drawable. Trying decode on every move stalls the map.
+      }
+    }
+    if (signal.aborted) return;
+    sources.set(image, source);
+    if (map.hasLayer(layer)) paint();
+  }
 
   function paint() {
     const { x: width, y: height } = map.getSize();
@@ -24,12 +70,19 @@ export function paintTouchBackdrop(map: L.Map, paintings: MapBackdrop[], signal:
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, width, height);
     for (const layer of paintings) {
+      if (!map.hasLayer(layer)) continue;
       const image = layer.getElement();
-      if (!image?.naturalWidth || !map.hasLayer(layer)) continue;
+      if (!image?.complete || !image.naturalWidth) continue;
+      if (!sources.has(image)) {
+        sources.set(image, null);
+        void prepare(layer, image);
+      }
+      const source = sources.get(image);
+      if (!source) continue;
       const bounds = layer.getBounds();
       const nw = map.latLngToContainerPoint(bounds.getNorthWest());
       const se = map.latLngToContainerPoint(bounds.getSouthEast());
-      ctx.drawImage(image, nw.x, nw.y, se.x - nw.x, se.y - nw.y);
+      ctx.drawImage(source, nw.x, nw.y, se.x - nw.x, se.y - nw.y);
     }
   }
   map.on("move resize", paint);
@@ -41,6 +94,7 @@ export function paintTouchBackdrop(map: L.Map, paintings: MapBackdrop[], signal:
     () => {
       map.off("move resize", paint);
       for (const layer of paintings) layer.off("load add remove", paint);
+      townBitmap?.close();
       canvas.remove();
     },
     { once: true },
@@ -53,7 +107,10 @@ export function paintTouchBackdrop(map: L.Map, paintings: MapBackdrop[], signal:
 export class MapBackdrop extends L.ImageOverlay {
   override onAdd(map: L.Map) {
     this.on("load", this._reset, this);
-    return super.onAdd(map);
+    const layer = super.onAdd(map);
+    const image = this.getElement();
+    if (image) image.decoding = "async";
+    return layer;
   }
 
   override onRemove(map: L.Map) {

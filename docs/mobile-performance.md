@@ -62,11 +62,113 @@ backing was 0.2 MiB in both profiles. WebKit had a 19 ms p95 gap and a 22 ms
 maximum. Throttled Chromium measured 16.7 ms and 16.8 ms respectively.
 The 100 ms maximum gap at the station persisted in throttled Chromium.
 
-## Reproduce
+## Station frame gaps in 0.15.1
+
+The station investigation in 0.15.1 measured three parts of the same gesture
+separately. The moving phase covers the two-finger steps, the hold keeps both
+fingers still, and the release includes the final zoom snap. Each trial starts
+at the same station view just north of the town overview.
+
+On 0.15.0 the median longest gap after release was 116.6 ms on throttled
+Chromium. Hiding place pins left a 100 ms gap in every trial. A Chromium trace
+linked 52.2 ms of synchronous image decoding to the 1280 × 960 town overview.
+Replacing only that image with a one-pixel image in a diagnostic run reduced
+the release gap to 50–67 ms. The pin and image substitutions were one-off
+diagnostic runs. The version benchmarks used the original artwork and pins.
+In a separate WebKit diagnostic, the first canvas draw of the town image took
+13–14 ms in two release frames. Timing canvas calls did not explain the
+longest WebKit gap during finger movement.
+
+The touch fallback now draws the regional painting while the town image
+decodes. If the town first comes into view after the map opens and the browser
+supports a same-origin cache-only read, the canvas uses a bitmap decoded from
+the cached town file. This avoids decoding the same image again on a canvas
+draw. The bitmap adds up to 4.69 MiB of decoded pixels and is released when
+the map closes. Starting inside town avoids that extra allocation. WebKit in
+this run used the already loaded image after an asynchronous decode.
+
+At the station, a new track strip has four samples per native map
+pixel. It uses the same crop and foreground mask as the close-up artwork.
+A held outward pinch keeps the close strips already on screen and uses
+smaller strips for the newly visible track. When changing between the base
+and close layouts, existing tracks stay on screen until the replacement
+set is decoded. Newly uncovered edges can still need time to load.
+
+To check the visible swap between intermediate and close artwork, an iPhone
+WebKit diagnostic held the HTTP response for station strip 1024. Three
+screenshots in each direction retained the previous rail pixels throughout
+the delay (14,155 pixels on the outward change, 13,491 on the inward change).
+After the timed trials, a regression test also reproduced unnecessary strip
+requests when fingers hovered at a density of 2.04. A view with existing
+tracks now keeps its current layout between densities 1.875 and 2.125.
+The benchmark station gesture stays above that band (it ends at 2.52 on
+the iPhone 13 profile).
+
+At the final iPhone 13 view (zoom 2.75, device pixel ratio 3), ten detailed
+track strips occupied an estimated 42.36 MiB of decoded RGBA pixels.
+The ten intermediate strips occupy 2.65 MiB. During the held pinch, the
+estimate goes from 38.50 to 14.31 MiB. These estimates use the image
+dimensions in the viewport and renderer margin. Browser and GPU allocations
+may differ.
+
+The intermediate artwork adds 249,400 bytes across the 47 strips. At the final
+station view the ten requested strips total 46.86 KiB, down from 109.80 KiB.
+Against the close artwork at the final iPhone sampling density, the mean
+absolute channel difference on painted pixels was 2.63 out of 255. The 95th
+percentile was 8.
+
+A separate WebKit trace caught a 23 ms canvas read from the regional vehicle
+sheet. Loading the next road patch at the station used to read the sprite
+pixels for 39 new headings just to find the boundaries of its clipping masks.
+The map generator now stores the 96 mask lengths in the road manifest. A
+clipped car still reads its heading when the renderer actually needs to draw
+it. In a separate WebKit run at the station, the renderer made 40 vehicle
+sheet reads at startup and another 39 during the hold. Repeating the same
+run after adding the mask lengths measured zero in both phases.
+
+### Measurements at the station
+
+The table gives the median of each run's p95 or longest frame gap, in
+milliseconds. The comparison used three untraced runs of 0.15.0
+(`e907f2d6`) and five of 0.15.1 (`a434a427`) on the same desktop Mac.
+
+| Mobile profile | p95 | Longest during movement | Longest during hold | Longest after release | Longest overall |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| iPhone 13 WebKit | 29 → 26 | 52 → 30 | 29 → 27 | 32 → 30 | 52 → 31 |
+| Pixel 7 Chromium, 4× CPU throttle | 16.8 → 16.8 | 33.4 → 33.4 | ≈17 → 16.8 | 116.6 → 66.7 | 116.6 → 66.7 |
+
+WebKit's longest gap occurred during movement in two of the five final
+runs and after release in three. One movement still took 72 ms, compared
+with a 69 ms worst sample on 0.15.0. The release time stayed about the same.
+On Chromium every final run had its longest gap after release (50–66.7 ms).
+The median count of gaps over 33.4 ms stayed at two. In an intermediate
+build (`9d58aa1b`), waiting for the HTML image to decode before painting
+was already in place. Its five release maxima ranged from 66.6 to 66.8 ms,
+with the same 66.7 ms median as the final build. Its canvas draw could still
+trigger a 51 ms main-thread decode. The separate benefit observed with the
+cached bitmap in Chromium was moving this work off the main thread. The final
+trace showed an 11.7 ms worker decode for the overview. Five smaller image decodes still
+occupied 20.1 ms on the main thread in the worst release interval. Their
+source URLs were unavailable in that trace.
+
+The park and school controls start inside town. In a separate paired Chromium
+experiment, using the bitmap from startup added one to two callbacks over
+25 ms per pinch at the median. Both paths measured a 16.8 ms p95. Keeping
+the normal image for a map that opens inside town also saves the extra bitmap.
+
+| Control scene | WebKit p95 / longest gap, ms | Throttled Chromium p95 / longest gap, ms |
+| --- | ---: | ---: |
+| Schlosspark | 22 / 31 → 19 / 35 | 16.8 / 33.3 → 16.8 / 33.3 |
+| Schoolyard | 30 / 57 → 31 / 44 | 16.8 / 33.4 → 16.8 / 33.4 |
+| Wangener Straße | 18 / 21 → 18 / 21 | 16.7 / 16.8 → 16.7 / 16.8 |
+
+## Running the benchmark
 
 Run from the checkout with a fresh static export in `out/`. The benchmark uses
 the shared Playwright installation, starts an isolated preview on a free port
-and prints trial results and medians to stdout. It writes no captures.
+and prints trial results and medians to stdout. Append a scene name such as
+`station` to run a single view. For a Chromium timeline, set `BENCH_TRACE=1`
+under the review wrapper and inspect the trace inside its foreground job.
 
 ```sh
 pnpm review:run node scripts/benchmark/mobile-pinch.mjs webkit
@@ -118,7 +220,10 @@ until idle. All assets come from a local server.
 - Requests count Resource Timing entries for map assets after initial load.
   KiB totals sum the export file sizes for those paths, including any repeated
   cache hits. Headers, wire compression and other application resources are
-  excluded.
+  excluded. The separate `networkRequests` and `transferKiB` fields count
+  entries with a positive browser-reported transfer size and sum those bytes,
+  including response headers. Traced Chromium runs include profiling overhead.
+  Their output carries `traced: true` once per scene.
 
 These are desktop browser profiles on macOS. Physical iPhone frame presentation,
 thermal throttling, battery cost and GPU memory remain unmeasured.

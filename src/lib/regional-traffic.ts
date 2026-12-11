@@ -15,6 +15,7 @@ type RoadIndex = {
   cell: number;
   headings: number;
   kinds: string[];
+  maskBytes: number[];
   positionScale: number;
   patches: Patch[];
   coursePatches: Record<string, [first: number, end: number, patch: number][]>;
@@ -75,7 +76,9 @@ async function roadPatch(
   while (cursor < bytes.length) {
     const base = bytes[cursor++];
     variants.push({ base, mask: cursor });
-    cursor += templates.maskSize(base);
+    const size = index.maskBytes[base];
+    if (size === undefined) throw new Error("Unknown vehicle clipping template");
+    cursor += size;
   }
   if (cursor !== bytes.length) throw new Error("Incomplete vehicle clipping mask");
 
@@ -236,13 +239,13 @@ export async function regionalTraffic(
   });
   const [index, schedules] = await Promise.all([indexRequest, scheduleRequest, sheet.decode()]);
   signal.throwIfAborted();
-  const templates = maskedSprites(
-    sheet,
-    16,
-    index.cell,
-    index.cell,
-    index.headings * index.kinds.length,
-  );
+  const count = index.headings * index.kinds.length;
+  if (
+    index.maskBytes?.length !== count ||
+    !index.maskBytes.every((size) => Number.isSafeInteger(size) && size > 0)
+  )
+    throw new Error("Invalid vehicle clipping sizes");
+  const templates = maskedSprites(sheet, 16, index.cell, index.cell, count);
   const patches = index.patches.flatMap(([name, l, t, r, b]) => {
     const coverage = tileCoverage(l, t, r, b);
     return coverage === "outside" ? [] : [{ name, l, t, r, b, atEdge: coverage === "edge" }];

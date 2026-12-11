@@ -89,3 +89,165 @@ for (const [view, selector, cell, radius] of [
     }
   });
 }
+
+test("the station keeps its close tracks during a pinch and settles on smaller strips", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date(0));
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path.includes("/station/track-detail-")) requests.push(path);
+  });
+  await page.goto("/?view=1046,-89,6");
+  const detailed = page.locator('.station-track[src*="/track-detail-"]');
+  const middle = page.locator('.station-track[src*="/track-mid-"]');
+  const loaded = (images: typeof detailed) =>
+    images.evaluateAll(
+      (nodes) =>
+        nodes.filter(
+          (node) => node instanceof HTMLImageElement && node.complete && node.naturalWidth,
+        ).length,
+    );
+  await expect.poll(() => loaded(detailed)).toBeGreaterThan(0);
+  await page.waitForLoadState("networkidle");
+  const initial = await loaded(detailed);
+  requests.length = 0;
+  await touch(page, "touchstart", 150);
+  await touch(page, "touchmove", 17);
+  await expect.poll(() => loaded(middle)).toBeGreaterThan(0);
+  expect(await loaded(detailed)).toBe(initial);
+  expect(requests).toEqual([]);
+  await touch(page, "touchend", 0);
+  await expect(detailed).toHaveCount(0);
+  await expect.poll(() => loaded(middle)).toBeGreaterThan(initial);
+});
+
+test("an unavailable middle track strip falls back independently of its neighbours", async ({
+  page,
+}) => {
+  const close = "track-detail-1024.webp";
+  await page.route("**/station/track-mid-1024.webp", (route) => route.abort());
+  await page.goto("/?view=1046,-89,2.75");
+  const track = page.locator(`.station-track[src$="/${close}"]`);
+  await expect(track).toBeInViewport();
+  await expect
+    .poll(() => track.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBe(1024);
+  const middle = page.locator('.station-track[src*="/track-mid-"]');
+  await expect
+    .poll(() =>
+      middle.evaluateAll(
+        (images) =>
+          images.filter(
+            (image) => image instanceof HTMLImageElement && !image.hidden && image.naturalWidth,
+          ).length,
+      ),
+    )
+    .toBeGreaterThan(0);
+});
+
+test("the station keeps painted rails when reversing a pinch across the base tier", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const released = new Promise<void>((resolve) =>
+      addEventListener("release-base-tracks", () => resolve(), { once: true }),
+    );
+    const decode = HTMLImageElement.prototype.decode;
+    HTMLImageElement.prototype.decode = async function () {
+      await decode.call(this);
+      if (/\/station\/track-\d+\.webp$/.test(this.src)) {
+        document.documentElement.dataset.baseTrackDecoded = "waiting";
+        await released;
+      }
+    };
+  });
+  const base = page.locator('.station-track[src$="/track-1024.webp"]');
+  const middle = page.locator('.station-track[src$="/track-mid-1024.webp"]');
+  await page.goto("/?view=1046,-89,2.75");
+  await expect(middle).toBeInViewport();
+  await touch(page, "touchstart", 150);
+  await touch(page, "touchmove", 105);
+  await touch(page, "touchend", 0);
+  await expect(page.locator("html")).toHaveAttribute("data-base-track-decoded", "waiting");
+  await expect(base).toBeHidden();
+  await expect(middle).toBeInViewport();
+  await touch(page, "touchstart", 105);
+  await touch(page, "touchmove", 175);
+  await touch(page, "touchend", 0);
+  await expect(base).toHaveCount(0);
+  await expect(page.locator(".leaflet-zoom-anim")).toHaveCount(0);
+  await page.evaluate(async () => {
+    dispatchEvent(new Event("release-base-tracks"));
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+  await expect(middle).toBeInViewport();
+  await touch(page, "touchstart", 150);
+  await touch(page, "touchmove", 90);
+  await touch(page, "touchend", 0);
+  await expect(base).toBeInViewport();
+  await expect(middle).toHaveCount(0);
+});
+
+test("fingers hovering near four samples per pixel keep the existing rail artwork", async ({
+  page,
+}) => {
+  await page.goto("/?view=1046,-89,3");
+  const middle = page.locator('.station-track[src$="/track-mid-1024.webp"]');
+  const close = page.locator('.station-track[src$="/track-detail-1024.webp"]');
+  await expect(middle).toBeInViewport();
+  await touch(page, "touchstart", 120);
+  for (const radius of [158, 163, 159, 164]) {
+    await touch(page, "touchmove", radius);
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
+    await expect(middle).toBeInViewport();
+  }
+  await touch(page, "touchmove", 180);
+  await expect(close).toBeInViewport();
+  await touch(page, "touchmove", 157);
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+  await expect(close).toBeInViewport();
+  await touch(page, "touchend", 0);
+});
+
+test("the base tracks cover a strip missing at both higher resolutions", async ({ page }) => {
+  await page.route(/\/station\/track-(?:mid|detail)-1024\.webp$/, (route) => route.abort());
+  await page.goto("/?view=1046,-89,2.75");
+  const base = page.locator('.station-track[src$="/track-1024.webp"]');
+  await expect(base).toBeInViewport();
+  await expect
+    .poll(() => base.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
+  await expect(page.locator('.station-track[src*="/track-mid-"]:visible')).toHaveCount(0);
+});
+
+test("fingers hovering near two samples per pixel keep the existing rail layout", async ({
+  page,
+}) => {
+  await page.goto("/?view=1046,-89,2.25");
+  const base = page.locator('.station-track[src$="/track-1024.webp"]');
+  const middle = page.locator('.station-track[src$="/track-mid-1024.webp"]');
+  await expect(base).toBeInViewport();
+  await base.evaluate((image: HTMLImageElement) => image.decode());
+  await touch(page, "touchstart", 120);
+  for (const radius of [133, 137, 131, 138]) {
+    await touch(page, "touchmove", radius);
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
+    await expect(middle).toHaveCount(0);
+  }
+  await touch(page, "touchmove", 150);
+  await expect(middle).toBeInViewport();
+  await touch(page, "touchmove", 132);
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+  await expect(middle).toBeInViewport();
+  await touch(page, "touchend", 0);
+});

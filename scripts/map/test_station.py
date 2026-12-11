@@ -5,6 +5,7 @@ import json
 import struct
 import unittest
 from itertools import combinations
+from math import ceil
 
 import numpy as np
 from PIL import Image
@@ -42,6 +43,30 @@ def all_sprite_bounds(sheet, cell, frame, density, models):
     bounds = np.asarray(bounds)
     # Allow for pixels introduced by final canvas resampling.
     return bounds[:, 0].min(axis=0) - 1, bounds[:, 1].max(axis=0) + 1
+
+
+class TrackArtwork(unittest.TestCase):
+    def test_middle_strips_share_the_cropped_detail_extent_and_transparency(self):
+        assets = ROOT / "public/map/station"
+        manifest = json.loads((assets / "index.json").read_text())
+        for tile in manifest["decor"]:
+            if tile["density"] != 16:
+                continue
+            with (
+                self.subTest(file=tile["file"]),
+                Image.open(assets / tile["file"]) as detail,
+                Image.open(assets / tile["middle"]) as middle,
+            ):
+                self.assertEqual(detail.size, (16 * tile["width"], 16 * tile["height"]))
+                self.assertEqual(middle.size, tuple(ceil(n / 4) for n in detail.size))
+                reference = detail.getchannel("A").resize(
+                    middle.size, Image.Resampling.BOX
+                )
+                alpha = middle.getchannel("A")
+                self.assertEqual(alpha.getbbox(), reference.getbbox())
+                np.testing.assert_array_equal(
+                    np.asarray(alpha) > 127, np.asarray(reference) > 127
+                )
 
 
 class PlatformSeparation(unittest.TestCase):
