@@ -1087,3 +1087,138 @@ canvas[data-map-activity]:focus-visible {
   width: 36px;
   height: 26px;
 }
+
+.editing .map-canvas:not(.leaflet-dragging) {
+  cursor: crosshair;
+}
+.editing canvas[data-map-activity] {
+  pointer-events: none;
+}
+.idea-number,
+.leaflet-marker-icon.idea-pin {
+  display: grid;
+  place-items: center;
+  font:
+    600 14px / 1 "DM Sans",
+    sans-serif;
+  color: white;
+  background: var(--green);
+  border-radius: 50%;
+}
+.leaflet-marker-icon.idea-pin {
+  border: 2px solid white;
+  filter: drop-shadow(0 2px 3px #14271f70);
+}
+.idea-pin::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  border: 6px solid transparent;
+  border-top: 7px solid white;
+}
+.idea-pin.active {
+  background: #ab421d;
+}
+.scene-editor {
+  padding: 12px 20px 20px;
+  font-size: 14px;
+}
+.scene-editor .idea-hint {
+  display: flex;
+  gap: 10px;
+  color: var(--ink);
+  background: var(--ui-selected);
+  padding: 12px;
+  border-radius: var(--radius-control);
+}
+.scene-editor .idea-hint svg,
+.idea-number {
+  flex: none;
+}
+.scene-editor [role="alert"] {
+  color: #983a20;
+}
+.scene-editor button,
+.idea-actions,
+.idea-visibility {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.scene-editor button {
+  justify-content: center;
+  min-height: 42px;
+  padding: 8px;
+  font-weight: 600;
+}
+.idea-primary {
+  background: var(--green);
+  color: white;
+  width: 100%;
+}
+.scene-editor label {
+  font-weight: 600;
+}
+.scene-editor textarea {
+  display: block;
+  width: 100%;
+  margin: 8px 0 12px;
+  padding: 10px;
+  font: inherit;
+  font-size: 16px;
+  color: inherit;
+  border: 1px solid #97a79a;
+  border-radius: var(--radius-control);
+  resize: vertical;
+}
+.idea-visibility {
+  min-height: 34px;
+  cursor: pointer;
+}
+.idea-visibility input {
+  margin: 0;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--green);
+}
+.scene-editor small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+  margin-top: 6px;
+}
+.scene-editor ol {
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.editing .scene-editor li {
+  border-top: 1px solid var(--line);
+}
+.scene-editor li button {
+  width: 100%;
+  text-align: left;
+  font-weight: 400;
+  padding: 12px 4px;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.editing .scene-editor li svg {
+  color: var(--muted);
+  margin-left: auto;
+}
+.idea-number {
+  width: 27px;
+  height: 27px;
+}
+@media (width > 760px) {
+  .editing .guide {
+    width: clamp(320px, 26vw, 380px);
+  }
+}
+@media (max-width: 760px) {
+  .scene-editor {
+    padding: 4px 16px 16px;
+  }
+}

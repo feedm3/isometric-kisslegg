@@ -13,6 +13,7 @@ import { ActivityCaption } from "./activity-caption";
 import { AtlasInfo } from "./atlas-info";
 import { LocationControl } from "./location-control";
 import { PlaceGuide } from "./place-guide";
+import { SceneEditor } from "./scene-editor";
 import { ViewOptions } from "./view-options";
 
 export default function Atlas({
@@ -27,6 +28,7 @@ export default function Atlas({
   const info = useRef<HTMLDialogElement>(null);
   const [selected, select] = useState<PlaceId | null>(null);
   const [drawer, setDrawer] = useState(false);
+  const [editor, setEditor] = useState<AtlasMap["editor"]>(null);
   const [sidebarHidden, setSidebarHidden] = useState(false);
   const openButton = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -46,6 +48,14 @@ export default function Atlas({
   const [tracking, setTracking] = useState<Tracking>(false);
   const [driveStatus, setDriveStatus] = useState<string | null>(null);
   const [watchedActivity, setWatchedActivity] = useState<MapActivity | null>(null);
+  const openEditor = useCallback(() => {
+    if (watchedActivity) {
+      api.current?.saveView();
+      setWatchedActivity(null);
+    }
+    setSidebarHidden(false);
+    setDrawer(true);
+  }, [watchedActivity]);
   const watched = watchedActivity?.id ?? null;
   const visiblePins = poi && (!watched || scenePins);
   const ready = activities !== null;
@@ -107,8 +117,10 @@ export default function Atlas({
     // in the browser. The static export also renders this component on Node.
     try {
       const { createMap } = require("../lib/map") as typeof import("../lib/map");
-      const { target, view } = readMapLink(new URL(window.location.href));
+      const url = new URL(window.location.href);
+      const { target, view } = readMapLink(url);
       const map = createMap(node, {
+        editMode: url.searchParams.get("editMode") === "true",
         sceneBounds,
         initial: target,
         initialView: view,
@@ -137,6 +149,7 @@ export default function Atlas({
         zoomChanged: (a, b) => setZoom([a, b]),
       });
       api.current = map;
+      setEditor(map.editor);
       syncMotion();
       setActivities(map.activities.filter((activity) => !activity.ambient));
       // createMap has already framed and started following the linked activity.
@@ -166,7 +179,7 @@ export default function Atlas({
     api.current?.showTownOverview();
   }
   return (
-    <main className="atlas">
+    <main className={editor ? "atlas editing" : "atlas"}>
       <header className="masthead">
         <button
           type="button"
@@ -301,7 +314,7 @@ export default function Atlas({
             onClick={() => toggleGuide(true)}
           >
             <BookOpen size={17} />
-            Entdecken
+            {editor ? "Ideen" : "Entdecken"}
           </button>
         </section>
         <aside
@@ -311,7 +324,7 @@ export default function Atlas({
         >
           <div className="guide-top">
             <h1 id="discover-heading" ref={guideHeading} tabIndex={-1}>
-              {selected ? "Entdecken" : "Szenen"}
+              {editor ? "Szenenideen" : selected ? "Entdecken" : "Szenen"}
             </h1>
             <button
               type="button"
@@ -319,29 +332,38 @@ export default function Atlas({
               ref={closeButton}
               aria-controls="place-guide"
               aria-expanded={true}
-              aria-label="Entdecken schließen"
+              aria-label={editor ? "Szenenideen schließen" : "Entdecken schließen"}
               onClick={() => toggleGuide(false)}
             >
               <X size={20} />
             </button>
           </div>
-          <PlaceGuide
-            selected={selected}
-            activities={activities ?? []}
-            tracking={tracking}
-            watch={(activity) => {
-              if (tracking && watched === activity.id && activity.pointAt) {
+          {editor ? (
+            <SceneEditor
+              editor={editor}
+              version={version}
+              open={openEditor}
+              done={() => setDrawer(false)}
+            />
+          ) : (
+            <PlaceGuide
+              selected={selected}
+              activities={activities ?? []}
+              tracking={tracking}
+              watch={(activity) => {
+                if (tracking && watched === activity.id && activity.pointAt) {
+                  api.current?.saveView();
+                  setWatchedActivity(null);
+                } else openActivity(activity);
+              }}
+              watched={watched}
+              showScenes={() => {
                 api.current?.saveView();
-                setWatchedActivity(null);
-              } else openActivity(activity);
-            }}
-            watched={watched}
-            showScenes={() => {
-              api.current?.saveView();
-              flushSync(() => select(null));
-              guideHeading.current?.focus({ preventScroll: true });
-            }}
-          />
+                flushSync(() => select(null));
+                guideHeading.current?.focus({ preventScroll: true });
+              }}
+            />
+          )}
         </aside>
       </div>
       <AtlasInfo dialogRef={info} />

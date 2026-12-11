@@ -15,6 +15,7 @@ import { AtlasTiles } from "./map-tiles";
 import { type MapView, maximumZoom, replaceMapView } from "./map-url";
 import { NetworkTracks } from "./network-tracks";
 import { type PlaceId, places, points } from "./places";
+import { sceneIdeaLayer } from "./scene-idea-layer";
 import { streetLife } from "./street-life";
 import { enableWheelZoom } from "./wheel-zoom";
 
@@ -58,6 +59,7 @@ class AtlasViewport extends L.Map {
 
 type Options = {
   sceneBounds: SceneBounds;
+  editMode: boolean;
   initial: string;
   initialView: MapView | null;
   pick: (id: PlaceId) => void;
@@ -75,6 +77,7 @@ export function createMap(node: HTMLElement, options: Options) {
   const map = new AtlasViewport(node, {
     crs: L.CRS.Simple,
     zoomControl: false,
+    doubleClickZoom: !options.editMode,
     scrollWheelZoom: false,
     trackResize: false, // The ResizeObserver also tracks changes to the guide width.
     attributionControl: false,
@@ -237,6 +240,7 @@ export function createMap(node: HTMLElement, options: Options) {
     if (activity) options.pickActivity(activity);
   }
   map.on("click", (event: L.LeafletMouseEvent) => {
+    if (options.editMode) return;
     const { target, clientX, clientY } = event.originalEvent;
     if (target instanceof HTMLCanvasElement && target.matches(actorSelector)) {
       pickActor(target);
@@ -259,6 +263,7 @@ export function createMap(node: HTMLElement, options: Options) {
   node.addEventListener(
     "keydown",
     (event) => {
+      if (options.editMode) return;
       const actor = event.target;
       if (!(actor instanceof HTMLCanvasElement) || !actor.matches(actorSelector)) return;
       if (event.key === "Enter" || event.key === " ") {
@@ -356,6 +361,12 @@ export function createMap(node: HTMLElement, options: Options) {
     namesEnabled = true,
     pinsEnabled = true;
   function activate(layer: L.LayerGroup, marker: L.Marker, callback: () => void) {
+    if (options.editMode) {
+      marker.options.interactive = false;
+      marker.options.keyboard = false;
+      marker.addTo(layer);
+      return;
+    }
     marker.on("click", callback).addTo(layer);
     marker.getElement()?.addEventListener("keydown", (event) => {
       if (event.key === "Enter" || event.key === " ") {
@@ -579,6 +590,14 @@ export function createMap(node: HTMLElement, options: Options) {
   interactive = true;
   let location: L.CircleMarker | undefined;
   return {
+    editor: options.editMode
+      ? sceneIdeaLayer(map, ({ x, y, zoom }) =>
+          navigate(() => {
+            map.setView(coord([x, y]), zoom, { animate: false });
+            leaveRoomForGuide();
+          }),
+        )
+      : null,
     locate: (point: number[] | null) => {
       location?.remove();
       location = undefined;

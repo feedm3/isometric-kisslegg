@@ -68,6 +68,24 @@ Zoom out for the regional overview. The `#region` link opens directly
 to Kißlegg, Oberriedgarten, Bärenweiler and Zaisenhofen. Select a village pin to visit it.
 The guide opens directly to the scene list. Select a thumbnail to watch the activity and share its link.
 
+## Collect scene ideas
+
+Open [the local preview in edit mode](http://localhost:4186/?editMode=true) or add
+`editMode=true` to the query on any atlas view. Click the map (or press Enter
+with the map focused) to place a numbered pin. Describe the scene, leave
+**In der Seitenleiste zeigen** checked for a listed scene or clear it for a
+hidden one, then choose **Speichern**. A second click before saving moves the
+pin. Select a saved pin or list entry to revise or delete it. On a phone,
+**Ideen** opens the list.
+
+Saved ideas stay in this browser on this origin. **Alle exportieren** downloads
+the whole list as JSON. Hand the file to the implementing agent. Each point is
+an approximate anchor in native atlas pixels and each relative link opens a
+normal map view. The agent should choose a suitable nearby location, follow
+[the scene guide](docs/rendering.md#adding-models-and-scenes) and set
+`ambient` to the inverse of `showInSidebar`. Removing the query parameter
+returns to the public guide. Editing never publishes scenes.
+
 ## How it works
 
 The offline renderer reads the state's 3D building survey, terrain and surface
