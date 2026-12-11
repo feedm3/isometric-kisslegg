@@ -18,6 +18,7 @@ import { AtlasTiles } from "./map-tiles";
 import { type MapView, mapViewAt, maximumZoom, minimumZoom, replaceMapView } from "./map-url";
 import { NetworkTracks } from "./network-tracks";
 import { type PlaceId, places, points } from "./places";
+import { type RouteState, routePreview } from "./route-preview";
 import { sceneIdeaLayer } from "./scene-idea-layer";
 import { streetLife } from "./street-life";
 import { surprisePicker } from "./surprise";
@@ -68,6 +69,7 @@ type Options = {
   initialView: MapView | null;
   pick: (id: PlaceId) => void;
   pickActivity: (activity: MapActivity) => void;
+  routeChanged: (state: RouteState | null) => void;
   driveChanged: (status: string) => void;
   village: () => void;
   manualPan: () => void;
@@ -96,7 +98,7 @@ export function createMap(node: HTMLElement, options: Options) {
     keyboard: true,
   });
   const coord = (pixel: number[]) => map.unproject(L.point(pixel[0], pixel[1]), atlas.nativeZoom);
-  const selection = mapSelection(map, coord, options.editMode);
+  const selection = mapSelection(map, coord);
   let placing = options.editMode;
   const tracking = followCamera(
     map,
@@ -110,6 +112,15 @@ export function createMap(node: HTMLElement, options: Options) {
       saveView();
     },
   );
+  let liveMotion = false;
+  function motion(value: boolean) {
+    setStreetLife(value);
+    tracking.play(value);
+  }
+  const route = options.editMode
+    ? routePreview(map, coord, clock, tracking, selection, motion, frameRoute, options.routeChanged)
+    : undefined;
+  let previousView: { center: L.LatLng; zoom: number } | undefined;
   const activities = mapActivities(options.sceneBounds);
   const surprise = surprisePicker(activities);
   const bounds = L.latLngBounds(coord([0, atlas.height]), coord([atlas.width, 0]));
@@ -148,7 +159,7 @@ export function createMap(node: HTMLElement, options: Options) {
   let locationView = false;
   let panStart: L.LatLng | undefined;
   function saveView() {
-    if (locationView || tracking.active()) return;
+    if (locationView || tracking.active() || route?.active()) return;
     replaceMapView(mapViewAt(map.project(map.getCenter(), atlas.nativeZoom), map.getZoom()));
   }
   function scheduleMapUrl() {
@@ -168,6 +179,10 @@ export function createMap(node: HTMLElement, options: Options) {
     destination = undefined;
     tracking.stop();
     selection.clear();
+    if (route?.active()) {
+      route.clear();
+      motion(liveMotion);
+    }
   }
   function navigate(action: () => void, keepUrl = false) {
     stopWatching();
@@ -200,12 +215,25 @@ export function createMap(node: HTMLElement, options: Options) {
       () => map.setView(coord([homeView.x, homeView.y]), homeView.zoom, { animate: false }),
       true,
     );
-  const restore = (view: MapView) =>
-    navigate(() => {
-      map.sharedView = view;
-      map.setMinZoom(Math.min(map.getMinZoom(), view.zoom));
-      map.setView(coord([view.x, view.y]), view.zoom, { animate: false });
-    });
+  function showFrame(view: MapView) {
+    map.sharedView = view;
+    map.setMinZoom(Math.min(map.getMinZoom(), view.zoom));
+    map.setView(coord([view.x, view.y]), view.zoom, { animate: false });
+  }
+  const restore = (view: MapView) => navigate(() => showFrame(view));
+  function frameRoute(bounds: L.LatLngBounds, closeZoom: number) {
+    // At region scale, ordinary pan limits can push the far end of a
+    // route under the timeline. Allow this frame just like a shared view.
+    const short = window.matchMedia("(max-height: 540px)").matches;
+    const top = short ? 68 : 85;
+    const bottom = short ? 147 : 255;
+    map.setMinZoom(minimumZoom);
+    const padding = L.point(64, Math.min(map.getSize().y - 1, top + bottom));
+    const zoom = Math.min(closeZoom, map.getBoundsZoom(bounds, false, padding));
+    const center = map.project(bounds.getCenter(), zoom).add([0, (bottom - top) / 2]);
+    showFrame(mapViewAt(map.project(map.unproject(center, zoom), atlas.nativeZoom), zoom));
+    limits();
+  }
   const showTownOverview = () => {
     const size = map.getSize();
     const zoom = Math.max(
@@ -226,17 +254,32 @@ export function createMap(node: HTMLElement, options: Options) {
     window.clearTimeout(urlTimer);
   });
   function watch(activity: MapActivity) {
+    // When switching vehicles, inspect the instant the user picked on the map.
+    const pickedTime = route && activity.picked ? clock.seconds() : undefined;
     navigate(() => {
       const { view, pointAt, drive, storyAt } = activity;
       const scene = activities.find((entry) => entry.id === activity.id);
       const minZoom =
         activity.picked?.minZoom ?? scene?.routeLayer?.minZoom ?? scene?.layer.minZoom;
-      const anchor = selection.select(activity, minZoom, scene?.groupBounds);
+      const anchor = selection.select(
+        activity,
+        route && pointAt ? -Infinity : minZoom,
+        scene?.groupBounds,
+      );
       if ("point" in view) {
+        const zoom = activity.picked ? Math.max(map.getZoom(), view.zoom) : view.zoom;
+        if (route && pointAt) {
+          if (!interactive) map.setView(coord(view.point), zoom, { animate: false });
+          else {
+            previousView ??= { center: map.getCenter(), zoom: map.getZoom() };
+            motion(false);
+          }
+          void route.start(activity, pointAt, zoom, pickedTime);
+          return;
+        }
         const elapsed = clock.seconds();
         const point = storyAt?.(elapsed).point ?? pointAt?.(elapsed);
         const inAtlas = point && containsPoint(point[0], point[1]);
-        const zoom = activity.picked ? Math.max(map.getZoom(), view.zoom) : view.zoom;
         map.setView(coord(inAtlas ? point : view.point), zoom, { animate: false });
         if (!activity.id) saveView();
         if (pointAt) {
@@ -255,11 +298,11 @@ export function createMap(node: HTMLElement, options: Options) {
             }
             const target = story?.point ?? pointAt(time);
             if (target && containsPoint(target[0], target[1]))
-              selection.show(target, time, !story || !!story.actor);
+              selection.show(target, !story || !!story.actor);
             else selection.hide();
             return target;
           }, minZoom);
-        } else if (anchor) selection.show(anchor, elapsed);
+        } else if (anchor) selection.show(anchor);
       } else {
         const [l, t, r, b] = view.bounds;
         map.fitBounds(L.latLngBounds(coord([l, t]), coord([r, b])), {
@@ -555,6 +598,7 @@ export function createMap(node: HTMLElement, options: Options) {
     limits();
     if (!previousSize.equals(map.getSize()) && window.location.hash) window.clearTimeout(urlTimer);
     if (wasOverview) showRegion();
+    else if (!previousSize.equals(map.getSize())) route?.resize();
   }
   const observer = new ResizeObserver(resize);
   observer.observe(node);
@@ -565,6 +609,13 @@ export function createMap(node: HTMLElement, options: Options) {
   function setPlacing(value: boolean) {
     placing = value;
     if (traffic) traffic.inert = value;
+    if (value && previousView) {
+      const { center, zoom } = previousView;
+      previousView = undefined;
+      stopWatching();
+      showFrame(mapViewAt(map.project(center, atlas.nativeZoom), zoom));
+      limits();
+    }
     if (value) map.doubleClickZoom.disable();
     else map.doubleClickZoom.enable();
   }
@@ -577,6 +628,10 @@ export function createMap(node: HTMLElement, options: Options) {
   // Locating, resizing, and zooming in place keep the device fix out of URLs.
   // An intentional pan or a new destination starts sharing the map again.
   function startManualPan() {
+    if (route?.active()) {
+      route.detach();
+      return;
+    }
     stopWatching();
     options.manualPan();
     if (locationView) panStart = map.getCenter();
@@ -603,10 +658,10 @@ export function createMap(node: HTMLElement, options: Options) {
   interactive = true;
   let location: L.CircleMarker | undefined;
   return {
-    editor: options.editMode
+    editor: route
       ? {
           setPlacing,
-          setPreview: selection.setPreview,
+          route,
           ...sceneIdeaLayer(
             map,
             () => placing,
@@ -669,12 +724,14 @@ export function createMap(node: HTMLElement, options: Options) {
       refreshPins();
     },
     motion: (playing: boolean) => {
-      setStreetLife(playing);
-      tracking.play(playing);
+      liveMotion = playing;
+      clock.play(playing);
+      if (!route?.active()) motion(playing);
     },
     destroy: () => {
       map.off("moveend", scheduleMapUrl);
       window.clearTimeout(urlTimer);
+      route?.clear();
       abort.abort();
       observer.disconnect();
       map.off("zoomend", limits);

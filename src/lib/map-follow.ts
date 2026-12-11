@@ -13,7 +13,7 @@ export function followCamera(
   changed: (state: Tracking) => void,
   finished: () => void,
 ) {
-  let selected: { point: FollowPoint; minZoom: number } | undefined;
+  let selected: { point: FollowPoint; minZoom: number; follow: () => boolean } | undefined;
   let frame = 0;
   let moved = false;
   let lastSettle = 0;
@@ -49,7 +49,7 @@ export function followCamera(
     }
     const inside = point && containsPoint(point[0], point[1]);
     publish(inside ? "following" : "waiting");
-    if (inside && !contacts.size && !mouseDown) {
+    if (inside && selected.follow() && !contacts.size && !mouseDown) {
       const target = map.project(coordinate(point));
       const bounds = map.options.maxBounds;
       if (bounds instanceof L.LatLngBounds) {
@@ -161,9 +161,9 @@ export function followCamera(
   );
   return {
     active: () => !!selected,
-    start(point: FollowPoint, minZoom = -Infinity) {
+    start(point: FollowPoint, minZoom = -Infinity, follow = () => true) {
       resetTouches();
-      selected = { point, minZoom };
+      selected = { point, minZoom, follow };
       update();
     },
     stop,

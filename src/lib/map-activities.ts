@@ -26,7 +26,7 @@ export type MapActivity = {
   picked?: {
     repeatDistance?: number;
     minZoom?: number;
-    previewAt?: FollowPoint;
+    loadRoute?: (signal: AbortSignal) => Promise<FollowPoint>;
     anchor?: number[];
   };
   drive?: { phase: number; period: number; stops: { start: number; end: number; label: string }[] };

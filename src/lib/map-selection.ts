@@ -1,18 +1,12 @@
 import * as L from "leaflet";
 import atlas from "../data/atlas.json";
 import type { MapActivity } from "./map-activities";
-import type { FollowPoint } from "./map-follow";
 import { repeatSpacing } from "./resident-spacing";
-import { routePreview } from "./route-preview";
 
 // Anchor the indicator to the same map point as the camera. A vehicle may
 // change canvases at a tile edge, or hand over to a walking driver.
-export function mapSelection(map: L.Map, coord: (point: number[]) => L.LatLng, editMode: boolean) {
-  const preview = editMode ? routePreview(map, coord) : undefined;
-  let route: FollowPoint | undefined;
-  let previewEnabled = true;
+export function mapSelection(map: L.Map, coord: (point: number[]) => L.LatLng) {
   let ring: L.Marker | undefined;
-  let last: number | undefined;
   let minimum = -Infinity;
   let span = 17;
   let fixed = false;
@@ -30,8 +24,7 @@ export function mapSelection(map: L.Map, coord: (point: number[]) => L.LatLng, e
     ring?.getElement()?.style.setProperty("--diameter", `${diameter}px`);
   }
   map.on("zoomend resize", size);
-  function show(point: number[], time: number, visible = true) {
-    if (preview) last = time;
+  function show(point: number[], visible = true) {
     if (!visible) ring?.remove();
     else {
       const position = coord(point);
@@ -49,14 +42,10 @@ export function mapSelection(map: L.Map, coord: (point: number[]) => L.LatLng, e
         size();
       }
     }
-    if (route && previewEnabled) preview?.show(route, time);
   }
   function clear() {
     ring?.remove();
     ring = undefined;
-    preview?.clear();
-    last = undefined;
-    route = undefined;
   }
   return {
     select(activity: MapActivity, minZoom = -Infinity, groupBounds?: number[]) {
@@ -64,7 +53,6 @@ export function mapSelection(map: L.Map, coord: (point: number[]) => L.LatLng, e
       minimum = minZoom;
       fixed = !!(activity.picked?.anchor || groupBounds) && !activity.pointAt;
       repeatDistance = activity.picked?.repeatDistance ?? Infinity;
-      if (preview) route = activity.picked?.previewAt ?? activity.pointAt;
       // Frame the entire encounter whether opened via tap, dice or shared link.
       if (groupBounds) {
         const [l, t, r, b] = groupBounds;
@@ -77,13 +65,6 @@ export function mapSelection(map: L.Map, coord: (point: number[]) => L.LatLng, e
     show,
     hide() {
       ring?.remove();
-      preview?.clear();
-      last = undefined;
-    },
-    setPreview(enabled: boolean) {
-      previewEnabled = enabled;
-      if (!enabled) preview?.clear();
-      else if (last !== undefined && route) preview?.show(route, last);
     },
     clear,
   };

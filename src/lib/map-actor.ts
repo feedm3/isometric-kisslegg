@@ -8,7 +8,7 @@ type MapActor = {
   zoom?: number;
   minZoom?: number;
   pointAt?: MapActivity["pointAt"];
-  previewAt?: MapActivity["pointAt"];
+  loadRoute?: NonNullable<MapActivity["picked"]>["loadRoute"];
   storyAt?: MapActivity["storyAt"];
   createTrack?: () => NonNullable<MapActivity["pointAt"]>;
 };
@@ -171,7 +171,7 @@ export function actorPicker(
         canvas.dataset.repeatDistance === undefined
           ? undefined
           : Number(canvas.dataset.repeatDistance),
-      previewAt: actor?.previewAt,
+      loadRoute: actor?.loadRoute,
       minZoom: actor?.minZoom,
     };
     // A gesture must never reuse the previous trip's lap guard.

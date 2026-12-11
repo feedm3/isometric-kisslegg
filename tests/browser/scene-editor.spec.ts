@@ -191,7 +191,27 @@ test("exploring a live route does not move an unsaved idea, and placement releas
   await expect(ring).toBeAttached();
   await page.getByRole("button", { name: "Route anzeigen" }).click();
   await expect(next).toHaveAttribute("d", /L/);
-  expect(extraPatches).toEqual([]);
+  expect(extraPatches.length).toBeGreaterThan(0);
+  const slider = page.getByRole("slider", { name: "Zeit in der Schleife" });
+  await slider.press("End");
+  await expect(slider).toHaveValue("720");
+  await expect(next).not.toHaveAttribute("d", /L/);
+  const full = await past.evaluate((path) => (path as SVGPathElement).getTotalLength());
+  expect(full).toBeGreaterThan(300);
+  await slider.press("Home");
+  await expect(past).not.toHaveAttribute("d", /L/);
+  expect(await next.evaluate((path) => (path as SVGPathElement).getTotalLength())).toBeCloseTo(
+    full,
+  );
+  await slider.fill("630");
+  await expect(page.getByText("Außerhalb der Karte", { exact: true })).toBeVisible();
+  await expect(ring).toHaveCount(0);
+  await slider.fill("700");
+  await expect(ring).toBeAttached();
+  await slider.fill(String(Math.round(car.phase * 4) / 4));
+  await page.getByRole("button", { name: "Folgen", exact: true }).click();
+  await expect(carSprite).toBeInViewport();
+  await expect(ring).toBeAttached();
   await page.getByRole("button", { name: "Ort setzen" }).click();
   await expect(draft).toHaveValue("Ein Hund wartet am Wegrand");
   await expect(pin).toHaveCount(1);
@@ -284,4 +304,83 @@ test("a stale edit cannot replace another tab's revision", async ({ page, contex
   await other.reload();
   await expect(other.getByRole("button", { name: /übt ein Chor/ })).toBeVisible();
   await expect(other.getByRole("button", { name: /jonglieren/ })).toBeVisible();
+});
+
+test("the editor replays a shopping trip, including the walk, the stop and the return", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?editMode=true#einkauf-im-viertel");
+  const timeline = page.getByRole("region", { name: "Streckenverlauf" });
+  const slider = timeline.getByRole("slider");
+  await slider.fill("100");
+  await expect(timeline).toContainText("Zu Fuß zum Laden");
+  await slider.fill("180");
+  await expect(timeline).toContainText("Einkauf in der Herrenstraße");
+  await expect(timeline).toContainText("Halt 00:16");
+  await expect(page.locator(".route-stop").first()).toBeAttached();
+  await expect(page.locator(".route-arrow").first()).toBeAttached();
+  await slider.fill("240");
+  await expect(timeline).toContainText("Zurück zum Auto");
+  await slider.fill("360");
+  await expect(timeline).toContainText("Auf dem Heimweg");
+  await slider.fill("500");
+  await expect(timeline).toContainText("Wieder daheim");
+  await timeline.getByRole("combobox").selectOption("12");
+  await timeline.getByRole("button", { name: "Strecke abspielen" }).click();
+  await expect.poll(async () => Number(await slider.inputValue())).toBeGreaterThan(505);
+  await timeline.getByRole("button", { name: "Wiedergabe pausieren" }).click();
+  await timeline.getByRole("button", { name: "Folgen", exact: true }).click();
+  await timeline.getByRole("button", { name: "Gesamte Strecke" }).click();
+  await expect(timeline.getByRole("button", { name: "Folgen", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await timeline.getByRole("button", { name: "Verfolgung beenden" }).click();
+  await expect(timeline).toHaveCount(0);
+  await expect(page.locator(".route-stop,.route-arrow,.actor-highlight")).toHaveCount(0);
+});
+
+test("a direct car selection keeps the parking position while its driver shops", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?editMode=true#einkauf-im-viertel");
+  const slider = page.getByRole("slider");
+  await slider.fill("500");
+  await page.getByRole("button", { name: "Folgen", exact: true }).click();
+  const car = page.locator('canvas[data-route="einkauf-im-viertel"]');
+  await car.click();
+  await expect(page.getByRole("button", { name: "Folgen", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await expect(slider).toHaveValue("500");
+  await slider.fill("100");
+  const ring = page.locator(".actor-highlight");
+  const parked = await ring.boundingBox();
+  expect(parked).not.toBeNull();
+  await slider.fill("180");
+  await expect(page.locator(".route-heading")).toContainText("Einkauf in der Herrenstraße");
+  await expect(page.locator(".route-heading")).toContainText("Halt 03:47");
+  expect(await ring.boundingBox()).toEqual(parked);
+});
+
+test("a missing road pack never leaves a partial route and the selection can be retried", async ({
+  page,
+}) => {
+  const car = witness(readRoadAssets(), (lane) => lane.name === "Wangener Straße", 8228, 5323);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(new Date(Date.UTC(2026, 0, 1) + Math.round(car.phase * 1000)));
+  await page.goto(`/?editMode=true&view=${car.x},${car.y},5`);
+  await page.getByRole("button", { name: "Erkunden", exact: true }).click();
+  const sprite = page.locator(`[data-vehicle="${car.id}"]`);
+  await expect(sprite).toBeInViewport();
+  await page.waitForLoadState("networkidle");
+  await page.route("**/road-life/*.pack", (route) => route.abort(), { times: 1 });
+  await sprite.click();
+  await expect(page.locator(".route-heading")).toContainText("Strecke konnte nicht geladen werden");
+  await expect(page.locator(".route-past,.route-future")).toHaveCount(0);
+  await sprite.click();
+  await expect(page.locator(".route-future")).toHaveAttribute("d", /L/);
 });

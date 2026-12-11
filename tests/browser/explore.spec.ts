@@ -79,7 +79,14 @@ test("a narrow editor can switch from picking a position to inspecting a route b
   await page.goto(`/?editMode=true&${view}`);
   await page.getByRole("button", { name: "Erkunden", exact: true }).tap();
   await page.locator(`[data-vehicle="${car.id}"]`).tap();
-  await expect(page.locator("path.route-future")).toHaveAttribute("d", /L/);
+  const future = page.locator("path.route-future");
+  await expect(future).toHaveAttribute("d", /L/);
+  await page.getByRole("slider").fill("0");
+  const path = await future.boundingBox();
+  const panel = await page.locator(".route-timeline").boundingBox();
+  if (!path || !panel) throw Error("Missing route or timeline");
+  expect(path.y + path.height).toBeLessThan(panel.y);
+  expect(panel.x + panel.width).toBeLessThanOrEqual(320);
   await expect(page.locator(".idea-pin")).toHaveCount(0);
   await page.getByRole("button", { name: "Route anzeigen" }).tap();
   await expect(page.locator(".route-key")).toHaveCount(0);

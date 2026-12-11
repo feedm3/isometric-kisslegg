@@ -9,10 +9,12 @@ import type { Tracking } from "../lib/map-follow";
 import { checkMapRelease, onMapUpdate } from "../lib/map-release";
 import { readMapLink, replaceMapTarget } from "../lib/map-url";
 import { type PlaceId, places } from "../lib/places";
+import type { RouteState } from "../lib/route-preview";
 import { ActivityCaption } from "./activity-caption";
 import { AtlasInfo } from "./atlas-info";
 import { LocationControl } from "./location-control";
 import { PlaceGuide } from "./place-guide";
+import { RouteTimeline } from "./route-timeline";
 import { EditorTools, SceneEditor } from "./scene-editor";
 import { ViewOptions } from "./view-options";
 
@@ -30,6 +32,7 @@ export default function Atlas({
   const [drawer, setDrawer] = useState(false);
   const [editor, setEditor] = useState<AtlasMap["editor"]>(null);
   const [placing, setPlacing] = useState(true);
+  const [route, setRoute] = useState<RouteState | null>(null);
   const [preview, setPreview] = useState(true);
   const [sidebarHidden, setSidebarHidden] = useState(false);
   const openButton = useRef<HTMLButtonElement>(null);
@@ -137,6 +140,7 @@ export default function Atlas({
         initialView: view,
         pick: openPlace,
         pickActivity: openActivity,
+        routeChanged: setRoute,
         driveChanged: setDriveStatus,
         village: () => {
           replaceMapTarget("");
@@ -182,6 +186,11 @@ export default function Atlas({
   useEffect(() => {
     if (ready) api.current?.showPlaces(selected, labels, visiblePins);
   }, [ready, selected, labels, visiblePins]);
+  function dismiss() {
+    api.current?.saveView();
+    setWatchedActivity(null);
+    host.current?.focus({ preventScroll: true });
+  }
   function overview() {
     replaceMapTarget("");
     select(null);
@@ -276,30 +285,35 @@ export default function Atlas({
             <EditorTools
               placing={placing}
               change={placeIdeas}
-              following={!!tracking}
+              following={!!route?.ready}
               preview={preview}
               togglePreview={() => {
-                editor.setPreview(!preview);
+                editor.route.setPreview(!preview);
                 setPreview(!preview);
               }}
             />
           )}
-          <ActivityCaption
-            activity={watchedActivity}
-            preview={!!editor && !placing && preview}
-            tracking={tracking}
-            driveStatus={tracking ? driveStatus : null}
-            dismiss={() => {
-              api.current?.saveView();
-              setWatchedActivity(null);
-              host.current?.focus({ preventScroll: true });
-            }}
-          />
+          {editor && route && watchedActivity ? (
+            <RouteTimeline
+              state={route}
+              controls={editor.route}
+              title={watchedActivity.title}
+              preview={preview}
+              dismiss={dismiss}
+            />
+          ) : (
+            <ActivityCaption
+              activity={watchedActivity}
+              tracking={tracking}
+              driveStatus={tracking ? driveStatus : null}
+              dismiss={dismiss}
+            />
+          )}
           <div className="map-tools">
             <ViewOptions
               labels={labels}
               poi={visiblePins}
-              playing={playing}
+              playing={route?.playing ?? playing}
               ready={ready}
               toggleLabels={() => setLabels(!labels)}
               togglePoi={() => {
@@ -307,6 +321,10 @@ export default function Atlas({
                 setPoi(!visiblePins);
               }}
               togglePlaying={() => {
+                if (route && editor) {
+                  editor.route.toggle();
+                  return;
+                }
                 api.current?.motion(!playing);
                 setPlaying(!playing);
               }}

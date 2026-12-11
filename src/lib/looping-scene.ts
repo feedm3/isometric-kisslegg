@@ -119,11 +119,18 @@ function actors(
     if (route.repeatDistance !== undefined)
       draw.canvas.dataset.repeatDistance = String(route.repeatDistance);
     if (route.length > 1 && !draw.canvas.dataset.mapActivity) {
+      const journey = venueJourney(style.actorScope.split("/")[0], route.id);
+      // A direct car selection stays with the parked vehicle even when the
+      // shared story camera follows the driver on foot.
+      const vehicle =
+        style.actorScope === `resident-drive-${route.id}/actors` ||
+        (journey && !route.id.endsWith("-driver"));
       bindActor(draw.canvas, {
         title: style.sceneTitle,
         point: route.point,
         pointAt: route.point ? undefined : pointAt,
-        ...venueJourney(style.actorScope.split("/")[0], route.id),
+        ...journey,
+        loadRoute: vehicle ? async () => pointAt : undefined,
       });
     }
     return { ...route, at, draw };

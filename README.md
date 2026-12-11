@@ -96,10 +96,18 @@ pin. Select a saved pin or list entry to revise or delete it. On a phone,
 **Ideen** opens the list.
 
 Switch from **Ort setzen** to **Erkunden** to inspect traffic without changing
-a draft. Select a moving actor to see the last 30 seconds in blue and the next
-30 seconds in dashed orange. **Route** toggles both lines. The preview stops
-at gaps and at the edge of loaded road geometry. It never requests extra roads.
-Switch back to **Ort setzen** to release the camera and move the pin.
+a draft. Select a moving actor to pause the map and frame its entire 12-minute
+loop. Solid blue shows the past, dashed orange the future. Arrows mark direction
+and labels show stops of at least two seconds (Σ sums repeated stops). Gaps
+outside the atlas stay disconnected. The editor loads missing road geometry
+only for the selected course. Clicking a car keeps its parking spot marked while
+the driver walks. Opening a linked story follows the driver as well. **Route**
+toggles the overlay.
+
+Scrub the timeline or play at 1×, 4× or 12×. **Folgen** zooms in and follows the
+actor. Dragging the map releases the camera, **Gesamte Strecke** reframes the
+route. Close the timeline to restore the normal clock. Switch back to **Ort
+setzen** to return to the draft view and move the pin.
 
 Saved ideas stay in this browser on this origin. Open tabs share saved ideas.
 If another tab changes or deletes the idea you are editing, you can save your

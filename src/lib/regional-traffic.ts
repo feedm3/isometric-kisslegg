@@ -54,34 +54,12 @@ async function unpack(name: string, signal: AbortSignal) {
   return buffer;
 }
 
-async function roadPatch(
-  pane: HTMLElement,
-  name: string,
-  atEdge: boolean,
-  index: RoadIndex,
-  schedules: RoadSchedules,
-  lookup: RoadLookup,
-  preview: RoadLookup,
-  templates: ReturnType<typeof maskedSprites>,
-  signal: AbortSignal,
-) {
-  const buffer = await unpack(`${name}.pack`, signal);
+function decodePatch(buffer: ArrayBuffer, index: RoadIndex) {
   const data = new DataView(buffer);
   const bytes = new Uint8Array(buffer);
   const headerSize = data.getUint32(0, true);
   const header: Header = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + headerSize)));
   const start = 4 + headerSize;
-  const variants: { base: number; mask: number }[] = [];
-  let cursor = start + header.poses * 6;
-  while (cursor < bytes.length) {
-    const base = bytes[cursor++];
-    variants.push({ base, mask: cursor });
-    const size = index.maskBytes[base];
-    if (size === undefined) throw new Error("Unknown vehicle clipping template");
-    cursor += size;
-  }
-  if (cursor !== bytes.length) throw new Error("Incomplete vehicle clipping mask");
-
   const byCourse = new Map<string, Lane[]>();
   for (const lane of header.routes) {
     const group = byCourse.get(lane.course);
@@ -105,6 +83,44 @@ async function roadPatch(
     const frame = data.getUint16(frac < 0.5 ? offset + 4 : next + 4, true);
     return { lane, frame, x, y };
   }
+  return {
+    header,
+    bytes,
+    start,
+    byCourse,
+    sample,
+    pointAt(course: string, pose: number) {
+      const sections = byCourse.get(course);
+      const point = sections && sample(sections, pose);
+      if (point) return [point.x, point.y];
+    },
+  };
+}
+
+async function roadPatch(
+  pane: HTMLElement,
+  name: string,
+  atEdge: boolean,
+  index: RoadIndex,
+  schedules: RoadSchedules,
+  lookup: RoadLookup,
+  loadCourse: (course: string, signal: AbortSignal) => Promise<RoadLookup>,
+  templates: ReturnType<typeof maskedSprites>,
+  signal: AbortSignal,
+) {
+  const buffer = await unpack(`${name}.pack`, signal);
+  const { header, bytes, start, byCourse, sample, pointAt } = decodePatch(buffer, index);
+  const variants: { base: number; mask: number }[] = [];
+  let cursor = start + header.poses * 6;
+  while (cursor < bytes.length) {
+    const base = bytes[cursor++];
+    variants.push({ base, mask: cursor });
+    const size = index.maskBytes[base];
+    if (size === undefined) throw new Error("Unknown vehicle clipping template");
+    cursor += size;
+  }
+  if (cursor !== bytes.length) throw new Error("Incomplete vehicle clipping mask");
+
   function makeSprite({ course, kind }: Lane, vehicle: number, phase: number) {
     const canvas = document.createElement("canvas");
     canvas.style.width = canvas.style.height = `${index.cell / 2}px`;
@@ -114,7 +130,10 @@ async function roadPatch(
       title: vehicleTitles[kind],
       minZoom: schedule.wideView ? 0 : regionalTrafficZoom,
       location: schedule.purpose === "home" ? "Anwohnerverkehr" : "Durchgangsverkehr",
-      previewAt: (time) => preview(course, roadPosition(schedule, time, phase)),
+      loadRoute: async (signal) => {
+        const sample = await loadCourse(course, signal);
+        return (time) => sample(course, roadPosition(schedule, time, phase));
+      },
       createTrack: () => roadCamera(lookup, course, schedule, phase),
     });
     const paint = modelPainter(
@@ -208,11 +227,7 @@ async function roadPatch(
     draw(time: number, view: View) {
       for (const draw of actors) draw(time, view);
     },
-    pointAt(course: string, pose: number) {
-      const sections = byCourse.get(course);
-      const point = sections && sample(sections, pose);
-      if (point) return [point.x, point.y];
-    },
+    pointAt,
   };
 }
 
@@ -284,7 +299,7 @@ export async function regionalTraffic(
       index,
       schedules,
       lookup,
-      preview,
+      loadCourse,
       templates,
       patch.abort.signal,
     )
@@ -308,12 +323,24 @@ export async function regionalTraffic(
         }
       });
   }
-  // Route inspection is read-only. Sampling the past must neither rewind the
-  // live camera nor start downloads for roads outside the current view.
-  function preview(course: string, pose: number) {
-    const span = index.coursePatches[course].find(([first, end]) => first <= pose && pose < end);
-    if (!span) return;
-    return loaded.get(index.patches[span[2]][0])?.pointAt?.(course, pose);
+  // Keep the selected course independent of viewport eviction and the live
+  // camera's lap guard. Additional patches need no sprites or DOM nodes.
+  async function loadCourse(course: string, signal: AbortSignal): Promise<RoadLookup> {
+    const spans = index.coursePatches[course];
+    const readers = new Map<number, RoadLookup>();
+    await Promise.all(
+      [...new Set(spans.map((span) => span[2]))].map(async (id) => {
+        const name = index.patches[id][0];
+        const reader =
+          loaded.get(name)?.pointAt ??
+          decodePatch(await unpack(`${name}.pack`, signal), index).pointAt;
+        readers.set(id, reader);
+      }),
+    );
+    return (key, pose) => {
+      const span = spans.find(([first, end]) => first <= pose && pose < end);
+      if (span) return readers.get(span[2])?.(key, pose);
+    };
   }
   // Following normally uses a visible patch. After a clock jump, load only
   // the patch containing the new pose, even if it is far outside the old view.

@@ -171,3 +171,28 @@ function closestGroundApproach(tracks: ((time: number) => readonly [number, numb
   }
   return Math.sqrt(minimum);
 }
+
+test("the editor can cross the seam at speed and return to the original paused or live clock", () => {
+  const date = vi.spyOn(Date, "now").mockReturnValue(24000);
+  const timer = vi.spyOn(performance, "now").mockReturnValue(0);
+  try {
+    const clock = mapClock();
+    clock.inspect(718, 4);
+    timer.mockReturnValue(1500);
+    expect(clock.seconds()).toBe(4);
+    clock.inspect(720, 0);
+    timer.mockReturnValue(2500);
+    date.mockReturnValue(35000);
+    expect(clock.seconds()).toBe(0);
+    clock.release();
+    expect(clock.seconds()).toBe(24);
+    clock.play(true);
+    clock.inspect(60, 0);
+    date.mockReturnValue(40000);
+    clock.release();
+    expect(clock.seconds()).toBe(40);
+  } finally {
+    date.mockRestore();
+    timer.mockRestore();
+  }
+});

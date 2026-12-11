@@ -13,11 +13,22 @@ export function fitWorldPeriod(preferredSeconds: number) {
 
 export function mapClock() {
   let frozen: number | undefined = worldPhase();
-  const seconds = () => frozen ?? worldPhase();
+  let preview: { start: number; time: number; rate: number } | undefined;
+  function seconds() {
+    if (!preview) return frozen ?? worldPhase();
+    const elapsed = (performance.now() - preview.start) / 1000;
+    return (preview.time + elapsed * preview.rate) % WORLD_LOOP_SECONDS;
+  }
   return {
     seconds,
     play(value: boolean) {
-      frozen = value ? undefined : seconds();
+      frozen = value ? undefined : (frozen ?? worldPhase());
+    },
+    inspect(time: number, rate: number) {
+      preview = { time, rate, start: performance.now() };
+    },
+    release() {
+      preview = undefined;
     },
   };
 }

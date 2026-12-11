@@ -271,7 +271,6 @@ export function streetLife(
   );
   sync();
   return (value: boolean) => {
-    clock.play(value);
     playing = value;
     sync();
   };

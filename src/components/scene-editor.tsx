@@ -251,7 +251,7 @@ function SavedIdeas({
         {placing ? <MapPinPlus size={21} /> : <MousePointer2 size={21} />}
         {placing
           ? "Klicke auf die Karte, um eine Szene zu beschreiben. Der ungefähre Ort genügt."
-          : "Wähle eine Figur oder ein Fahrzeug auf der Karte. Mit „Route“ siehst du die letzten und die nächsten 30 Sekunden."}
+          : "Wähle eine Figur oder ein Fahrzeug auf der Karte. Auf der Zeitleiste kannst du die ganzen zwölf Minuten durchgehen. „Route“ blendet den Weg ein oder aus."}
       </p>
       <button
         type="button"

@@ -5,13 +5,11 @@ import type { Tracking } from "../lib/map-follow";
 export function ActivityCaption({
   activity,
   tracking,
-  preview,
   driveStatus,
   dismiss,
 }: {
   activity: MapActivity | null;
   tracking: Tracking;
-  preview: boolean;
   driveStatus: string | null;
   dismiss: () => void;
 }) {
@@ -30,12 +28,6 @@ export function ActivityCaption({
       <div role="status">
         <strong>{activity.title}</strong>
         {following && <span>{status}</span>}
-        {following && preview && (
-          <div className="route-key">
-            <span>Bisher</span>
-            <span>Als Nächstes</span>
-          </div>
-        )}
       </div>
       <button type="button" aria-label={close} title={close} onClick={dismiss}>
         <X size={16} aria-hidden="true" />

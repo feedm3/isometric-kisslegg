@@ -1,14 +1,42 @@
 import { expect, test } from "vitest";
-import { routeSection } from "../src/lib/route-section";
+import { traceRoute } from "../src/lib/route-section";
 
-test("the preview covers 30 seconds in each direction across midnight on the map clock", () => {
-  const moving = (t: number) => [2400 + (t > 360 ? t - 720 : t), 1182];
-  expect(routeSection(moving, 0, -1).at(-1)).toEqual([2370, 1182]);
-  expect(routeSection(moving, 719.75, 1).at(-1)).toEqual([2429.75, 1182]);
+test("traces both sides of a long absence and does not connect a jump or the loop seam", () => {
+  const { paths, intervals } = traceRoute((t) => {
+    if (t < 10) return [2400 + t, 1182];
+    if (t < 650) return;
+    return [t < 700 ? 2500 + t - 650 : 3100 + t - 700, 1182];
+  });
+  expect(paths.map((p) => [p[0].point, p.at(-1)?.point])).toEqual([
+    [
+      [2400, 1182],
+      [2409.75, 1182],
+    ],
+    [
+      [2500, 1182],
+      [2549.75, 1182],
+    ],
+    [
+      [3100, 1182],
+      [3119.75, 1182],
+    ],
+    [
+      [2400, 1182],
+      [2400, 1182],
+    ],
+  ]);
+  expect(intervals).toEqual([{ start: 10, end: 650, kind: "away" }]);
 });
-test("the preview stops at missing geometry and never joins two distant trips", () => {
-  const gap = (t: number) => (t === 8 ? undefined : [2400 + t, 1182]);
-  expect(routeSection(gap, 7, 1).at(-1)).toEqual([2407.75, 1182]);
-  const jump = (t: number) => [t < 8 ? 2700 : 2400 + t, 1182];
-  expect(routeSection(jump, 9, -1).at(-1)).toEqual([2408, 1182]);
+
+test("distinguishes a parked car from an off-map wait and retains repeat visits", () => {
+  const { stops, intervals } = traceRoute((t) => {
+    if (t < 30 || t >= 700) return [2400, 1182];
+    if (t < 60) return [2400 + t - 30, 1182];
+    return [-5000, -5000];
+  });
+  expect(stops.map(({ start, end }) => [start, end])).toEqual([
+    [0, 30],
+    [700, 720],
+  ]);
+  expect(intervals[1]).toEqual({ kind: "away", start: 60, end: 700 });
 });
