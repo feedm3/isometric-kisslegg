@@ -283,3 +283,50 @@ Schlosspark renovation. Water surfaces keep their existing mapped bounds
 and colour. Elevations inside water are unsuitable for mapping depth.
 [Survey archive](https://opengeodata.lgl-bw.de/data/dgm025/dgm025_32_565_5292_2_bw.zip) ·
 [Atlas method](rendering.md#close-zoom)
+
+## Reed beds and castle silhouettes
+
+Checked 11 December 2026. A second pass focused on things visitors can
+recognise from the fixed camera without another interactive layer.
+
+| Evidence | What it changes | Limit |
+| --- | --- | --- |
+| [LGL ATKIS Basis-DLM](https://www.lgl-bw.de/Produkte/Landschaftsmodelle/Basis-DLM/index.html), [WFS and reuse terms](https://owsproxy.lgl-bw.de/owsproxy/wfs/WFS_LGL-BW_ATKIS_Basis-DLM?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetCapabilities) | The vegetation layer identifies reed stands, including those on both sides of the Obersee and along the western and southern Zellersee. | Object outlines can contain substantial pockets of water. |
+| [LGL DOP20 RGBI](https://opengeodata.lgl-bw.de/) | Near-infrared evidence narrows the painted area within those outlines. | Reflectance alone cannot identify a species, distinguish all floating plants or establish current water levels. |
+| [Municipal lake guide](https://www.kisslegg.de/buerger/freizeit-kultur/ausflugsziele/kisslegger-seenplatte) and [district Obersee profile](https://www.seenprogramm.de/seenportraits/m-o/obersee/) | The district records the lake's maximum depth of 15.6 m and aquatic plant surveys. | No open licence for digitising the depth illustration was confirmed on the district profile. Water tints in the atlas describe proximity to the bank. They carry no depth values. |
+| [Municipal history of Neues Schloss](https://www.kisslegg.de/buerger/freizeit-kultur/ausflugsziele/neues-schloss) and [Göttingen Academy residence inventory](https://adw-goe.de/digitale-bibliothek/hoefe-und-residenzen-im-spaetmittelalterlichen-reich/id/rf15_IV-4723) | Three storeys and 19 axes on the main wing replace a generic five-row window pattern. | Neither source specifies pane dimensions. |
+| [Landesarchiv Baden-Württemberg](https://www.leo-bw.de/en-GB/detail-gis/-/Detail/details/ORT/labw_ortslexikon/19668/Ki%C3%9Flegg%2BRV), LGL DGM1, nDOM1 and DOP20 | The [old castle study](old-castle.md) reconciles the stepped gables, service wings and turret heights with the two simplified LoD2 roof planes. | This is an illustration for one camera. Hidden elevations are incomplete. |
+
+### Shoreline observations
+
+The [committed extract](../data/reed-survey.json) records the exact WFS
+query, origin, source geometry checksum and object IDs. Of the 17 reed
+objects intersecting the buffered footprint, one splits at the boundary,
+leaving 18 parts covering roughly 18.35 ha. They include areas beneath
+the cloud fringe. The RGBI check retains about 16.94 ha. About 1.22 ha of
+that overlaps the OSM Zellersee polygon. The corresponding overlap at
+the Obersee is only 0.03 ha. Restricting the reeds to open-water polygons
+would miss most of the stands.
+
+As a cross-check, the separate colour-infrared WMS sample at EPSG:25832
+565025, 5289901 falls within a southern reed outline but shows no infrared
+excess over red. The rendered reed boundary stays over 20 m from that
+point. The [survey tests](../scripts/map/test_reed_survey.py) also cover
+vegetated ground on both lakes and the Ach floodplain.
+
+### Neues Schloss
+
+The DOP20 colour crop at EPSG:25832 bounds 566010,5293150,566110,5293220
+(500 × 350 JPEG, SHA-256
+`3cc78247f003f2ca46d16514b2b940895798e5f8ea15ccf7af3b9a95afdd361f`)
+shows the U-shaped roof, ridge intersections and courtyard. The LoD2
+walls of building 845990012 span 15.32 m vertically. Photographs of the
+[west façade](https://commons.wikimedia.org/wiki/File:Ki%C3%9Flegg_Neues_Schloss_Westfassade.jpg),
+[south façade](https://commons.wikimedia.org/wiki/File:Ki%C3%9Flegg_Neues_Schloss_von_S%C3%BCden.jpg),
+[park side](https://commons.wikimedia.org/wiki/File:Ki%C3%9Flegg_Neues_Schloss_Nordfassade.jpg)
+and [roof fittings](https://commons.wikimedia.org/wiki/File:Ki%C3%9Flegg_Neues_Schloss_Dach_Details.jpg)
+show grey trim against white plaster, a wider arched opening in the
+middle storey of the six-bay west wall, chimney groups and a small
+two-bell lantern. The painter fits these observations to the surveyed
+planes. Spacing, colours and the positions of small roof ornaments are
+approximate. The existing stork animation keeps its illustrative perch.

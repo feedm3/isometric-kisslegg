@@ -7,6 +7,7 @@ from collections import defaultdict
 
 import ground_surfaces
 import numpy as np
+import wetlands
 from bikepark import park_geometry
 from build import export_tiles
 from build import main as build_town
@@ -14,7 +15,7 @@ from footprint import export_footprint
 from geolocation import export_location
 from landscape import PALETTE
 from PIL import Image, ImageDraw, ImageFilter
-from previews import guide_previews
+from previews import guide_previews, preview_box
 from raster import HEIGHT, SCALE, TOWN_MARGIN, WIDTH, project, stamp_surface
 from region_scene import SpatialIndex, Terrain, add_survey, read_ground, survey_sprites
 from region_sources import BOUNDS, cells, inverse, prepare
@@ -35,6 +36,7 @@ LAND = [
     "parking",
     *ground_surfaces.COLORS,
     "water",
+    *wetlands.COLORS,
 ]
 
 
@@ -357,9 +359,9 @@ def main(*, scenery_only=False):
     for key, (x, y) in points.items():
         if key in central:
             x, y = central[key]
-            image = town.crop(
-                ((x - 170) * 2, (y - 140) * 2, (x + 170) * 2, (y + 100) * 2)
-            ).resize((340, 240), Image.Resampling.LANCZOS)
+            image = town.crop(preview_box(key, x, y)).resize(
+                (340, 240), Image.Resampling.LANCZOS
+            )
         else:
             image = scene.paint(x - 170, y - 140, 340, 240, 2).resize(
                 (340, 240), Image.Resampling.LANCZOS

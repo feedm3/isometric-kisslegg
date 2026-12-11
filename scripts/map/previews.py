@@ -6,6 +6,14 @@ from PIL import Image
 from sources import ROOT
 
 
+def preview_box(key, x, y):
+    # Include the Zellersee reed point and the tree-lined inlet in the
+    # photograph. The actual pin and shared camera stay on the lake.
+    if key == "lake":
+        x, y = 1100, 1630
+    return ((x - 170) * 2, (y - 140) * 2, (x + 170) * 2, (y + 100) * 2)
+
+
 def town_preview(scene, out):
     scene.resize((1280, 960), Image.Resampling.LANCZOS).save(
         out / "overview.webp", quality=76, method=6

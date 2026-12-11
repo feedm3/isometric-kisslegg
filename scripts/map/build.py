@@ -15,7 +15,7 @@ from landscape import (
 )
 from party import bake_party
 from PIL import Image
-from previews import guide_previews, town_preview
+from previews import guide_previews, preview_box, town_preview
 from raster import HEIGHT, WIDTH, project
 from schoolyard import bake_schoolyard
 from sources import CACHE, ORIGIN, OSM, ROOT, TRANSFORM, rasters
@@ -95,9 +95,9 @@ def main(*, scenery_only=False):
         if not (0 <= cx < WIDTH and 0 <= cy < HEIGHT):
             continue
         points[key] = [cx, cy]
-        scene.crop(
-            ((cx - 170) * 2, (cy - 140) * 2, (cx + 170) * 2, (cy + 100) * 2)
-        ).resize((340, 240)).save(out / f"{key}.webp", quality=89)
+        scene.crop(preview_box(key, cx, cy)).resize(
+            (340, 240), Image.Resampling.LANCZOS
+        ).save(out / f"{key}.webp", quality=89)
     guide_previews(out)
     x, y = JUNCTION
     points["junction"] = [

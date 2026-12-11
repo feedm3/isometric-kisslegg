@@ -10,8 +10,9 @@ from neighbourhood_art import Paint
 from PIL import ImageColor
 from shapely import Point, Polygon
 from sources import ROOT
-from venue_survey import pixel
+from venue_survey import pixel, world
 from waterside_scenes import SCENES, angling, frog_escape, stick_tug
+from wetlands import stands
 
 
 def positions(draw, *colours):
@@ -53,11 +54,27 @@ class WatersideTests(unittest.TestCase):
                     lake for lake in lakes if lake.contains(Point(witnesses[draw]))
                 ]
                 self.assertTrue(lake.contains(Point(site).buffer(8)))
+                self.assertGreater(stands().distance(Point(site)), 8)
                 uv = pixel(site)
                 self.assertTrue(outline.contains(Point(uv).buffer(30)))
                 self.assertGreater(
                     np.linalg.norm(actors - np.array(uv), axis=1).min(), 40
                 )
+
+    def test_published_grebes_swim_clear_of_reeds(self):
+        birds = [
+            site
+            for site in json.loads(
+                (ROOT / "src/data/resident-discoveries.json").read_text()
+            )
+            if site["id"].startswith("haubentaucher-")
+        ]
+        self.assertTrue(
+            {"haubentaucher-0-0", "haubentaucher-0-2"} <= {b["id"] for b in birds}
+        )
+        for bird in birds:
+            with self.subTest(site=bird["id"]):
+                self.assertGreater(stands().distance(Point(world(bird["point"]))), 3.5)
 
     def test_fish_jumps_past_the_float_and_back_into_the_water(self):
         flight = []

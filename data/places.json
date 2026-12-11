@@ -3,7 +3,7 @@
     "id": "palace",
     "name": "Neues Schloss",
     "kind": "Barockschloss",
-    "note": "Im Erdgeschoss des Barockschlosses steckt eine ganze Käseküche. Im Heimatmuseum lässt sich entdecken, womit man früher Weich- und Hartkäse herstellte.",
+    "note": "Siehst du die beiden kleinen Glocken auf dem Dach? Im Erdgeschoss zeigt das Heimatmuseum in einer alten Käseküche, wie man früher Käse herstellte.",
     "url": "https://www.kisslegg.de/buerger/freizeit-kultur/ausflugsziele/heimatmuseum",
     "group": "landmark",
     "position": [
@@ -27,7 +27,7 @@
     "id": "castle",
     "name": "Altes Schloss",
     "kind": "Schloss am See",
-    "note": "In einer Nische der Schlossmauer hängen kleine Besen. Sie erinnern an den heiligen Rochus: Als seine Figur gestohlen wurde, malte der Kißlegger Künstler Manfred Scharpf ein Bild für die leere Nische.",
+    "note": "Eine Seite des Staffelgiebels ist länger als die andere. In einer Nische der Schlossmauer hängen kleine Besen. Sie erinnern an den heiligen Rochus, dessen gestohlene Figur Manfred Scharpf durch ein Bild ersetzte.",
     "url": "https://www.kisslegg.de/gaeste/erleben-entdecken/schloesser-kirchen-museen/altes-schloss",
     "group": "landmark",
     "position": [
@@ -51,7 +51,7 @@
     "id": "lake",
     "name": "Zellersee",
     "kind": "See am Ortskern",
-    "note": "Vom See aus liegen Schloss, Kirche und Ortskern im selben Blickfeld. Die Uferwege verbinden den Ort mit der Kißlegger Seenlandschaft.",
+    "note": "Am Westufer des Zellersees reicht das Schilf weit ins Wasser. Zoom an den Schilfrand heran und such die beiden Haubentaucher.",
     "url": "https://www.kisslegg.de/gaeste/erleben-entdecken/lieblingsplaetzle/zellersee",
     "group": "landmark",
     "position": [

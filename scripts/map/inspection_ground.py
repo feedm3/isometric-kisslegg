@@ -5,7 +5,7 @@ from dataclasses import replace
 
 import numpy as np
 from bridges import paint_decks, town_decks
-from landscape import GroundWindow, ground_art, ground_shadows
+from landscape import GroundWindow, ground_art, ground_shadows, model_points
 from PIL import Image, ImageChops
 from region_scene import SpatialIndex
 from region_sources import inverse
@@ -81,9 +81,10 @@ class TownGround:
             minimum, maximum = points.min(axis=0) - 12, points.max(axis=0) + 12
             self.features.add((*minimum, *maximum), feature)
         for model in buildings:
-            xy = np.vstack([rings[0] for _, rings in model[1]])[:, :2]
+            points = model_points(model)
+            xy = points[:, :2]
             # Include the longest shadow from the displaced roof vertices.
-            rise = model[3] - model[2]
+            rise = points[:, 2].max() - model[2]
             self.models.add(
                 (*(xy.min(axis=0) - 4), *(xy.max(axis=0) + rise * 0.55 + 4)), model
             )

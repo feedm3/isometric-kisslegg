@@ -12,9 +12,10 @@ from pathlib import Path
 
 import ground_surfaces
 import numpy as np
+import wetlands
 from bridges import Deck, SurveyDeck, draw_faces, is_span
 from building_supplement import models as supplementary_models
-from landscape import draw_buildings, material, survey_models
+from landscape import draw_buildings, material, model_points, shadow_faces, survey_models
 from raster import project
 from region_osm import OUTPUT
 from region_sources import BOUNDS, filepath
@@ -96,7 +97,7 @@ def detailed_terrain(e, n):
 
 
 def building_sprite(model):
-    coords = np.vstack([rings[0] for _, rings in model[1]])
+    coords = model_points(model)
     x, y, z = coords.T
     sx, sy = project(x, y, z)
     l, t = int(sx.min()) - 3, int(sy.min()) - 6
@@ -159,7 +160,7 @@ def visit_survey(terrain, shadows, tiles, add_building, add_tree):
             ))
         for model in models:
             add_building(model)
-            for kind, rings in model[1]:
+            for kind, rings in shadow_faces(model):
                 if kind != 2 or isinstance(model[1], SurveyDeck):
                     continue
                 x, y, z = rings[0].T
@@ -260,6 +261,10 @@ def read_ground(terrain):
                     ("road-" + surface, 0, [poly]),
                 )
             continue
+        if tags.get("waterway") and not material(tags):
+            rings = [part for ring in rings for part in wetlands.stream_parts(ring)]
+            if not rings:
+                continue
         projected = []
         for points in rings:
             p = np.array(points)
@@ -276,10 +281,13 @@ def read_ground(terrain):
             group, width = "rail", 2
         else:
             group, width = "stream", 5 if tags.get("waterway") == "river" else 2
-        ground.add(
-            (left - 30, top - 30, right + 30, bottom + 30), (group, width, projected)
-        )
-    for group, rings in ground_surfaces.surfaces()[0]:
+        # A clipped stream may resume at a different shore. Each line is
+        # independent in the regional path packer.
+        for paths in ([[p] for p in projected] if group == "stream" else [projected]):
+            ground.add(
+                (left - 30, top - 30, right + 30, bottom + 30), (group, width, paths)
+            )
+    for group, rings in chain(ground_surfaces.surfaces()[0], wetlands.surfaces()[0]):
         projected = []
         for points in rings:
             xy = np.asarray(points)

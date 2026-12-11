@@ -473,7 +473,7 @@ SCENES.append(
         "frosch-mit-vorsprung",
         "Ein Sprung Vorsprung",
         "Lautersee bei Bärenweiler",
-        (-1041, -1493),
+        (-1040, -1506),
         6,
         frog_escape,
     )

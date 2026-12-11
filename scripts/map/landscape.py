@@ -11,6 +11,9 @@ import bridges
 import ground_surfaces
 import mapbox_earcut
 import numpy as np
+import old_castle
+import palace
+import wetlands
 from PIL import Image, ImageDraw, ImageFilter
 from raster import HEIGHT, SCALE, WIDTH, A, B, C, D, draw_face, project
 from roads import COLORS, ORDER, ROAD, surfaces
@@ -31,6 +34,7 @@ PALETTE = {
     "pitch": "#99bb83",
     "parking": "#ccc7b7",
     **ground_surfaces.COLORS,
+    **wetlands.COLORS,
 }
 
 
@@ -108,13 +112,16 @@ def ground_art(features, window=GroundWindow()):
             d.polygon(p, fill=PALETTE[k] if role == "outer" else "#bdca94")
             if k == "water":
                 d.line(p, fill="#85bdb6", width=g)
+    ground_surfaces.paint(im, window, wetlands.surfaces, wetlands.COLORS)
+    wetlands.paint_accents(d, window)
     for t, pts, _ in features:
         if t.get("waterway") in ("river", "stream", "ditch", "canal"):
-            d.line(
-                [window.point(*p) for p in pts],
-                fill=PALETTE["water"],
-                width=(5 if t["waterway"] == "river" else 2) * g,
-            )
+            for part in wetlands.stream_parts(pts):
+                d.line(
+                    [window.point(*p) for p in part],
+                    fill=PALETTE["water"],
+                    width=(5 if t["waterway"] == "river" else 2) * g,
+                )
     by_material = {k: [] for k in ORDER}
     for tags, points, _ in features:
         if tags.get("highway") in ROAD and not bridges.is_span(tags):
@@ -182,11 +189,26 @@ def triangulate(rings):
     return p, indices, normal / max(1e-8, np.linalg.norm(normal))
 
 
+def shadow_faces(model):
+    return old_castle.shadow_roofs() if model[0] == old_castle.SEED else model[1]
+
+
+def model_points(model):
+    """Include roof ornaments in bounds while preserving the original ground footprint."""
+    if model[0] == old_castle.SEED:
+        return np.vstack([face[0] for face in old_castle.castle_faces()])
+    points = [rings[0] for _, rings in model[1]]
+    if model[0] == palace.SEED:
+        palace.fittings(lambda _color, vertices: points.append(vertices))
+    return np.vstack(points)
+
+
 def ground_shadows(size, models, trees, window):
     g = window.resolution
     shadow = Image.new("L", size)
     d = ImageDraw.Draw(shadow)
-    for _, faces, z0, _ in models:
+    for model in models:
+        faces, z0 = shadow_faces(model), model[2]
         if isinstance(faces, bridges.SurveyDeck):
             continue
         for kind, rings in faces:
@@ -279,6 +301,9 @@ def draw_buildings(rgb, depth, models, offset=(0, 0), density=1, emit=draw_face)
     for seed, faces, base, top in models:
         if isinstance(faces, bridges.SurveyDeck):
             continue
+        if seed == old_castle.SEED:
+            old_castle.draw_castle(emit, rgb, depth, offset, density)
+            continue
         wall = color(walls[seed % len(walls)])
         roof = color(roofs[(seed // 7) % len(roofs)])
         observations = iter(assignments().get(str(seed), ()))
@@ -300,6 +325,10 @@ def draw_buildings(rgb, depth, models, offset=(0, 0), density=1, emit=draw_face)
                 col = np.array([158, 153, 131])
             if observed:
                 col = np.array(ROOF_TONES[observed[0]])
+            if seed == palace.SEED and kind == 1:
+                kind = 0
+                col = np.array(palace.PLASTER)
+                light = light * 0.60 + 0.40
             if seed == 3516320319 and kind == 1:
                 kind = 4 if p[:, 2].max() > 35 else 3
                 col = np.array([246, 232, 203])
@@ -336,6 +365,10 @@ def draw_buildings(rgb, depth, models, offset=(0, 0), density=1, emit=draw_face)
                         rgb, depth, np.column_stack([xy, heights + lift]), triangles,
                         material * light, offset=offset, density=density,
                     )
+
+        if seed == palace.SEED:
+            palace_walls = [rings[0] for kind, rings in faces if kind == 1]
+            palace.draw_details(emit, rgb, depth, offset, density, palace_walls)
 
     if not any(model[0] == 3516320319 for model in models):
         return

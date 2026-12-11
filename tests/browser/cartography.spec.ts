@@ -117,3 +117,46 @@ test.describe("retina map detail", () => {
     expect(packs.size).toBeLessThanOrEqual(5);
   });
 });
+
+test("the two castle close-ups show the stair window and turret at survey scale", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  // Both pairs are on the same 64-pixel cell. Sample the full-resolution
+  // image actually fetched for this camera, away from labels and actors.
+  async function samples(x: number, y: number, points: number[][]) {
+    await page.goto(`/?view=${x},${y},6`);
+    const col = Math.floor(x / 64);
+    const row = Math.floor(y / 64);
+    const tile = page.locator(`img[src$="/map/inspection/${col}/${row}.webp"]`).first();
+    await expect(tile).toBeVisible();
+    return tile.evaluate(async (node: HTMLImageElement, points) => {
+      await node.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = node.naturalWidth;
+      const paint = canvas.getContext("2d");
+      if (!paint || node.naturalWidth !== 1024) throw Error("Missing inspection artwork");
+      paint.drawImage(node, 0, 0);
+      return points.map(([u, v]) => {
+        const [r, g, b] = paint.getImageData((u % 64) * 16, (v % 64) * 16, 1, 1).data;
+        return [r, g, b];
+      });
+    }, points);
+  }
+
+  // West elevation, third bay from the left. The arched pane is shorter
+  // than the ordinary window above it, with a white wall between floors.
+  const [glass, wall] = await samples(1864, 1070, [
+    [1864, 1071],
+    [1864, 1063],
+  ]);
+  expect(Math.max(...glass)).toBeLessThan(140);
+  expect(Math.min(...wall)).toBeGreaterThan(200);
+  // Southeast tower cap and adjacent stepped gable of Altes Schloss.
+  const [tile, plaster] = await samples(2251, 1717, [
+    [2277.43, 1724.7],
+    [2245, 1711],
+  ]);
+  expect(tile[0] - tile[2]).toBeGreaterThan(70);
+  expect(Math.min(...plaster)).toBeGreaterThan(175);
+});

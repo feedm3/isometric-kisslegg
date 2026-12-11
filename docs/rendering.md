@@ -748,3 +748,34 @@ After building, run `pnpm review:run node scripts/scene-previews.mjs schlossstoe
 and build again to include updated guide previews. All encounters also work
 with direct links and the surprise picker. Use the encounter tests to check
 the detail density, response sizes, fallback and individual gestures.
+
+## Reed beds and the two castles
+
+The [source observations](geodata-research.md#reed-beds-and-castle-silhouettes)
+and [old castle study](old-castle.md) describe the survey checks. Ordinary
+builds use the committed ATKIS extract and the existing 1 m DOP20 RGBI
+vegetation mask. To check for a new WFS edition, run
+`.venv/bin/python scripts/map/reed_survey.py`. Use `--record` only after
+reviewing a source change. The fingerprint covers feature IDs and
+unsimplified polygon coordinates, excluding request timestamps and GML IDs.
+
+`wetlands.py` clips reed outlines to locally supported vegetation, filters
+fragments below 30 m² and simplifies the resulting cover. Open-water tints
+follow distances of 3, 10 and 27 m from shore or reeds. Stream lines stop
+at lake boundaries. Ground painters draw paths above the vegetation.
+The town baker adds sparse stems and glints in world coordinates. Regional
+packs contain the larger polygons only. No raw image, per-stem geometry
+or live WFS request is needed on the client.
+
+`landscape.py` uses the LoD2 identifier to dispatch the two castle models.
+The new palace retains its surveyed envelope. The old castle supplies its
+own roof faces for shadows. Both use the normal foreground depth test and
+spatial bounds. After changing them, run the full scenery sequence at the
+top of this guide, including the town and regional traffic bakes. Rebuild
+`atlas_residents.py` and `encounters.py` against the new foreground. Check
+the grebe links and the frog's landing site against open water. Refresh
+affected scene thumbnails from a fresh export and build again.
+
+Review cameras include `?view=1950,1032,5`, `?view=2220,1734,5`,
+`?view=1390,2200,2.1`, `?view=-573,-1290,1.7`, `#schlossstoerche`,
+`#haubentaucher-0-0`, `#haubentaucher-0-2` and `#frosch-mit-vorsprung`.

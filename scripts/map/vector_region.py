@@ -9,7 +9,7 @@ from shutil import copyfile
 
 import numpy as np
 from bikepark import park_geometry
-from landscape import PALETTE, draw_buildings
+from landscape import PALETTE, draw_buildings, model_points
 from raster import SCALE, A, B, C, D, project
 from region import LAND
 from region_scene import SpatialIndex, Terrain, read_ground, visit_survey
@@ -224,7 +224,7 @@ def main():
     models, trees, shadows = SpatialIndex(), SpatialIndex(), SpatialIndex()
 
     def building(model):
-        points = np.vstack([rings[0] for _, rings in model[1]])
+        points = model_points(model)
         sx, sy = project(*points.T)
         bounds = (sx.min(), sy.min(), sx.max(), sy.max())
         models.add(bounds, building_faces(model))

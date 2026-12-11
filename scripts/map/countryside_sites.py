@@ -10,8 +10,10 @@ from functools import cache
 import numpy as np
 from raster import HEIGHT, WIDTH, project
 from shapely import LineString, Point, Polygon, STRtree
+from shapely.ops import nearest_points
 from sources import CACHE, ROOT
 from venue_survey import elevation, foreground, pixel
+from wetlands import lakes, stands
 
 WILDLIFE = {12: "feldhase", 13: "falter", 14: "haubentaucher", 15: "fuchs"}
 # Beside Eggen's surveyed farm buildings there is an open meadow. Keep its
@@ -86,6 +88,14 @@ def countryside_sites():
                 continue
             seed = seeded(x, y)
             style = 12 if (x, y) == EGGEN_MEADOW else styles[seed % len(styles)]
+            # Preserve the sector and gesture phase of shared grebe links.
+            # If a reed stand occupies the old bay, find nearby open water
+            # in the same lake before checking visibility and separation.
+            if style == 14 and stands().distance(point) < 4:
+                clear = area.difference(stands()).buffer(-5)
+                if clear.is_empty:
+                    continue
+                x, y = nearest_points(clear, point)[0].coords[0]
             # Space encounters by projected landscape sector. Lakes get their
             # own encounter even in a sector that also contains a woodland.
             key = math.floor(u / 2100), math.floor(v / 2100), style == 14
@@ -119,10 +129,16 @@ def countryside_sites():
                 # The source extract extends beyond the atlas survey packs.
                 continue
             near = min(places, key=lambda p: math.dist(p["point"], (u, v)))
+            location = near["name"]
+            if style == 14:
+                for lake, name in zip(lakes(), ("Zellersee", "Obersee"), strict=True):
+                    if lake.contains(Point(x, y)):
+                        location = name
+                        break
             results.append(
                 {
                     "id": f"{WILDLIFE[style]}-{col}-{row}",
-                    "location": near["name"],
+                    "location": location,
                     "point": [u, v],
                     "styleIndex": style,
                     "phaseByte": seed % 256,

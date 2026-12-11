@@ -38,12 +38,19 @@ export function AtlasInfo({ dialogRef }: { dialogRef: RefObject<HTMLDialogElemen
         <li>
           <strong>Luftbilder und Vermessungsdaten</strong>
           <div>
-            Datenquelle: LGL, <a href="https://www.lgl-bw.de/">www.lgl-bw.de</a> ·{" "}
+            Datenquelle: LGL-BW (2026), <a href="https://www.lgl-bw.de/">www.lgl-bw.de</a> ·{" "}
             <a href="https://www.govdata.de/dl-de/by-2-0">dl-de/by-2-0</a> (verändert)
           </div>
           <a href="https://opengeodata.lgl-bw.de/">
             ALKIS-Hausumringe, LoD2, DGM1, DGM025, nDOM1 und DOP20
           </a>
+          <div>
+            <a href="https://www.lgl-bw.de/Produkte/Landschaftsmodelle/Basis-DLM/index.html">
+              ATKIS Basis-DLM
+            </a>{" "}
+            für die Schilfgürtel. Die Wasserfarben zeigen die Nähe zum Ufer, keine gemessenen
+            Tiefen.
+          </div>
         </li>
         <li>
           <strong>Straßen, Wege, Bahn, Gewässer, Flächen und Orte</strong>

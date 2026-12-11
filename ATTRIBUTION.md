@@ -39,7 +39,7 @@ cloud banks, thumbnails, train, car, mixer and pedestrian artwork, cycling lesso
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Retain the map-data
 credits alongside any published copy. For a screenshot or print, credit
 “Isometric Kißlegg contributors · © OpenStreetMap contributors · Datenquelle:
-LGL, www.lgl-bw.de, dl-de/by-2-0 (verändert) · Straßendaten: Straßeninformationsbank Baden-Württemberg (verändert) ·
+LGL-BW (2026), www.lgl-bw.de, dl-de/by-2-0 (verändert) · Straßendaten: Straßeninformationsbank Baden-Württemberg (verändert) ·
 Baumkronen: Grinblat et al., HeiGIT, CC BY 4.0 (verändert) · Grundlage: Daten aus dem Umweltinformationssystem (UIS) der LUBW Landesanstalt für Umwelt Baden-Württemberg”.
 
 Isometric Kißlegg is an independent project inspired by
@@ -179,3 +179,24 @@ Closed road itineraries, off-map rail extensions and the level-crossing position
 ### Households and wildlife across the atlas
 
 The atlas-wide household inventory uses the residential functions and ground footprints in the pinned LGL LoD2 survey. Projected roofs, crowns and terrain govern foreground clearance. Nearest place names, roads, public and commercial grounds and habitat polygons come from the OpenStreetMap extracts credited above. The facility supplement extracts and projects tagged venues from the same SHA-pinned Geofabrik edition. Household siting also uses the credited DOP20 near-infrared vegetation, surface heights and hardstanding. Venue anchors were fitted against the surveyed footprints and orthophotos. The station, club, care operators and municipality document the uses of the four illustrated facilities. [Local primary sources and placement notes](docs/place-context.md) The illustrated activities and animal encounters are fictional. They describe neither actual occupants nor observed wildlife. Original illustrations are CC BY 4.0. OSM-derived data retains ODbL 1.0; LGL-derived positions retain the source and modification notices above. [ALKIS building function catalogue](https://registry.gdi-de.org/codelist/de.adv-online.gid/AX_Gebaeudefunktion)
+
+### Castle architecture and reed beds
+
+The castle illustrations use the LGL LoD2, DGM1, nDOM1 and DOP20 products
+credited above. The former two-plane roof of Altes Schloss is replaced by a
+model of the stepped main house, wings and towers. Neues Schloss has
+illustrated three-storey façades and roof ornaments. The [old castle
+study](docs/old-castle.md) and [palace observations](docs/geodata-research.md#neues-schloss)
+identify the municipality, Landesarchiv Baden-Württemberg, Göttingen Academy
+and photographic references. No reference photographs are distributed.
+Original artwork is available under CC BY 4.0.
+
+The [reed survey](data/reed-survey.json) contains clipped, simplified
+`Röhricht, Schilf` polygons from the [ATKIS Basis-DLM WFS](https://owsproxy.lgl-bw.de/owsproxy/wfs/WFS_LGL-BW_ATKIS_Basis-DLM?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetCapabilities),
+vegetation layer `nora:v_vegetationsflaeche`, retrieved 11 December 2026.
+The painter uses LGL DOP20 RGBI vegetation to exclude open areas and uses
+the credited OSM water and stream geometry for the shoreline tints, stream
+ends and wildlife settings. Reed tufts, reflections and colours are
+illustrative. No bathymetry is included. Datenquelle: LGL-BW (2026),
+www.lgl-bw.de, [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0)
+(verändert). © OpenStreetMap contributors, ODbL 1.0.

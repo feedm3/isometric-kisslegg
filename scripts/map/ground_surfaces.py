@@ -24,6 +24,10 @@ def surfaces():
     )
     for place in json.loads((ROOT / "data/forecourts.json").read_text()):
         records.append([place["material"], place["rings"]])
+    return indexed(records)
+
+
+def indexed(records):
     boxes = []
     for _, rings in records:
         xs, ys = zip(*rings[0])
@@ -31,8 +35,8 @@ def surfaces():
     return records, STRtree(boxes)
 
 
-def paint(image, window):
-    records, index = surfaces()
+def paint(image, window, collection=surfaces, colors=COLORS):
+    records, index = collection()
     indices = sorted(
         index.query(box(window.west, window.south, window.east, window.north))
     )
@@ -41,7 +45,7 @@ def paint(image, window):
         kind, rings = records[i]
         outer = [window.point(*xy) for xy in rings[0]]
         if len(rings) == 1:
-            draw.polygon(outer, fill=COLORS[kind])
+            draw.polygon(outer, fill=colors[kind])
             continue
         xs, ys = zip(*outer)
         l, t = max(0, min(xs)), max(0, min(ys))
@@ -54,4 +58,4 @@ def paint(image, window):
         for hole in rings[1:]:
             points = [window.point(*xy) for xy in hole]
             shape.polygon([(x - l, y - t) for x, y in points], fill=0)
-        image.paste(COLORS[kind], (l, t, r, b), mask)
+        image.paste(colors[kind], (l, t, r, b), mask)
