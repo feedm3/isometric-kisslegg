@@ -110,7 +110,10 @@ def person(
     poly([(-0.74, -4.65), (0.54, -4.53), (0.72, -2.48), (-0.64, -2.35)], dark, 0.95)
     poly([(-0.40, -4.59), (0.47, -4.44), (0.56, -2.56), (-0.29, -2.54)], shirt, 1.02)
     stroke([(-0.12, -4.55), (0.2, -4.31), (0.46, -4.53)], dark, 0.14, 1.08)
-    for side, (hx, hy) in zip((-1, 1), hands):
+    for side, hand in zip((-1, 1), hands):
+        if hand is None:  # The scene painter wraps this arm around a foreground figure.
+            continue
+        hx, hy = hand
         start = (side * 0.59, -4.30)
         # Elbows bend down for close work and out when the hand is lifted.
         bend = max(0, 0.88 - 0.38 * math.dist(start, (hx, hy)))

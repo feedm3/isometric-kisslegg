@@ -135,6 +135,43 @@ OpenStreetMap licences and modifications above apply.
 | Oberriedgarten | 563628,5292555,563848,5292715 | `c5562ec968b79a1fa97b36760ab08ce432fad857bd92869b7eaba73e94bb19a8` |
 | Bärenweiler | 564870,5291580,565070,5291770 | `a4dc8782dce6f329dd901a514b312d6957cd86573984888feba49fbea1089264` |
 
+### Twelve more local stories
+
+The miniature artwork in `scripts/map/{town,village,farm,waterside}_scenes.py`,
+the three sheets per story and their guide previews are original CC BY 4.0
+illustrations. All people, animals, events within the scenes and temporary
+props are fictional. The positions combine the credited OpenStreetMap extracts
+(ODbL 1.0) with LGL-BW terrain, foreground and DOP20 imagery (dl-de/by-2-0).
+The artist selected open surfaces, projected the sites and masked foreground
+objects. No aerial images are embedded in these sprites.
+
+The [village](docs/village-scenes.md), [farm](docs/farm-scenes.md) and
+[waterside](docs/waterside-scenes.md) notes give site evidence, image bounds
+and checksums for nine scenes. The remaining three use the following evidence.
+
+- **Da bist du ja!** [DB](https://db.info/kisslegg) and the [station plan](docs/place-context.md)
+  establish the passenger setting. The family stands on the asphalt approach
+  east of the building, near the Bahnhofstraße crossing. The mapped beer
+  garden and platform are clear.
+- **Einmal um den Bären, bitte!** The [Verkehrs- und Gewerbeverein](https://vgv-kisslegg.de/service)
+  places the children's flea market in the Schlosspark. The blanket occupies
+  a patch of open grass east of a tree, inside the park polygon. Individual
+  stalls are imaginary.
+- **Den hält doch keiner!** [SG Kißlegg](https://sg-kisslegg-de.jimdofree.com/der-verein/sportheim-sgk/)
+  gives Rötenbacher Straße 20 as its clubhouse address. The eastern grass
+  pitch has visible football goals at the short ends in the orthophoto. The
+  smaller practice goal is an invented prop inside the field, clear of the
+  permanent goals. The children do not represent club members.
+
+Surveyed on 11 December 2026 using the same DOP20 RGB layer, CRS and resolution
+as the preceding table. Local metres are offsets from (566000, 5293000).
+
+| Site | Local metres | WMS bounding box | SHA-256 of JPEG |
+| --- | --- | --- | --- |
+| Bahnhof | 65.5, 705.5 | 565965,5293660,566095,5293770 | `a9afdc45d42efeb195425dc8ff90b037bce938924dc519fec2dd4fb2fd7b7c00` |
+| Schlosspark | 100, 492 | 566010,5293395,566165,5293535 | `de06a1a809a2f71e75bff322b9138318db3d5d282e3795720251a27fc8f098db` |
+| Rötenbacher Straße | −661, 905 | 565292,5293816,565386,5293936 | `c21e7db95bcd031751de6120d78ca10e4745b604ebd78a821401a9aa2f39f331` |
+
 ### Road and rail schedules
 
 Closed road itineraries, off-map rail extensions and the level-crossing positions use the pinned OpenStreetMap extracts credited above. The level-crossing extract stores OSM node IDs, projected local coordinates and distances along the survey track. Projection and clipping use the credited modified LGL elevation data. Routes, formation timetables, road volumes and closure windows are fictional. [Level-crossing extract](data/osm/rail-crossings.json)

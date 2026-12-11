@@ -433,7 +433,15 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       id,
       title,
       location,
-      ambient: !["schlossstoerche", "apfel-im-hut", "platsch-am-obersee"].includes(id),
+      ambient: ![
+        "schlossstoerche",
+        "apfel-im-hut",
+        "platsch-am-obersee",
+        "baerenexpress",
+        "strohhutdieb",
+        "knapp-am-haken-vorbei",
+        "notenflug",
+      ].includes(id),
       discovery: true,
       groupBounds: bounds,
       // Leave space for the highlight ring on a narrow phone.

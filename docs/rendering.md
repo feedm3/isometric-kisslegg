@@ -728,7 +728,11 @@ in local metres and a painter for a 48-frame cycle. A third coordinate gives
 the surveyed support elevation relative to 640 m for the palace ridge. The
 same elevation drives both projection and foreground masking. Keep all painted
 parts inside the 38-pixel work area and at least 99% visible in every pose.
-The [source record](../ATTRIBUTION.md#six-local-stories) identifies each site.
+The [source record](../ATTRIBUTION.md#outdoor-encounters) identifies each site.
+Use a shared 255-colour palette per animation for the base and middle
+sheets. This limits the number of near-identical colours introduced by
+downsampling while keeping a stable palette across frames. The close sheet
+retains the original RGBA samples.
 
 Fixed sheets share a crop over the whole cycle. When enough scenery stays
 still, `pack_motion` puts a single static image above a grid of animated
@@ -737,7 +741,7 @@ within that crop, in sheet pixels. The sprite canvas draws the static region
 once and replaces the whole moving region at each pose, including transparent
 pixels. Base and detail sheets can make this choice independently.
 
-After building, run `pnpm review:run node scripts/scene-previews.mjs schlossstoerche apfel-im-hut platsch-am-obersee`
+After building, run `pnpm review:run node scripts/scene-previews.mjs schlossstoerche apfel-im-hut platsch-am-obersee baerenexpress strohhutdieb knapp-am-haken-vorbei notenflug`
 and build again to include updated guide previews. All encounters also work
 with direct links and the surprise picker. Use the encounter tests to check
 the detail density, response sizes, fallback and individual gestures.

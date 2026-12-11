@@ -12,10 +12,10 @@ test.use({
   userAgent,
 });
 
-test("the encounters have painted, tappable Retina artwork", async ({ page }, info) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.clock.setFixedTime(new Date(1_500));
-  for (const { id, title, point } of encounters) {
+for (const { id, title, point } of encounters) {
+  test(`${id} has painted, tappable Retina artwork`, async ({ page }, info) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.clock.setFixedTime(new Date(1_500));
     await page.goto(`/?view=${point.join(",")},6`);
     const artwork = page.locator(`canvas[data-map-activity="${id}"]`);
     await expect
@@ -51,5 +51,5 @@ test("the encounters have painted, tappable Retina artwork", async ({ page }, in
     await page.touchscreen.tap(box.x + tap[0] * box.width, box.y + tap[1] * box.height);
     await expect(page.locator(".discovery-caption")).toContainText(title);
     await expect(page).toHaveURL(new RegExp(`#${id}$`));
-  }
-});
+  });
+}

@@ -198,7 +198,7 @@ def pack_motion(image, rect, count):
     return packed
 
 
-def sheet(frames, path, *, compact=False):
+def sheet(frames, path, *, compact=False, palette=False):
     boxes = [im.getbbox() for im in frames]
     l = min(b[0] for b in boxes)
     t = min(b[1] for b in boxes)
@@ -212,9 +212,9 @@ def sheet(frames, path, *, compact=False):
         image.paste(
             frame.crop((l, t, r, b)), ((i % COLS) * width, (i // COLS) * height)
         )
-    # The half-size antialias introduces thousands of almost identical edge
+    # Downsampling introduces thousands of almost identical edge
     # colours; one palette for the whole motion cycle retains stable shading.
-    if path.name.endswith("mid.rgba.webp"):
+    if palette or path.name.endswith("mid.rgba.webp"):
         image = image.quantize(
             colors=255, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE
         ).convert("RGBA")

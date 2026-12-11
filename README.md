@@ -68,6 +68,19 @@ scene list. Three more stories are tucked away on the St. Anna play lawn
 in Bärenweiler (`#hochzeitsfoto`). The [site notes](ATTRIBUTION.md#six-local-stories)
 distinguish the real settings from the imagined encounters.
 
+Four more stops in the scene list lead to a toy railway at the children's
+flea market (`#baerenexpress`), a horse with a stolen hat (`#strohhutdieb`),
+an angler on the Zellersee (`#knapp-am-haken-vorbei`) and a runaway sheet
+of music (`#notenflug`). Eight more [local stories](ATTRIBUTION.md#twelve-more-local-stories)
+can be found with the dice or by exploring the map.
+
+| Around town | In the countryside |
+| --- | --- |
+| Station reunion · `#endlich-da` | Hide-and-seek in wellies · `#gummistiefel` |
+| Goalkeeper practice · `#glanzparade` | A beekeeper's moustache · `#bienenbart` |
+| Strawberry ice cream · `#eisnase` | Heron and frog · `#frosch-mit-vorsprung` |
+| Wedding guests · `#bluetenregen` | Beavers sharing a branch · `#zwei-biber-ein-ast` |
+
 Tap a person, animal or vehicle to see its German scene or activity name.
 A ring marks the selected moving actor. On connected errands the camera
 follows the driver to the door, waits there while they are inside, and follows
@@ -134,7 +147,7 @@ returns to the public guide. Editing never publishes scenes.
 
 The [mobile performance audit](docs/mobile-performance.md) compares zoom
 gestures across three locations in iPhone WebKit and throttled Chromium.
-To recreate the hidden encounter sheets, run
+To recreate the encounter sheets, run
 `.venv/bin/python scripts/map/encounters.py` after baking the town scenery.
 The shopping and venue generators refresh the connected camera paths.
 Use `.venv/bin/python scripts/map/driver_journeys.py` to recreate just the

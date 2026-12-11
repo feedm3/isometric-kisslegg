@@ -4,6 +4,26 @@ import airfield from "../src/data/gliders.json" with { type: "json" };
 // uses the optional custom view. Browser tests always open the public hash.
 /** @type {Record<string, {selector: string, width: number, offsetY?: number, view?: string, captureTime?: Date}>} */
 export const sceneShots = {
+  "baerenexpress": {
+    selector: 'canvas[data-route="baerenexpress"]',
+    width: 204,
+    captureTime: new Date(1750),
+  },
+  "strohhutdieb": {
+    selector: 'canvas[data-route="strohhutdieb"]',
+    width: 209,
+    captureTime: new Date(2000),
+  },
+  "knapp-am-haken-vorbei": {
+    selector: 'canvas[data-route="knapp-am-haken-vorbei"]',
+    width: 280,
+    captureTime: new Date(0),
+  },
+  "notenflug": {
+    selector: 'canvas[data-route="notenflug"]',
+    width: 145,
+    captureTime: new Date(2750),
+  },
   schlossstoerche: {
     selector: 'canvas[data-route="schlossstoerche"]',
     width: 108,

@@ -3,6 +3,18 @@ import encounters from "../../src/data/encounters.json";
 import { painted } from "./neighbourhood-helpers";
 
 const details = [
+  ["endlich-da", "Da bist du ja!", [219, 49, 79]], // heart balloon
+  ["baerenexpress", "Einmal um den Bären, bitte!", [200, 47, 41]], // locomotive
+  ["glanzparade", "Den hält doch keiner!", [255, 253, 249]], // football
+  ["strohhutdieb", "Wer hat meinen Strohhut?", [189, 100, 58]], // horse
+  ["gummistiefel", "Kuckuck, Mama!", [208, 55, 55]], // wellington
+  ["bienenbart", "Ein Bart aus Bienen", [22, 140, 132]], // hive
+  ["knapp-am-haken-vorbei", "Knapp am Haken vorbei", [173, 65, 53]], // boat
+  ["frosch-mit-vorsprung", "Ein Sprung Vorsprung", [128, 151, 163]], // wing
+  ["zwei-biber-ein-ast", "Zwei Biber, ein Ast", [117, 71, 47]], // beaver
+  ["notenflug", "Die fliegenden Noten", [225, 154, 48]], // tuba
+  ["eisnase", "Eine Nase voll Erdbeereis", [32, 141, 146]], // parasol
+  ["bluetenregen", "Opa blüht auf", [41, 66, 87]], // suit
   ["schlossstoerche", "Klappern auf dem Schlossdach", [255, 253, 241]], // stork plumage
   ["apfel-im-hut", "Ein Apfel im Hut", [190, 66, 81]], // striped awning
   ["platsch-am-obersee", "Platsch! Eine Arschbombe im Obersee", [255, 202, 49]], // duck ring
@@ -14,9 +26,7 @@ const details = [
   ["kaffeepause-am-see", "Kaffeepause am Zellersee", [84, 137, 174]], // bicycle frame
 ] as const;
 
-test("outdoor encounters stay local, animate at inspection zoom and open from their painted props", async ({
-  page,
-}) => {
+test("the airfield does not request distant encounters", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.clock.setFixedTime(new Date(0));
   const responses: Response[] = [];
@@ -27,11 +37,17 @@ test("outdoor encounters stay local, animate at inspection zoom and open from th
   await expect(page.locator(".sailplane").first()).toBeAttached();
   await page.waitForLoadState("networkidle");
   expect(responses).toEqual([]);
+});
 
-  for (const [id, title, colour] of details) {
+for (const [id, title, colour] of details) {
+  test(`${id} animates at inspection zoom and opens from its painted detail`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const responses: Response[] = [];
+    page.on("response", (response) => {
+      if (response.url().includes(`/map/encounters/${id}/`)) responses.push(response);
+    });
     const site = encounters.find((entry) => entry.id === id);
     if (!site) throw Error(`Missing encounter ${id}`);
-    responses.length = 0;
     await page.clock.setFixedTime(new Date(0));
     await page.goto(`/?view=${site.point.join(",")},6`);
     const artwork = page.locator(`canvas[data-map-activity="${id}"]`);
@@ -43,19 +59,19 @@ test("outdoor encounters stay local, animate at inspection zoom and open from th
         ),
       )
       .toBeCloseTo(1.5, 1); // zoom 6 uses 8 CSS pixels per 12 detail samples
-    const assets = responses.filter((r) => r.url().includes(`/map/encounters/${id}/`));
     for (const tier of ["actors", "close"]) {
       expect(
-        assets.some((r) =>
+        responses.some((r) =>
           new RegExp(`/_atlas/[a-f0-9]+/map/encounters/${id}/${tier}.rgba.webp$`).test(r.url()),
         ),
       ).toBe(true);
     }
     // Measure the WebP bodies even with the frozen page clock.
-    const sizes = await Promise.all(assets.map(async (r) => (await r.body()).length));
+    const sizes = await Promise.all(responses.map(async (r) => (await r.body()).length));
     const bytes = sizes.reduce((n, size) => n + size, 0);
-    expect(bytes, id).toBeGreaterThan(0);
-    expect(bytes, id).toBeLessThan(id === "platsch-am-obersee" ? 110_000 : 60_000);
+    expect(Math.min(...sizes), id).toBeGreaterThan(0);
+    const waterScene = id === "platsch-am-obersee" || id === "knapp-am-haken-vorbei";
+    expect(bytes, id).toBeLessThan(waterScene ? 70_000 : 60_000);
 
     const prop = await artwork.evaluate((canvas: HTMLCanvasElement, rgb) => {
       const box = canvas.getBoundingClientRect();
@@ -82,9 +98,8 @@ test("outdoor encounters stay local, animate at inspection zoom and open from th
     await expect.poll(frame).toBe(still);
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await expect.poll(frame).not.toBe(still);
-    await page.emulateMedia({ reducedMotion: "reduce" });
-  }
-});
+  });
+}
 
 test("the base dog scene works without the close-up sheet and comes back on a later visit", async ({
   page,

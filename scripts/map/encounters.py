@@ -10,12 +10,16 @@ import math
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import farm_scenes
 import lakeside_scene
 import market_scene
 import meadow_scene
 import numpy as np
 import pasture_scene
 import stork_scene
+import town_scenes
+import village_scenes
+import waterside_scenes
 import wedding_scene
 from neighbourhood import BASE, CLOSE, COLS, MIDDLE, baked_frames, sheet, write_json
 from neighbourhood_art import (
@@ -278,6 +282,10 @@ def coffee(p, phase):
 
 # Camera target, projected from the reviewed lawn, pitch and lakeshore sites.
 SCENES = [
+    *town_scenes.SCENES,
+    *farm_scenes.SCENES,
+    *waterside_scenes.SCENES,
+    *village_scenes.SCENES,
     *stork_scene.SCENES,
     *market_scene.SCENES,
     *lakeside_scene.SCENES,
@@ -352,7 +360,7 @@ def bake(destination):
                 ]
             )
             path = folder / f"{suffix}.rgba.webp"
-            rect = sheet(frames, path, compact=True)
+            rect = sheet(frames, path, compact=True, palette=density == BASE)
             if density == CLOSE:
                 left = point[0] - AX + rect["left"] / CLOSE
                 top = point[1] - AY + rect["top"] / CLOSE
