@@ -779,3 +779,39 @@ affected scene thumbnails from a fresh export and build again.
 Review cameras include `?view=1950,1032,5`, `?view=2220,1734,5`,
 `?view=1390,2200,2.1`, `?view=-573,-1290,1.7`, `#schlossstoerche`,
 `#haubentaucher-0-0`, `#haubentaucher-0-2` and `#frosch-mit-vorsprung`.
+
+## Countryside survey and delivery
+
+The [countryside review](countryside.md) covers the field, water, house,
+garden and roof evidence. Normal scenery bakes read the committed extracts.
+With the existing orthophoto and terrain archives available, run
+`.venv/bin/python scripts/map/countryside_survey.py --refresh` to check the
+two WFS layers. The extractor rejects incomplete pages and changed geometry,
+attributes, source manifests or editions. Review changes before using
+`--record --refresh`. Dropping both flags reuses cached XML. The source
+fingerprints exclude transient request timestamps. Follow the individual
+[garden](garden-borders.md) and [roof](roof-observations.md) review steps
+before changing their accepted features.
+
+After updating a layer, run the scenery sequence above, then
+`.venv/bin/python scripts/map/atlas_residents.py` and
+`.venv/bin/python scripts/map/encounters.py`. Check the inspection reference
+and refresh scene previews from the fresh export using
+`pnpm review:run node scripts/scene-previews.mjs`. Build again to include
+the thumbnails. Use the [browser witnesses](../tests/browser/encounters.spec.ts)
+to check painting, picking, motion preferences and close-up bytes.
+
+The export applies the client's convex outline test to regional tiles at each
+signed zoom. It keeps survey inputs intact and moves unreachable build copies
+outside the published directory. The footprint manifest records transparent
+spans in the decoded cloud alpha with a two-texel safety margin. At zooms 4
+and 5 town tiles use WebP quality 87, method 6. Regional geometry packs keep
+complete triangles for each face intersecting the cell's padded viewport.
+
+Traffic still streams by patch. At export time a 384-native-pixel grid bounds
+the actual consecutive vehicle samples, including sprite padding. Those
+smaller bounds govern whether the simulator needs to start. After gzip
+decompression the hashed schedule pack starts with a little-endian uint32
+JSON header length and ordered course metadata with row counts. The remaining
+bytes are 24 columns of unrounded little-endian Float64 elapsed time, pose
+and rate triples. Both readers restore the rows once.

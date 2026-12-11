@@ -1,0 +1,67 @@
+"""Fit facade details without changing survey meshes or foreground depth."""
+
+import unittest
+
+import numpy as np
+from facades import SurveyFaces
+from landscape import draw_buildings
+from raster import project
+
+
+def front(width, eaves, ridge=None):
+    wall = [[width, 0, eaves], [0, 0, eaves], [0, 0, 0], [width, 0, 0]]
+    if ridge:
+        wall.insert(1, [width / 2, 0, ridge])
+    return np.array(wall, float)
+
+
+def render(points, function, *, seed=3):
+    faces = SurveyFaces([(1, [points])], function)
+    depth = np.full((480, 700), -1.0, np.float32)
+    image = np.zeros((*depth.shape, 3), np.uint8)
+    model = (seed, faces, 0.0, points[:, 2].max())
+    draw_buildings(image, depth, [model], offset=(2048, 1480), density=8)
+
+    def colour(x, z):
+        u, v = project(x, 0, z)
+        return image[int((v - 1480) * 8), int((u - 2048) * 8)].astype(int)
+
+    return colour, depth
+
+
+class Facades(unittest.TestCase):
+    def test_upper_windows_stop_at_the_eaves_even_on_an_unsplit_gable(self):
+        paint, depth = render(front(9.9, 5.2, 9.0), "31001_1010")
+        # A second row would be cut by the eaves. The gable stays plain.
+        self.assertLess(paint(1.3, 1.6)[0], paint(1.3, 4.6)[0] * 0.6)
+        np.testing.assert_array_equal(paint(1.3, 4.6), paint(4.7, 7.6))
+        # Painting glass, frames and shutters must not alter actor visibility.
+        _, plain = render(front(9.9, 5.2, 9.0), "31001_2523")
+        np.testing.assert_array_equal(depth, plain)
+
+    def test_shutters_clear_door_frames_and_narrow_bays(self):
+        paint, _ = render(front(9.9, 6), "31001_1010")
+        shutter = paint(0.55, 1.55)
+        self.assertGreater(shutter[1], shutter[0] + 15)
+        self.assertGreater(paint(3.85, 1.55)[0], shutter[0] * 2)
+        self.assertLess(paint(4.95, 1.55)[0], paint(3.85, 1.55)[0] * 0.6)
+        narrow, _ = render(front(8.4, 6), "31001_1010")
+        np.testing.assert_array_equal(narrow(0.3, 1.55), narrow(0.3, 2.7))
+
+    def test_gate_braces_and_rolling_slats_follow_the_recorded_use(self):
+        barn, _ = render(front(10, 7), "31001_2721")
+        garage, _ = render(front(10, 7), "31001_2463")
+        # Compare points either side of the sloping brace at one height.
+        self.assertGreater(barn(6.02, 2)[0], barn(5.5, 2)[0] + 20)
+        np.testing.assert_array_equal(garage(6.02, 2), garage(5.5, 2))
+        self.assertLess(garage(5.5, 1.75)[0], garage(5.5, 2)[0])
+
+    def test_light_strip_is_above_the_gate_and_away_from_hall_corners(self):
+        paint, _ = render(front(12, 8), "31001_2120")
+        self.assertLess(paint(6.05, 7)[0], paint(6.05, 5)[0] * 0.65)
+        np.testing.assert_array_equal(paint(0.2, 7), paint(6.05, 5))
+
+    def test_tanks_have_bands_but_no_residential_windows(self):
+        tank, _ = render(front(10, 6), "51003_1205")
+        np.testing.assert_array_equal(tank(1.4, 1.8), tank(5.2, 1.8))
+        self.assertLess(tank(1.4, 1.4)[0], tank(1.4, 1.8)[0] * 0.9)

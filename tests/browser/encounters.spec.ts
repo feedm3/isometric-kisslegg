@@ -24,6 +24,23 @@ const details = [
   ["fliegende-scheibe", "Fang die Scheibe!", [252, 113, 66]], // orange disc
   ["doppelpass", "Doppelpass auf dem Bolzplatz", [247, 233, 201]], // ball and cone stripes
   ["kaffeepause-am-see", "Kaffeepause am Zellersee", [84, 137, 174]], // bicycle frame
+  ["torflore", "Ein Maulwurf fährt mit", [197, 77, 53]],
+  ["heuballett", "Kater auf der Rolle", [239, 128, 56]],
+  ["entenlift", "Die Badeente fährt Riesenrad", [255, 218, 57]],
+  ["sockenkarussell", "Eine Maus im Schleudergang", [220, 66, 100]],
+  ["wald-dinos", "Hatschi, Herr Langhals!", [44, 155, 138]],
+  ["froschkoenig", "Krone auf Zungenspitze", [107, 177, 66]],
+  ["huehnerzirkus", "Seiltanz auf dem Frühstücksei", [208, 93, 51]],
+  ["maulwurfspost", "Liebesbrief per Maulwurfspost", [204, 61, 60]],
+  ["ufo-landung", "Einmal Allgäuer, bitte!", [169, 223, 97]],
+  ["schneckenrennen", "Boxenstopp im Schneckentempo", [220, 71, 51]],
+  ["sonnenblumenwunder", "Ein Tropfen zu viel", [37, 127, 137]],
+  ["zirkusschaf", "Wolle fliegt durch den Reifen", [255, 248, 220]],
+  ["seegespenst", "Wer trägt da das Papierschiff?", [214, 60, 67]],
+  ["flugschwein", "Schwein im Anflug", [72, 173, 187]],
+  ["zwergenstart", "Wasser marsch!", [22, 100, 145]],
+  ["zauberhase", "Und jetzt die Möhre!", [50, 54, 80]],
+  ["dackelflug", "Vier Pfoten über dem Boden", [177, 87, 50]],
 ] as const;
 
 test("the airfield does not request distant encounters", async ({ page }) => {
@@ -144,4 +161,27 @@ test("the market stays animated on the fallback and upgrades after a return visi
   await page.goto("/#segelflug");
   await expect(market).toBeHidden();
   await expect.poll(() => market.evaluate((c: HTMLCanvasElement) => c.width)).toBeLessThan(60);
+});
+
+test("the Stolzensee label clears the egg and the three chicks throughout the act", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/#huehnerzirkus");
+  const label = page.locator(".settlement-name span").filter({ hasText: "Stolzensee" });
+  const stage = page.locator('canvas[data-map-activity="huehnerzirkus"]');
+  await expect(label).toBeInViewport();
+  await expect(stage).toBeInViewport();
+  const a = await label.boundingBox();
+  const b = await stage.boundingBox();
+  if (!a || !b) throw new Error("Missing Stolzensee scene or label");
+  expect(a.y).toBeGreaterThan(b.y + b.height);
+  const bottom = await page
+    .locator(".actor-highlight")
+    .evaluate(
+      (ring) =>
+        ring.getBoundingClientRect().y +
+        Number.parseFloat(getComputedStyle(ring, "::before").height) / 2,
+    );
+  expect(a.y).toBeGreaterThan(bottom + 4);
 });

@@ -4,8 +4,8 @@ import unittest
 import xml.etree.ElementTree as ET
 
 from reed_survey import clipped_beds, reed_beds, source_polygons
-from shapely import LineString, Point, Polygon, box, coverage_is_valid, union_all
-from wetlands import lakes, stands, stream_parts
+from shapely import Point, Polygon, box, coverage_is_valid, union_all
+from wetlands import stands
 
 
 class ReedSurveyTest(unittest.TestCase):
@@ -28,13 +28,10 @@ class ReedSurveyTest(unittest.TestCase):
         self.assertTrue(union_all(reed_beds()).contains(water))
         self.assertGreater(stands().distance(water), 20)
 
-    def test_cross_lake_stream_keeps_both_approaches(self):
-        start, end = (-600, -170), (0, -170)
-        paths = [LineString(part) for part in stream_parts([start, end])]
-        self.assertEqual(len(paths), 2)
-        self.assertTrue(paths[0].covers(Point(start)))
-        self.assertTrue(paths[1].covers(Point(end)))
-        self.assertLess(union_all(paths).intersection(lakes()[0]).length, 0.01)
+    def test_mown_field_at_lautersee_is_not_reed_cover(self):
+        # Meadow and irregular wet margin on the DOP20 south of Bärenweiler.
+        self.assertFalse(stands().contains(Point(-1020, -1664)))
+        self.assertTrue(stands().contains(Point(-1097, -1558)))
 
     def test_clip_preserves_hole_and_rejects_partial_response(self):
         collection = ET.fromstring("""

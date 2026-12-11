@@ -2,6 +2,9 @@ import { spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { tileCoverage } from "../src/lib/map-footprint.ts";
+import atlas from "../src/data/atlas.json" with { type: "json" };
+import footprint from "../src/data/footprint.json" with { type: "json" };
 
 // Fingerprint filenames and contents together so an old manifest can never address
 // new pixels or poses under its immutable URL. Keep the lookup proportional to
@@ -21,10 +24,40 @@ const groups = readdirSync("public/map").sort();
 const versions = Object.fromEntries(
   groups.map((name) => [name, digest(join("public/map", name)).slice(0, 20)]),
 );
+// The renderer clips signed tiles against the curved outline. All survey
+// images remain in public/ for the offline bakers. Keep the unaddressable
+// part of Next's rectangular copy in the build directory, outside out/.
+function publishRegionalTiles(source, target) {
+  let skipped = 0;
+  let bytes = 0;
+  for (const zoom of readdirSync(source)) {
+    const span = 256 * 2 ** (atlas.nativeZoom - Number(zoom));
+    for (const column of readdirSync(join(source, zoom))) {
+      const left = Number(column) * span;
+      for (const filename of readdirSync(join(source, zoom, column))) {
+        const top = Number.parseInt(filename, 10) * span;
+        const path = join(source, zoom, column, filename);
+        if (tileCoverage(left, top, left + span, top + span) === "outside") {
+          skipped++;
+          bytes += statSync(path).size;
+        } else {
+          const directory = join(target, zoom, column);
+          mkdirSync(directory, { recursive: true });
+          renameSync(path, join(directory, filename));
+        }
+      }
+    }
+  }
+  renameSync(source, join(".next", "outside-region"));
+  console.log(`Outside the atlas: ${skipped} tiles, ${bytes} bytes omitted from deployment`);
+}
+
+const regionalHash = createHash("sha256").update(versions.region).update(JSON.stringify(footprint.outline));
+const published = { ...versions, region: regionalHash.digest("hex").slice(0, 20) };
 const release = randomUUID();
 const next = spawnSync(process.execPath, ["node_modules/next/dist/bin/next", "build"], {
   stdio: "inherit",
-  env: { ...process.env, ATLAS_RELEASE: release, NEXT_PUBLIC_MAP_VERSIONS: JSON.stringify(versions) },
+  env: { ...process.env, ATLAS_RELEASE: release, NEXT_PUBLIC_MAP_VERSIONS: JSON.stringify(published) },
 });
 if (next.error) throw next.error;
 if (next.status !== 0) process.exit(next.status ?? 1);
@@ -34,8 +67,9 @@ for (const name of groups) {
 }
 for (const name of groups) {
   const source = join("out/map", name);
-  const target = join("out/_atlas", versions[name], "map", name);
+  const target = join("out/_atlas", published[name], "map", name);
   mkdirSync(dirname(target), { recursive: true });
-  renameSync(source, target);
+  if (name === "region") publishRegionalTiles(source, target);
+  else renameSync(source, target);
 }
 writeFileSync("out/atlas-release.json", JSON.stringify({ release }) + "\n");

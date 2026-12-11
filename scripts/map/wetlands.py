@@ -10,7 +10,7 @@ import ground_surfaces
 import numpy as np
 from raster import A, B
 from reed_survey import reed_beds
-from shapely import LineString, Point, Polygon, box, contains_xy, get_parts, union_all
+from shapely import Point, Polygon, box, contains_xy, get_parts, union_all
 from sources import ORIGIN, ROOT
 from tree_vegetation import vegetation
 
@@ -64,7 +64,18 @@ def broad_parts(shape):
 
 @cache
 def stands():
-    return union_all([p for bed in reed_beds() for p in broad_parts(observed(bed))])
+    # Around the Lautersee the LGL reed envelope extends far into mown
+    # grass. A vegetation index alone cannot distinguish the two. Constrain
+    # the outside edge here to the unmown fringe observed in DOP20.
+    source = json.loads((ROOT / "data/lautersee-bank.json").read_text())
+    fringe = Polygon(np.asarray(source["limit"]) - ORIGIN[:2])
+    parts = []
+    for bed in reed_beds():
+        shape = observed(bed)
+        if bed.intersects(fringe):
+            shape = shape.intersection(fringe.buffer(-2).buffer(2).simplify(0.4))
+        parts.extend(broad_parts(shape))
+    return union_all(parts)
 
 
 @cache
@@ -87,15 +98,6 @@ def lakes():
 @cache
 def surfaces():
     return ground_surfaces.indexed(list(layers()))
-
-
-def stream_parts(points):
-    """Stop schematic flow lines where they enter a painted lake."""
-    line = LineString(points)
-    for lake in lakes():
-        if line.intersects(lake):
-            line = line.difference(lake)
-    return [list(p.coords) for p in get_parts(line) if not p.is_empty]
 
 
 def layers():

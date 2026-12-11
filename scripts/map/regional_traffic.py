@@ -165,6 +165,20 @@ def road_surface(terrain, town, xy):
     return *project(xy[:, 0], xy[:, 1], height), height, weight
 
 
+def encode_schedules(schedules):
+    """Keep the original Float64 triples and group like bytes for gzip."""
+    header = [
+        [course, {**schedule, "pace": len(schedule["pace"])}]
+        for course, schedule in schedules.items()
+    ]
+    metadata = json.dumps(header, separators=(",", ":")).encode()
+    points = np.concatenate([s["pace"] for s in schedules.values()], dtype="<f8")
+    # Each row has 24 bytes (elapsed, pose, rate). Transposing isolates
+    # repeated high bytes without rounding times after a parked interval.
+    columns = points.view(np.uint8).T.tobytes()
+    return gzip.compress(struct.pack("<I", len(metadata)) + metadata + columns, mtime=0)
+
+
 def write_assets(terrain, objects, out):
     if (
         not (CACHE / "town-depth.npy").exists()
@@ -262,9 +276,7 @@ def write_assets(terrain, objects, out):
                     "town": bool(0 <= sx[mid] <= WIDTH and 0 <= sy[mid] <= HEIGHT),
                 }
                 patches[patch].append((route, ready[a : b + 1]))
-    encoded_schedules = gzip.compress(
-        json.dumps(schedules, separators=(",", ":")).encode(), mtime=0
-    )
+    encoded_schedules = encode_schedules(schedules)
     schedule = f"schedules-{hashlib.sha256(encoded_schedules).hexdigest()[:12]}.pack"
     (out / schedule).write_bytes(encoded_schedules)
 

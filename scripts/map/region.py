@@ -5,6 +5,8 @@ import json
 import math
 from collections import defaultdict
 
+import countryside
+import garden_borders
 import ground_surfaces
 import numpy as np
 import wetlands
@@ -29,14 +31,18 @@ LAND = [
     "commercial",
     "farmland",
     "meadow",
+    *countryside.FIELDS,
     "grass",
     "wood",
     "cemetery",
     "pitch",
     "parking",
     *ground_surfaces.COLORS,
+    *garden_borders.COLORS,
     "water",
     *wetlands.COLORS,
+    *countryside.PONDS,
+    *countryside.BANKS,
 ]
 
 
@@ -123,7 +129,6 @@ class Scene:
                         joint="curve",
                     )
 
-        line("stream", PALETTE["water"])
         for surface in ORDER:
             for _, rings in layers["road-" + surface]:
                 d.polygon(rings[0], fill=COLORS[surface])

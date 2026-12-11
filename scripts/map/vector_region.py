@@ -9,8 +9,8 @@ from shutil import copyfile
 
 import numpy as np
 from bikepark import park_geometry
-from landscape import PALETTE, draw_buildings, model_points
-from raster import SCALE, A, B, C, D, project
+from landscape import PALETTE, draw_buildings
+from raster import SCALE, A, B, C, D, face_coordinate, project
 from region import LAND
 from region_scene import SpatialIndex, Terrain, read_ground, visit_survey
 from region_sources import BOUNDS, cells, inverse, prepare
@@ -87,7 +87,6 @@ def surface_paths(ground, shadows, x, y):
 
     order = (
         LAND
-        + ["stream"]
         + ["road-" + k for k in ORDER]
         + ["bike-border", "bike-track", "rail", "span-shadow", "bridges", "shadows"]
     )
@@ -106,12 +105,7 @@ def surface_paths(ground, shadows, x, y):
             add("bike-border", "#9d805f", (width + 0.55) * SCALE * 0.83, d)
             add(name, "#d9c6a5", width * SCALE * 0.83, d)
         else:
-            add(
-                name,
-                PALETTE["water"] if name == "stream" else "#98947f",
-                width * SCALE * 0.83,
-                d,
-            )
+            add(name, "#98947f", width * SCALE * 0.83, d)
     shadow_path = []
     for coords in shadows.query(*rect):
         p = Polygon(coords)
@@ -127,31 +121,30 @@ def surface_paths(ground, shadows, x, y):
     return [s for kind in order for s in layer.get(kind, [])], "".join(shadow_path)
 
 
-def building_faces(model):
-    faces = []
+def index_building(index, model):
+    """Keep only faces touching the cell, with coordinates from the whole face."""
 
     def capture(_im, _z, points, indices, color, kind=0, base=0, phase=0, **_):
         x, y, z = points.T
         sx, sy = project(x, y, z)
-        edges = np.roll(points, -1, axis=0) - points
-        direction = edges[np.argmax(np.hypot(edges[:, 0], edges[:, 1])), :2]
-        direction = direction / max(0.001, np.linalg.norm(direction))
-        u = x * direction[0] + y * direction[1]
-        if kind == 4:
-            u -= (u.min() + u.max()) / 2
-        faces.append(
+        # Solid details need no texture coordinate. On fitted walls the last
+        # material slot holds the width instead of a repeating pattern offset.
+        u = face_coordinate(points, kind) if kind else np.zeros_like(z)
+        if 0 < kind < 5:
+            u += phase
+        index.add(
+            (sx.min(), sy.min(), sx.max(), sy.max()),
             (
-                np.column_stack([sx, sy, z, u + phase]),
+                np.column_stack([sx, sy, z, u]),
                 np.asarray(indices).ravel().tolist(),
                 np.clip(color, 0, 255).astype(int).tolist(),
                 int(kind),
-                float(base),
-                float(phase),
-            )
+                rounded(base),
+                rounded(phase),
+            ),
         )
 
     draw_buildings(None, None, [model], emit=capture)
-    return faces
 
 
 def tree_templates():
@@ -221,13 +214,10 @@ def main():
     ground = read_ground(terrain)
     park_geometry(terrain, ground)
     ground = index_terrain(ground)
-    models, trees, shadows = SpatialIndex(), SpatialIndex(), SpatialIndex()
+    buildings, trees, shadows = SpatialIndex(), SpatialIndex(), SpatialIndex()
 
     def building(model):
-        points = model_points(model)
-        sx, sy = project(*points.T)
-        bounds = (sx.min(), sy.min(), sx.max(), sy.max())
-        models.add(bounds, building_faces(model))
+        index_building(buildings, model)
 
     def tree(crown):
         px, py = project(crown.x, crown.y, crown.z)
@@ -255,19 +245,17 @@ def main():
         x, y = bx * SPAN, by * SPAN
         rect = (x - 1, y - 1, x + SPAN + 1, y + SPAN + 1)
         surface, shade = surface_paths(ground, shadows, x, y)
-        faces = []
-        for model in models.query(*rect):
-            for coords, indices, color, kind, base, phase in model:
-                faces.append(
-                    [
-                        np.round(coords - [x, y, 0, 0], 2).ravel().tolist(),
-                        indices,
-                        color,
-                        kind,
-                        rounded(base),
-                        phase,
-                    ]
-                )
+        faces = [
+            [
+                np.round(coords - [x, y, 0, 0], 2).ravel().tolist(),
+                indices,
+                color,
+                kind,
+                base,
+                phase,
+            ]
+            for coords, indices, color, kind, base, phase in buildings.query(*rect)
+        ]
         crowns = [
             [rounded(px - x), rounded(py - y), *rest]
             for px, py, *rest in trees.query(*rect)

@@ -10,13 +10,17 @@ import math
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import cosmic_scenes
 import farm_scenes
+import forest_scenes
 import lakeside_scene
 import market_scene
 import meadow_scene
+import moor_scenes
 import numpy as np
 import pasture_scene
 import stork_scene
+import tall_tales
 import town_scenes
 import village_scenes
 import waterside_scenes
@@ -292,6 +296,10 @@ SCENES = [
     *meadow_scene.SCENES,
     *pasture_scene.SCENES,
     *wedding_scene.SCENES,
+    *moor_scenes.SCENES,
+    *forest_scenes.SCENES,
+    *cosmic_scenes.SCENES,
+    *tall_tales.SCENES,
     # Open grass within the dog training ground east of Burg 2 (DOP20).
     (
         "fliegende-scheibe",

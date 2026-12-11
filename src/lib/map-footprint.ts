@@ -1,6 +1,19 @@
-import footprint from "../data/footprint.json";
+import footprint from "../data/footprint.json" with { type: "json" };
 
-const { outline } = footprint;
+const { outline, clearSky } = footprint;
+
+// A village clearing can extend much closer to the edge than the usual
+// cloud margin. The export only marks spans with zero decoded alpha.
+export function needsClouds(left: number, top: number, right: number, bottom: number) {
+  const first = Math.floor((top - clearSky.top) / clearSky.span);
+  const last = Math.floor((bottom - clearSky.top) / clearSky.span);
+  if (first < 0 || last >= clearSky.rows.length) return true;
+  for (let row = first; row <= last; row++) {
+    const [west, east] = clearSky.rows[row];
+    if (left < west || right > east) return true;
+  }
+  return false;
+}
 
 // Native pixels covered by the longest painted wisps at the land edge.
 export const cloudMargin = 1536;

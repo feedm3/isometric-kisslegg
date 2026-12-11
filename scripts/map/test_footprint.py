@@ -50,11 +50,34 @@ class CloudEdgeTests(unittest.TestCase):
             for name, (left, top, right, bottom) in farmyards.items():
                 with self.subTest(name=name):
                     x, y = settlements[name]
-                    context = alpha.crop((
-                        math.floor((x + left - west) * sx),
-                        math.floor((y + top - north) * sy),
-                        math.ceil((x + right - west) * sx),
-                        math.ceil((y + bottom - north) * sy),
-                    ))
+                    context = alpha.crop(
+                        (
+                            math.floor((x + left - west) * sx),
+                            math.floor((y + top - north) * sy),
+                            math.ceil((x + right - west) * sx),
+                            math.ceil((y + bottom - north) * sy),
+                        )
+                    )
                     # Allow faint mist over the approaches while preserving roof contrast.
                     self.assertLessEqual(context.getextrema()[1], 32)
+
+    def test_skipped_cloud_rows_are_fully_transparent_with_filter_margin(self):
+        manifest = json.loads((ROOT / "src/data/footprint.json").read_text())
+        west, north, east, south = manifest["cloudBounds"]
+        sky = manifest["clearSky"]
+        with Image.open(OUT / "clouds.webp") as image:
+            sx, sy = image.width / (east - west), image.height / (south - north)
+            alpha = image.getchannel("A")
+            for row, (l, r) in enumerate(sky["rows"]):
+                if l >= r:
+                    continue
+                t = sky["top"] + row * sky["span"]
+                area = alpha.crop(
+                    (
+                        math.floor((l - west) * sx) - 2,
+                        math.floor((t - north) * sy) - 2,
+                        math.ceil((r - west) * sx) + 2,
+                        math.ceil((t + sky["span"] - north) * sy) + 2,
+                    )
+                )
+                self.assertIsNone(area.getbbox(), (row, l, r))

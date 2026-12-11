@@ -125,16 +125,91 @@ varying vec3 rgb;
 varying vec2 groundUv;
 uniform sampler2D elevation;
 uniform vec2 groundRange;
+
+// Match scripts/map/facades.py. The low four bits select the wall type.
+// The remaining bits count window rows or half-metres of gate height.
+float facadeTone(float kind, float u, float z, float width, inout vec3 colour) {
+  float n = floor(kind / 16.0);
+  float role = kind - n * 16.0;
+  if (role == 6.0 || role == 7.0) {
+    bool shutters = n >= 32.0;
+    if (shutters) n -= 32.0;
+    float count = max(1.0, floor(width / 3.25 + 0.5));
+    float pitch = width / count;
+    float x = mod(u, pitch) - pitch * 0.5;
+    float side = abs(x);
+    if (role == 7.0 && abs(u - pitch * (floor(count * 0.5) + 0.5)) < 0.78 && z < 2.45) {
+      if (side > 0.63 || z > 2.28) return 0.78;
+      if (side < 0.44 && z > 1.28 && z < 2.02) return 0.43;
+      return x < 0.46 ? 0.57 : 0.68;
+    }
+    if (z < 0.48) return 0.82;
+    float level = mod(z, 3.0);
+    if (z < n * 3.0 && level > 0.86 && level < 2.42) {
+      if (side >= 0.82) {
+        bool entrance = role == 7.0 && z < 3.0 && floor(u / pitch) == floor(count * 0.5);
+        if (shutters && !entrance && pitch >= 2.95 && side < 1.32 && level > 1.0 && level < 2.4) {
+          colour *= vec3(0.66, 0.96, 0.86);
+          return 0.61;
+        }
+        return 1.0;
+      }
+      if (level < 0.97) return 1.13;
+      if (side < 0.055) return 0.95;
+      if (x < -0.65 || level > 2.25) return 0.38;
+      if (x > 0.68 || level < 1.08) return 0.78;
+      colour *= vec3(0.82, 1.0, 1.16);
+      return x < 0.0 ? 0.51 : 0.55;
+    }
+    return 1.0;
+  }
+  if (role == 9.0 || role == 11.0) {
+    float gate = min(width * 0.39, role == 9.0 ? 2.05 : 1.48);
+    float side = abs(u - width * 0.5);
+    float height = n * 0.5;
+    if (side < gate + 0.14 && z < height + 0.14) {
+      if (side > gate || z > height) return 0.54;
+      if (side < 0.055 || z > height - 0.15) return 0.42;
+      if (role == 11.0) return mod(z, 0.43) < 0.07 ? 0.63 : 0.79;
+      return abs(side - gate * z / height) < 0.09 ? 0.86 : 0.64;
+    }
+  }
+  if (role == 14.0 || role == 15.0) {
+    float gate = min(width * 0.36, 2.1);
+    float side = abs(u - width * 0.5);
+    float high = min(n * 0.5 - 0.18, 4.0);
+    if (role == 15.0 && side < gate && z < high) {
+      if (z > high - 0.15 || side > gate - 0.12) return 0.48;
+      return mod(z, 0.52) < 0.06 ? 0.63 : 0.73;
+    }
+    if (n >= 12.0 && u > 0.65 && u < width - 0.65 && z > n * 0.5 - 1.6 && z < n * 0.5 - 0.55)
+      return mod(u, 1.3) < 0.11 ? 0.9 : 0.55;
+    return z < 0.44 ? 0.78 : 1.0;
+  }
+  if (role == 12.0) return mod(z, 1.35) < 0.095 ? 0.80 : 1.0;
+  if (role == 13.0) {
+    float pitch = width / max(1.0, floor(width / 3.5 + 0.5));
+    return mod(u + 0.14, pitch) < 0.28 ? 1.0 : 0.58;
+  }
+  if (z < 0.44) return 0.78;
+  if ((role == 8.0 || role == 9.0) && mod(u, 0.52) < 0.07) return 0.88;
+  return 1.0;
+}
+
 void main() {
   float z=parameters.x, u=parameters.y, relative=z-style.y, tone=1.0;
   if (z < groundRange.x + texture2D(elevation, groundUv).r*groundRange.y - 0.05) discard;
-  if (style.x==1.0) {
+  float kind = floor(style.x + 0.5);
+  vec3 colour = rgb;
+  if (kind >= 5.0) {
+    tone = facadeTone(kind, u, relative, max(style.z, 0.01), colour);
+  } else if (kind==1.0) {
     float level=mod(relative,3.0), bay=mod(u,3.25);
     if(relative>1.0 && level>0.9 && level<2.35 && bay>0.65 && bay<1.95)
       tone=bay<1.72 && level>1.02?0.49:0.74;
     else if(relative<0.7) tone=0.84;
-  } else if (style.x==2.0 && mod(u+floor(z*2.0)*0.4,1.3)<0.19) tone=0.95;
-  gl_FragColor=vec4(rgb*tone,1.0);
+  } else if (kind==2.0 && mod(u+float(int(z*2.0))*0.4,1.3)<0.19) tone=0.95;
+  gl_FragColor=vec4(colour*tone,1.0);
 }`;
 
 // A single scratch context paints a tile once. Each retained tile owns only a

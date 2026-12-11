@@ -1,7 +1,21 @@
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 import { expect, test } from "vitest";
+import index from "../public/map/road-life/index.json";
 import { WORLD_LOOP_SECONDS } from "../src/lib/map-clock";
-import { roadCamera, roadPosition } from "../src/lib/traffic";
+import { decodeRoadSchedules, roadCamera, roadPosition } from "../src/lib/traffic";
 import { readRoadAssets } from "./road-assets";
+
+test("the shared road timetable preserves the exact time after a home stop", () => {
+  const pack = readFileSync(`public/map/road-life/${index.schedule}`);
+  // The old JSON pack was 231,732 bytes. One of its departure samples
+  // needs more than ten decimal places after adding the parking interval.
+  expect(pack.byteLength).toBeLessThan(170_000);
+  const rows = gunzipSync(pack);
+  const schedules = decodeRoadSchedules(rows);
+  expect(schedules["25102cf80eh"].pace[597]).toEqual([515.4198643586001, 3937, 10.4179640273]);
+  expect(() => decodeRoadSchedules(rows.subarray(0, -1))).toThrow(/pace length/);
+});
 
 test("the road camera waits through a home stop and tracks departure on that car's clock", () => {
   const { schedules, sections } = readRoadAssets();

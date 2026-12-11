@@ -8,6 +8,12 @@ around its edge. Cars, estate cars and concrete mixers travel the main roads, wh
 
 [Explore the live atlas](https://isometric-kisslegg.vercel.app/)
 
+Try the [forest clearing](https://isometric-kisslegg.vercel.app/#wald-dinos),
+[historic peat cart](https://isometric-kisslegg.vercel.app/#torflore) or
+[visitor from space](https://isometric-kisslegg.vercel.app/#ufo-landung).
+The [countryside notes](docs/countryside.md) explain how the small farms,
+gardens, meadows and waterways were surveyed and illustrated.
+
 ## Run locally
 
 Use Node.js 26 and pnpm 12.25.1. With mise installed, `mise install` sets up both.
@@ -66,9 +72,9 @@ game at Am Sonnenbühl and a lakeside picnic by the Zellersee.
 
 Activate the Kißlegg logo four times within three seconds to reveal every
 registered scene. The public list stays first. Use **Zu den Geheimtipps**
-to jump to the first of five chapters. Repeated motifs share a row with
+to jump to the first of six chapters. Repeated motifs share a row with
 individual links to each location. Chapter totals count those links.
-Search by title or place to open matching groups. The [editorial order](src/lib/scene-guide.ts)
+Search by title, place or words from a scene link to open matching groups. The [editorial order](src/lib/scene-guide.ts)
 is independent of the map layers and dice. The browser remembers the unlock
 in `localStorage` under `isometric-kisslegg.all-scenes`. With storage blocked,
 the complete guide stays available until the page closes or reloads. Visitors

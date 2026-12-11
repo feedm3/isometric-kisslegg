@@ -3,6 +3,14 @@ import atlas from "../data/atlas.json";
 import type { MapActivity } from "./map-activities";
 import { repeatSpacing } from "./resident-spacing";
 
+export function sceneCircle([l, t, r, b]: number[]) {
+  return { x: (l + r) / 2, y: (t + b) / 2, span: Math.hypot(r - l, b - t) };
+}
+
+export function highlightDiameter(span: number, scale: number) {
+  return Math.max(34, span * scale);
+}
+
 // Anchor the indicator to the same map point as the camera. A vehicle may
 // change canvases at a tile edge, or hand over to a walking driver.
 export function mapSelection(map: L.Map, coord: (point: number[]) => L.LatLng) {
@@ -20,7 +28,7 @@ export function mapSelection(map: L.Map, coord: (point: number[]) => L.LatLng) {
       return;
     }
     if (fixed && !map.hasLayer(ring)) ring.addTo(map);
-    const diameter = Math.max(34, span * scale);
+    const diameter = highlightDiameter(span, scale);
     ring?.getElement()?.style.setProperty("--diameter", `${diameter}px`);
   }
   map.on("zoomend resize", size);
@@ -55,9 +63,9 @@ export function mapSelection(map: L.Map, coord: (point: number[]) => L.LatLng) {
       repeatDistance = activity.picked?.repeatDistance ?? Infinity;
       // Frame the entire encounter whether opened via tap, dice or shared link.
       if (groupBounds) {
-        const [l, t, r, b] = groupBounds;
-        span = Math.hypot(r - l, b - t);
-        return [(l + r) / 2, (t + b) / 2];
+        const circle = sceneCircle(groupBounds);
+        span = circle.span;
+        return [circle.x, circle.y];
       }
       span = 17;
       return activity.picked?.anchor;

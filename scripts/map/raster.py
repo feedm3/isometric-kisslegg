@@ -2,6 +2,7 @@
 
 import math
 
+import facades
 import numpy as np
 from numba import njit
 
@@ -51,8 +52,12 @@ def triangle(rgb, depth, v, color, kind=0, base=0.0, phase=0.0):
             z = a * z0 + b * z1 + c * z2
             if z < depth[y, x] - 0.005:
                 continue
-            u = a * u0 + b * u1 + c * u2 + phase
+            u = a * u0 + b * u1 + c * u2
+            if kind < 5:
+                u += phase
             tone = 1.0
+            if kind >= 5:
+                tone = facades.tone(kind, u, z - base, phase)
             if kind == 1:
                 floor = (z - base) % 3.0
                 bay = u % 3.25
@@ -90,8 +95,35 @@ def triangle(rgb, depth, v, color, kind=0, base=0.0, phase=0.0):
             if kind == 2:
                 tone = 0.95 if (u + int(z * 2) * 0.4) % 1.3 < 0.19 else 1.0
             depth[y, x] = z
+            # Only residential glass and shutters need a hue of their own.
+            if kind >= 5 and kind % 16 in (6, 7):
+                if tone == 0.51 or tone == 0.55:
+                    rgb[y, x, 0] = color[0] * tone * 0.82
+                    rgb[y, x, 1] = color[1] * tone
+                    rgb[y, x, 2] = color[2] * tone * 1.16
+                    continue
+                if tone == 0.61:
+                    rgb[y, x, 0] = color[0] * tone * 0.66
+                    rgb[y, x, 1] = color[1] * tone * 0.96
+                    rgb[y, x, 2] = color[2] * tone * 0.86
+                    continue
             for channel in range(3):
                 rgb[y, x, channel] = min(255, color[channel] * tone)
+
+
+def face_coordinate(points, kind):
+    """Horizontal face coordinate for the atlas raster and regional geometry."""
+    edge = np.roll(points, -1, axis=0) - points
+    t = edge[np.argmax(np.hypot(edge[:, 0], edge[:, 1])), :2]
+    t = t / max(0.001, np.linalg.norm(t))
+    u = points[:, 0] * t[0] + points[:, 1] * t[1]
+    if kind == 4:
+        u -= (u.min() + u.max()) / 2
+    elif kind >= 5:
+        if A * t[0] - B * t[1] < 0:
+            u = -u
+        u -= u.min()
+    return u
 
 
 def draw_face(
@@ -111,13 +143,7 @@ def draw_face(
     sx, sy = project(x, y, z)
     sx = (sx - offset[0]) * density
     sy = (sy - offset[1]) * density
-    # Choose the longest horizontal direction to space facade bays in metres.
-    edge = np.roll(points, -1, axis=0) - points
-    t = edge[np.argmax(np.hypot(edge[:, 0], edge[:, 1])), :2]
-    t = t / max(0.001, np.linalg.norm(t))
-    u = x * t[0] + y * t[1]
-    if kind == 4:
-        u -= (u.min() + u.max()) / 2
+    u = face_coordinate(points, kind)
     v = np.column_stack([sx, sy, z, u])
     for ind in indices:
         triangle(rgb, depth, v[ind], color, kind, base, phase)

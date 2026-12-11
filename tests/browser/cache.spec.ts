@@ -35,3 +35,25 @@ test("the export revalidates HTML, caches versioned artwork and never caches mis
     expect(missing.headers()["cache-control"]).toBe("no-store");
   }
 });
+
+test("the published region keeps the western fringe and skips a sky-only neighbour", async ({
+  page,
+  request,
+}) => {
+  const tile = page.waitForResponse((response) => response.url().includes("/map/region/"));
+  await page.goto("/#region");
+  const base = (await tile).url().split("/map/region/")[0];
+  expect((await request.head(`${base}/map/region/1/-9/3.webp`)).status()).toBe(200);
+  expect((await request.head(`${base}/map/region/1/-10/3.webp`)).status()).toBe(404);
+});
+
+test("Eggen opens without a cold start of the regional traffic simulator", async ({ page }) => {
+  const traffic: string[] = [];
+  page.on("request", (req) => {
+    if (req.url().includes("/map/road-life/")) traffic.push(req.url());
+  });
+  await page.goto("/?view=11822,7577,5");
+  await expect(page.locator(".leaflet-tile-loaded").first()).toBeAttached();
+  await page.waitForLoadState("networkidle");
+  expect(traffic).toEqual([]);
+});

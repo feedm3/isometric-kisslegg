@@ -72,7 +72,7 @@ def render_block(out, features, height, elevations, models, trees, faces, bounds
                 u, v = (x - padded[0]) * DENSITY, (y - padded[1]) * DENSITY
                 box = (u, v, u + span * DENSITY, v + span * DENSITY)
                 scene.resize((OUTPUT, OUTPUT), Image.Resampling.LANCZOS, box=box).save(
-                    folder / f"{y // span}.webp", quality=90, method=4
+                    folder / f"{y // span}.webp", quality=87, method=6
                 )
 
 

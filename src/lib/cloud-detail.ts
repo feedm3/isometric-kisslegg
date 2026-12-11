@@ -3,7 +3,7 @@ import atlas from "../data/atlas.json";
 import footprint from "../data/footprint.json";
 import { BufferedGridLayer } from "./buffered-grid-layer";
 import { mapImage } from "./map-asset";
-import { tileCoverage } from "./map-footprint";
+import { needsClouds } from "./map-footprint";
 
 // Small textured tiles follow Leaflet's pan and animated zoom alongside the painted sky.
 export class CloudDetail extends BufferedGridLayer {
@@ -12,7 +12,6 @@ export class CloudDetail extends BufferedGridLayer {
   constructor(
     private readonly clouds: L.ImageOverlay,
     private readonly textureUrl: string,
-    private readonly inlandMargin: number,
   ) {
     // Leaflet queues at rounded zoom but prunes at the actual fractional zoom.
     super({ pane: "clouds", minZoom: 1.5, noWrap: true, keepBuffer: 1, updateWhenIdle: false });
@@ -23,13 +22,12 @@ export class CloudDetail extends BufferedGridLayer {
     const l = x * span,
       t = y * span;
     const [west, north, east, south] = footprint.cloudBounds;
-    const pad = this.inlandMargin;
     return (
       l < east &&
       l + span > west &&
       t < south &&
       t + span > north &&
-      tileCoverage(l - pad, t - pad, l + span + pad, t + span + pad) !== "inside"
+      needsClouds(l, t, l + span, t + span)
     );
   }
 

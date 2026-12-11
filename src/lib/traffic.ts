@@ -12,6 +12,39 @@ export type RoadSchedule = {
 
 export type RoadSchedules = Record<string, RoadSchedule>;
 
+// The baker groups the 24 bytes of each Float64 pace triple by byte position
+// for gzip. Restore them once per timetable, before any animation begins.
+export function decodeRoadSchedules(bytes: Uint8Array): RoadSchedules {
+  const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const start = 4 + header.getUint32(0, true);
+  type Entry = [string, Omit<RoadSchedule, "pace"> & { pace: number }];
+  const courses: Entry[] = JSON.parse(new TextDecoder().decode(bytes.subarray(4, start)));
+  const rows = new Uint8Array(bytes.length - start);
+  let source = start;
+  for (let column = 0; column < 24; column++) {
+    for (let i = column; i < rows.length; i += 24) rows[i] = bytes[source++];
+  }
+  const view = new DataView(rows.buffer);
+  const schedules: RoadSchedules = {};
+  let offset = 0;
+  for (const [course, metadata] of courses) {
+    const count = metadata.pace;
+    if (!Number.isSafeInteger(count) || count < 2 || offset + count * 24 > rows.length)
+      throw new Error(`Invalid pace length for road course ${course}`);
+    const pace: RoadSchedule["pace"] = new Array(count);
+    for (let i = 0; i < count; i++, offset += 24) {
+      pace[i] = [
+        view.getFloat64(offset, true),
+        view.getFloat64(offset + 8, true),
+        view.getFloat64(offset + 16, true),
+      ];
+    }
+    schedules[course] = { ...metadata, pace };
+  }
+  if (offset !== rows.length) throw new Error("Unclaimed road schedule bytes");
+  return schedules;
+}
+
 export type RoadLookup = (course: string, pose: number) => number[] | undefined | null;
 
 // The canvas may be replaced at every patch edge or disappear behind a roof.

@@ -151,6 +151,32 @@ def clouds(bounds):
     painting.save(OUT / "clouds.webp", quality=90, method=6)
 
 
+def clear_sky(bounds, cloud_bounds):
+    """Record only the longest fully transparent land span of each 256 px row."""
+    l, t, r, b = bounds
+    left, top, *_ = cloud_bounds
+    rows = []
+    with Image.open(OUT / "clouds.webp") as image:
+        # Use the shipped alpha, including the painted banks. Keep a two-
+        # texel halo for filtering when the client scales the backdrop.
+        alpha = image.getchannel("A")
+        for y in range(t, b, 256):
+            longest = [0, 0]
+            start = None
+            for x in range(l, r, 256):
+                i, j = (x - left) // 32, (y - top) // 32
+                covered = alpha.crop((i - 2, j - 2, i + 10, j + 10)).getbbox()
+                if covered:
+                    start = None
+                else:
+                    if start is None:
+                        start = x
+                    if x + 256 - start > longest[1] - longest[0]:
+                        longest = [start, x + 256]
+            rows.append(longest)
+    return {"top": t, "span": 256, "rows": rows}
+
+
 def export_footprint():
     xs, ys = zip(*OUTLINE)
     bounds = [
@@ -170,7 +196,12 @@ def export_footprint():
                 preview.paste(tile, (512 * x - l // 32, 512 * y - t // 32))
     preview.putalpha(outline_mask(bounds, 32).filter(ImageFilter.GaussianBlur(0.5)))
     preview.save(OUT / "region-overview.webp", quality=84)
-    manifest = {"bounds": bounds, "cloudBounds": cloud_bounds, "outline": OUTLINE}
+    manifest = {
+        "bounds": bounds,
+        "cloudBounds": cloud_bounds,
+        "outline": OUTLINE,
+        "clearSky": clear_sky(bounds, cloud_bounds),
+    }
     (ROOT / "src/data/footprint.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
 

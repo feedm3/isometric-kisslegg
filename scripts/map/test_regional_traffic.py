@@ -69,7 +69,19 @@ class RegionalTrafficTests(unittest.TestCase):
             != f"schedules-{hashlib.sha256(schedule).hexdigest()[:12]}.pack"
         ):
             raise ValueError("Road schedule does not match the manifest")
-        cls.schedules = json.loads(gzip.decompress(schedule))
+        raw = gzip.decompress(schedule)
+        start = 4 + struct.unpack_from("<I", raw)[0]
+        entries = json.loads(raw[4:start])
+        rows = np.frombuffer(raw, np.uint8, offset=start).reshape(24, -1).T
+        triples = np.frombuffer(rows.tobytes(), "<f8").reshape(-1, 3)
+        cls.schedules = {}
+        cursor = 0
+        for key, metadata in entries:
+            end = cursor + metadata["pace"]
+            cls.schedules[key] = {**metadata, "pace": triples[cursor:end]}
+            cursor = end
+        if cursor != len(triples):
+            raise ValueError("Unexpected pace length in road schedule")
 
     def test_mask_record_sizes_match_the_shipped_sprite_alpha(self):
         index = json.loads((OUT / "index.json").read_text())

@@ -15,6 +15,7 @@ import {
   Search,
   Sparkles,
   TrainFront,
+  WandSparkles,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { MapActivity } from "../lib/map-activities";
@@ -32,12 +33,48 @@ type GuideProps = {
   selected: PlaceId | null;
   showScenes: () => void;
 };
+
+// Native lazy loading can fetch the entire guide on a fast connection.
+// Share one observer per drawer and warm about two rows past either edge.
+const previewObservers = new WeakMap<Element, IntersectionObserver>();
+
+function watchPreview(img: HTMLImageElement) {
+  const root = img.closest("aside");
+  if (!root || typeof IntersectionObserver === "undefined") {
+    img.srcset = img.dataset.preview ?? "";
+    return;
+  }
+  let observer = previewObservers.get(root);
+  if (!observer) {
+    observer = new IntersectionObserver(
+      (entries, current) => {
+        for (const { target, isIntersecting } of entries) {
+          if (!isIntersecting || !(target instanceof HTMLImageElement)) continue;
+          current.unobserve(target);
+          target.srcset = target.dataset.preview ?? "";
+        }
+      },
+      { root, rootMargin: "144px 0px" },
+    );
+    previewObservers.set(root, observer);
+  }
+  observer.observe(img);
+  return () => observer.unobserve(img);
+}
+
 function GuideThumbnail({ id }: { id: string }) {
   const preview = (density: number) => mapAsset(`guide/${id}-${density}.webp`);
   return (
     <picture>
-      <source srcSet={[1, 2, 3].map((density) => `${preview(density)} ${density}x`).join(", ")} />
-      <img loading="lazy" decoding="async" src={preview(1)} alt="" width={68} height={48} />
+      <img
+        key={id}
+        ref={watchPreview}
+        decoding="async"
+        data-preview={[1, 2, 3].map((density) => `${preview(density)} ${density}x`).join(", ")}
+        alt=""
+        width={68}
+        height={48}
+      />
     </picture>
   );
 }
@@ -91,6 +128,7 @@ const groups = [
 
 const chapterIcons = {
   picks: Sparkles,
+  tales: WandSparkles,
   play: PartyPopper,
   wildlife: PawPrint,
   neighbours: House,
@@ -166,7 +204,10 @@ function SceneGuide({
   const picks = useRef<HTMLDetailsElement>(null);
   const matches = (activity: MapActivity) =>
     !term ||
-    `${activity.title} ${activity.location}`.toLowerCase().replaceAll("ß", "ss").includes(term);
+    `${activity.title} ${activity.location} ${activity.id.replaceAll("-", " ")}`
+      .toLowerCase()
+      .replaceAll("ß", "ss")
+      .includes(term);
   const listed = activities.filter((activity) => !activity.ambient && matches(activity));
   const results = chapters.map((chapter) => {
     const groups = chapter.groups

@@ -6,7 +6,13 @@ import { containsPoint, tileCoverage } from "./map-footprint";
 import { maskedSprites } from "./masked-sprites";
 import { modelPainter } from "./model-art";
 import { groundOrder, type StreetScene, type View } from "./street-sprites";
-import { type RoadLookup, type RoadSchedules, roadCamera, roadPosition } from "./traffic";
+import {
+  decodeRoadSchedules,
+  type RoadLookup,
+  type RoadSchedules,
+  roadCamera,
+  roadPosition,
+} from "./traffic";
 
 type Patch = [string, number, number, number, number];
 type RoadIndex = {
@@ -250,7 +256,7 @@ export async function regionalTraffic(
       throw new Error("Road schedules use an invalid asset or clock");
     }
     const buffer = await unpack(index.schedule, signal);
-    return JSON.parse(new TextDecoder().decode(buffer)) as RoadSchedules;
+    return decodeRoadSchedules(new Uint8Array(buffer));
   });
   const [index, schedules] = await Promise.all([indexRequest, scheduleRequest, sheet.decode()]);
   signal.throwIfAborted();

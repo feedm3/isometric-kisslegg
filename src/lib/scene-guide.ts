@@ -22,6 +22,26 @@ const chapters = [
     ],
   },
   {
+    id: "tales",
+    title: "Märchenhaftes Allgäu",
+    order: [
+      "seegespenst",
+      "flugschwein",
+      "maulwurfspost",
+      "zwergenstart",
+      "froschkoenig",
+      "schneckenrennen",
+      "zauberhase",
+      "dackelflug",
+      "sockenkarussell",
+      "entenlift",
+      "huehnerzirkus",
+      "sonnenblumenwunder",
+      "heuballett",
+      "zirkusschaf",
+    ],
+  },
+  {
     id: "play",
     title: "Spiel und Garten",
     order: [

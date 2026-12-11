@@ -11,9 +11,9 @@ import { mapAsset } from "./map-asset";
 import { MapBackdrop, paintTouchBackdrop } from "./map-backdrop";
 import { mapClock } from "./map-clock";
 import { followCamera, type Tracking } from "./map-follow";
-import { cloudMargin, containsPoint, tileCoverage } from "./map-footprint";
+import { containsPoint, needsClouds } from "./map-footprint";
 import { activateMarker } from "./map-marker";
-import { mapSelection } from "./map-selection";
+import { highlightDiameter, mapSelection, sceneCircle } from "./map-selection";
 import { AtlasTiles } from "./map-tiles";
 import { type MapView, mapViewAt, maximumZoom, minimumZoom, replaceMapView } from "./map-url";
 import { NetworkTracks } from "./network-tracks";
@@ -353,7 +353,7 @@ export function createMap(node: HTMLElement, options: Options) {
   );
   const cloudLayers = L.layerGroup([
     clouds,
-    new CloudDetail(clouds, mapAsset("cloud-detail.webp"), cloudMargin),
+    new CloudDetail(clouds, mapAsset("cloud-detail.webp")),
   ]);
   function updateClouds() {
     // Preload the feathered bank while approaching the edge. Keep its large image
@@ -362,15 +362,7 @@ export function createMap(node: HTMLElement, options: Options) {
     const view = map.getBounds().pad(1);
     const nw = map.project(view.getNorthWest(), atlas.nativeZoom);
     const se = map.project(view.getSouthEast(), atlas.nativeZoom);
-    if (
-      tileCoverage(
-        nw.x - cloudMargin,
-        nw.y - cloudMargin,
-        se.x + cloudMargin,
-        se.y + cloudMargin,
-      ) === "inside"
-    )
-      cloudLayers.remove();
+    if (!needsClouds(nw.x, nw.y, se.x, se.y)) cloudLayers.remove();
     else if (!map.hasLayer(cloudLayers)) cloudLayers.addTo(map);
   }
   map.on("move resize", updateClouds);
@@ -424,6 +416,11 @@ export function createMap(node: HTMLElement, options: Options) {
     }
     activateMarker(marker.addTo(layer), callback);
   }
+  // Reserve the entire motion envelope, including props that disappear
+  // between poses. An OSM settlement node can sit right inside a scene.
+  const stories = activities.flatMap(({ groupBounds, layer }) =>
+    groupBounds ? [{ ...sceneCircle(groupBounds), minZoom: layer.minZoom }] : [],
+  );
   let nameCenter: L.Point | undefined;
   let nameZoom: number | undefined;
   function refreshNames() {
@@ -514,6 +511,7 @@ export function createMap(node: HTMLElement, options: Options) {
     }
     if (namesEnabled && zoom >= -1.75) {
       const view = map.getBounds().pad(0.08);
+      const scale = map.getZoomScale(zoom, atlas.nativeZoom);
       for (const settlement of visibleSettlements) {
         if (zoom < 0.75 && major.has(settlement.name)) continue;
         if (zoom < 0.25 && ["isolated_dwelling", "neighbourhood"].includes(settlement.kind))
@@ -521,7 +519,19 @@ export function createMap(node: HTMLElement, options: Options) {
         const at = coord(settlement.point);
         if (!view.contains(at)) continue;
         const p = map.latLngToContainerPoint(at);
-        const box = L.bounds(p.add([-5, -17]), p.add([settlement.name.length * 8 + 9, 4]));
+        const [x, y] = settlement.point;
+        const width = settlement.name.length * 8 + 9;
+        let offset = 0;
+        for (const story of stories) {
+          if (zoom < story.minZoom) continue;
+          const radius = highlightDiameter(story.span, scale) / 2;
+          const dx = (story.x - x) * scale,
+            dy = (story.y - y) * scale;
+          if (dx - radius > width || dx + radius < -5) continue;
+          if (dy - radius <= 4 && dy + radius >= -17)
+            offset = Math.max(offset, Math.ceil(dy + radius) + 26);
+        }
+        const box = L.bounds(p.add([-5, offset - 17]), p.add([width, offset + 4]));
         if (occupied.some((b) => b.intersects(box))) continue;
         occupied.push(box);
         const label = document.createElement("span");
@@ -534,7 +544,7 @@ export function createMap(node: HTMLElement, options: Options) {
             className: "settlement-name",
             html: label,
             iconSize: [1, 1],
-            iconAnchor: [0, 14],
+            iconAnchor: [0, 14 - offset],
           }),
         }).addTo(labels);
       }

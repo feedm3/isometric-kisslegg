@@ -4,18 +4,26 @@ import gzip
 import json
 import math
 import zipfile
-from tempfile import NamedTemporaryFile
 from collections import defaultdict
 from functools import lru_cache
 from itertools import chain
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
+import countryside
+import garden_borders
 import ground_surfaces
 import numpy as np
 import wetlands
 from bridges import Deck, SurveyDeck, draw_faces, is_span
 from building_supplement import models as supplementary_models
-from landscape import draw_buildings, material, model_points, shadow_faces, survey_models
+from landscape import (
+    draw_buildings,
+    material,
+    model_points,
+    shadow_faces,
+    survey_models,
+)
 from raster import project
 from region_osm import OUTPUT
 from region_sources import BOUNDS, filepath
@@ -150,7 +158,7 @@ def visit_survey(terrain, shadows, tiles, add_building, add_tree):
         ox, oy = e * 1000 - ORIGIN[0], n * 1000 - ORIGIN[1]
         height = detailed_terrain(e, n)
 
-        def elevation(x, y):
+        def elevation(x, y, height=height, ox=ox, oy=oy):
             return sample_ground(height, x, y, ox, oy)
 
         with zipfile.ZipFile(filepath("buildings", e, n)) as source:
@@ -261,10 +269,14 @@ def read_ground(terrain):
                     ("road-" + surface, 0, [poly]),
                 )
             continue
+        # Surface channels come from the ATKIS layer below. The OSM way
+        # extract also contains hidden drains and routing segments.
         if tags.get("waterway") and not material(tags):
-            rings = [part for ring in rings for part in wetlands.stream_parts(ring)]
-            if not rings:
-                continue
+            continue
+        # One OSM scrub ring follows the coarse wetland boundary into the
+        # mown fields. The DOP20 margin replaces that ring at Lautersee.
+        if tags.get("natural") == "scrub" and countryside.is_pond_margin(rings):
+            continue
         projected = []
         for points in rings:
             p = np.array(points)
@@ -280,14 +292,16 @@ def read_ground(terrain):
         elif tags.get("railway") == "rail":
             group, width = "rail", 2
         else:
-            group, width = "stream", 5 if tags.get("waterway") == "river" else 2
-        # A clipped stream may resume at a different shore. Each line is
-        # independent in the regional path packer.
-        for paths in ([[p] for p in projected] if group == "stream" else [projected]):
-            ground.add(
-                (left - 30, top - 30, right + 30, bottom + 30), (group, width, paths)
-            )
-    for group, rings in chain(ground_surfaces.surfaces()[0], wetlands.surfaces()[0]):
+            continue
+        ground.add((left - 30, top - 30, right + 30, bottom + 30), (group, width, projected))
+    for group, rings in chain(
+        countryside.field_surfaces()[0],
+        ground_surfaces.surfaces()[0],
+        garden_borders.surfaces()[0],
+        wetlands.surfaces()[0],
+        countryside.pond_surfaces()[0],
+        countryside.waterways()[0],
+    ):
         projected = []
         for points in rings:
             xy = np.asarray(points)

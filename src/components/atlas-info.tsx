@@ -54,8 +54,22 @@ export function AtlasInfo({
             <a href="https://www.lgl-bw.de/Produkte/Landschaftsmodelle/Basis-DLM/index.html">
               ATKIS Basis-DLM
             </a>{" "}
-            für die Schilfgürtel. Die Wasserfarben zeigen die Nähe zum Ufer, keine gemessenen
-            Tiefen.
+            für Schilfgürtel und Gewässerläufe. Die Wasserfarben zeigen die Nähe zum Ufer, keine
+            gemessenen Tiefen. Das Landesmodell liefert Dachformen und Gebäudenutzung. Fenster,
+            Türen und Farben sind illustriert.
+          </div>
+        </li>
+        <li>
+          <strong>Wiesen und Äcker</strong>
+          <div>
+            <a href="https://metadaten.geoportal-bw.de/geonetwork/srv/api/records/7c1ae842-c92a-45d3-8fee-6bf6c7d58485">
+              FIONA-Flächen von 2022
+            </a>{" "}
+            mit Luftbildern abgeglichen. Datengrundlage: MLR (2026),{" "}
+            <a href="https://www.govdata.de/dl-de/by-2-0">
+              Datenlizenz Deutschland – Namensnennung – Version 2.0
+            </a>
+            , <a href="https://mlr.baden-wuerttemberg.de">mlr.baden-wuerttemberg.de</a> (verändert)
           </div>
         </li>
         <li>

@@ -8,6 +8,9 @@ import zlib
 from dataclasses import dataclass
 
 import bridges
+import countryside
+import facades
+import garden_borders
 import ground_surfaces
 import mapbox_earcut
 import numpy as np
@@ -20,6 +23,7 @@ from roads import COLORS, ORDER, ROAD, surfaces
 from roof_arrays import array_meshes
 from roof_materials import PALETTE as ROOF_TONES
 from roof_materials import PATCH_COLOR, assignments
+from roof_observations import observed_meshes
 from sources import ORIGIN, archive, cemetery_paths
 
 PALETTE = {
@@ -34,7 +38,11 @@ PALETTE = {
     "pitch": "#99bb83",
     "parking": "#ccc7b7",
     **ground_surfaces.COLORS,
+    **garden_borders.COLORS,
     **wetlands.COLORS,
+    **countryside.FIELDS,
+    **countryside.PONDS,
+    **countryside.BANKS,
 }
 
 
@@ -103,8 +111,11 @@ def ground_art(features, window=GroundWindow()):
         "water",
     ]
     for k in order:
+        if k == "grass":
+            ground_surfaces.paint(im, window, countryside.field_surfaces, countryside.FIELDS)
         if k == "water":
             ground_surfaces.paint(im, window)
+            ground_surfaces.paint(im, window, garden_borders.surfaces, garden_borders.COLORS)
         for t, pts, role in features:
             if material(t) != k or pts[0] != pts[-1]:
                 continue
@@ -114,14 +125,7 @@ def ground_art(features, window=GroundWindow()):
                 d.line(p, fill="#85bdb6", width=g)
     ground_surfaces.paint(im, window, wetlands.surfaces, wetlands.COLORS)
     wetlands.paint_accents(d, window)
-    for t, pts, _ in features:
-        if t.get("waterway") in ("river", "stream", "ditch", "canal"):
-            for part in wetlands.stream_parts(pts):
-                d.line(
-                    [window.point(*p) for p in part],
-                    fill=PALETTE["water"],
-                    width=(5 if t["waterway"] == "river" else 2) * g,
-                )
+    ground_surfaces.paint(im, window, countryside.waterways, countryside.BANKS)
     by_material = {k: [] for k in ORDER}
     for tags, points, _ in features:
         if tags.get("highway") in ROAD and not bridges.is_span(tags):
@@ -168,6 +172,7 @@ def survey_models(z, bounds):
                     and bounds[1] - 180 < sy < bounds[3] + 180
                 ):
                     ident = next(iter(el.attrib.values()))
+                    faces = facades.SurveyFaces(faces, el.findtext("{*}function", ""))
                     if el.findtext(
                         "{*}function"
                     ) == "53001_1800" and bridges.replaces_slab(faces):
@@ -307,7 +312,8 @@ def draw_buildings(rgb, depth, models, offset=(0, 0), density=1, emit=draw_face)
         wall = color(walls[seed % len(walls)])
         roof = color(roofs[(seed // 7) % len(roofs)])
         observations = iter(assignments().get(str(seed), ()))
-        panels = array_meshes().get(seed)
+        panels = array_meshes().get(seed) or observed_meshes().get(seed)
+        layout = facades.layout(seed, faces, base, top)
         roof_index = -1
         for kind, rings in faces:
             if kind == 2:
@@ -325,6 +331,9 @@ def draw_buildings(rgb, depth, models, offset=(0, 0), density=1, emit=draw_face)
                 col = np.array([158, 153, 131])
             if observed:
                 col = np.array(ROOF_TONES[observed[0]])
+            phase = seed % 17
+            if kind == 1 and layout is not None:
+                kind, phase, col = layout.style(p)
             if seed == palace.SEED and kind == 1:
                 kind = 0
                 col = np.array(palace.PLASTER)
@@ -340,7 +349,7 @@ def draw_buildings(rgb, depth, models, offset=(0, 0), density=1, emit=draw_face)
                 np.clip(col * light, 0, 255),
                 kind,
                 base,
-                seed % 17,
+                phase,
                 offset=offset,
                 density=density,
             )

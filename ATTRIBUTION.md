@@ -39,7 +39,7 @@ cloud banks, thumbnails, train, car, mixer and pedestrian artwork, cycling lesso
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Retain the map-data
 credits alongside any published copy. For a screenshot or print, credit
 “Isometric Kißlegg contributors · © OpenStreetMap contributors · Datenquelle:
-LGL-BW (2026), www.lgl-bw.de, dl-de/by-2-0 (verändert) · Straßendaten: Straßeninformationsbank Baden-Württemberg (verändert) ·
+LGL-BW (2026), www.lgl-bw.de, dl-de/by-2-0 (verändert) · Datengrundlage: MLR (2026), Datenlizenz Deutschland – Namensnennung – Version 2.0, https://mlr.baden-wuerttemberg.de (verändert) · Straßendaten: Straßeninformationsbank Baden-Württemberg (verändert) ·
 Baumkronen: Grinblat et al., HeiGIT, CC BY 4.0 (verändert) · Grundlage: Daten aus dem Umweltinformationssystem (UIS) der LUBW Landesanstalt für Umwelt Baden-Württemberg”.
 
 Isometric Kißlegg is an independent project inspired by
@@ -195,8 +195,43 @@ The [reed survey](data/reed-survey.json) contains clipped, simplified
 `Röhricht, Schilf` polygons from the [ATKIS Basis-DLM WFS](https://owsproxy.lgl-bw.de/owsproxy/wfs/WFS_LGL-BW_ATKIS_Basis-DLM?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetCapabilities),
 vegetation layer `nora:v_vegetationsflaeche`, retrieved 11 December 2026.
 The painter uses LGL DOP20 RGBI vegetation to exclude open areas and uses
-the credited OSM water and stream geometry for the shoreline tints, stream
-ends and wildlife settings. Reed tufts, reflections and colours are
+the credited OSM water polygons for shoreline tints, clipping the ATKIS
+axes and wildlife settings. Reed tufts, reflections and colours are
 illustrative. No bathymetry is included. Datenquelle: LGL-BW (2026),
 www.lgl-bw.de, [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0)
 (verändert). © OpenStreetMap contributors, ODbL 1.0.
+
+### Homes, gardens and fields
+
+The [façade painter](docs/facades.md) uses building functions and wall dimensions
+from the credited CityGML data. The [roof inserts](docs/roof-observations.md)
+simplify contrasts on DOP20 imagery. The [low hedges](docs/garden-borders.md)
+combine DOP20 RGBI and nDOM1. Windows, doors, materials, individual leaves
+and roof fittings are original illustrations. The OSM and LGL credits above
+apply to the placement and clearance checks.
+
+The [countryside extract](data/countryside.json.gz) includes simplified
+boundaries from [FIONA 2022](https://metadaten.geoportal-bw.de/geonetwork/srv/api/records/7c1ae842-c92a-45d3-8fee-6bf6c7d58485),
+WFS layer `lw:v_fiona_flaecheninformation`, clipped and filtered with
+LGL DOP20 vegetation and colour samples. Datengrundlage: MLR (2026),
+[Datenlizenz Deutschland – Namensnennung – Version 2.0](https://www.govdata.de/dl-de/by-2-0),
+[https://mlr.baden-wuerttemberg.de](https://mlr.baden-wuerttemberg.de) (verändert).
+
+The extract also contains selected above-ground axes from the ATKIS
+Basis-DLM WFS, `nora:v_gewaesserlinie`, and the endpoints of buried sections.
+[Watercourse selection](docs/countryside.md) uses the LGL DGM1 and OSM
+water polygons. The [Lautersee vegetation limit](data/lautersee-bank.json)
+was traced from LGL DOP20. Both WFS layers and the local WMS crop were
+checked on 11 December 2026. Datenquelle: LGL-BW (2026), www.lgl-bw.de,
+[dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0) (verändert).
+© OpenStreetMap contributors, ODbL 1.0.
+
+### Fictional countryside scenes
+
+The [western sites](docs/moor-scenes.md), [northern sites](docs/forest-scenes.md),
+[eastern sites](docs/cosmic-scenes.md) and [southern sites](docs/countryside.md#tall-tales)
+use the OSM, LGL terrain, survey and orthophoto sources credited above.
+The [municipality](https://www.kisslegg.de/gaeste/erleben-entdecken/ausflugsziele/erlebnispfad-burgermoos)
+documents peat extraction and the former railway at Burgermoos. The cart,
+characters, animals, events and props are fictional. All original illustrations
+are CC BY 4.0.

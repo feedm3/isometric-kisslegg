@@ -303,7 +303,7 @@ The [committed extract](../data/reed-survey.json) records the exact WFS
 query, origin, source geometry checksum and object IDs. Of the 17 reed
 objects intersecting the buffered footprint, one splits at the boundary,
 leaving 18 parts covering roughly 18.35 ha. They include areas beneath
-the cloud fringe. The RGBI check retains about 16.94 ha. About 1.22 ha of
+the cloud fringe. The RGBI check retains about 16.94 ha before the [Lautersee margin review](countryside.md). The revised extent is 16.03 ha. About 1.22 ha of
 that overlaps the OSM Zellersee polygon. The corresponding overlap at
 the Obersee is only 0.03 ha. Restricting the reeds to open-water polygons
 would miss most of the stands.

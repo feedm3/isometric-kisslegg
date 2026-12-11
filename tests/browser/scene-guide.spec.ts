@@ -128,3 +128,18 @@ test("the layers panel opens above the map controls on a narrow phone", async ({
   await discover.click();
   await expect(page.getByRole("heading", { name: "Szenen", exact: true })).toBeVisible();
 });
+
+test("the guide fetches distant previews only when approaching their rows", async ({ page }) => {
+  const requests = new Set<string>();
+  page.on("request", (req) => {
+    if (req.url().includes("/map/guide/")) requests.add(req.url().split("/map/guide/")[1]);
+  });
+  await page.goto("/");
+  const list = page.getByRole("list", { name: "Szenen" });
+  await expect.poll(() => requests.size).toBeGreaterThan(0);
+  await page.waitForLoadState("networkidle");
+  expect(requests.size).toBeLessThan(listed.length * 0.7);
+  expect([...requests].some((file) => file.startsWith("ufo-landung-"))).toBe(false);
+  await list.getByRole("button", { name: /Einmal Allgäuer/ }).scrollIntoViewIfNeeded();
+  await expect.poll(() => [...requests].some((file) => file.startsWith("ufo-landung-"))).toBe(true);
+});

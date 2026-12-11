@@ -86,6 +86,23 @@ for (const { id, bounds } of gardens) {
   };
 }
 const moments = {
+  "wald-dinos": 3000,
+  froschkoenig: 3500,
+  huehnerzirkus: 2250,
+  maulwurfspost: 4875,
+  "ufo-landung": 3375,
+  schneckenrennen: 2500,
+  sonnenblumenwunder: 4375,
+  zirkusschaf: 1875,
+  torflore: 3300,
+  heuballett: 2480,
+  entenlift: 2650,
+  sockenkarussell: 220,
+  seegespenst: 2750,
+  flugschwein: 3125,
+  zwergenstart: 2500,
+  zauberhase: 3750,
+  dackelflug: 2750,
   "endlich-da": 1750,
   glanzparade: 1780,
   gummistiefel: 1500,
