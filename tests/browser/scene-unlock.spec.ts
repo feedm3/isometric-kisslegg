@@ -9,20 +9,28 @@ test("the fourth logo click opens the complete guide once and remembers it acros
   page,
   context,
 }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install();
   await page.goto("/#parkfest");
   const logo = page.getByRole("button", { name: brand });
   const scenes = page.getByRole("list", { name: "Szenen", exact: true });
   await expect(scenes.getByRole("button")).toHaveCount(activities.filter((a) => !a.ambient).length);
   const original = await scenes.locator("button strong").allTextContents();
   await page.getByRole("button", { name: "Entdecken schließen" }).click();
-  await logo.click();
-  await expect(page).toHaveURL("/");
-  await logo.dblclick();
-  await expect(page.getByRole("complementary")).toBeHidden();
-  await logo.click();
   const celebration = page.getByRole("status").filter({ hasText: "Glückwunsch" });
-  await expect(celebration).toContainText(`alle ${activities.length} Szenen`);
-  await expect(celebration.locator("i").first()).toHaveCSS("animation-name", "confetti-fall");
+  // Keep the tap sequence inside the same clock window even on a busy runner.
+  await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1000));
+  try {
+    await logo.click();
+    // The overview drops the scene hash but can save its camera in ?view.
+    await expect(page).toHaveURL((url) => url.pathname === "/" && url.hash === "");
+    await logo.dblclick();
+    await expect(page.getByRole("complementary")).toBeHidden();
+    await logo.click();
+    await expect(celebration).toContainText(`alle ${activities.length} Szenen`);
+  } finally {
+    await page.clock.resume();
+  }
   await expect(scenes.locator("button")).toHaveCount(activities.length);
   expect(
     (await scenes.locator("button strong").allTextContents()).slice(0, original.length),

@@ -45,7 +45,12 @@ test("scene rows frame their activity and keep the guide ready for the next pick
     scenes.getByRole("list", { name: "Bahnhof Kißlegg" }).getByRole("button"),
   ).toHaveCount(3);
   await expect(scenes.getByRole("button")).toHaveCount(listed.length);
-  for (const { id, title } of listed) {
+  // Per-scene tests above already cover painting. Switch between two different
+  // renderers here to exercise row selection and guide continuity.
+  for (const id of ["parkfest", "pizza-express"]) {
+    const entry = listed.find((scene) => scene.id === id);
+    if (!entry) throw Error(`Missing guide witness #${id}`);
+    const { title } = entry;
     const row = scenes.getByRole("button").filter({ has: page.getByText(title, { exact: true }) });
     await row.scrollIntoViewIfNeeded();
     await expect
@@ -59,9 +64,7 @@ test("scene rows frame their activity and keep the guide ready for the next pick
   await page.getByRole("button", { name: "Ebenen" }).click();
   await expect(page.getByRole("switch", { name: "Leben auf der Karte" })).not.toBeChecked();
   await page.reload();
-  await expect(scenes.locator('[aria-current="location"] strong')).toHaveText(
-    listed[listed.length - 1].title,
-  );
+  await expect(scenes.locator('[aria-current="location"] strong')).toHaveText("Pizza Tour");
 });
 
 test("choosing a scene on a phone reveals the map and preserves the scene list", async ({

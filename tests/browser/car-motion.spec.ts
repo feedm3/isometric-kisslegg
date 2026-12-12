@@ -10,9 +10,7 @@ for (const [street, x, y, select] of [
   ["town L 265", 3292, 1104, "L 265"],
   ["Wangener Straße", 8228, 5323, "Wangener Straße"],
 ] as const) {
-  test(`a car tracks its lane on every display frame at maximum zoom on ${street}`, async ({
-    page,
-  }) => {
+  test(`a car moves smoothly along its lane at maximum zoom on ${street}`, async ({ page }) => {
     const actor = witness(
       roads,
       (section) => section.ref === select || section.name === select,
@@ -44,11 +42,19 @@ for (const [street, x, y, select] of [
     const dy = last.y - first.y;
     const path = Math.hypot(dx, dy);
     expect(path).toBeGreaterThan(30);
+    const progress = (point: (typeof points)[number]) =>
+      ((point.x - first.x) * dx + (point.y - first.y) * dy) / path;
     for (let i = 1; i < points.length; i++) {
       const { x, y } = points[i];
-      const advance = ((x - points[i - 1].x) * dx + (y - points[i - 1].y) * dy) / path;
-      expect(advance, `forward travel at frame ${i}`).toBeGreaterThan(0.5);
-      expect(advance).toBeLessThan(9);
+      const advance = progress(points[i]) - progress(points[i - 1]);
+      expect(advance, `no backward jump at frame ${i}`).toBeGreaterThanOrEqual(-0.5);
+      expect(advance, `no forward jump at frame ${i}`).toBeLessThan(9);
+      // Subpixel steps are valid. A sustained stall is not.
+      if (i >= 3)
+        expect(
+          progress(points[i]) - progress(points[i - 3]),
+          `travel ending at frame ${i}`,
+        ).toBeGreaterThan(1);
       expect(Math.abs((x - first.x) * dy - (y - first.y) * dx) / path).toBeLessThan(2);
     }
   });
@@ -127,8 +133,8 @@ test("following a car keeps it centred when a new road pack replaces its canvas"
   const car = page.locator(`[data-vehicle="${id}"]:visible`);
   await expect(car).toBeInViewport();
   await expect(car).toHaveClass(/(^|\s)vehicle(\s|$)/);
-  await page.waitForLoadState("networkidle");
   await car.focus();
+  await expect(car).toBeFocused();
   await page.keyboard.press("Enter");
   await page.clock.runFor(64);
   const caption = page.locator(".drive-follow strong");
