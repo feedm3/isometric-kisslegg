@@ -614,6 +614,10 @@ RGB and alpha samples, including RGB under transparent pixels. Use the
 load them through `loadMapTexture`. A one-pixel comparison selects straight-alpha
 decoding on browsers that round native WebP shadows differently from PNG shadows.
 
+The [Burgermoos ground layer](moor-scenes.md#burgermoos-clearing) uses plain
+WebP strips with lossy colour and full alpha for continuous landscape washes.
+Its translucent strips replace the preview together after decoding.
+
 The school courtyard and cycle-training course also have static high-detail
 scenery. Split transparent artwork into native-pixel blocks with
 `scene_tiles.save_tile` and return their path and native bounds in

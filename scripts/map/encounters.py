@@ -19,6 +19,7 @@ import meadow_scene
 import moor_scenes
 import numpy as np
 import pasture_scene
+import peat_workings
 import stork_scene
 import tall_tales
 import town_scenes
@@ -348,6 +349,13 @@ def bake(destination):
         point = [round(float(c) * 8) / 8 for c in anchor]
 
         def paint(_kind, phase, _shade, density, artist=draw):
+            if artist is moor_scenes.peat:
+                fine = Paint(2 * density)
+                artist(fine, phase)
+                p = Paint(density)
+                p.image = fine.image.reduce(2)
+                p.height = fine.height.reduce(2)
+                return p
             p = Paint(density)
             artist(p, phase)
             return p
@@ -424,6 +432,16 @@ def bake(destination):
             ],
             "details": details[::-1],
         }
+        if key == "torflore":
+            scenery = peat_workings.bake(folder, point)
+            loops[key].update(scenery)
+            box = scenery["decor"]
+            views[-1]["sceneryBounds"] = [
+                box["left"],
+                box["top"],
+                box["left"] + box["width"],
+                box["top"] + box["height"],
+            ]
         print(key, point, bounds, visible)
     write_json(destination / "encounters.json", views)
     write_json(destination / "encounter-loops.json", loops)

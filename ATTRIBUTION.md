@@ -232,6 +232,10 @@ The [western sites](docs/moor-scenes.md), [northern sites](docs/forest-scenes.md
 [eastern sites](docs/cosmic-scenes.md) and [southern sites](docs/countryside.md#tall-tales)
 use the OSM, LGL terrain, survey and orthophoto sources credited above.
 The [municipality](https://www.kisslegg.de/gaeste/erleben-entdecken/ausflugsziele/erlebnispfad-burgermoos)
-documents peat extraction and the former railway at Burgermoos. The cart,
+documents peat extraction and the former railway at Burgermoos. The
+[illustrated peat workings](scripts/map/peat_workings.py) use the regional
+tree survey for masking and shade. The [Frankfurter Feldbahnmuseum](https://www.feldbahn-ffm.de/wagen-561/)
+provided reference dimensions for a historical peat wagon.
+The cut faces, shed, track alignment, cart,
 characters, animals, events and props are fictional. All original illustrations
 are CC BY 4.0.

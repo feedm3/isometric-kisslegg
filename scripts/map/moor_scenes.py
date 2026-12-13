@@ -1,8 +1,9 @@
 """Four fictional western discoveries. Survey and staging notes in docs/moor-scenes.md."""
 
-from math import cos, pi, sin, tau
+from math import atan, cos, pi, sin, tau
 
 from neighbourhood_art import GOLD, HONEY, INK, LINEN, WOOD, person
+from raster import SCALE, C, D
 from village_scenes import ease
 
 CART = "#c54d35"
@@ -53,144 +54,134 @@ def sod(p, x, y, z, *, turf=False):
         )
 
 
-def peat_cut(p):
-    # The dark step at the water's edge and short stack of drying bricks
-    # are part of the vignette, not a change to the present-day moor.
-    p.poly(
-        [
-            (-8, 0.2),
-            (-3, 0.06),
-            (-0.98, 0.61),
-            (-1.9, 0.76),
-            (-1.33, 1.08),
-            (-5.71, 1.63),
-        ],
-        "#45302e",
-    )
-    p.poly([(-8, 0.2), (-3, 0.06), (-3, 0.48), (-6.78, 0.78)], "#845136")
-    p.poly(
-        [
-            (-6.8, 0.78),
-            (-2.51, 0.42),
-            (-1.5, 0.57),
-            (-2.33, 0.75),
-            (-1.88, 0.97),
-            (-5.61, 1.4),
-        ],
-        "#496063",
-    )
-    for x, y in [(-5.3, 0.96), (-4.3, 0.66), (-3, 0.89)]:
-        p.line([(x, y), (x + 0.71, y - 0.09)], "#a1b3a5", 0.1, 0.07)
-    p.shadow(-7, -1.06, 2, 0.61)
-    for row in range(3):
-        for i in range(3 - row):
-            sod(
-                p,
-                -8.19 + 1.11 * i + 0.55 * row,
-                -1.25 - 0.49 * row + 0.11 * i,
-                0.14 + 0.14 * row,
-            )
+# The longitudinal axis follows the original loading straight. Orthographic
+# foreshortening acts on the ground plane *after* offsetting both rails.
+GAUGE = 0.60  # Clear distance between the inner faces of the railheads.
+RAIL_HEAD_WIDTH = 0.055
+RAIL_OFFSET = (GAUGE + RAIL_HEAD_WIDTH) / 2
+BEARING = atan(0.12 / C)
+BEND_START = 6.0
+RADIUS = 13.2
+BEND_END = BEND_START + RADIUS * (1.38 - BEARING)
+TRACK_END = BEND_END + 7.6
 
 
-def trolley(p, x, rise, cap):
-    y = -0.12 * x
-    for dx in (-1.36, 1.36):
-        u, v = x + dx, y - 0.46 - 0.12 * dx
-        p.oval(u, v, 0.54, 0.56, "#353236", 0.16)
-        p.oval(u, v, 0.38, 0.4, "#827873", 0.16)
-        for i in range(3):
-            a = i * tau / 3 + x / 0.54
-            p.line([(u, v), (u + 0.38 * cos(a), v + 0.38 * sin(a))], INK, 0.13, 0.16)
-        p.oval(u, v, 0.16, 0.17, GOLD, 0.17)
-    p.line([(x - 2.23, y - 0.7), (x + 2.28, y - 1.24)], INK, 0.28, 0.29)
+def track_point(s, across=0, height=0):
+    """Metres along and across the track to native camera pixels."""
+    a = BEARING + max(0, min(s, BEND_END) - BEND_START) / RADIUS
+    straight = min(s, BEND_START)
+    tail = max(0, s - BEND_END)
+    x = straight * cos(BEARING) + RADIUS * (sin(a) - sin(BEARING)) + tail * cos(a)
+    y = straight * sin(BEARING) + RADIUS * (cos(BEARING) - cos(a)) + tail * sin(a)
+    return SCALE * (x + across * sin(a)), SCALE * (
+        C * (across * cos(a) - y) - D * height
+    )
+
+
+def trolley(p, s, rise, cap):
+    """Planked peat wagon on a steel chassis, coordinates in metres."""
+
+    def at(x, y, z):
+        return track_point(s + x, y, z)
+
+    def plank(x0, x1, across, lo, hi, color):
+        p.poly(
+            [
+                at(x0, across, lo),
+                at(x1, across, lo),
+                at(x1, across, hi),
+                at(x0, across, hi),
+            ],
+            color,
+            hi,
+        )
+
+    x, y = at(0, 0, 0)
+    p.shadow(x, y, 5.25, 1.18)
+    for side in (-1, 1):
+        for axle in (-0.71, 0.71):
+            u, v = at(axle, side * RAIL_OFFSET, 0.166 + 0.20)
+            p.oval(u, v, 0.7, 0.60, INK, 0.36)
+            p.oval(u, v, 0.56, 0.49, "#877f70", 0.36)
+            for i in range(5):
+                a = i * tau / 5 + s / 0.20
+                p.line(
+                    [(u, v), (u + 0.53 * cos(a), v + 0.46 * sin(a))], INK, 0.13, 0.36
+                )
+            p.oval(u, v, 0.20, 0.17, GOLD, 0.36)
+    plank(-1.48, 1.48, 0.42, 0.51, 0.67, "#363539")
+    plank(-1.40, 1.40, 0.42, 0.61, 0.67, "#776052")
+    # Far side and load. Leave the centre clear for the passenger.
     p.poly(
         [
-            (x - 2.55, y - 2.25),
-            (x + 1.77, y - 2.8),
-            (x + 2.53, y - 2.36),
-            (x - 1.69, y - 1.81),
+            at(a, b, 1.5)
+            for a, b in [(-1.24, -0.6), (1.24, -0.6), (1.24, 0.6), (-1.24, 0.6)]
         ],
-        "#532f2a",
-        0.64,
+        "#54312a",
+        1.5,
     )
-    for dx in (-1.41, 1.18):
-        sod(p, x + dx, y - 2.37 - 0.14 * dx, 0.72)
+    p.line([at(-1.24, -0.6, 1.5), at(1.24, -0.6, 1.5)], "#d68850", 0.22, 1.5)
+    for i in range(3):
+        for dx in (-0.92, -0.56, 0.53, 0.89):
+            sod(p, *at(dx, 0.29 * i - 0.31, 1.5 + 0.13 * (i == 1)), 1.54)
     # A pink nose and two paws appear over the lip under the new load.
     if rise > 0:
-        v = y - 1.46 - 2.13 * rise
-        p.oval(x, v + 0.41, 0.8, 0.86, "#35323e", 0.92)
-        p.oval(x - 0.11, v + 0.31, 0.55, 0.42, "#675459", 0.99)
-        for s in (-1, 1):
-            p.oval(x + s * 0.36 - 0.08, v, 0.135, 0.17, LINEN, 1)
-            p.oval(x + s * 0.36 - 0.12, v - 0.03, 0.078, 0.1, INK, 1)
-        p.oval(x - 0.18, v + 0.27, 0.25, 0.18, "#fb9181", 1)
+        v = y - 3.10 - 2.60 * rise
+        p.oval(x, v + 0.42, 0.92, 1.18, "#35323e", 1.82)
+        p.oval(x - 0.11, v + 0.32, 0.70, 0.47, "#675459", 1.9)
+        for side in (-1, 1):
+            p.oval(x + side * 0.38 - 0.08, v, 0.17, 0.20, LINEN, 1.9)
+            p.oval(x + side * 0.38 - 0.12, v - 0.03, 0.095, 0.12, INK, 1.9)
+        p.oval(x - 0.18, v + 0.29, 0.29, 0.20, "#fb9181", 1.92)
     if cap:
-        sod(p, x, y - 2.11 - 2.13 * rise, 1.26, turf=True)
-    p.poly(
-        [
-            (x - 2.55, y - 2.25),
-            (x - 1.69, y - 1.81),
-            (x - 1.23, y - 0.68),
-            (x - 1.9, y - 1.08),
-        ],
-        "#813932",
-        0.47,
-    )
-    p.poly(
-        [
-            (x - 1.69, y - 1.81),
-            (x + 2.53, y - 2.36),
-            (x + 1.88, y - 1.06),
-            (x - 1.23, y - 0.68),
-        ],
-        CART,
-        0.51,
-    )
+        sod(p, x, y - 3.95 - 2.60 * rise, 2.1, turf=True)
+    for i in range(4):
+        z = 0.67 + i * 0.2075
+        p.poly(
+            [
+                at(-1.24, a, b)
+                for a, b in [(-0.6, z), (0.6, z), (0.6, z + 0.21), (-0.6, z + 0.21)]
+            ],
+            "#803c2e" if i % 2 else "#914930",
+            z,
+        )
+        plank(-1.24, 1.24, 0.6, z, z + 0.21, CART if i % 2 else "#b74b32")
+        plank(-1.24, 1.24, 0.6, z, z + 0.035, "#8a392c")
+    for dx in (-1.18, -0.7, 0.7, 1.18):
+        plank(dx - 0.045, dx + 0.045, 0.61, 0.62, 1.51, "#553d36")
+        for z in (0.82, 1.32):
+            p.oval(*at(dx, 0.61, z), 0.076, 0.067, "#e1ba86", z)
     p.line(
-        [(x - 2.55, y - 2.25), (x - 1.69, y - 1.81), (x + 2.53, y - 2.36)],
-        "#ffab62",
-        0.16,
-        0.65,
+        [at(-1.24, -0.6, 1.5), at(-1.24, 0.6, 1.5), at(1.24, 0.6, 1.5)],
+        "#ffa761",
+        0.18,
+        1.5,
     )
-    for dx in (-1.02, 1.82):
-        p.oval(x + dx, y - 1.36 - 0.12 * dx, 0.11, 0.11, INK, 0.49)
-    if rise > 0.48:
-        for s in (-1, 1):
-            p.oval(x + 0.61 * s, y - 1.99 - 0.08 * s, 0.2, 0.17, "#fb9181", 0.64)
+    if rise > 0.39:
+        for side in (-1, 1):
+            p.oval(*at(0.17 * side, 0.60, 1.51), 0.21, 0.17, "#fb9181", 1.52)
 
 
 def peat(p, t):
     f = t * 48
-    peat_cut(p)
-    x = 2.33 + 4.34 * (ease(f, 22, 33) - ease(f, 34, 47))
-    p.shadow(x, -0.12 * x, 2.52, 0.62)
-    for i in range(10):
-        p.line(
-            [(i - 0.76, -0.68 - 0.12 * i), (i + 0.51, 0.39 - 0.12 * i)],
-            WOOD,
-            0.28,
-            0.025,
-        )
-    for y in (-0.58, 0.22):
-        p.line([(-0.75, y + 0.09), (9.72, y - 1.17)], INK, 0.22, 0.05)
-        p.line([(-0.75, y), (9.72, y - 1.26)], "#b6ad98", 0.09, 0.06)
-
+    distance = 0.045 + 2.84 * (ease(f, 22, 33) - ease(f, 34, 47))
+    x, y = track_point(distance)
     plant = ease(f, 1, 7)
     lift = ease(f, 7, 15)
     swing = lift - ease(f, 18, 33)
     recoil = ease(f, 22, 26) - ease(f, 33, 44)
     # Two hands and the wide blade all rotate around the same grip.
     a = 0.43 + 1.19 * swing
-    u = -3.52 + 0.19 * swing - 0.13 * recoil
-    v = -2.72 + 0.65 * (plant - lift) - 0.36 * swing
+    u = -8.62 + 0.19 * swing - 0.13 * recoil
+    v = -2.12 + 0.65 * (plant - lift) - 0.36 * swing
 
     def spade(r, s=0):
         return u + r * sin(a) + s * cos(a), v + r * cos(a) - s * sin(a)
 
     pose = person(
         p,
-        -4.64,
-        -0.35,
+        -9.74,
+        0.25,
         1,
         hands=(None, None),
         step=0.47,
@@ -224,9 +215,9 @@ def peat(p, t):
         bx, by = spade(2.45, 0.47)
         air = max(0, (f - 15) / 7)
         bx += (x - bx) * air
-        by += (-0.12 * x - 2.11 - by) * air - 12.1 * air * (1 - air)
+        by += (y - 3.95 - by) * air - 13.0 * air * (1 - air)
         sod(p, bx, by, max(0.12, -by / 3.5), turf=True)
-    trolley(p, x, rise, 22 <= f < 42)
+    trolley(p, distance, rise, 22 <= f < 42)
 
 
 def bale(p, x, y):
@@ -577,8 +568,8 @@ SCENES = [
     (
         "torflore",
         "Ein Maulwurf fährt mit",
-        "Torfstich wie früher · Erlebnispfad Burgermoos",
-        (-1527, 190),
+        "Torfabbau im Burgermoos · Wie früher",
+        (-1559.5, -65.5),
         6,
         peat,
     ),

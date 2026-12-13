@@ -430,7 +430,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
         },
       };
     }),
-    ...encounters.map(({ id, title, location, point, bounds }) => ({
+    ...encounters.map(({ id, title, location, point, bounds, sceneryBounds }) => ({
       id,
       title,
       location,
@@ -449,9 +449,9 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       discovery: true,
       groupBounds: bounds,
       // Leave space for the highlight ring on a narrow phone.
-      view: { point, zoom: id === "platsch-am-obersee" ? 5.75 : 6 },
+      view: { point, zoom: id === "torflore" ? 5 : id === "platsch-am-obersee" ? 5.75 : 6 },
       layer: {
-        bounds: [bounds],
+        bounds: [sceneryBounds ?? bounds],
         minZoom: 2.5,
         load: async (pane: HTMLElement, signal: AbortSignal, refresh: () => void) => {
           const [{ default: loops }, { loopingScene }] = await Promise.all([
@@ -462,7 +462,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
           return loopingScene(
             loops[id as keyof typeof loops],
             `encounters/${id}/actors`,
-            undefined,
+            id === "torflore" ? `encounters/${id}/moor` : undefined,
             "venue-actor",
             { id, title },
           )(pane, signal, refresh);

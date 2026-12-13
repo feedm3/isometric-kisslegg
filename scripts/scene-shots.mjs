@@ -8,6 +8,12 @@ import airfield from "../src/data/gliders.json" with { type: "json" };
 // uses the optional custom view. Browser tests always open the public hash.
 /** @type {Record<string, {selector: string, width: number, offsetY?: number, view?: string, captureTime?: Date}>} */
 export const sceneShots = {
+  torflore: {
+    selector: 'canvas[data-map-activity="torflore"]',
+    width: 215,
+    offsetY: 15,
+    captureTime: new Date(3300),
+  },
   "baerenexpress": {
     selector: 'canvas[data-route="baerenexpress"]',
     width: 204,
@@ -94,7 +100,6 @@ const moments = {
   schneckenrennen: 2500,
   sonnenblumenwunder: 4375,
   zirkusschaf: 1875,
-  torflore: 3300,
   heuballett: 2480,
   entenlift: 2650,
   sockenkarussell: 220,

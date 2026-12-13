@@ -83,12 +83,56 @@ for (const [id, title, colour] of details) {
         ),
       ).toBe(true);
     }
+    if (id === "torflore") {
+      const tiles = page.locator('img.scene-decor-tile[src*="/torflore/"]');
+      const east = page.locator('img.scene-decor-tile[src$="/torflore/moor-east.webp"]');
+      // The eastern marsh is outside the initial map beside the sidebar.
+      await expect(tiles).toHaveCount(3);
+      await expect(east).toHaveCount(0);
+      await page.setViewportSize({ width: 2400, height: 900 });
+      await expect(tiles).toHaveCount(4);
+      await expect(east).toBeInViewport();
+      await expect(page.locator('img.scene-base-decor[src$="/torflore/moor.webp"]')).toBeHidden();
+      const bend = page.locator('img.scene-decor-tile[src$="/torflore/moor-right.webp"]');
+      await expect(bend).toBeInViewport();
+      // Trace both bright steel running surfaces against the dark sleepers
+      // along the last stretch before the rails disappear behind the crown.
+      const gaps = await bend.evaluate((img: HTMLImageElement) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) throw Error("No 2D context");
+        ctx.drawImage(img, 0, 0);
+        const pixels = ctx.getImageData(414, 506, 92, 84).data;
+        let missing = 0;
+        for (let y = 0; y < 84; y++) {
+          const steel = [];
+          for (let x = 0; x < 92; x++) {
+            const i = 4 * (92 * y + x);
+            if (pixels[i + 1] > 180 && pixels[i + 3] > 245) steel.push(x);
+          }
+          if (!steel.length || steel[steel.length - 1] - steel[0] < 24) missing++;
+        }
+        return missing;
+      });
+      expect(gaps).toBe(0);
+    }
     // Measure the WebP bodies even with the frozen page clock.
     const sizes = await Promise.all(responses.map(async (r) => (await r.body()).length));
     const bytes = sizes.reduce((n, size) => n + size, 0);
     expect(Math.min(...sizes), id).toBeGreaterThan(0);
-    const waterScene = id === "platsch-am-obersee" || id === "knapp-am-haken-vorbei";
-    expect(bytes, id).toBeLessThan(waterScene ? 70_000 : 60_000);
+    if (id === "torflore") {
+      const scenery = sizes.reduce(
+        (n, size, i) => (responses[i].url().includes("/torflore/moor") ? n + size : n),
+        0,
+      );
+      expect(scenery).toBeLessThan(1_000_000);
+      expect(bytes - scenery).toBeLessThan(70_000);
+    } else {
+      const waterScene = id === "platsch-am-obersee" || id === "knapp-am-haken-vorbei";
+      expect(bytes, id).toBeLessThan(waterScene ? 70_000 : 60_000);
+    }
 
     const prop = await artwork.evaluate((canvas: HTMLCanvasElement, rgb) => {
       const box = canvas.getBoundingClientRect();
@@ -184,4 +228,70 @@ test("the Stolzensee label clears the egg and the three chicks throughout the ac
         Number.parseFloat(getComputedStyle(ring, "::before").height) / 2,
     );
   expect(a.y).toBeGreaterThan(bottom + 4);
+});
+
+test("the Burgermoos clearing stays visible at the trail and without detail tiles", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  let failures = 0;
+  await page.route("**/torflore/moor-detail.webp", (route) => {
+    failures++;
+    return route.abort();
+  });
+  await page.goto("/?view=-3205.81%2C3246.54%2C3.75");
+  const base = page.locator('img.scene-base-decor[src$="/torflore/moor.webp"]');
+  await expect(base).toBeInViewport();
+  await expect(page.locator('canvas[data-map-activity="torflore"]')).toBeInViewport();
+  await page.goto("/?view=-3218,3154,6");
+  await page.waitForLoadState("networkidle");
+  await expect(base).toBeVisible();
+  await expect(page.locator('img.scene-decor-tile[src*="/torflore/"]')).toHaveCount(0);
+  await expect(base).toHaveJSProperty("complete", true);
+  expect(await base.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(300);
+  await page.setViewportSize({ width: 1550, height: 900 });
+  await page.waitForLoadState("networkidle");
+  expect(failures).toBe(1);
+  await page.unroute("**/torflore/moor-detail.webp");
+  await page.evaluate(() => {
+    location.hash = "segelflug";
+  });
+  await expect(base).toBeHidden();
+  await page.evaluate(() => {
+    location.hash = "torflore";
+  });
+  await expect(base).toBeInViewport();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole("button", { name: "Vergrößern" }).click();
+  await expect(
+    page.locator('img.scene-decor-tile[src$="/torflore/moor-detail.webp"]'),
+  ).toBeVisible();
+});
+
+test.describe("Burgermoos on Retina screens", () => {
+  test.use({ deviceScaleFactor: 2, reducedMotion: "reduce" });
+  test("the trail uses the base and slow detail replaces it as a whole", async ({ page }) => {
+    const base = page.locator('img.scene-base-decor[src$="/torflore/moor.webp"]');
+    const tiles = page.locator('img.scene-decor-tile[src*="/torflore/"]');
+    await page.goto("/?view=-3205.81%2C3246.54%2C3.75");
+    await expect(base).toBeInViewport();
+    await page.waitForLoadState("networkidle");
+    await expect(tiles).toHaveCount(0);
+    const pending = Promise.withResolvers<void>();
+    await page.route("**/torflore/moor-detail.webp", async (route) => {
+      await pending.promise;
+      await route.continue();
+    });
+    try {
+      await page.goto("/?view=-3218,3154,6", { waitUntil: "domcontentloaded" });
+      const rail = page.locator('img.scene-decor-tile[src$="/torflore/moor-right.webp"]');
+      await expect(rail).toHaveJSProperty("complete", true);
+      await expect(rail).toBeHidden();
+      await expect(base).toBeVisible();
+    } finally {
+      pending.resolve();
+    }
+    await expect(base).toBeHidden();
+    await expect(tiles.first()).toBeVisible();
+  });
 });

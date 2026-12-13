@@ -3,14 +3,30 @@ import type { View } from "./street-sprites";
 
 export type DecorTile = { path: string; left: number; top: number; width: number; height: number };
 
-export function sceneDecor(base: HTMLElement, tiles: DecorTile[], baseDensity: number) {
+export function sceneDecor(
+  base: HTMLElement,
+  tiles: DecorTile[],
+  baseDensity: number,
+  translucent = false,
+) {
   const active = new Map<string, HTMLImageElement>();
+  const decoded = new WeakSet<HTMLImageElement>();
+  const failed = new Set<string>();
   function ready() {
     base.hidden =
-      active.size > 0 && [...active.values()].every((img) => img.complete && img.naturalWidth);
+      active.size > 0 &&
+      [...active.values()].every((img) =>
+        translucent ? decoded.has(img) : img.complete && img.naturalWidth,
+      );
+    // Translucent scenery must never be composited over its own preview.
+    if (translucent) for (const img of active.values()) img.hidden = !base.hidden;
+  }
+  function remove(img: HTMLImageElement) {
+    img.onload = img.onerror = null;
+    img.remove();
   }
   function hide() {
-    for (const img of active.values()) img.remove();
+    for (const img of active.values()) remove(img);
     active.clear();
     base.hidden = false;
   }
@@ -21,14 +37,18 @@ export function sceneDecor(base: HTMLElement, tiles: DecorTile[], baseDensity: n
     }
     const wanted = new Set<string>();
     const padding = view.padding ?? 0;
-    for (const { path, left, top, width, height } of tiles) {
-      if (
-        left > view.right - padding ||
-        left + width < view.left + padding ||
-        top > view.bottom - padding ||
-        top + height < view.top + padding
-      )
-        continue;
+    const visible = tiles.filter(
+      ({ left, top, width, height }) =>
+        left <= view.right - padding &&
+        left + width >= view.left + padding &&
+        top <= view.bottom - padding &&
+        top + height >= view.top + padding,
+    );
+    if (visible.some(({ path }) => failed.has(path))) {
+      hide();
+      return;
+    }
+    for (const { path, left, top, width, height } of visible) {
       wanted.add(path);
       if (active.has(path)) continue;
       const image = mapImage();
@@ -36,17 +56,38 @@ export function sceneDecor(base: HTMLElement, tiles: DecorTile[], baseDensity: n
       image.alt = "";
       image.decoding = "async";
       image.style.cssText = `left:${left}px;top:${top}px;width:${width}px;height:${height}px`;
-      image.onload = image.onerror = ready;
+      if (!translucent) image.onload = image.onerror = ready;
       image.src = mapAsset(path);
       active.set(path, image);
       base.after(image);
+      if (translucent) {
+        image.decode().then(
+          () => {
+            if (active.get(path) !== image) return;
+            decoded.add(image);
+            ready();
+          },
+          () => {
+            if (active.get(path) !== image) return;
+            failed.add(path);
+            hide();
+          },
+        );
+      }
     }
     for (const [path, img] of active)
       if (!wanted.has(path)) {
-        img.remove();
+        remove(img);
         active.delete(path);
       }
     ready();
   }
-  return { select, hide };
+  return {
+    select,
+    hide() {
+      // Retry transient failures only when the scene leaves and re-enters view.
+      failed.clear();
+      hide();
+    },
+  };
 }
