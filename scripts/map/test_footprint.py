@@ -12,7 +12,7 @@ class CloudEdgeTests(unittest.TestCase):
     def test_clouds_hide_polygon_at_street_zoom(self):
         manifest = json.loads((ROOT / "src/data/footprint.json").read_text())
         west, north, east, south = manifest["cloudBounds"]
-        outline = manifest["outline"]
+        outline = manifest["terrain"]
         with Image.open(OUT / "clouds.webp") as image:
             alpha = image.getchannel("A")
             for (x, y), (next_x, next_y) in zip(outline, outline[1:] + outline[:1]):
@@ -81,3 +81,39 @@ class CloudEdgeTests(unittest.TestCase):
                     )
                 )
                 self.assertIsNone(area.getbbox(), (row, l, r))
+
+    def test_camera_boundary_stays_over_visible_land(self):
+        from shapely import LinearRing
+
+        manifest = json.loads((ROOT / "src/data/footprint.json").read_text())
+        west, north, east, south = manifest["cloudBounds"]
+        coast = LinearRing(manifest["camera"])
+        self.assertTrue(coast.is_simple)
+        with Image.open(OUT / "clouds.webp") as image:
+            alpha = image.getchannel("A")
+            for distance in range(0, math.ceil(coast.length), 16):
+                p = coast.interpolate(distance)
+                sample = (
+                    int((p.x - west) * image.width / (east - west)),
+                    int((p.y - north) * image.height / (south - north)),
+                )
+                self.assertLess(alpha.getpixel(sample), 160, (p.x, p.y))
+
+    def test_traffic_crossings_disappear_in_mist(self):
+        from moor_mist import exits
+        from shapely import Polygon
+
+        manifest = json.loads((ROOT / "src/data/footprint.json").read_text())
+        west, north, east, south = manifest["cloudBounds"]
+        with Image.open(OUT / "clouds.webp") as image:
+            alpha = image.getchannel("A")
+            points = list(exits(Polygon(manifest["outline"])))
+            self.assertGreater(len(points), 5)
+            for x, y in points:
+                i = int((x - west) * image.width / (east - west))
+                j = int((y - north) * image.height / (south - north))
+                self.assertEqual(
+                    alpha.crop((i - 2, j - 2, i + 3, j + 3)).getextrema(),
+                    (255, 255),
+                    (x, y),
+                )

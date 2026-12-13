@@ -11,7 +11,7 @@ import { mapAsset } from "./map-asset";
 import { MapBackdrop, paintTouchBackdrop } from "./map-backdrop";
 import { mapClock } from "./map-clock";
 import { followCamera, type Tracking } from "./map-follow";
-import { containsPoint, needsClouds } from "./map-footprint";
+import { containsPoint, limitToLand, needsClouds } from "./map-footprint";
 import { activateMarker } from "./map-marker";
 import { highlightDiameter, mapSelection, sceneCircle } from "./map-selection";
 import { AtlasTiles } from "./map-tiles";
@@ -27,11 +27,68 @@ import { enableWheelZoom } from "./wheel-zoom";
 const villages = region.villages.filter(({ point: [x, y] }) => containsPoint(x, y));
 const visibleSettlements = settlements.filter(({ point: [x, y] }) => containsPoint(x, y));
 
-// Leaflet clamps the target of setView before it emits zoomstart. Make room for
-// the shared center using the target scale, then tighten the bounds on zoomend.
+// Leaflet 1.9 routes keyboard, inertia and setView through _getBoundsOffset.
+// Pointer drags use the draggable's predrag event before the pane is painted.
+const leafletMap = L.Map.prototype as L.Map & {
+  _getBoundsOffset(view: L.Bounds, bounds: L.LatLngBounds, zoom: number): L.Point;
+  _animateZoom(center: L.LatLng, zoom: number, startAnim?: boolean, noUpdate?: boolean): void;
+  _onPanTransitionStep(): void;
+  _move(center: L.LatLng, zoom?: number, data?: { pinch?: boolean }, silent?: boolean): L.Map;
+};
 class AtlasViewport extends L.Map {
+  private landOffset(center: L.Point, zoom: number) {
+    const scale = this.getZoomScale(zoom, atlas.nativeZoom);
+    const target = limitToLand(center.x / scale, center.y / scale);
+    return L.point(target.x * scale, target.y * scale).subtract(center);
+  }
+  _getBoundsOffset(view: L.Bounds, bounds: L.LatLngBounds, zoom = this.getZoom()) {
+    const offset = leafletMap._getBoundsOffset.call(this, view, bounds, zoom);
+    return offset.add(this.landOffset(view.getCenter().add(offset), zoom));
+  }
+
+  // TouchZoom retains its own destination. It can cancel the final pinch
+  // frame and send that raw destination directly to either zoom path.
+  private landCenter(center: L.LatLng) {
+    const p = this.project(center, atlas.nativeZoom);
+    const target = limitToLand(p.x, p.y);
+    return p.x === target.x && p.y === target.y
+      ? center
+      : this.unproject(L.point(target.x, target.y), atlas.nativeZoom);
+  }
+
+  _animateZoom(center: L.LatLng, zoom: number, startAnim?: boolean, noUpdate?: boolean) {
+    leafletMap._animateZoom.call(this, this.landCenter(center), zoom, startAnim, noUpdate);
+  }
+
+  _move(center: L.LatLng, zoom = this.getZoom(), data?: { pinch?: boolean }, silent?: boolean) {
+    return leafletMap._move.call(this, this.landCenter(center), zoom, data, silent);
+  }
+
+  private limitPane(position: L.Point) {
+    const center = this.getPixelOrigin().add(this.getSize().divideBy(2)).subtract(position);
+    const offset = this.landOffset(center, this.getZoom());
+    // Keep Leaflet's subpixel easing intact on the approach to a stop.
+    return offset.x || offset.y ? position.subtract(offset) : position;
+  }
+
+  // A fling between two inland endpoints can still cross a concave bay.
+  _onPanTransitionStep() {
+    const pane = this.getPane("mapPane");
+    if (pane) L.DomUtil.setPosition(pane, this.limitPane(L.DomUtil.getPosition(pane)));
+    leafletMap._onPanTransitionStep.call(this);
+  }
+
+  constrainDrag() {
+    const drag = (this.dragging as L.Handler & { _draggable: L.Draggable & { _newPos: L.Point } })
+      ._draggable;
+    drag.on("predrag", () => {
+      drag._newPos = this.limitPane(drag._newPos);
+    });
+  }
+
   sharedView?: MapView;
 
+  // Make room for a shared center at the target scale before Leaflet clamps it.
   sharedFrame(zoom: number, size: L.Point) {
     if (!this.sharedView) return;
     const { x, y } = this.sharedView;
@@ -97,6 +154,7 @@ export function createMap(node: HTMLElement, options: Options) {
     maxBoundsViscosity: 1,
     keyboard: true,
   });
+  map.constrainDrag();
   const coord = (pixel: number[]) => map.unproject(L.point(pixel[0], pixel[1]), atlas.nativeZoom);
   const selection = mapSelection(map, coord);
   let placing = options.editMode;
@@ -124,8 +182,14 @@ export function createMap(node: HTMLElement, options: Options) {
   const activities = mapActivities(options.sceneBounds);
   const surprise = surprisePicker(activities);
   const bounds = L.latLngBounds(coord([0, atlas.height]), coord([atlas.width, 0]));
+  // Frame the original survey. Fitting the hidden terrain apron instead
+  // would cost a quarter zoom step on common phone and desktop sizes.
+  const extent = L.latLngBounds(footprint.outline.map(coord));
+  const sizeInPixels = map
+    .project(extent.getSouthEast(), atlas.nativeZoom)
+    .subtract(map.project(extent.getNorthWest(), atlas.nativeZoom));
   const [west, north, east, south] = footprint.bounds;
-  const extent = L.latLngBounds(coord([west, south]), coord([east, north]));
+  const terrain = L.latLngBounds(coord([west, south]), coord([east, north]));
   function fitPanBounds(zoom: number) {
     const allowed = L.latLngBounds(extent.getSouthWest(), extent.getNorthEast());
     const frame = map.sharedFrame(zoom, map.getSize());
@@ -216,6 +280,7 @@ export function createMap(node: HTMLElement, options: Options) {
       true,
     );
   function showFrame(view: MapView) {
+    view = { ...view, ...limitToLand(view.x, view.y) };
     map.sharedView = view;
     map.setMinZoom(Math.min(map.getMinZoom(), view.zoom));
     map.setView(coord([view.x, view.y]), view.zoom, { animate: false });
@@ -337,7 +402,7 @@ export function createMap(node: HTMLElement, options: Options) {
   else home();
   fitPanBounds(map.getZoom());
   map.createPane("overview").style.zIndex = "150";
-  const regionPreview = new MapBackdrop(mapAsset("region-overview.webp"), extent, {
+  const regionPreview = new MapBackdrop(mapAsset("region-overview.webp"), terrain, {
     pane: "overview",
     interactive: false,
     alt: "",
@@ -381,7 +446,7 @@ export function createMap(node: HTMLElement, options: Options) {
   warmTownPreview();
   paintTouchBackdrop(map, { region: regionPreview, town: townPreview, clouds }, abort.signal);
   const tiles = new AtlasTiles({
-    bounds: extent,
+    bounds: terrain,
     noWrap: true,
     minZoom: minimumZoom,
     maxZoom: maximumZoom,
@@ -590,8 +655,8 @@ export function createMap(node: HTMLElement, options: Options) {
       atlas.nativeZoom +
       Math.log2(
         Math.min(
-          Math.max(1, size.x - 24) / (east - west),
-          Math.max(1, size.y - 24) / (south - north),
+          Math.max(1, size.x - 24) / sizeInPixels.x,
+          Math.max(1, size.y - 24) / sizeInPixels.y,
         ),
       );
     const minimum = Math.max(minimumZoom, Math.min(1, Math.floor(fit * 4) / 4));

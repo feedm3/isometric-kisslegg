@@ -1,4 +1,4 @@
-"""Generate a repeating translucent brush texture for close-up cloud banks."""
+"""Generate a repeating translucent mist texture for close-up views."""
 
 import numpy as np
 from PIL import Image
@@ -7,7 +7,7 @@ from scipy.ndimage import gaussian_filter, map_coordinates
 
 def export_cloud_detail(directory):
     rng = np.random.default_rng(1544)
-    size = 768
+    size = 384
     yy, xx = np.indices((size, size), dtype=np.float32)
 
     def noise(sigma):
@@ -25,8 +25,8 @@ def export_cloud_detail(directory):
     # Emphasise the sunward lip of each curl. Air between strokes stays transparent.
     light = 0.52 * broad + 0.44 * wisps + 0.17 * fibres
     light += 2.4 * (np.roll(broad, 3, axis=0) - np.roll(broad, -3, axis=0))
-    warm, cool = [255, 249, 235], [103, 126, 158]
+    warm, cool = [254, 252, 240], [160, 177, 174]
     rgb = np.where((light > 0)[:, :, None], warm, cool)
-    alpha = np.clip((np.abs(light) - 0.15) * 35, 0, 77)
+    alpha = np.clip((np.abs(light) - 0.15) * 23, 0, 49)
     image = Image.fromarray(np.dstack((rgb, alpha)).round().astype(np.uint8))
     image.save(directory / "cloud-detail.webp", quality=78, alpha_quality=50, method=4)

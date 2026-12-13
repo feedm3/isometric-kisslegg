@@ -6,7 +6,8 @@ from pathlib import Path
 
 import numpy as np
 from cloud_detail import export_cloud_detail
-from PIL import Image, ImageDraw, ImageFilter, ImageOps
+from PIL import Image, ImageDraw, ImageFilter
+from shapely import Polygon
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "public/map"
@@ -14,7 +15,6 @@ OUT = ROOT / "public/map"
 
 def rounded_outline():
     from scipy.interpolate import BSpline
-    from shapely.geometry import Polygon
 
     # Clockwise control polygon in the town camera. The spline stays inside it,
     # bending through the fields outside Reute, Bayums and Schattenhof.
@@ -45,110 +45,13 @@ def rounded_outline():
 OUTLINE = rounded_outline()
 
 
-def outline_mask(bounds, step):
+def outline_mask(bounds, step, outline):
     l, t, r, b = bounds
     mask = Image.new("L", ((r - l) // step, (b - t) // step))
     ImageDraw.Draw(mask).polygon(
-        [((x - l) / step, (y - t) / step) for x, y in OUTLINE], fill=255
+        [((x - l) / step, (y - t) / step) for x, y in outline], fill=255
     )
     return mask
-
-
-def clouds(bounds):
-    from scipy.ndimage import distance_transform_edt
-    from scipy.spatial import cKDTree
-
-    step = 32
-    mask = np.asarray(outline_mask(bounds, step)) > 0
-    inland, shore = distance_transform_edt(mask, return_indices=True)
-    height, width = mask.shape
-    with Image.open(ROOT / "data/cloud-study.webp") as study:
-        painting = ImageOps.fit(
-            study, (width, height), Image.Resampling.LANCZOS
-        ).convert("RGBA")
-
-    # Let the light crowns reach farther over the fields than the blue gaps.
-    # A little variation at two scales breaks up the silhouette in the haze.
-    rng = np.random.default_rng(815)
-
-    def variation(span):
-        coarse = rng.uniform(-1, 1, (height // span + 2, width // span + 2)).astype(
-            "float32"
-        )
-        return np.asarray(
-            Image.fromarray(coarse).resize((width, height), Image.Resampling.BICUBIC)
-        )
-
-    red = np.asarray(painting.getchannel("R"), dtype=np.float32)
-    light = np.clip((red - 155) / 85, 0, 1)
-    reach = np.clip(13 + 19 * light + 13 * variation(23) + 6 * variation(6), 8, 44)
-    # Let mist reach farther over open fields than over a hamlet. Measure
-    # clearance AT THE SHORE, then taper the whole bank from there inland.
-    # This keeps roads and farmyards clear without punching holes over roofs.
-    villages = json.loads((ROOT / "src/data/settlements.json").read_text())
-    centres = (np.array([v["point"] for v in villages]) - bounds[:2]) / step
-    centres = [
-        (x, y)
-        for x, y in centres
-        if 0 <= x < width and 0 <= y < height and mask[int(y), int(x)]
-    ]
-    near_edge = mask & (inland <= 46)
-    field_clearance = np.full(mask.shape, 44, dtype=np.float32)
-    if centres:
-        shore_points = np.column_stack((shore[1][near_edge], shore[0][near_edge]))
-        clearance = cKDTree(centres).query(shore_points)[0]
-        # Leave space for the buildings and approach roads around each name.
-        field_clearance[near_edge] = np.clip(clearance - 11, 3, 44)
-        reach = np.minimum(reach, field_clearance)
-    # Opaque coverage across the cut prevents raster/tile rounding seams.
-    t = np.clip((inland - 2) / reach, 0, 1)
-    alpha = 1 - t * t * (3 - 2 * t)
-
-    # At extreme aspect ratios, dissolve the ends of the painting into the map sky.
-    yy, xx = np.ogrid[:height, :width]
-    edge = np.minimum(np.minimum(xx, width - 1 - xx), np.minimum(yy, height - 1 - yy))
-    fade = np.clip(edge / 110, 0, 1)
-    alpha *= fade * fade * (3 - 2 * fade)
-    painting.putalpha(Image.fromarray((255 * alpha).round().astype("uint8")))
-    # Four foreground banks skim the clearings at different heights. Keep the
-    # embedded artwork world-anchored, just like the terrain underneath it.
-    with Image.open(ROOT / "data/cloud-banks.webp") as sheet:
-        half_w, half_h = sheet.width // 2, sheet.height // 2
-        for index, (x, y, span) in enumerate(
-            (
-                (-3250, -4800, 3850),
-                (15220, 4440, 3280),
-                (5760, 12720, 4680),
-                (-8350, 4160, 2590),
-            )
-        ):
-            left, top = index % 2 * half_w, index // 2 * half_h
-            cell = sheet.crop((left, top, left + half_w, top + half_h))
-            # Near-transparent sheet noise extends to the cell edges. Fit the
-            # painted body and retain a little room for wisps around its rim.
-            body = cell.getchannel("A").point(lambda a: 255 if a > 6 else 0).getbbox()
-            l, t, r, b = body
-            bank = cell.crop(
-                (max(0, l - 5), max(0, t - 5), min(half_w, r + 5), min(half_h, b + 5))
-            )
-            w = round(span / step)
-            bank = bank.resize(
-                (w, round(w * bank.height / bank.width)), Image.Resampling.LANCZOS
-            )
-            bx = round((x - bounds[0]) / step - bank.width / 2)
-            by = round((y - bounds[1]) / step - bank.height / 2)
-            rect = np.s_[by : by + bank.height, bx : bx + bank.width]
-            # Preserve the banks' painted silhouettes over open fields. Taper
-            # their last few samples before they reach a hamlet or its approach.
-            veil = np.clip((field_clearance[rect] + 2 - inland[rect]) / 5, 0, 1)
-            veil = veil * veil * (3 - 2 * veil)
-            bank.putalpha(
-                Image.fromarray(
-                    (np.asarray(bank.getchannel("A")) * veil).round().astype("uint8")
-                )
-            )
-            painting.alpha_composite(bank, (bx, by))
-    painting.save(OUT / "clouds.webp", quality=90, method=6)
 
 
 def clear_sky(bounds, cloud_bounds):
@@ -157,7 +60,7 @@ def clear_sky(bounds, cloud_bounds):
     left, top, *_ = cloud_bounds
     rows = []
     with Image.open(OUT / "clouds.webp") as image:
-        # Use the shipped alpha, including the painted banks. Keep a two-
+        # Use the shipped alpha, including the mist. Keep a two-
         # texel halo for filtering when the client scales the backdrop.
         alpha = image.getchannel("A")
         for y in range(t, b, 256):
@@ -178,7 +81,16 @@ def clear_sky(bounds, cloud_bounds):
 
 
 def export_footprint():
-    xs, ys = zip(*OUTLINE)
+    # Keep authored trips and turnbacks on their surveyed boundary. A narrow
+    # apron of extra terrain lets the fog retreat beyond the outer farmyards.
+    from moor_mist import mist
+
+    survey = Polygon(OUTLINE)
+    apron = survey.buffer(768, join_style="mitre")
+    land = [[round(x), round(y)] for x, y in apron.exterior.coords[:-1]]
+    if not apron.exterior.is_ccw:  # Clockwise in screen coordinates.
+        land.reverse()
+    xs, ys = zip(*land)
     bounds = [
         min(xs) // 32 * 32,
         min(ys) // 32 * 32,
@@ -186,20 +98,25 @@ def export_footprint():
         math.ceil(max(ys) / 32) * 32,
     ]
     l, t, r, b = bounds
-    cloud_bounds = [l - 20480, t - 22528, r + 20480, b + 22528]
-    clouds(cloud_bounds)
+    cloud_bounds = [-10240, -8192, 17408, 15872]
+    pixels, camera = mist(survey, Polygon(land), cloud_bounds)
+    Image.fromarray(pixels).save(OUT / "clouds.webp", quality=86, method=6)
     export_cloud_detail(OUT)
     preview = Image.new("RGB", ((r - l) // 32, (b - t) // 32))
     for x in range(l // 16384, math.ceil(r / 16384)):
         for y in range(t // 16384, math.ceil(b / 16384)):
             with Image.open(OUT / f"region/-3/{x}/{y}.webp") as tile:
                 preview.paste(tile, (512 * x - l // 32, 512 * y - t // 32))
-    preview.putalpha(outline_mask(bounds, 32).filter(ImageFilter.GaussianBlur(0.5)))
+    preview.putalpha(
+        outline_mask(bounds, 32, land).filter(ImageFilter.GaussianBlur(0.5))
+    )
     preview.save(OUT / "region-overview.webp", quality=84)
     manifest = {
         "bounds": bounds,
         "cloudBounds": cloud_bounds,
         "outline": OUTLINE,
+        "terrain": land,
+        "camera": camera,
         "clearSky": clear_sky(bounds, cloud_bounds),
     }
     (ROOT / "src/data/footprint.json").write_text(json.dumps(manifest, indent=2) + "\n")

@@ -1,8 +1,8 @@
 # Isometric Kißlegg
 
 Explore Kißlegg im Allgäu and the surrounding fields, woods and lakes. The
-illustrated atlas reaches from Rempertshofen to Wallmusried, with cloud banks
-around its edge. Cars, estate cars and concrete mixers travel the main roads, while residents use neighbourhood streets to reach homes and local destinations, passing behind surveyed trees and buildings. The whole site can run on a static host.
+illustrated atlas reaches from Rempertshofen to Wallmusried, with morning mist
+following the outlying farms and fields. Cars, estate cars and concrete mixers travel the main roads, while residents use neighbourhood streets to reach homes and local destinations, passing behind surveyed trees and buildings. The whole site can run on a static host.
 
 ![Kißlegg town centre and lake in the interactive atlas](docs/atlas.webp)
 

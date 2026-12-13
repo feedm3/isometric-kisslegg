@@ -137,3 +137,82 @@ test("locating keeps the device fix out of copied and reloaded URLs", async ({ p
   expect(response?.url()).toBe(new URL("/?from=friend", page.url()).href);
   await expectSameView(page, homeView);
 });
+
+test("dragging towards the north-west corner stops over terrain before release", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?view=-4400,-1600,1");
+  const map = page.locator(".map-canvas");
+  const box = await map.boundingBox();
+  if (!box) throw Error("Missing viewport");
+  await expect(page.locator(".leaflet-clouds-pane img")).toBeVisible();
+  const start = await renderedView(page);
+  await page.mouse.move(box.x + 80, box.y + 80);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width - 50, box.y + box.height - 80, { steps: 12 });
+  const dragged = await renderedView(page);
+  expect(dragged.x).toBeLessThan(start.x - 320);
+  // A rectangular clamp would allow the empty corner well beyond the farms.
+  expect(dragged.x + dragged.y).toBeGreaterThan(-8900);
+  await page.mouse.up();
+  await expect(page).toHaveURL(/view=/);
+  await expect
+    .poll(async () => (await renderedView(page)).x + (await renderedView(page)).y)
+    .toBeGreaterThan(-8900);
+});
+
+test("releasing a two-finger pan does not flash beyond the north-west farms", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    ...devices["Pixel 7"],
+    reducedMotion: "no-preference",
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto("/?view=-4400,-1900,0.5");
+    await expect(page.locator(".leaflet-tile-loaded").first()).toBeVisible();
+    const session = await context.newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", x: number, y: number) =>
+      session.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints:
+          type === "touchEnd"
+            ? []
+            : [
+                { x, y, id: 0 },
+                { x: x + 90, y, id: 1 },
+              ],
+      });
+    await touch("touchStart", 45, 210);
+    await touch("touchMove", 115, 295);
+    await touch("touchMove", 240, 555);
+    await expect.poll(async () => (await renderedView(page)).y).toBeLessThan(-2150);
+    await touch("touchEnd", 0, 0);
+    // Sample the transition itself. A final settled view misses a bounce back from empty sky.
+    const minimum = await page
+      .locator('img[src$="/map/region-overview.webp"]')
+      .evaluate(async (image, [west, north, east]) => {
+        const pane = image.closest(".map-canvas")?.getBoundingClientRect();
+        if (!pane) throw Error("Missing viewport");
+        const start = performance.now();
+        let min = Infinity;
+        do {
+          await new Promise(requestAnimationFrame);
+          const box = image.getBoundingClientRect();
+          const scale = box.width / (east - west);
+          min = Math.min(
+            min,
+            west +
+              north +
+              (pane.x + pane.width / 2 - box.x + pane.y + pane.height / 2 - box.y) / scale,
+          );
+        } while (performance.now() - start < 550);
+        return min;
+      }, footprint.bounds);
+    expect(minimum).toBeGreaterThan(-8900);
+  } finally {
+    await context.close();
+  }
+});

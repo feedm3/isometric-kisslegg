@@ -5,7 +5,7 @@ import { BufferedGridLayer } from "./buffered-grid-layer";
 import { mapImage } from "./map-asset";
 import { needsClouds } from "./map-footprint";
 
-// Small textured tiles follow Leaflet's pan and animated zoom alongside the painted sky.
+// Small textured tiles follow Leaflet's pan and animated zoom alongside the mist.
 export class CloudDetail extends BufferedGridLayer {
   private artwork?: Promise<[HTMLImageElement, HTMLImageElement]>;
 
@@ -62,8 +62,8 @@ export class CloudDetail extends BufferedGridLayer {
           top = y * span;
         // Preserve the phase and physical size of each wisp across levels and signed tile indices.
         for (const [period, phase, strength] of [
-          [1760, 0, z === 2 ? 0.42 : 0.82],
-          [448, 77, z === 2 ? 0 : z === 3 ? 0.22 : 0.48],
+          [1760, 0, z === 2 ? 0.36 : 0.68],
+          [448, 77, z === 2 ? 0 : z === 3 ? 0.16 : 0.32],
         ]) {
           // Introduce shorter fibres only when a repeat spans several hundred CSS pixels.
           if (!strength) continue;

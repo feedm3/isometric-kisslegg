@@ -1,5 +1,5 @@
 import * as L from "leaflet";
-import { containsPoint } from "./map-footprint";
+import { containsPoint, limitToLand } from "./map-footprint";
 
 export type Tracking = false | "following" | "waiting";
 // A temporary gap waits for the same actor. A completed trip ends in place.
@@ -47,7 +47,10 @@ export function followCamera(
       finished();
       return;
     }
-    const inside = point && containsPoint(point[0], point[1]);
+    // Following an actor moves the pane directly, bypassing normal pan limits.
+    // Wait at the last clear position while it crosses a bank of mist.
+    const land = point && containsPoint(point[0], point[1]) && limitToLand(point[0], point[1]);
+    const inside = point && land && land.x === point[0] && land.y === point[1];
     publish(inside ? "following" : "waiting");
     if (inside && selected.follow() && !contacts.size && !mouseDown) {
       const target = map.project(coordinate(point));

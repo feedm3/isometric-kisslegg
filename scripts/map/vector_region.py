@@ -171,7 +171,7 @@ def tile_coords(bounds):
 
 def publish():
     footprint = json.loads((ROOT / "src/data/footprint.json").read_text())
-    shape = prep(Polygon(footprint["outline"]))
+    shape = prep(Polygon(footprint["terrain"]))
     wanted = {
         f"{x}/{y}.pack"
         for x, y in tile_coords(footprint["bounds"])

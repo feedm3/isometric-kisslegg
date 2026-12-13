@@ -7,11 +7,11 @@ import regionalInspection from "../data/inspection-region.json";
 import region from "../data/region.json";
 import { BufferedGridLayer } from "./buffered-grid-layer";
 import { mapAsset, mapImage } from "./map-asset";
-import { tileCoverage } from "./map-footprint";
+import { terrainCoverage } from "./map-footprint";
 import { checkMapRelease } from "./map-release";
 import type { RegionalGeometry } from "./regional-geometry";
 
-const { outline } = footprint;
+const { terrain: outline } = footprint;
 
 type Runs = Record<string, number[][]>;
 function covered(manifest: { span: number; rows: Runs }, x: number, y: number) {
@@ -224,7 +224,7 @@ export class AtlasTiles extends BufferedGridLayer {
   // CRS.Simple has no world boundary. Use our footprint for Leaflet's tile queue.
   protected _isValidTile({ x, y, z }: Pick<L.Coords, "x" | "y" | "z">) {
     const span = 256 * 2 ** (atlas.nativeZoom - z);
-    return tileCoverage(x * span, y * span, (x + 1) * span, (y + 1) * span) !== "outside";
+    return terrainCoverage(x * span, y * span, (x + 1) * span, (y + 1) * span) !== "outside";
   }
 
   createTile(coords: L.Coords, done: L.DoneCallback) {
@@ -241,7 +241,7 @@ export class AtlasTiles extends BufferedGridLayer {
     const left = coords.x * size,
       top = coords.y * size;
     const paintedSize = size * (1 + bleed / 256);
-    if (tileCoverage(left, top, left + paintedSize, top + paintedSize) === "edge") {
+    if (terrainCoverage(left, top, left + paintedSize, top + paintedSize) === "edge") {
       // Clip the tile wrapper so an enlarged parent image and its signed
       // translation use exactly the same boundary as a native tile.
       const polygon = outline.map(

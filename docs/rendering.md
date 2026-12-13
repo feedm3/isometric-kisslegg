@@ -36,19 +36,21 @@ copy of the dated PBF if the upstream archive rotates. See [the data licences](.
 
 ## Illustrated footprint
 
-The survey covers a wider area than the published atlas. Twelve control points in
-`scripts/map/footprint.py` shape a closed cubic spline around Kißlegg. The rounded
-outline passes outside the farms at Reute, Bayums, Wallmusried and Schattenhof.
-Land tiles, the overview, destinations and geolocation share the same sampled curve.
+The convex survey curve in `scripts/map/footprint.py` anchors destinations,
+geolocation, moving vehicles and train turnbacks. The visible edge follows
+the landscape. The renderer extends the terrain by 768 native camera pixels
+around the survey so the mist can recede beyond farms. The browser and export
+use this larger terrain polygon for tile coverage and clipping.
 
-Run `.venv/bin/python scripts/map/footprint.py` to rebuild the footprint manifest,
-cropped overview and cloud artwork from the committed regional tiles and painted
-studies in `data/cloud-*.webp`. The regional build also runs this step. The wide
-sky painting covers portrait and landscape views. Four smaller cloud banks and a
-feathered mask overlap the fields at the edge. All are anchored in the land's
-coordinate system, so the opening follows the map as you pan. At close zoom a
-finer brush texture follows the same cloud mask. The production export fingerprints
-each image so the browser uses the artwork that matches its footprint coordinates.
+Run `.venv/bin/python scripts/map/footprint.py` to rebuild the manifest, overview
+and mist from the committed geometry cells, regional imagery, settlement
+positions, wildlife and garden discoveries, OSM water rings and traffic paths. No new download is needed.
+`moor_mist.py` samples the terrain and projected building faces on a 32-pixel
+grid. It reserves clearings for hamlets and farmyards, pulls the edge inward
+over open land and adjusts the enclosed area to match the survey. Low ground
+takes denser mist. The tile cut and road and rail exits stay opaque. The
+simplified inland contour limits the camera while the mist texture stays
+anchored to the map. Only close views load the small repeating detail layer.
 
 After changing the curve, run `.venv/bin/python scripts/map/vector_region.py --publish`
 to select the covered geometry cells, then `.venv/bin/python scripts/map/railway.py`
@@ -56,9 +58,9 @@ and `.venv/bin/python scripts/map/rail_masks.py` to trim the tracks and rebuild
 their visibility masks at the new boundary. Run `.venv/bin/python scripts/map/network_tracks.py`
 to clip the track artwork to the same outline. Run `.venv/bin/python scripts/map/gliders.py` to validate the flight path against the new outline and regenerate the camera track, bounds and flight assets.
 
-The oblique view, irregular spacing and common light direction draw on aircraft
-observations of shallow cumulus and an astronaut photograph of low clouds.
-[WMO International Cloud Atlas](https://cloudatlas.wmo.int/en/cumulus-humilis.html) · [NASA Earth Observatory](https://science.nasa.gov/earth/earth-observatory/sunglint-and-clouds-off-western-south-america-78107/)
+After changing regional geometry, discoveries or traffic, rerun the footprint export last
+so its clearings and exits reflect the new data. Check the exported overview,
+a close-up at Bayums and the boundary tests in `test_footprint.py`.
 
 ## Ground surfaces from the orthophoto
 
@@ -804,7 +806,7 @@ to check painting, picking, motion preferences and close-up bytes.
 The export applies the client's convex outline test to regional tiles at each
 signed zoom. It keeps survey inputs intact and moves unreachable build copies
 outside the published directory. The footprint manifest records transparent
-spans in the decoded cloud alpha with a two-texel safety margin. At zooms 4
+spans in the decoded mist alpha with a two-texel safety margin. At zooms 4
 and 5 town tiles use WebP quality 87, method 6. Regional geometry packs keep
 complete triangles for each face intersecting the cell's padded viewport.
 

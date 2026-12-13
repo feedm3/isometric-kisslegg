@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { tileCoverage } from "../src/lib/map-footprint.ts";
+import { terrainCoverage } from "../src/lib/map-footprint.ts";
 import atlas from "../src/data/atlas.json" with { type: "json" };
 import footprint from "../src/data/footprint.json" with { type: "json" };
 
@@ -37,7 +37,7 @@ function publishRegionalTiles(source, target) {
       for (const filename of readdirSync(join(source, zoom, column))) {
         const top = Number.parseInt(filename, 10) * span;
         const path = join(source, zoom, column, filename);
-        if (tileCoverage(left, top, left + span, top + span) === "outside") {
+        if (terrainCoverage(left, top, left + span, top + span) === "outside") {
           skipped++;
           bytes += statSync(path).size;
         } else {
@@ -52,7 +52,7 @@ function publishRegionalTiles(source, target) {
   console.log(`Outside the atlas: ${skipped} tiles, ${bytes} bytes omitted from deployment`);
 }
 
-const regionalHash = createHash("sha256").update(versions.region).update(JSON.stringify(footprint.outline));
+const regionalHash = createHash("sha256").update(versions.region).update(JSON.stringify(footprint.terrain));
 const published = { ...versions, region: regionalHash.digest("hex").slice(0, 20) };
 const release = randomUUID();
 const next = spawnSync(process.execPath, ["node_modules/next/dist/bin/next", "build"], {

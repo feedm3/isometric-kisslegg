@@ -253,7 +253,7 @@ button svg {
   pointer-events: none;
 }
 .map-canvas.leaflet-container {
-  background: #c9dce4;
+  background: #edeee5;
   font-family: inherit;
 }
 .map-canvas:focus-visible {
