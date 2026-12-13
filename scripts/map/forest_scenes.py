@@ -1,12 +1,9 @@
-"""Four fictional surprises north of town. See docs/forest-scenes.md."""
+"""Three fictional surprises north of town. See docs/forest-scenes.md."""
 
 import math
 
 from neighbourhood_art import GOLD, HONEY, INK, LEAF, LINEN, WOOD
 
-DINO = "#2c9b8a"
-SCALE = "#1b746b"
-HAT = "#db5145"
 FROG = "#6bb142"
 BRASS = "#ffb823"
 FEATHER = "#d05d33"
@@ -42,109 +39,6 @@ def mushrooms(p, x, y):
         p.oval(a, b - size, size, 0.68 * size, "#be4831", 0.4)
         for u, v in [(-0.49, -1.15), (0.32, -1.31)]:
             p.oval(a + u * size, b + v * size, 0.16 * size, 0.12 * size, PAPER, 0.5)
-
-
-def cap_flight(t):
-    # A sneeze, a moment to admire the fit, then a flick of the long neck.
-    up = progress(t, 0.21, 0.46)
-    down = progress(t, 0.65, 0.93)
-    x = 3.75 - 6.7 * (up - down)
-    y = -4.85 - 4.65 * (up - down) - 13 * up * (1 - up) - 19 * down * (1 - down)
-    return x, y
-
-
-def dinosaurs(p, t):
-    # Teal longneck, with a swept tail, boot-shaped feet and a spotted back.
-    p.shadow(-6.42, 0, 4.4, 1.03)
-    p.poly(
-        [(-7, -4.2), (-10, -3.1), (-12.9, -3.55), (-11, -2.13), (-7.3, -1.38)],
-        SCALE,
-        0.63,
-    )
-    for x in (-7.1, -4.3):
-        p.oval(x, -1.75, 0.7, 1.48, SCALE, 0.51)
-    p.oval(-6.55, -3.22, 3.72, 2.45, SCALE, 0.95)
-    p.oval(-6.55, -3.46, 3.62, 2.16, DINO, 1.12)
-    p.oval(-5.65, -2.45, 2.16, 0.98, "#b2cb76", 0.87)
-    for x in (-8.45, -5.57):
-        p.oval(x, -1.66, 0.84, 1.8, DINO, 0.45)
-        p.oval(x + 0.19, -0.25, 0.99, 0.46, DINO, 0.1)
-        for dx in (0.25, 0.65):
-            p.oval(x + dx, -0.08, 0.17, 0.19, LINEN, 0.09)
-    for x, y in [(-8.6, -4.18), (-7.23, -4.79), (-6.22, -4.09)]:
-        p.oval(x, y, 0.34, 0.31, "#96daaa", 1.48)
-    nod = ease(t, 0.55, 0.62) - ease(t, 0.62, 0.67)
-    a, b = -3.1 + 0.3 * nod, -8.13 + 0.54 * nod
-    p.line([(-4.3, -3.34), (-4.65, -6.25), (a, b)], DINO, 2.4, 1.5)
-    p.oval(-4.65, -6.23, 1.16, 1.11, DINO, 1.94)
-    p.line([(-3.89, -2.54), (-4.09, -6.04), (a + 0.36, b + 0.6)], "#b2cb76", 0.55, 1.8)
-    p.oval(a, b, 1.98, 1.52, DINO, 2.61)
-    p.oval(a + 1.06, b + 0.37, 1.57, 0.99, "#76c29a", 2.55)
-    p.oval(a + 2.01, b + 0.12, 0.13, 0.16, INK, 2.58)
-    blink(p, a + 0.16, b - 0.3, 0.44 < t < 0.5)
-    p.line(
-        [(a + 0.64, b + 0.57), (a + 1.2, b + 0.88), (a + 2.05, b + 0.81)],
-        SCALE,
-        0.14,
-        2.45,
-    )
-
-    # The small stegosaur's nose is level with the pollen from the flower.
-    p.shadow(6.76, 0.84, 3.68, 0.81)
-    p.poly(
-        [(7, -2.62), (10.72, -1.69), (12.52, -2.33), (11.52, -0.99), (8, -0.74)],
-        HONEY,
-        0.43,
-    )
-    for i, x in enumerate((5.49, 6.84, 8.29, 9.56, 10.77)):
-        y = (-3.5, -3.89, -3.81, -2.88, -1.59)[i]
-        p.poly(
-            [
-                (x - 0.78, y + 0.31),
-                (x - 0.53, y - 0.83),
-                (x + 0.13, y - 1.36),
-                (x + 0.8, y + 0.24),
-            ],
-            "#c16037",
-            1.26,
-        )
-    p.oval(7.23, -2.24, 3.1, 2.07, "#ba713a", 0.69)
-    p.oval(7.18, -2.46, 3.02, 1.82, GOLD, 0.84)
-    for x in (5.66, 8.42):
-        p.oval(x, -0.26, 0.68, 1.27, HONEY, 0.32)
-        p.oval(x - 0.18, 0.73, 0.88, 0.35, GOLD, 0.12)
-    sneeze = ease(t, 0.105, 0.20) - ease(t, 0.20, 0.30)
-    a, b = 3.81 + 0.5 * sneeze, -3.32 - 0.38 * sneeze
-    p.oval(a, b, 2.04, 1.65, GOLD, 1.4)
-    p.oval(a - 1.14, b + 0.41, 1.34, 0.94, "#ffd98c", 1.2)
-    p.oval(a - 1.94, b + 0.23, 0.12, 0.16, WOOD, 1.24)
-    blink(p, a - 0.34, b - 0.35, 0.155 < t < 0.3 or 0.92 < t < 0.97)
-    p.oval(a - 1.18, b + 1, 0.31, 0.095 + 0.3 * sneeze, WOOD, 1.04)
-    p.line([(-0.5, 0.8), (-0.68, -1.72), (0.18, -2.29)], LEAF, 0.23, 0.36)
-    for i in range(6):
-        angle = math.tau * i / 6
-        p.oval(
-            0.18 + 0.57 * math.cos(angle),
-            -2.29 + 0.57 * math.sin(angle),
-            0.35,
-            0.35,
-            PAPER,
-            0.86,
-        )
-    p.oval(0.18, -2.29, 0.39, 0.38, GOLD, 0.91)
-    if 0.2 < t < 0.33:
-        for i in range(3):
-            p.oval(1 - (t - 0.2) * 12, -3.8 - i * 0.51, 0.15, 0.12, PAPER, 1.21)
-    x, y = cap_flight(t)
-    if t <= 0.21:
-        x, y = x + 0.5 * sneeze, y - 0.38 * sneeze
-    if 0.46 < t < 0.65:
-        x, y = x + 0.3 * nod, y + 0.54 * nod
-    p.oval(x, y - 0.42, 1.27, 0.98, HAT, 3.3)
-    p.oval(x - 0.37, y, 1.81, 0.29, "#993c36", 3.3)
-    p.oval(x, y - 1.46, 0.23, 0.19, GOLD, 3.5)
-    p.oval(x + 0.59, y - 0.48, 0.31, 0.27, LINEN, 3.35)
-    mushrooms(p, -10.86, 1.23)
 
 
 def pad(p, x, y, r):
@@ -430,14 +324,6 @@ def mole_post(p, t):
 
 
 SCENES = [
-    (
-        "wald-dinos",
-        "Hatschi, Herr Langhals!",
-        "Waldlichtung nördlich von Burg",
-        (-1246, 1726),
-        6,
-        dinosaurs,
-    ),
     (
         "froschkoenig",
         "Krone auf Zungenspitze",

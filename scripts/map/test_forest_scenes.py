@@ -8,21 +8,20 @@ import numpy as np
 from encounters import FRAMES
 from forest_scenes import (
     BRASS,
-    DINO,
-    HAT,
     PAPER,
     SCENES,
     circus,
-    dinosaurs,
     frog_prince,
     mole_post,
 )
 from neighbourhood import CLOSE
 from neighbourhood_art import AX, AY, Paint
 from PIL import ImageColor
+from raster import project
 from roads import ROAD
 from shapely import LineString, Point, Polygon
 from sources import ROOT
+from venue_survey import SPAN, cell, world
 
 
 def samples(painter, frame, *colours):
@@ -35,7 +34,7 @@ def samples(painter, frame, *colours):
 
 
 class ForestScenes(unittest.TestCase):
-    def test_sites_fit_woodland_water_and_pasture_and_avoid_paths(self):
+    def test_sites_fit_water_and_pasture_and_avoid_paths(self):
         with gzip.open(ROOT / "data/osm/region.json.gz") as source:
             ways = json.load(source)
         roads = [
@@ -44,7 +43,6 @@ class ForestScenes(unittest.TestCase):
             if tags.get("highway") in ROAD
         ]
         habitats = {
-            dinosaurs: ("landuse", "forest"),
             frog_prince: ("natural", "water"),
             circus: ("landuse", "meadow"),
             mole_post: ("landuse", "meadow"),
@@ -64,17 +62,96 @@ class ForestScenes(unittest.TestCase):
                     min(line.distance(ground) - width for line, width in roads), 10
                 )
 
-    def test_cap_lands_on_the_taller_dinosaur_before_flying_back(self):
-        first = next(samples(dinosaurs, 0, HAT))
-        hat, brim, longneck = samples(dinosaurs, 24, HAT, "#993c36", DINO)
-        flying = next(samples(dinosaurs, 36, HAT))
-        returned = next(samples(dinosaurs, 47, HAT))
-        self.assertGreater(first[:, 0].mean() - hat[:, 0].mean(), 6)
-        head = longneck[longneck[:, 1] < -8]
-        self.assertAlmostEqual(head[:, 0].mean(), brim[:, 0].mean(), delta=0.4)
-        self.assertAlmostEqual(head[:, 1].min(), brim[:, 1].max(), delta=0.2)
-        self.assertLess(flying[:, 1].max(), hat[:, 1].min() - 0.6)
-        np.testing.assert_array_equal(first, returned)
+    def test_ten_walks_fit_the_woodland_and_leave_trunks_and_paths_clear(self):
+        folder = ROOT / "public/map/encounters/wald-dinos"
+        with gzip.open(folder / "herd.pack") as source:
+            animals = json.load(source)["routes"]
+        with gzip.open(ROOT / "data/osm/region.json.gz") as source:
+            ways = json.load(source)
+        woodland = next(
+            polygon
+            for tags, rings in ways
+            if tags.get("landuse") == "forest"
+            if (polygon := Polygon(rings[0], rings[1:])).contains(Point(-1246, 1726))
+        )
+        paths = [
+            LineString(rings[0]).buffer(ROAD[tags["highway"]] / 2)
+            for tags, rings in ways
+            if tags.get("highway") in ROAD
+        ]
+        self.assertEqual(len(animals), 10)
+        self.assertGreaterEqual(
+            sum(a["id"].startswith("sauropod-") for a in animals), 2
+        )
+        self.assertIn("t-rex", {a["id"] for a in animals})
+        trails = []
+        for animal in animals:
+            with self.subTest(animal=animal["id"]):
+                track = np.array(animal["track"])[:, :2]
+                route = LineString([world(p) for p in [*track, track[0]]])
+                self.assertGreater(route.length, 30)
+                self.assertTrue(woodland.covers(route.buffer(2)))
+                self.assertFalse(
+                    any(path.intersects(route.buffer(2)) for path in paths)
+                )
+                self.assertTrue(all(route.distance(other) > 4 for other in trails))
+                trails.append(route)
+                stride = np.linalg.norm(np.diff(route.coords, axis=0), axis=1)
+                self.assertLess(max(stride), 1.05 * np.mean(stride))
+                for col, row in np.unique(np.floor(track / SPAN).astype(int), axis=0):
+                    for x, y, *_ in cell(col, row)[1]:
+                        trunk = Point(world((x + col * SPAN, y + row * SPAN)))
+                        self.assertGreater(route.distance(trunk), 1.9)
+
+    def test_walking_meshes_keep_scale_and_ground_contact(self):
+        folder = ROOT / "public/map/encounters/wald-dinos"
+        with gzip.open(folder / "herd.pack") as source:
+            herd = json.load(source)
+        for animal in herd["routes"]:
+            name = animal["id"]
+            with gzip.open(folder / f"{name}.pack") as source:
+                detail = json.load(source)
+            for mesh in (animal["base"], detail):
+                with self.subTest(animal=name):
+                    poses = (
+                        np.array(mesh["poses"]).reshape(len(mesh["poses"]), -1, 3)
+                        / 1000
+                    )
+                    poses[1:] += poses[0]
+                    standing = (
+                        poses[0] + np.array(mesh["standing"]).reshape(-1, 3) / 1000
+                    )
+                    soles = standing[:, 2] < 0.05
+                    self.assertGreater(np.ptp(standing[soles, 1]), 0.25)
+                    self.assertFalse(np.any(np.array(mesh["neck"])[soles]))
+                    if name.startswith("sauropod"):
+                        self.assertGreater(np.ptp(standing[soles, 0]), 3)
+                        bite = np.array(mesh["bite"]).reshape(-1, 3)
+                        self.assertFalse(np.any(bite[soles]))
+                        self.assertGreater(np.max(bite[:, 0]), 400)
+                    feet = poses[:, :, 2].min(axis=1)
+                    self.assertLess(np.abs(feet).max(), 0.05)
+                    # Measure the actual soles across a complete stride. Planted
+                    # vertices should cancel forward travel, including at wrap.
+                    ground = poses[:, :, 2] < 0.01
+                    self.assertGreater(poses[:, ground.any(axis=0), 2].max(), 0.08)
+                    planted = ground & np.roll(ground, -1, axis=0)
+                    self.assertTrue(planted.any(axis=1).all())
+                    travel = len(animal["track"]) / (
+                        animal["samplesPerMetre"] * animal["cycles"] * len(poses)
+                    )
+                    delta = np.roll(poses[:, :, 0], -1, axis=0) - poses[:, :, 0]
+                    self.assertLess(np.median(np.abs(delta[planted] + travel)), 0.002)
+                    length = np.ptp(poses[:, :, 0], axis=1).mean()
+                    if name == "sauropod-1":
+                        self.assertAlmostEqual(length, 23, delta=0.7)
+                        height = poses[:, :, 2].max(axis=1).mean()
+                        self.assertAlmostEqual(height, 13.27, delta=0.45)
+                        # Same upright projection as the surveyed trees.
+                        rise = project(0, 0, 0)[1] - project(0, 0, height)[1]
+                        self.assertAlmostEqual(rise, 40, delta=1)
+                    if name == "t-rex":
+                        self.assertAlmostEqual(length, 12.34, delta=0.45)
 
     def test_frog_lifts_the_crown_only_after_the_tongue_reaches_it(self):
         waiting, tongue = samples(frog_prince, 13, BRASS, "#ee7284")

@@ -28,7 +28,6 @@ const details = [
   ["heuballett", "Kater auf der Rolle", [239, 128, 56]],
   ["entenlift", "Die Badeente fährt Riesenrad", [255, 218, 57]],
   ["sockenkarussell", "Eine Maus im Schleudergang", [220, 66, 100]],
-  ["wald-dinos", "Hatschi, Herr Langhals!", [44, 155, 138]],
   ["froschkoenig", "Krone auf Zungenspitze", [107, 177, 66]],
   ["huehnerzirkus", "Seiltanz auf dem Frühstücksei", [208, 93, 51]],
   ["maulwurfspost", "Liebesbrief per Maulwurfspost", [204, 61, 60]],

@@ -228,6 +228,14 @@ checked on 11 December 2026. Datenquelle: LGL-BW (2026), www.lgl-bw.de,
 
 ### Fictional countryside scenes
 
+The [woodland dinosaur models](scripts/map/dinosaurs.py), forest-floor
+details and resulting artwork are original illustrations under CC BY 4.0.
+The scene uses the credited OSM forest outline and modified LGL terrain
+and tree survey for positioning and foreground masks. The animal colours
+and grouping are fictional. Scale references for the original meshes are
+the [Museum für Naturkunde Berlin's Giraffatitan](https://www.museumfuernaturkunde.berlin/forschung/projekte/forschung-und-verantwortung/)
+and the [Field Museum's SUE](https://www.fieldmuseum.org/blog/how-well-do-you-know-sue).
+
 The [western sites](docs/moor-scenes.md), [northern sites](docs/forest-scenes.md),
 [eastern sites](docs/cosmic-scenes.md) and [southern sites](docs/countryside.md#tall-tales)
 use the OSM, LGL terrain, survey and orthophoto sources credited above.

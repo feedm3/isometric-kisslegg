@@ -449,11 +449,18 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       discovery: true,
       groupBounds: bounds,
       // Leave space for the highlight ring on a narrow phone.
-      view: { point, zoom: id === "torflore" ? 5 : id === "platsch-am-obersee" ? 5.75 : 6 },
+      view:
+        id === "wald-dinos"
+          ? { bounds }
+          : { point, zoom: id === "torflore" ? 5 : id === "platsch-am-obersee" ? 5.75 : 6 },
       layer: {
         bounds: [sceneryBounds ?? bounds],
         minZoom: 2.5,
         load: async (pane: HTMLElement, signal: AbortSignal, refresh: () => void) => {
+          if (id === "wald-dinos") {
+            const { woodland } = await import("./woodland");
+            return woodland(pane, signal, refresh, { id, title, bounds });
+          }
           const [{ default: loops }, { loopingScene }] = await Promise.all([
             import("../data/encounter-loops.json"),
             import("./looping-scene"),

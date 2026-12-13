@@ -14,6 +14,13 @@ export const sceneShots = {
     offsetY: 15,
     captureTime: new Date(3300),
   },
+  "wald-dinos": {
+    selector: 'canvas[data-route="sauropod-1"]',
+    width: 710,
+    offsetY: -30,
+    view: "?view=-5083,-1030,6",
+    captureTime: new Date(1500),
+  },
   "baerenexpress": {
     selector: 'canvas[data-route="baerenexpress"]',
     width: 204,
@@ -92,7 +99,6 @@ for (const { id, bounds } of gardens) {
   };
 }
 const moments = {
-  "wald-dinos": 3000,
   froschkoenig: 3500,
   huehnerzirkus: 2250,
   maulwurfspost: 4875,

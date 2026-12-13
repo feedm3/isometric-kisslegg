@@ -11,6 +11,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import cosmic_scenes
+import dinosaurs
 import farm_scenes
 import forest_scenes
 import lakeside_scene
@@ -298,6 +299,7 @@ SCENES = [
     *pasture_scene.SCENES,
     *wedding_scene.SCENES,
     *moor_scenes.SCENES,
+    dinosaurs.SCENE,
     *forest_scenes.SCENES,
     *cosmic_scenes.SCENES,
     *tall_tales.SCENES,
@@ -347,6 +349,20 @@ def bake(destination):
         else:
             anchor = pixel(site)
         point = [round(float(c) * 8) / 8 for c in anchor]
+
+        # Multiple ground anchors and individual clocks share one discovery.
+        if draw is dinosaurs.bake:
+            bounds = draw(folder, point)
+            views.append(
+                {
+                    "id": key,
+                    "title": title,
+                    "location": location,
+                    "point": point,
+                    "bounds": bounds,
+                }
+            )
+            continue
 
         def paint(_kind, phase, _shade, density, artist=draw):
             if artist is moor_scenes.peat:
@@ -451,7 +467,9 @@ if __name__ == "__main__":
     with TemporaryDirectory(dir=ROOT / ".cache") as path:
         output = Path(path)
         bake(output)
-        for source in (output / "encounters").rglob("*.webp"):
+        for source in (output / "encounters").rglob("*"):
+            if not source.is_file():
+                continue
             dest = ROOT / "public/map" / source.relative_to(output)
             dest.parent.mkdir(parents=True, exist_ok=True)
             source.replace(dest)

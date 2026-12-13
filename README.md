@@ -8,7 +8,7 @@ following the outlying farms and fields. Cars, estate cars and concrete mixers t
 
 [Explore the live atlas](https://isometric-kisslegg.vercel.app/)
 
-Try the [forest clearing](https://isometric-kisslegg.vercel.app/#wald-dinos),
+Try the [woodland dinosaurs](https://isometric-kisslegg.vercel.app/#wald-dinos),
 [historic peat cart](https://isometric-kisslegg.vercel.app/#torflore) or
 [visitor from space](https://isometric-kisslegg.vercel.app/#ufo-landung).
 The [countryside notes](docs/countryside.md) explain how the small farms,

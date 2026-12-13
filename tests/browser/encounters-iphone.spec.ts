@@ -17,7 +17,8 @@ for (const { id, title, point } of encounters) {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.clock.setFixedTime(new Date(1_500));
     await page.goto(`/?view=${point.join(",")},6`);
-    const artwork = page.locator(`canvas[data-map-activity="${id}"]`);
+    const actors = page.locator(`canvas[data-map-activity="${id}"]`);
+    const artwork = id === "wald-dinos" ? page.locator('canvas[data-route="t-rex"]') : actors;
     await expect
       .poll(() =>
         artwork.evaluate(
@@ -51,5 +52,9 @@ for (const { id, title, point } of encounters) {
     await page.touchscreen.tap(box.x + tap[0] * box.width, box.y + tap[1] * box.height);
     await expect(page.locator(".discovery-caption")).toContainText(title);
     await expect(page).toHaveURL(new RegExp(`#${id}$`));
+    if (id === "wald-dinos") {
+      await expect(actors).toHaveCount(10);
+      for (const animal of await actors.all()) await expect(animal).toBeInViewport({ ratio: 0.99 });
+    }
   });
 }
