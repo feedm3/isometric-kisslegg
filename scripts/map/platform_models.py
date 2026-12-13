@@ -40,7 +40,7 @@ def station_geometry(terrain):
 
 
 def save_platform_models(depth, coaches, out):
-    """Render a bounded depth crop covering the nine parked ground anchors."""
+    """Render a bounded depth crop covering the parked ground anchors."""
     half = CELL // 4
     xy = np.array([anchor for _, _, anchor, _, _ in coaches])
     left, top = np.floor(xy.min(axis=0)).astype(int) - half - 1

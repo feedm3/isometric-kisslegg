@@ -8,11 +8,43 @@ import numpy as np
 from atlas_resident_art import ART
 from atlas_residents import fits_surface
 from PIL import Image
+from raster import SCALE, D
 from shapely import STRtree, box
 from sources import ROOT
 
 
 class ResidentArtTests(unittest.TestCase):
+    def test_wildlife_sizes_in_the_delivered_close_sheet(self):
+        info = json.loads((ROOT / "src/data/resident-art.json").read_text())
+
+        def silhouette(style):
+            # First pose at 12×. Restore the crop to the resident's native
+            # frame and ignore translucent shadows beneath the feet.
+            left, top, width, height = info["crops"]["12"][style]
+            with Image.open(ART / f"{style}-12.rgba.webp") as image:
+                alpha = np.asarray(image.crop((0, 0, width, height)))[:, :, 3]
+            y, x = np.where(alpha > 127)
+            return (x + left) / 12 - 5, (y + top) / 12 - 8
+
+        def span(samples, low, high):
+            metres = np.ptp(samples) / SCALE
+            self.assertGreater(metres, low)
+            self.assertLess(metres, high)
+
+        # Side-on lengths, with room for rounding at 12 samples/native px.
+        fox, _ = silhouette(15)
+        span(fox, 0.9, 1.4)
+        hare, upright = silhouette(12)
+        span(hare, 0.43, 0.70)
+        self.assertLess(np.ptp(upright) / (SCALE * D), 0.65)  # includes ears
+        x, y = silhouette(14)
+        span(x[(x < 0) & (y <= 0.35)], 0.39, 0.56)  # left grebe above its wake
+        x, y = silhouette(7)
+        span(x[(x > 2.6) & (y > -0.75)], 0.09, 0.18)  # robin beside feeder
+        for style, above in ((8, -3.6), (13, -2)):
+            x, y = silhouette(style)
+            span(x[(x > 1.8) & (y < above)], 0.04, 0.12)  # open butterfly
+
     def test_paved_anchor_is_not_enough_for_a_sweeping_scene(self):
         # The broom reaches east and south of the anchor in this projection.
         with patch(

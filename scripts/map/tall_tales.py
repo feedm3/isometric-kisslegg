@@ -3,6 +3,7 @@
 import math
 
 from neighbourhood_art import BLUE, CORAL, GOLD, HONEY, INK, LEAF, LINEN, WOOD, person
+from raster import SCALE, D
 
 MINT = "#57c4a4"
 TEAL = "#227977"
@@ -177,7 +178,10 @@ def aviator(p, t):
     y = -2.32 - 7.9 * flight + 0.29 * wave(4 * t)
     flap = wave(6 * t)
     z = -y / 3.5
-    p.shadow(x, 0, 3.8 - 1.4 * flight, 1.04 - 0.3 * flight)
+    # Preserve the flight path and full-size windsock. The pig is 1.7 m long.
+    scene = p
+    p.shadow(x, 0, 2.45 - 0.9 * flight, 0.67 - 0.2 * flight)
+    p = p.scaled(0.64, x, y + 2.32, z - 0.66)
     for i in (-1, 1):
         for j in (-1, 1):
             a = x + i * 1.95 + j * 0.38
@@ -236,6 +240,7 @@ def aviator(p, t):
     p.oval(x + 2.68, y - 1.46, 0.86, 0.92, NAVY, z + 0.39)
     p.oval(x + 2.68, y - 1.46, 0.65, 0.70, "#48adbb", z + 0.4)
     p.line([(x + 2.29, y - 1.31), (x + 2.86, y - 1.93)], PEARL, 0.21, z + 0.44)
+    p = scene
     # A windsock gives the viewer a fixed reference for the takeoff.
     p.line([(7.2, 1), (7.2, -6.65)], WOOD, 0.24, 1)
     for i in range(5):
@@ -251,43 +256,89 @@ def fountain(p, t):
     # A leaky garden hose turns a painted garden gnome into a tiny astronaut.
     lift = smooth(t, 0.16, 0.32) - smooth(t, 0.58, 0.82)
     height = lift * (8.7 + 0.61 * wave(t * 5))
+    # A 75 cm ornament including the pointed hat. Its feet follow the jet.
+    size = 0.30
     p.line(
         [(-11, 1), (-7, 1), (-6, 2.1), (-3.2, 2.3), (-1, 0.43), (0, 0)],
         TEAL,
-        0.49,
+        0.23,
         0.06,
     )
     p.line(
         [(-10.8, 0.87), (-7, 0.87), (-6, 1.97), (-3.2, 2.17), (-1, 0.3), (0, -0.13)],
         MINT,
-        0.16,
+        0.09,
         0.08,
     )
-    p.oval(0, 0, 1.16, 0.5, WOOD)
-    p.oval(0.12, -0.14, 0.79, 0.27, GOLD)
+    p.oval(0, 0, 1.16 * size, 0.5 * size, WOOD)
+    p.oval(0.12 * size, -0.14 * size, 0.79 * size, 0.27 * size, GOLD)
+    x = 0.27 * lift * wave(3 * t)
     if height > 0.01:
-        p.poly([(-0.33, 0), (-1.3, -height), (1.3, -height), (0.34, 0)], "#449bbc", 0.4)
+        p.poly(
+            [
+                (-0.15, 0),
+                (x - 1.3 * size, -height),
+                (x + 1.3 * size, -height),
+                (0.15, 0),
+            ],
+            "#449bbc",
+            0.4,
+        )
         for i in range(-1, 2):
-            a = 0.21 * i
+            a = 0.21 * size * i
             p.line(
                 [
                     (a, 0),
-                    (a * 2 + 0.11 * wave(6 * t), -height * 0.71),
-                    (a * 5, -height),
+                    (x * 0.71 + a * 2 + 0.05 * wave(6 * t), -height * 0.71),
+                    (x + a * 5, -height),
                 ],
                 SKY,
-                0.18,
+                0.09,
                 0.66,
             )
         for i in range(12):
             u = (3 * t + i / 12) % 1
             q = -1 if i % 2 else 1
-            px = q * (0.55 + u * (2.5 + i % 3))
+            px = x + q * (0.55 * size + u * (2.5 + i % 3))
             py = -height * (1 - u * u) - 2.4 * u * (1 - u)
             p.oval(px, py, 0.16, 0.31, PEARL if i % 3 == 0 else SKY, 0.3)
-    x = 0.27 * lift * wave(3 * t)
-    b = -height
-    z = 0.06 + height / 3.5
+    z = height / (SCALE * D)
+    garden_gnome(p.scaled(size, x=x, y=-height, z=z), x, -height, z, lift)
+    # The gardener manages to push the lever back down.
+    press = smooth(t, 0.48, 0.59) - smooth(t, 0.83, 0.97)
+    angle = -0.90 + 1.35 * press
+    hinge = (-6.86, -2.13)
+    grip = hinge[0] + 0.94 * math.cos(angle), hinge[1] + 0.94 * math.sin(angle)
+    p.line([(-6.86, 0.76), hinge], WOOD, 0.34, 0.41)
+    p.line([hinge, grip], RED, 0.21, 0.58)
+    p.oval(*grip, 0.26, 0.26, RED, 0.56)
+    lean = 0.43 * press
+    hand_y = grip[1] - 0.1
+    person(
+        p,
+        -8,
+        0.1,
+        2,
+        lean=lean,
+        gaze=-0.16 * lift,
+        hands=((-1, -2.62), (grip[0] + 8 + lean * hand_y / 5, hand_y)),
+    )
+    for dx, h in [(4.91, 2.6), (6.1, 1.7), (7.2, 3.8)]:
+        p.line([(dx, 0.6), (dx - 0.27, -h)], LEAF, 0.22, 0.33)
+        for k in range(6):
+            a = k * math.pi / 3
+            p.oval(
+                dx - 0.27 + 0.51 * math.cos(a),
+                -h + 0.51 * math.sin(a),
+                0.31,
+                0.31,
+                LINEN,
+                0.61,
+            )
+        p.oval(dx - 0.27, -h, 0.29, 0.29, GOLD, 0.65)
+
+
+def garden_gnome(p, x, b, z, lift):
     for side in (-1, 1):
         p.oval(x + side * 0.64, b - 0.23, 0.59, 0.31, NAVY, z)
         p.line(
@@ -345,36 +396,11 @@ def fountain(p, t):
         z + 1.53,
     )
     p.oval(x, b - 3.94, 1.46, 0.22, "#ae3544", z + 1.11)
-    # The gardener manages to push the lever back down.
-    press = smooth(t, 0.48, 0.59) - smooth(t, 0.83, 0.97)
-    person(
-        p,
-        -8,
-        0.1,
-        2,
-        lean=0.43 * press,
-        gaze=-0.16 * lift,
-        hands=((-1, -2.62), (1.47, -2.97 + 1.2 * press)),
-    )
-    p.line([(-6.48, 0.76), (-6.48, -2.05)], WOOD, 0.46, 0.41)
-    p.line([(-6.48, -1.92), (-5.71, -2.91 + 1.15 * press)], RED, 0.25, 0.58)
-    p.oval(-5.71, -2.91 + 1.15 * press, 0.33, 0.32, RED, 0.56)
-    for dx, h in [(4.91, 2.6), (6.1, 1.7), (7.2, 3.8)]:
-        p.line([(dx, 0.6), (dx - 0.27, -h)], LEAF, 0.22, 0.33)
-        for k in range(6):
-            a = k * math.pi / 3
-            p.oval(
-                dx - 0.27 + 0.51 * math.cos(a),
-                -h + 0.51 * math.sin(a),
-                0.31,
-                0.31,
-                LINEN,
-                0.61,
-            )
-        p.oval(dx - 0.27, -h, 0.29, 0.29, GOLD, 0.65)
 
 
 def magic(p, t):
+    # A wide stage hat with a 58 cm brim, including the rabbit and carrot.
+    p = p.scaled(0.24)
     # The rabbit is the magician. It produces a carrot almost its own size.
     up = smooth(t, 0.12, 0.32) - smooth(t, 0.81, 0.94)
     carrot = smooth(t, 0.44, 0.60) - smooth(t, 0.72, 0.81)
@@ -472,12 +498,21 @@ def dachshund(p, t):
     b = round((-12.63 - lift * 4 + 1.14 * wave(t * 2)) * 6) / 6
     x = -4 + lift * 2 + 1.6 * wind
     y = -1.42 - lift * 4.68 + 0.17 * wave(t * 8)
+    # Keep the kite aloft while shortening the dog to 82 cm nose to tail.
+    size = 0.29
+    paws = y + 1.42
     p.line(
-        [(x + 0.89, y - 0.46), ((x + a) / 2 - 0.72, (y + b) / 2 + 1.6 - lift), (a, b)],
+        [
+            (x + 1.95 * size, paws - 1.42 * size),
+            ((x + a) / 2 - 0.72, (y + b) / 2 + 1.6 - lift),
+            (a, b),
+        ],
         LINEN,
         0.12,
         1.71,
     )
+    scene = p
+    p = p.scaled(0.65, a, b, 4.6)
     pts = [(a, b + 3.68)]
     for i in range(1, 6):
         u = a + i * 0.79 + 0.76 * wave(t * 3 - 0.11 * i)
@@ -500,8 +535,9 @@ def dachshund(p, t):
         p.poly([(a, b), kite[i], kite[(i + 1) % 4]], colour, 4.6)
     for i in (0, 1):
         p.line([kite[i], kite[i + 2]], LINEN, 0.14, 4.7)
-    p.shadow(x, 0, 3.72 - lift, 0.86 - lift * 0.27)
+    scene.shadow(x, 0, (3.72 - lift) * size, (0.86 - lift * 0.27) * size)
     z = -y / 3.4
+    p = scene.scaled(size, x, paws, z - 1.42 / 3.4)
     for sign in (-1, 1):
         for j in (-1, 1):
             foot = x + sign * 2.03 + j * 0.31

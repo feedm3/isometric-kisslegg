@@ -74,9 +74,15 @@ class MeadowStories(unittest.TestCase):
             next(samples(pit_stop, frame, SHELL)) for frame in (0, 5, 15, 25, 36, 47)
         ]
         widths = [np.ptp(points[:, 0]) for points in shells]
-        self.assertGreater(min(np.diff(widths[:4])), 0.9)
+        # In native pixels the resting shell fits below a knee and even
+        # the inflated shell is shorter than the mechanic's pump.
+        self.assertTrue(0.65 < widths[0] < 1.15)
+        self.assertTrue(1.7 < widths[3] < 2.3)
+        self.assertGreater(min(np.diff(widths[:4])), 0.24)
         self.assertLess(widths[4], widths[3] / 2)
-        self.assertGreater(shells[4][:, 0].mean() - shells[3][:, 0].mean(), 4)
+        head, pole = samples(pit_stop, 36, "#7dcc9f", "#74523c")
+        self.assertLess(abs(head[:, 0].max() - pole[:, 0].mean()), 0.25)
+        self.assertGreater(shells[4][:, 0].mean() - shells[3][:, 0].mean(), 8)
         self.assertAlmostEqual(
             shells[-1][:, 0].mean(), shells[0][:, 0].mean(), delta=0.25
         )
@@ -96,13 +102,13 @@ class MeadowStories(unittest.TestCase):
             wool, bell = samples(woolly_jump, frame, FLEECE, GOLD)
             centre = np.median(wool, axis=0)
             if frame in (0, 47):
-                self.assertLess(centre[0], -6)
-                self.assertLess(bell[:, 0].mean(), -4)
+                self.assertLess(centre[0], -4.2)
+                self.assertLess(bell[:, 0].mean(), -2.8)
             else:
                 self.assertLess(abs(centre[0]), 0.5)
-                self.assertLess(centre[1], -5)
+                self.assertLess(centre[1], -3.5)
                 if frame == 12:
-                    self.assertLess(bell[:, 1].mean(), -4)
+                    self.assertLess(bell[:, 1].mean(), -2.8)
                 else:
-                    self.assertGreater(bell[:, 0].mean(), 4)
-                    self.assertGreater(bell[:, 1].mean(), -2)
+                    self.assertGreater(bell[:, 0].mean(), 2.8)
+                    self.assertGreater(bell[:, 1].mean(), -1.4)

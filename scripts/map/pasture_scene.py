@@ -178,6 +178,8 @@ def blue_tit(p, x, y, t, flying):
     wing = math.cos(math.pi * t * 0.75) if flying else 0
     peck = max(0, 1 - abs(t - 22) / 2)
     z = -y / 3.2
+    # Keep the bright breast legible and both feet on the moving perch.
+    p = p.scaled(0.48, x, y, z)
     for dx in (-0.1, 0.13):
         p.line([(x + dx, y - 0.32), (x + dx, y)], INK, 0.1, z)
     p.line(

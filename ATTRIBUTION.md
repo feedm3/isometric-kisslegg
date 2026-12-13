@@ -49,9 +49,19 @@ Kißlegg.
 
 The train illustrations use the [Arverio Bayern FLIRT press photograph](https://www.arverio-by.de/unternehmen/presse) and [DB InfraGO’s Kißlegg station photograph on page 9](https://bauprojekte.deutschebahn.com/media/projects/13759/docs/PR_abs48_deutschlandtakt_kisslegg_bf_20240911.pdf#page=9) as visual references. The three illustrated station stops use the OSM stop positions for [track 1](https://www.openstreetmap.org/node/5538865683), [track 2](https://www.openstreetmap.org/node/5538865682) and [track 3](https://www.openstreetmap.org/node/6187747980).
 
+### Train dimensions
+
+The original rolling stock illustrations use these dimensional references.
+
+- [DB Class 605](https://www.deutschebahn.com/en/Digitalization/The-fastest-lab-on-rails-6935126) and [ICE TD technical tables, p. 10](https://s3.eu-central-1.amazonaws.com/coverpubl-gnb/208/07202/SP/9783968072029.pdf#page=10) for the four-car 106.70 m train. The illustrated stop is fictional.
+- [Baden-Württemberg E-Netz Allgäu fleet](https://vm.baden-wuerttemberg.de/de/mobilitaet-verkehr/bahn-und-bus/oepnv-angebot-fuer-reisende/bahnnetze-in-baden-wuerttemberg/netz-46-e-netz-allgaeu) and [Arverio technical data](https://www.arverio-by.de/fileadmin/user_upload/Arverio_Bayern/download/Go-Ahead-Bayern_Newsletter_0321_web.pdf#page=2) for the four-section 74.70 m FLIRT. The individual sections are estimated from the 16.10 m difference between the [three-, four- and five-section versions](https://vm.baden-wuerttemberg.de/de/mobilitaet-verkehr/bahn-und-bus/oepnv-angebot-fuer-reisende/unsere-zuege/stadler-flirt).
+- [NEB Regio-Shuttle RS1 specifications](https://www.neb.de/unternehmen/fahrzeuge/regio-shuttle-rs1/) for the two 25.50 m railcars in the illustrated bodo service.
+
 ### Wallmusried sailplanes
 
 The FSG Wangen-Kißlegg club photographs informed the liveries, registrations and silhouettes of the [ASK 13](https://fsg-wangen.de/flugzeugpark/ask-13/), [DG 300](https://fsg-wangen.de/flugzeugpark/dg-300/) and [Twin Astir II Acro](https://fsg-wangen.de/flugzeugpark/twin-astir-ii-acro/). The atlas ships original illustrated meshes. The club's [approach sketch](https://fsg-wangen.de/anflug/) places the winch launch on 30 and shows the approach to 25 crossing the railway from the east. The mown strip and landing axis use the LGL DOP20, regional terrain and [OSM runway way 865115894](https://www.openstreetmap.org/way/865115894) under the geodata licences above. The northern circuit, timing and ground retrieve are illustrative.
+
+The meshes use the published length, wingspan and height of each type. The DG 300 also uses the published fuselage width and height and main tyre diameter. [Schleicher ASK 13 technical data](https://www.alexander-schleicher.de/en/flugzeuge/ask-13/) · [Glaser-Dirks DG 300 flight manual, pp. 3–4](https://aeroclubnimbus.aero/wp-content/uploads/2022/03/DG300_Elan_FM_mit_TM359_24.pdf#page=6) · [Grob Twin II Acro aerobatic flight manual, p. 3](https://streckenflug.at/download/handbuch_twin_kunstflug.pdf#page=3)
 
 ### Rinninger concrete works
 
@@ -87,6 +97,14 @@ The playground remodel uses the [2018 Schlosspark visitor photograph](https://sp
 The neighbourhood uses the LGL LoD2 residential building footprints, terrain and foreground survey credited above. Street names and routes use the credited OpenStreetMap extracts. The garden-site generator excludes surveyed buildings and mapped transport and water features. It uses the credited near-infrared vegetation, low canopy-height observations and courtyard polygons to distinguish planting, play and sweeping sites. The households, garden activities, car liveries, visits, parking choices and timetables are fictional. The original miniature artwork is available under CC BY 4.0. OSM-derived road geometry retains ODbL 1.0 and LGL-derived positions retain the LGL attribution and modification notice above.
 
 ### Outdoor encounters
+
+The [Cornell Lab mallard measurements](https://www.allaboutbirds.org/guide/Mallard/id)
+guide the revised Schlosspark birds (about 62 cm long). The
+[AKC dachshund profile](https://www.akc.org/dog-breeds/dachshund/) and
+The Wildlife Trusts' accounts of the [common frog](https://www.wildlifetrusts.org/wildlife-explorer/amphibians/common-frog)
+and [mole](https://www.wildlifetrusts.org/wildlife-explorer/mammals/mole)
+provide size comparisons. The drawings are original. The crowned frog, postal
+moles and inflatable snail remain enlarged so their gestures read at zoom 6.
 
 The dog catching a flying disc, the children's football game and the lakeside coffee break are fictional. The original miniature artwork in `scripts/map/encounters.py` and `public/map/encounters` uses the atlas garden painter and is available under CC BY 4.0. The lawn, pitch and lakeshore locations use the credited OpenStreetMap extracts (ODbL 1.0). The football game uses [grass pitch 376216305](https://www.openstreetmap.org/way/376216305), identified by its soccer tag in the pinned Geofabrik extract. The atlas places the game and picnic using the credited LGL DOP20 colour-infrared imagery. The dog scene uses the [dog school address in Burg](https://www.dogelements.info/kontakt/kontakdaten/) and its [training ground description](https://www.dogelements.info/meine-hundeschule/neu-dogelements-bewegt/). An LGL DOP20 colour crop locates the grass east of Burg 2 (EPSG:25832 bounds 564590,5293930,564800,5294120 at 1050 × 950 pixels, SHA-256 `b0c0e17c3f0f69849842b16cb0601e925478b4821e5437f72e37c951a0b7539c`). The disc game is an illustration. The operator does not document that specific activity in these sources. Their projection and visibility use the modified LGL terrain and foreground survey credited above (dl-de/by-2-0).
 
@@ -179,6 +197,12 @@ Closed road itineraries, off-map rail extensions and the level-crossing position
 ### Households and wildlife across the atlas
 
 The atlas-wide household inventory uses the residential functions and ground footprints in the pinned LGL LoD2 survey. Projected roofs, crowns and terrain govern foreground clearance. Nearest place names, roads, public and commercial grounds and habitat polygons come from the OpenStreetMap extracts credited above. The facility supplement extracts and projects tagged venues from the same SHA-pinned Geofabrik edition. Household siting also uses the credited DOP20 near-infrared vegetation, surface heights and hardstanding. Venue anchors were fitted against the surveyed footprints and orthophotos. The station, club, care operators and municipality document the uses of the four illustrated facilities. [Local primary sources and placement notes](docs/place-context.md) The illustrated activities and animal encounters are fictional. They describe neither actual occupants nor observed wildlife. Original illustrations are CC BY 4.0. OSM-derived data retains ODbL 1.0; LGL-derived positions retain the source and modification notices above. [ALKIS building function catalogue](https://registry.gdi-de.org/codelist/de.adv-online.gid/AX_Gebaeudefunktion)
+
+Size references for the original animal drawings include the [European hare](https://www.wildtierportal-bw.de/de/frontend/product/detail?productId=1),
+[red fox](https://www.donauauen.at/wissen/natur-wissenschaft/fauna/rotfuchs-vulpes-vulpes),
+[great crested grebe](https://www.nabu.de/natur-und-artenwissen/voegel/vogelportraets/haubentaucher),
+[robin](https://www.nabu.de/natur-und-artenwissen/voegel/vogelportraets/rotkehlchen)
+and the wingspan of a large [swallowtail](https://ansbach.bund-naturschutz.de/themen/arten-und-biotopschutz/insekten/der-schwalbenschwanz).
 
 ### Castle architecture and reed beds
 

@@ -10,9 +10,49 @@ import witness from "./fixtures/rail-crossing-windows.json";
 type Train = (typeof trains)[number];
 
 function ends(train: Train, center: number) {
-  const half = (train.cars * train.pitch) / 2;
+  const half = train.halfLength;
   return [train.railPose(center - half), train.railPose(center + half)];
 }
+
+test("the physical couplings line up from the first cab to the last", () => {
+  for (const train of trains) {
+    const expected = { ice: 106.7, arverio: 74.7, bodo: 51 }[train.id];
+    let edge = -expected / 2;
+    for (const { length, shift } of train.coaches) {
+      expect(shift - length / 2, train.id).toBeCloseTo(edge);
+      edge = shift + length / 2;
+    }
+    expect(edge, train.id).toBeCloseTo(expected / 2);
+    expect(train.halfLength, train.id).toBeCloseTo(expected / 2);
+  }
+});
+
+test("the rendered coaches meet at their shared coupler on bends", () => {
+  const { azimuth, foreshortening } = turnbacks.camera;
+  for (const train of trains) {
+    let worst = 0;
+    for (let tick = 0; tick < WORLD_LOOP_SECONDS * 8; tick++) {
+      const centre = train.position(tick / 8);
+      let previous: number[] | undefined;
+      for (const [i, coach] of train.coaches.entries()) {
+        const d = centre + coach.shift;
+        if (d >= 0 && d <= train.length) {
+          previous = undefined; // station poses have a separate artwork sheet
+          continue;
+        }
+        const { x, y, heading } = train.coachPose(d, i);
+        const angle = (heading * Math.PI) / 128 + azimuth;
+        const dx = (3.8 * coach.length * Math.cos(angle)) / 2;
+        const dy = (-3.8 * coach.length * Math.sin(angle) * foreshortening) / 2;
+        if (previous)
+          worst = Math.max(worst, Math.hypot(x - dx - previous[0], y - dy - previous[1]));
+        previous = [x + dx, y + dy];
+      }
+    }
+    // Discrete headings and the gradient leave some projected error.
+    expect(worst, train.id).toBeLessThan(3);
+  }
+});
 
 test("the through trains change cabs beyond both edges and use the same platforms in return", () => {
   expect(turnbacks.period).toBe(WORLD_LOOP_SECONDS);
@@ -71,11 +111,11 @@ test("the camera waits for both ends of each returning formation to clear the cl
   // The committed cloud raster has a clear centre but an obscured outer cab
   // at each of these approach timings. The bare formation still follows its rail.
   for (const [id, underCloud, clear] of [
-    ["ice", 216, 260],
-    ["ice", 572.25, 588],
-    ["arverio", 213.625, 229],
-    ["arverio", 577.875, 621],
-    ["bodo", 230.375, 267],
+    ["ice", 216, 260.375],
+    ["ice", 572.25, 588.5],
+    ["arverio", 213.625, 229.25],
+    ["arverio", 577.875, 620.75],
+    ["bodo", 230.375, 266.625],
   ] as const) {
     const train = trains.find((candidate) => candidate.id === id);
     if (!train) throw new Error(`Missing ${id}`);
@@ -84,6 +124,8 @@ test("the camera waits for both ends of each returning formation to clear the cl
     expect(containsPoint(x, y), `${id} at ${underCloud}`).toBe(true);
     expect(train.followPoint(underCloud), `${id} at ${underCloud}`).toBeUndefined();
     expect(train.position(underCloud + 1)).not.toBe(distance);
+    // The full train first clears the camera margin on this 8 Hz tick.
+    expect(train.followPoint(clear - 0.125), id).toBeUndefined();
     const returned = train.railPose(train.position(clear));
     expect(train.followPoint(clear)).toEqual([returned.x, returned.y]);
   }
@@ -106,11 +148,11 @@ test("coach bodies keep clearance on the shared single-track approaches", () => 
   for (let frame = -1; frame < WORLD_LOOP_SECONDS / step; frame++) {
     const t = frame * step;
     const coaches = trains.map((train) =>
-      Array.from({ length: train.cars }, (_, i) => {
-        const center = train.position(t) + (i - (train.cars - 1) / 2) * train.pitch;
+      train.coaches.map(({ length, shift }) => {
+        const center = train.position(t) + shift;
         return [
-          train.railPose(center - train.pitch * 0.49),
-          train.railPose(center + train.pitch * 0.49),
+          train.railPose(center - (length - 0.3) / 2),
+          train.railPose(center + (length - 0.3) / 2),
         ];
       }),
     );
@@ -142,7 +184,7 @@ test("the displayed trains pass the same level-crossing windows reserved in the 
   const margin = 3 * fps;
   const positions = trains.map((train) => ({
     id: train.id,
-    clearance: (train.cars * train.pitch) / 2 + 8,
+    clearance: train.halfLength + 8,
     at: Array.from({ length: samples }, (_, tick) => train.position(tick / fps)),
   }));
   const windows = crossings.map((crossing) => {

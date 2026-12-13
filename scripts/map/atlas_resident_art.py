@@ -3,7 +3,7 @@
 import json
 import math
 
-from countryside_art import countryside_art
+from countryside_art import butterfly, countryside_art
 from lossless_webp import save_lossless_webp
 from neighbourhood_art import (
     AX,
@@ -256,7 +256,9 @@ def feeder(p, lift):
     # Keep the contact shadow on the lawn through the robin's hop.
     x = 4.11 - 0.89 * lift
     y = 0.43 - 0.75 * 4 * lift * (1 - lift)
-    p.shadow(x - 0.32, 0.88, 0.61, 0.16)
+    # The 14 cm bird hops independently of the shadow at its take-off point.
+    p.scaled(0.36, x, 0.88).shadow(x - 0.32, 0.88, 0.61, 0.16)
+    p = p.scaled(0.36, x, y + 0.46)
     for dx in (-0.14, 0.14):
         p.line([(x + dx, y + 0.15), (x + dx, y + 0.46)], INK, 0.08)
     p.oval(x, y, 0.46, 0.31, WOOD)
@@ -293,12 +295,8 @@ def photograph(p, wave, lift):
         p.oval(sx - 0.31, sy * 0.35, 0.36, 0.17, MINT)
         p.oval(sx + 0.13, sy * 0.54, 0.31, 0.14, LEAF)
         bloom(p, sx, sy, LINEN)
-    x, y = 3.62 + 0.92 * wave, -4.72 + 1.56 * lift
-    span = 0.25 + 0.14 * math.cos(3 * wave)
-    for side, tone in ((-1, CORAL), (1, GOLD)):
-        p.oval(x + side * span, y - 0.16, span, 0.33, tone)
-        p.oval(x + side * span, y + 0.11, span * 0.67, 0.17, tone)
-    p.line([(x - 0.04, y - 0.23), (x + 0.07, y + 0.23)], INK, 0.11)
+    x, y = 3.62 + 0.92 * wave, -4.72 + 1.60 * lift
+    butterfly(p, x, y, (1 + math.cos(3 * wave)) / 2, CORAL, GOLD)
 
 
 def ukulele(p, wave):

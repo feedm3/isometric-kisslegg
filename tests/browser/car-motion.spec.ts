@@ -10,7 +10,7 @@ for (const [street, x, y, select] of [
   ["town L 265", 3292, 1104, "L 265"],
   ["Wangener Straße", 8228, 5323, "Wangener Straße"],
 ] as const) {
-  test(`a car moves smoothly along its lane at maximum zoom on ${street}`, async ({ page }) => {
+  test(`a car moves smoothly along its lane at zoom 6 on ${street}`, async ({ page }) => {
     const actor = witness(
       roads,
       (section) => section.ref === select || section.name === select,

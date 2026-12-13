@@ -362,6 +362,8 @@ def boot(p, x, y, *, front):
 
 
 def boots(p, phase):
+    # A pair of roughly 40 cm boots and a hen about half a metre tall.
+    p = p.scaled(0.55)
     t = phase * FRAMES
     grass(p, -4.41, 0.59)
     grass(p, 4.52, 1.16)
@@ -388,7 +390,7 @@ def boots(p, phase):
     )
     side = 1 if 5 <= t <= 16 else -1
     chick(
-        p, x, y - 1.46 - 2.16 * hop + 0.8 * duck, side, hop * math.sin(math.pi * t / 2)
+        p, x, y - 1.46 - 2.16 * hop + 0.94 * duck, side, hop * math.sin(math.pi * t / 2)
     )
     for x, y in wells:
         boot(p, x, y, front=True)

@@ -213,15 +213,14 @@ export async function stationTrains(
     revealTracks();
   }
   const services = trains.map(
-    ({ id, actor, pitch, platformY, cars, position, stationRoute, length }) => {
-      const spacing = (cars - 1) / 2;
+    ({ id, actor, coaches: vehicles, platformY, position, stationRoute, length }) => {
       // These disjoint tracks never cross. Order the formations at the common
       // platform cross section, then sort cars within their own train by depth.
       const formation = document.createElement("div");
       formation.style.position = "absolute";
       formation.style.zIndex = groundOrder(platformY);
       pane.append(formation);
-      const coaches = Array.from({ length: cars }, (_, j) => {
+      const coaches = vehicles.map(({ shift }, j) => {
         const draw = streetSprite(book, formation, "train-car", id, {
           density: index.density,
           positionScale: 4,
@@ -229,7 +228,7 @@ export async function stationTrains(
         });
         bindActor(draw.canvas, actor);
         return {
-          shift: (j - spacing) * pitch,
+          shift,
           offset: index.routes[stationRoute(j)].offset,
           draw,
         };

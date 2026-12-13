@@ -185,9 +185,13 @@ def pit_stop(p, t):
     # snail a short burst of speed, then the elastic hose pulls it back.
     push = math.sin(math.pi * min(3, t * 5)) ** 2
     launch = ease(t, 0.58, 0.72)
-    x = -1.7 + 4.2 * (launch - ease(t, 0.79, 1))
+    # Exaggerate the uninflated shell to 25 cm to keep the spiral visible
+    # at zoom six. It still fits below the mechanic's knee.
+    size = 0.30
+    x = -2.7 + 8.45 * (launch - ease(t, 0.79, 47 / 48))
+    snail = p.scaled(size, x=x)
     r = 1.62 + 0.61 * sum(ease(t, n / 5, n / 5 + 0.1) for n in range(3)) - 1.83 * launch
-    p.shadow(x + 0.89, 0.37, 4.05, 0.54)
+    snail.shadow(x + 0.89, 0.37, 4.05, 0.54)
     p.shadow(7.23, -0.33, 1.1, 0.31)
     p.line([(7.23, -0.29), (7.23, -7.72)], WOOD, 0.23, 1.1)
 
@@ -207,7 +211,13 @@ def pit_stop(p, t):
                 LINEN if (row + col) % 2 else TYRE,
                 2.2,
             )
-    p.line([(-6.48, -0.17), (-5.72, 0.69), (-4.3, 0.77), (x, -1.98)], TYRE, 0.21, 0.08)
+    # The hose stays attached as the snail reaches the flag.
+    p.line(
+        [(-6.48, -0.17), (-5.72, 0.69), (-4.3, 0.77), (x, -1.98 * size)],
+        TYRE,
+        0.15,
+        0.08,
+    )
     p.oval(-6.5, 0.21, 1, 0.25, TYRE, 0.04)
     p.line([(-6.5, -0.05), (-6.5, -3.92 + push * 1.28)], SILVER, 0.27, 0.64)
     p.line([(-6.5, -0.05), (-6.5, -2.26)], CORAL, 0.64, 0.41)
@@ -223,6 +233,10 @@ def pit_stop(p, t):
         lean=0.53 + 0.67 * push,
         hands=((0.89, -4.11 + push * 1.28), (1.75, -4.11 + push * 1.28)),
     )
+    racing_snail(snail, x, r, launch)
+
+
+def racing_snail(p, x, r, launch):
     # Broad foot and eye stalks stream backwards at speed.
     speed = math.sin(math.pi * launch)
     p.oval(x + 0.63, -0.26, 3.89, 0.59, "#266c65", 0.21)
@@ -399,6 +413,8 @@ def hoop_half(p, front):
 
 
 def woolly_jump(p, t):
+    # Keep the fleece, ring and jumper together at sheep scale.
+    p = p.scaled(0.7)
     # A ballistic leap in either direction, with the apex at the ring.
     there = min(1, max(0, (t - 0.08) / 0.34))
     back = min(1, max(0, (t - 0.57) / 0.34))

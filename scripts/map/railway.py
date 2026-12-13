@@ -2,13 +2,14 @@
 
 import argparse
 import gzip
+import itertools
 import json
 import math
 
 import numpy as np
 from footprint import OUTLINE
 from PIL import Image
-from raster import project
+from raster import AZIMUTH, C, project
 from region_osm import OUTPUT
 from region_scene import Terrain
 from region_sources import BOUNDS, cells
@@ -16,6 +17,7 @@ from regional_traffic import road_surface
 from shapely import LineString, Point, Polygon
 from sources import CACHE, OSM, ROOT
 from station import TRACKS, track_line
+from train_models import PADDING
 from vehicle_art import train_art
 from world_time import WORLD_LOOP_SECONDS
 
@@ -26,9 +28,9 @@ REUTE = [-436798487, -573574440, -573574450, -270181247]
 LEUTKIRCH = [-847730112, -847730111, -972066814]
 TURNAROUND_SECONDS = 12
 TIMETABLE = {
-    "ice": (4, 0, 12, ("far", "near")),
-    "arverio": (3, 0, 14, ("near", "far")),
-    "bodo": (2, 16, 18, ("far", "far")),
+    "ice": (0, 14, ("far", "near")),
+    "arverio": (0, 16, ("near", "far")),
+    "bodo": (16, 18, ("far", "far")),
 }
 EXTENSIONS = {
     "ice": ([*WANGEN, -847730115], [-660915397, *LEUTKIRCH]),
@@ -80,6 +82,16 @@ def lines():
         yield kind, LineString(coords), track_line(town, core, kind)
 
 
+def rail_headings(route):
+    """Include intermediate directions as a coach straddles a bend."""
+    directions = {row[3] for row in route[:-1]}
+    for first, last in itertools.pairwise(route[:-1]):
+        delta = (last[3] - first[3] + 128) % 256 - 128
+        for offset in range(2, abs(delta), 2):
+            directions.add((first[3] + (offset if delta > 0 else -offset)) % 256)
+    return directions
+
+
 def overview_art(kind, cab, heading):
     train_art(kind, cab, heading)
     name = f"{kind}-{int(cab)}-{heading}.webp"
@@ -105,8 +117,8 @@ def bake_turnbacks(routes, station):
     for service in station["services"]:
         kind = service["id"]
         rows = np.array(routes[kind])
-        cars, arrival, dwell, order = TIMETABLE[kind]
-        half = cars * service["pitch"] / 2
+        arrival, dwell, order = TIMETABLE[kind]
+        half = sum(c["length"] for c in service["coaches"]) / 2
         near = None if kind == "bodo" else round(rows[0, 0] + half, 2)
         far = round(rows[-1, 0] - half, 2)
         for center in (near, far):
@@ -117,7 +129,7 @@ def bake_turnbacks(routes, station):
             occupied = LineString(
                 np.column_stack([np.interp(parts, rows[:, 0], axis) for axis in rows[:, 1:3].T])
             )
-            if occupied.distance(outline) < 48:
+            if occupied.distance(outline) < PADDING:
                 raise ValueError(f"{kind}: formation does not clear the painted edge at {center}")
         sides = {"near": near, "far": far}
         excursions = [
@@ -125,13 +137,13 @@ def bake_turnbacks(routes, station):
             for side in order
         ]
         terminals[kind] = {
-            "cars": cars,
             "arrival": arrival,
             "dwell": dwell,
             **sides,
             "excursions": excursions,
         }
     manifest = {
+        "camera": {"azimuth": AZIMUTH, "foreshortening": C},
         "turnaroundSeconds": TURNAROUND_SECONDS,
         "period": WORLD_LOOP_SECONDS,
         "services": terminals,
@@ -170,9 +182,9 @@ def bake(terrain):
         limits = [screen.project(Point(covered.coords[i])) for i in (0, -1)]
         distance = np.interp(limits, along, d)
         if kind == "bodo":
-            # At the terminus the two-car train extends one pitch past its
-            # centre. Keep the bracketing OSM vertex for the cab and camera.
-            nose = start + shuttle["stop"] - shuttle["pitch"]
+            # Keep the bracketing OSM vertex for the full parked shuttle.
+            half = sum(c["length"] for c in shuttle["coaches"]) / 2
+            nose = start + shuttle["stop"] - half
             distance[0] = d[np.searchsorted(d, nose, side="right") - 1]
         subset = np.r_[
             distance[0], d[(d > distance[0]) & (d < distance[1])], distance[1]
@@ -193,7 +205,7 @@ def bake(terrain):
             for m, a, b, i in zip(subset, px, py, seg)
         ]
         # Regional zoom draws the full consist, including inside the station.
-        for heading in {row[3] for row in result[kind][:-1]}:
+        for heading in rail_headings(result[kind]):
             artwork.add(overview_art(kind, True, heading))
             artwork.add(overview_art(kind, True, (heading + 128) % 256))
             if kind != "bodo":

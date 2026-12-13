@@ -115,5 +115,5 @@ test("a paused rural scene uses the same smaller carriage model if close-up art 
   );
   await page.goto("/#arverio");
   await baseArt;
-  await expect(page.locator('.rural-coach[data-route="arverio"]:visible')).toHaveCount(3);
+  await expect(page.locator('.rural-coach[data-route="arverio"]:visible')).toHaveCount(4);
 });

@@ -14,7 +14,7 @@ import { followCamera, type Tracking } from "./map-follow";
 import { containsPoint, limitToLand, needsClouds } from "./map-footprint";
 import { activateMarker } from "./map-marker";
 import { highlightDiameter, mapSelection, sceneCircle } from "./map-selection";
-import { AtlasTiles } from "./map-tiles";
+import { AtlasTiles, maximumTileZoom } from "./map-tiles";
 import { type MapView, mapViewAt, maximumZoom, minimumZoom, replaceMapView } from "./map-url";
 import { NetworkTracks } from "./network-tracks";
 import { type PlaceId, places, points } from "./places";
@@ -450,6 +450,7 @@ export function createMap(node: HTMLElement, options: Options) {
     noWrap: true,
     minZoom: minimumZoom,
     maxZoom: maximumZoom,
+    maxNativeZoom: maximumTileZoom,
     tileSize: 256,
     keepBuffer: 1,
     updateWhenIdle: false,

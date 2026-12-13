@@ -383,6 +383,8 @@ def heron(p, t):
 
 
 def frog_escape(p, phase):
+    # Fit the heron to the branch while keeping the bill aligned with the pad.
+    p = p.scaled(0.73)
     t = (round(phase * 48) + 16) % 48
     a = t * math.tau / 48
     # Open pockets in the photographed band of floating vegetation.

@@ -18,7 +18,7 @@ test("an outer village retains its native raster when WebGL is unavailable", asy
   await page.goto("/#burgermoos-stueble");
   await expect(page.getByRole("list", { name: "Szenen" })).toBeVisible();
   const inward = page.getByRole("button", { name: "Vergrößern", exact: true });
-  for (let i = 0; i < 6; i++) await inward.click();
+  for (let i = 0; i < 10; i++) await inward.click();
   await expect(inward).toBeDisabled();
   // The mapped venue occupies zoom-3 cell (−20, 18).
   const tiles = page.locator('img[src$="/map/region/3/-20/18.webp"]');
@@ -43,6 +43,41 @@ test("an outer village retains its native raster when WebGL is unavailable", asy
     )
     .toBe(true);
   expect(failures).toEqual([]);
+});
+
+test("the closest view magnifies the town grid and keeps regional tracks on reload", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const missing: string[] = [];
+  page.on("response", (response) => {
+    if (response.status() >= 400 && response.url().includes("/map/")) missing.push(response.url());
+  });
+  const zoomIn = page.getByRole("button", { name: "Vergrößern", exact: true });
+  await page.goto("/?view=662,1035,6");
+  const bank = page.locator('.leaflet-tile-loaded img[src$="/map/inspection/10/16.webp"]').first();
+  await expect(bank).toBeInViewport();
+  const width = () => bank.evaluate((image) => image.getBoundingClientRect().width);
+  const initial = await width();
+  for (const factor of [2, 4]) {
+    await zoomIn.click();
+    await zoomIn.click();
+    await expect.poll(width).toBeCloseTo(initial * factor);
+    await expect(bank).toBeInViewport();
+  }
+  await expect(zoomIn).toBeDisabled();
+  await page.goto("/?view=1044,4448,7.5");
+  await zoomIn.click();
+  await expect(page).toHaveURL((url) => {
+    const [x, y, zoom] = (url.searchParams.get("view") ?? "").split(",").map(Number);
+    return zoom === 8 && Math.hypot(x - 1044, y - 4448) * 32 < 1;
+  });
+  await page.reload();
+  await expect(zoomIn).toBeDisabled();
+  const tracks = page.locator('img.leaflet-tile-loaded[src$="/map/network-tracks/5/16/69.webp"]');
+  await expect(tracks).toBeInViewport();
+  await expect.poll(() => tracks.evaluate((tile) => tile.getBoundingClientRect().width)).toBe(2048);
+  expect(missing).toEqual([]);
 });
 
 test.describe("retina map detail", () => {

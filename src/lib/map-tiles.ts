@@ -12,6 +12,8 @@ import { checkMapRelease } from "./map-release";
 import type { RegionalGeometry } from "./regional-geometry";
 
 const { terrain: outline } = footprint;
+// Higher camera levels magnify this grid, including regional geometry.
+export const maximumTileZoom = 6;
 
 type Runs = Record<string, number[][]>;
 function covered(manifest: { span: number; rows: Runs }, x: number, y: number) {
@@ -168,7 +170,8 @@ export class AtlasTiles extends BufferedGridLayer {
 
   private fillFringe() {
     // Completions from a previous level can arrive during a pinch.
-    if (this._tileZoom === Math.round(this._map.getZoom())) this._update();
+    if (this._tileZoom === Math.min(maximumTileZoom, Math.round(this._map.getZoom())))
+      this._update();
   }
 
   private preparePan = () => {

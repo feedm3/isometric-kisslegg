@@ -6,6 +6,7 @@ import { cloudMargin, tileCoverage } from "./map-footprint";
 import { trainService } from "./train-service";
 
 // At smaller scales a carriage occupies only a few CSS pixels.
+export const coachPadding = station.coachPadding;
 export const trainMaskZoom = 0;
 export const trainMaskScale = 2 ** (trainMaskZoom - atlas.nativeZoom);
 
@@ -17,10 +18,10 @@ const formations = [
 
 export const trains = formations.map(({ id, title }) => {
   const routeIndex = station.services.findIndex((route) => route.id === id);
-  const { stop, length, pitch, platformY, points } = station.services[routeIndex];
+  const { stop, length, coaches, platformY, points } = station.services[routeIndex];
   const route = railway[id];
   const service = timetable.services[id];
-  const { cars } = service;
+  const halfLength = coaches.reduce((sum, coach) => sum + coach.length, 0) / 2;
   // The through formations meet at separate platforms and use different single
   // tracks between calls. The shuttle stays on the Reute branch in both halves.
   const position = trainService(stop, service);
@@ -42,6 +43,20 @@ export const trains = formations.map(({ id, title }) => {
       heading,
     };
   }
+  function coachPose(distance: number, index: number) {
+    // Neighbours share a coupler on the rail, even when its two ends
+    // straddle different track segments. Match the exterior mask baker.
+    const half = coaches[index].length / 2;
+    const a = railPose(distance - half);
+    const b = railPose(distance + half);
+    const { azimuth, foreshortening } = timetable.camera;
+    const angle = Math.atan2((a.y - b.y) / foreshortening, b.x - a.x) - azimuth;
+    return {
+      x: (a.x + b.x) / 2,
+      y: (a.y + b.y) / 2,
+      heading: (2 * Math.round((angle * 64) / Math.PI) + 256) % 256,
+    };
+  }
   function cameraPoint(distance: number) {
     if (distance < 0 || distance >= length) {
       const { x, y } = railPose(distance);
@@ -58,24 +73,24 @@ export const trains = formations.map(({ id, title }) => {
   return {
     id,
     title,
-    cars,
-    pitch,
+    coaches,
+    halfLength,
     platformY,
     routeIndex,
     stationRoute(coach: number) {
-      return 3 * routeIndex + (coach === 0 ? 0 : coach === cars - 1 ? 2 : 1);
+      return 3 * routeIndex + (coach === 0 ? 0 : coach === coaches.length - 1 ? 2 : 1);
     },
     length,
     position,
     railPose,
+    coachPose,
     // A directly selected coach is already visible. The guide's conservative
     // cloud margin would otherwise send the camera back to an empty station.
     actor: { id, title, pointAt: (elapsed: number) => cameraPoint(position(elapsed)), zoom: 3.5 },
     followPoint(elapsed: number) {
       const distance = position(elapsed);
-      const half = (cars * pitch) / 2;
-      const head = railPose(distance - half);
-      const tail = railPose(distance + half);
+      const head = railPose(distance - halfLength);
+      const tail = railPose(distance + halfLength);
       // The centre can already be on clear land while a cab is still under
       // the feathered cloud edge. Only the camera waits for the full train.
       const coverage = tileCoverage(
@@ -94,10 +109,10 @@ export const railBounds = Object.values(railway).flatMap((route) =>
   route.slice(1).map(([, x, y], i) => {
     const [, prevX, prevY] = route[i];
     return [
-      Math.min(x, prevX) - 48,
-      Math.min(y, prevY) - 48,
-      Math.max(x, prevX) + 48,
-      Math.max(y, prevY) + 48,
+      Math.min(x, prevX) - coachPadding,
+      Math.min(y, prevY) - coachPadding,
+      Math.max(x, prevX) + coachPadding,
+      Math.max(y, prevY) + coachPadding,
     ];
   }),
 );

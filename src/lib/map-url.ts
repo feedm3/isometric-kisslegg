@@ -6,7 +6,7 @@ import { containsPoint } from "./map-footprint";
 import { points } from "./places";
 
 export const minimumZoom = -5;
-export const maximumZoom = 6;
+export const maximumZoom = 8;
 
 export type MapView = { x: number; y: number; zoom: number };
 

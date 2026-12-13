@@ -311,9 +311,13 @@ views `?view=2106,1530,6` (K 8043), `?view=2922,1504,6` (Espanweg) and
 
 ## Close zoom
 
-The map opens at zoom 3.75 near the Neues Schloss. At zoom 6, one native
-town pixel spans eight CSS pixels. Pinch, wheel, buttons, keyboard controls and
-shared `?view=x,y,6` links use the same camera limit. The opening view paints its visible central tiles from the static HTML while the
+The map opens at zoom 3.75 near the Neues Schloss. Pinch, wheel, buttons,
+keyboard controls and shared `?view=x,y,8` links reach zoom 8. One native
+town pixel spans eight CSS pixels at zoom 6 and 32 at zoom 8. Above zoom 6,
+Leaflet enlarges the last terrain grid and keeps the track overlay on its
+zoom-5 grid. Actors retain their map scale and use the best available art
+when the display exceeds its resolution. No extra tile levels are needed.
+The opening view paints its visible central tiles from the static HTML while the
 interactive map loads. Shared links start directly at their destination. From
 zoom 3, the half-tile drag margin starts on map contact or keyboard interaction.
 Regional overviews warm their margin once visible tiles have loaded.
@@ -546,9 +550,35 @@ The other regional formation couples two white and yellow Regio-Shuttle cars
 with raked cab windows, yellow doors and diagonal window braces. Art references
 are the [Arverio FLIRT press photograph](https://www.arverio-by.de/unternehmen/presse)
 and the [DB photograph at Kißlegg station, page 9](https://bauprojekte.deutschebahn.com/media/projects/13759/docs/PR_abs48_deutschlandtakt_kisslegg_bf_20240911.pdf#page=9).
-ICE and Arverio pass at their own Kißlegg platforms at phase 0 and 360 seconds. Between visits they use opposite single-track branches towards Wangen via Wallmusried and towards Leutkirch. The double-ended formations keep the same coaches and positions along the rail while changing direction. The bodo uses the Reute branch and dwells at the third platform for 18 seconds each visit. The signed ways at the switches are explicit in `scripts/map/railway.py`. Outside the yard the baker follows connected ways in the regional OSM extract. Each train slows, holds briefly and reverses on its existing track beyond the illustrated boundary, where its complete formation has cleared the painted area. The turnaround locations, service frequencies and speeds illustrate the atlas. The railway generator exports these points and the timetable in `src/data/railway-turnbacks.json`. Run `.venv/bin/python scripts/map/railway.py` and then `.venv/bin/python scripts/map/rail_masks.py` to rebuild from the survey. Use `railway.py --turnbacks-only` for timing changes that reuse the same track geometry.
 
-The camera waits for both ends of a followed train to clear the cloud bank. The rail and road bakers share the surveyed level crossings and timetable. Use `.venv/bin/python scripts/map/rail_crossings.py --witness` after a timetable change, then run the Python reservation and TypeScript playback tests to compare every crossing window.
+The [rolling stock references](../ATTRIBUTION.md#train-dimensions) give
+lengths over couplers. The ICE TD spans 106.70 m (27.45 + 25.90 + 25.90 +
+27.45), the FLIRT 74.70 m (21.25 + 16.10 + 16.10 + 21.25) and the two
+Regio-Shuttles 51.00 m (2 × 25.50). Each painted body leaves 0.15 m at
+each end. The FLIRT module split is an estimate based on published lengths.
+The ICE TD is a historical reference. Its stop and the compressed timetable
+are fictional.
+
+Use `train_models.LENGTHS` to change a formation. The station baker exports
+the length and centre offset of each car, the common mask cell and viewport
+padding. The exterior painter and mask baker align each coach to the chord
+between its two couplers. Adjacent cars therefore share a track point on
+a bend. The follow camera, turnbacks and crossing windows use the complete
+length, including both cab cars.
+
+ICE and Arverio arrive at their own platforms at phase 0 and 360 seconds
+and wait 14 and 16 seconds respectively. Between visits they use opposite single-track branches towards Wangen via Wallmusried and towards Leutkirch. The double-ended formations keep the same coaches and positions along the rail while changing direction. The bodo uses the Reute branch and dwells at the third platform for 18 seconds each visit. The signed ways at the switches are explicit in `scripts/map/railway.py`. Outside the yard the baker follows connected ways in the regional OSM extract. Each train slows, holds briefly and reverses on its existing track beyond the illustrated boundary, where its complete formation has cleared the painted area. The turnaround locations, service frequencies and speeds illustrate the atlas. The railway generator exports these points and the timetable in `src/data/railway-turnbacks.json`. Run `.venv/bin/python scripts/map/railway.py` and then `.venv/bin/python scripts/map/rail_masks.py` to rebuild from the survey. Use `railway.py --turnbacks-only` for timing changes that reuse the same track geometry.
+
+The camera waits for both ends of a followed train to clear the cloud bank.
+At each surveyed crossing, reserve another 8 m beyond each cab and 3 seconds
+on either side, wrapping around the 720-second clock. For a formation change
+run the station, railway and rail mask generators in that order. Then run
+`.venv/bin/python scripts/map/rail_crossings.py --witness`, format the
+fixture with `pnpm exec biome format --write tests/fixtures/rail-crossing-windows.json`
+and regenerate `regional_traffic.py` and `footprint.py`. Check the Python
+reservation tests and TypeScript playback against every crossing window.
+Refresh the three guide images after the first build with
+`pnpm review:run node scripts/scene-previews.mjs ice arverio bodo` and rebuild.
 
 The regional build bakes the station. To rebuild it separately after the town
 depth cache is available, run `.venv/bin/python scripts/map/station.py`.
@@ -627,6 +657,68 @@ changing a model or building. Include the attribution for new sources and cover
 a clear or partially occluded pose at the highest zoom in a browser test.
 
 
+## The 12-minute world loop
+
+The atlas repeats every 720 seconds, aligned to UTC. Read the shared time
+passed to the renderer from [map-clock.ts](../src/lib/map-clock.ts). A
+scene opened halfway through a trip must show the same instant as a second
+tab. Keep that phase when panning, changing detail or loading late artwork.
+Pausing freezes the local view. Resuming rejoins the current UTC phase.
+
+- Use `fitWorldPeriod` for independent short gestures. `loopTrack` already
+  does this for sprite routes. For example, a preferred 38-second lap fits
+  19 times at 720 / 19 seconds each. Keep fractional seconds.
+- For coordinated motion, use `WORLD_LOOP_SECONDS` in the browser and
+  [world_time.py](../scripts/map/world_time.py) in generators. Plan whole
+  repetitions together, including stops, handovers, signals, the follow
+  camera and reserved space. Adjust dwell time if a trip must keep its speed.
+  Avoid per-scene start times and frame counters.
+- Check the last pose against the first at normal speed and sample both
+  sides of the wrap. Movement should advance by an ordinary step, with
+  contacts, direction and camera intact. Check a full cycle for conflicts.
+  Extend [the clock tests](../tests/world-loop.test.ts) or the relevant
+  scene test. The [browser check](../tests/browser/world-loop.spec.ts)
+  covers two tabs, reload, pause and resume across the boundary.
+
+## Checking model scale
+
+1. Pick a plausible dimension in metres for each subject and its props.
+   Compare with a surveyed feature or a calibrated peer (a walker, a door,
+   a vehicle or the animal's adult counterpart). Check contact points too,
+   such as a hand on a handle or paws on the ground.
+2. Use `raster.project` for both endpoints. At the current camera angle a
+   metre parallel to screen x spans 3.8 native pixels, a metre into the
+   scene spans 3.8 × sin(38°) ≈ 2.34 and a metre straight up spans
+   3.8 × cos(38°) ≈ 2.99. A 1.80 m upright reference is 5.39 native
+   pixels or 43 CSS pixels at zoom 6. Allow for pose, hair and foreshortening
+   along the ground. Measure the painted body without padding, shadow,
+   wake, raised props or travel over the cycle. Divide sheet samples by
+   density. Zoom and device pixel ratio must never change relative size.
+3. Correct the source geometry before clipping. For flat illustrations
+   use `Paint.scaled` around a support point, including attached parts,
+   strokes and height. Keep the map anchor fixed. For tiny story details
+   first try contrast and a tighter guide crop. Document any residual
+   exaggeration beside the painter or in its scene notes.
+4. Regenerate affected tiers, bounds and previews. Check the same pose on
+   the base and close views against the surroundings in the fresh export.
+   Report the measured size and reference, and add a painted-size regression
+   for new model families or scale fixes. Run the existing contact tests
+   and `.venv/bin/python -m unittest discover -s scripts/map -p test_model_scale.py`.
+
+The flat adult miniature reaches about 6.1 native pixels from ground to
+hair, compared with about 5.8 for a standing street walker. Their illustrated
+heads add a little height. Use the same child-to-adult ratio across painters.
+The [scale tests](../scripts/map/test_model_scale.py) measure the actual
+art and compare each encounter's centre and spread across all three sheets.
+Other tests cover the mallards, residents, gliders and dinosaur meshes.
+The [animal references](../ATTRIBUTION.md#outdoor-encounters) distinguish
+wildlife from enlarged storybook characters. Small moving cues such as the
+table-tennis ball and mouse ears need a few visible pixels even at close zoom.
+
+Side-on checks at 16 samples per native pixel give 4.41 m for the passenger
+car, 3.88 m for the delivery car and 6.99 m for the mixer. See the
+[train dimensions](#kißlegg-station) for coupled vehicles.
+
 ## Adding models and scenes
 
 1. Keep metre-based geometry, survey archives and baking tools on the contributor side. Ship a small camera target and bounds for discovery. A scene may have a second, cheaper representation for the regional overview.
@@ -639,6 +731,8 @@ a clear or partially occluded pose at the highest zoom in a browser test.
 ## Wallmusried gliders
 
 At `#segelflug`, the ASK 13, DG 300 and Twin Astir II Acro share one 240-second circuit, launching 80 seconds apart. Each flight and ground retrieval follows the original route and pace. Time at the launch point completes the circuit, and the same three aircraft run it three times per atlas cycle. The generator checks separation throughout the sampled taxi, takeoff, flight and landing tracks. The club's sketch and the DOP20 locate the NW launch and the approach from beyond the railway to runway 25. The northern excursion and the return to the start on the grass are authored for the atlas.
+
+The mesh envelopes measure 8.18 × 16 × 1.45 m for the ASK 13, 6.8 × 15 × 1.39 m for the DG 300 and 8.18 × 17.5 × 1.55 m for the Twin Astir II Acro (length, wingspan, height). The main wheel touches the ground at the same local datum in all three illustrations. The DG 300's narrower cabin follows the flight manual's 0.63 × 0.81 m fuselage cross-section. [Aircraft reference dimensions](../ATTRIBUTION.md#wallmusried-sailplanes)
 
 Run `.venv/bin/python scripts/map/gliders.py` with the regional terrain archives available to rebuild the scene bounds, mown grass and flight pack. The generator samples position, ground projection, heading, pitch and bank every half-second. The camera track is available before artwork loads. The lazy renderer uses the same samples and interpolates attitude from the flight pack on the common map clock. Only visible aircraft allocate full-size canvases, and translation reuses painted artwork until the attitude or display density changes. The same vector model supplies the base and close views. After building, `node scripts/scene-previews.mjs` refreshes the flight thumbnails from the export. Each aircraft has a shareable follow view (`#segelflug-ask-13`, `#segelflug-dg-300` and `#segelflug-twin-astir-ii-acro`). The train and glider cameras sample the map clock on display frames. Closing the follow control preserves the current view.
 

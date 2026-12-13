@@ -195,12 +195,12 @@ class MoorScenes(unittest.TestCase):
         x, y = duck.T
         splash = np.flatnonzero(np.isfinite(drops[:, 0]))
         self.assertLess(x.argmin(), y.argmin())
-        self.assertGreater(np.ptp(y), 4)
-        self.assertGreater(np.ptp(x), 6)
+        self.assertGreater(np.ptp(y), 1.4)
+        self.assertGreater(np.ptp(x), 2.1)
         self.assertLess(y.argmin(), splash[0])
-        self.assertGreater(x[splash[0]], 2)
-        self.assertLess(np.max(np.linalg.norm(np.diff(duck, axis=0), axis=1)), 1.2)
-        self.assertLess(np.linalg.norm(duck[-1] - duck[0]), 0.25)
+        self.assertGreater(x[splash[0]], 0.7)
+        self.assertLess(np.max(np.linalg.norm(np.diff(duck, axis=0), axis=1)), 0.48)
+        self.assertLess(np.linalg.norm(duck[-1] - duck[0]), 0.12)
 
     def test_mouse_stays_with_its_sock_on_both_sides_of_the_pole(self):
         sock, ears = motion(laundry, SOCK, "#f99e99")

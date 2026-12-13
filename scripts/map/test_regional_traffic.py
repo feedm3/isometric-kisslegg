@@ -297,13 +297,20 @@ class RegionalTrafficTests(unittest.TestCase):
                     self.assertEqual(directions, {-1, 1})
                     self.assertEqual(visible_directions, {-1, 1})
 
-    def test_published_schlossstrasse_traffic_respects_the_level_crossing_windows(self):
+    def test_published_traffic_respects_the_level_crossing_windows(self):
         fps = FPS * 4
         times = np.arange(WORLD_LOOP_SECONDS * fps) / fps
         crossings = {
             crossing["osm"]: closed for crossing, closed in crossing_windows(fps)
         }
-        for osm, anchor in SCHLOSSSTRASSE_CROSSINGS.items():
+        # All four surveyed crossings used by the regional road fleet.
+        # The last two are on the Wangen approach, south of the town.
+        anchors = {
+            **SCHLOSSSTRASSE_CROSSINGS,
+            333129908: (1398.47, 5107.96),
+            255328110: (5658.06, 10839.34),
+        }
+        for osm, anchor in anchors.items():
             closed = crossings[osm]
             self.assertTrue(closed.any())
             close = False

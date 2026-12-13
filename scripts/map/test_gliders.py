@@ -5,12 +5,40 @@ import json
 import unittest
 
 import numpy as np
+from glider_models import fleet
 from shapely.geometry import Point, Polygon
 from sources import ROOT
 from world_time import WORLD_LOOP_SECONDS
 
 
 class GliderDeliveryTests(unittest.TestCase):
+    def test_published_meshes_match_aircraft_dimensions_and_touch_the_ground(self):
+        pack = json.loads(
+            gzip.decompress((ROOT / "public/map/gliders/flight.bin").read_bytes())
+        )
+        dimensions = {
+            "ASK 13": (8.18, 16, 1.45),
+            "DG 300": (6.80, 15, 1.39),
+            "Twin Astir II Acro": (8.18, 17.50, 1.55),
+        }
+        for model in pack["models"]:
+            with self.subTest(model=model["name"]):
+                vertices = np.array(model["vertices"])
+                np.testing.assert_allclose(
+                    np.ptp(vertices, axis=0), dimensions[model["name"]], atol=0.002
+                )
+                np.testing.assert_allclose(
+                    vertices[vertices[:, 2] == 0, 0], [0.12, 0.12], atol=0.001
+                )
+                if model["name"] == "DG 300":
+                    # The widest body section and the canopy are all ahead of
+                    # the wing, which would otherwise dominate the width.
+                    forward_fuselage = vertices[vertices[:, 0] > 0.5, 1:]
+                    np.testing.assert_allclose(
+                        np.ptp(forward_fuselage, axis=0), (0.63, 0.81), atol=0.003
+                    )
+        self.assertEqual(pack["models"], json.loads(json.dumps(fleet())))
+
     def test_follow_track_matches_fleet_and_fits_visible_land(self):
         manifest = json.loads((ROOT / "src/data/gliders.json").read_text())
         pack = json.loads(
@@ -45,7 +73,9 @@ class GliderDeliveryTests(unittest.TestCase):
         self.assertEqual([model["launch"] for model in manifest["fleet"]], [0, 80, 160])
         # ASK 13 is at rest during the seam. The other models already occupy
         # separate parts of the circuit and move a normal half-second segment.
-        indices = np.array([-model["launch"] / step for model in manifest["fleet"]], int)
+        indices = np.array(
+            [-model["launch"] / step for model in manifest["fleet"]], int
+        )
         positions = track[indices]
         previous = track[indices - 1]
         self.assertTrue(np.all(positions[0] == previous[0]))

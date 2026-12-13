@@ -96,7 +96,8 @@ def crossing_windows(fps):
         positions = train_distances(
             times, route["stop"], service, timetable["period"], timetable["turnaroundSeconds"]
         )
-        services[name] = (positions, service["cars"] * route["pitch"] / 2 + TRACK_MARGIN_METRES)
+        half = sum(c["length"] for c in route["coaches"]) / 2
+        services[name] = (positions, half + TRACK_MARGIN_METRES)
     margin = GATE_MARGIN_SECONDS * fps
     for crossing in json.loads(SURVEY.read_text()):
         occupied = np.zeros(times.size, dtype=bool)

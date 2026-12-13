@@ -58,6 +58,9 @@ def crown_position(t):
 
 
 def frog_prince(p, t):
+    # The crowned frog is about 2.4 times the heron scene's frog width
+    # so the crown and tongue remain visible on a 47 cm lily pad.
+    p = p.scaled(0.23)
     pad(p, -4.1, 0.25, 3.89)
     pad(p, 5.2, -0.97, 2.45)
     pad(p, 0.24, 2.67, 1.76)
@@ -132,6 +135,8 @@ def egg_roll(t):
 
 
 def circus(p, t):
+    # Match the hen in the wellington scene, including the rope and egg.
+    p = p.scaled(0.29)
     # The hen overbalances, winds up a pair of flapping wings and recovers.
     x = egg_roll(t)
     wobble = math.cos(t * math.tau * 2)
@@ -272,6 +277,8 @@ def mole(p, x, s, lift, waving):
 
 
 def mole_post(p, t):
+    # The letter and pink noses stay legible on half-metre molehills.
+    p = p.scaled(0.24)
     left = 1 - ease(t, 0.04, 0.2) + ease(t, 0.68, 0.8)
     right = ease(t, 0.44, 0.56) - ease(t, 0.83, 0.98)
     x, y = letter_position(t)

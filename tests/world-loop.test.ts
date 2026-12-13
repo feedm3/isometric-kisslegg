@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { expect, test, vi } from "vitest";
 import ducks from "../src/data/ducks.json";
+import encounters from "../src/data/encounter-loops.json";
+import gardens from "../src/data/neighbourhood-loops.json";
 import party from "../src/data/party.json";
 import gardenVisit from "../src/data/resident-drives/besuch-beim-gartenfest.json";
 import errand from "../src/data/resident-drives/einkauf-im-viertel.json";
@@ -14,6 +16,24 @@ import { walkerTrack } from "../src/lib/walkers";
 
 const before = WORLD_LOOP_SECONDS - 1 / 240;
 const after = 1 / 240;
+
+test("encounters and gardens advance at their normal rate across midnight UTC", () => {
+  const midnight = Date.parse("2026-01-02T00:00:00Z");
+  for (const scene of [...Object.values(encounters), ...Object.values(gardens)]) {
+    for (const route of scene.routes) {
+      // Fixed artwork uses the route's own anchor and needs no pose stream.
+      const track = loopTrack(new DataView(new ArrayBuffer(0)), scene.positionScale, route);
+      function frameAt(ms: number) {
+        const { from, mix } = track.at(worldPhase(midnight + ms));
+        return from + mix;
+      }
+      const step = (ms: number) => (frameAt(ms + 20) - frameAt(ms) + route.length) % route.length;
+      const normal = step(1000);
+      expect(normal, route.id).toBeGreaterThan(0);
+      expect(step(-10), route.id).toBeCloseTo(normal, 7);
+    }
+  }
+});
 
 test("the live phase is independent of page lifetime and local pauses", () => {
   const date = vi.spyOn(Date, "now");

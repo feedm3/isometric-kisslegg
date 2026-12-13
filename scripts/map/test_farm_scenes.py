@@ -85,20 +85,23 @@ class FarmTests(unittest.TestCase):
 
     def test_chick_disappears_in_both_boots_and_jumps_across_the_gap(self):
         boots_x, boots_y = pixels(pose(boots, 0), RUBBER)
-        shafts = boots_x[boots_y < -0.58]
-        gap = shafts[shafts < 2].max(), shafts[shafts > 2].min()
+        shafts = boots_x[boots_y < -0.32]
+        gap = shafts[shafts < 1.1].max(), shafts[shafts > 1.1].min()
         for peek, duck in ((0, 6), (24, 19)):
             # At most the down on top of the head peeks above the cuff.
             visible = len(pixels(pose(boots, peek), DOWN)[0])
-            self.assertLess(len(pixels(pose(boots, duck), DOWN)[0]), visible / 10)
+            hidden = pixels(pose(boots, duck), DOWN)
+            self.assertLessEqual(len(hidden[0]), visible / 10)
+            if len(hidden[1]):
+                self.assertEqual(np.ptp(hidden[1]), 0)  # At most one row at the cuff.
         for frame in (12, 35):
             x, y = pixels(pose(boots, frame), DOWN)
-            self.assertLess(y.max(), -2.8)
+            self.assertLess(y.max(), -1.55)
             self.assertGreater(x.mean(), gap[0])
             self.assertLess(x.mean(), gap[1])
         left = pixels(pose(boots, 0), DOWN)[0]
         right = pixels(pose(boots, 24), DOWN)[0]
-        self.assertGreater(right.mean() - left.mean(), 2)
+        self.assertGreater(right.mean() - left.mean(), 1.1)
 
     def test_bees_cluster_on_the_veil_only_while_the_frame_is_out(self):
         for frame in (0, 47):

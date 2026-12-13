@@ -18,6 +18,7 @@ from traffic import visible_pixels
 CELL, DENSITY, COLUMNS = 64, 8, 16
 ANCHOR = CELL // 2
 POSITION_SCALE, HEADINGS = 4, 32
+MALLARD_SCALE = 0.74  # Approximately 0.62 m from bill to tail.
 PAINT = (
     "35624c",
     "edba57",
@@ -36,7 +37,7 @@ GREEN, GOLD, CREAM, CHESTNUT, GREY, UMBER, FAWN, OCHRE, BLUE, INK = PAINT
 @lru_cache(maxsize=2 * HEADINGS)
 def mallard(drake, direction, scale=1):
     heading = math.tau * direction / HEADINGS
-    pixels, depth, oval = figure(
+    pixels, depth, draw_oval = figure(
         heading,
         CELL * scale,
         DENSITY * scale,
@@ -45,6 +46,15 @@ def mallard(drake, direction, scale=1):
         PAINT,
         shadow=False,
     )
+
+    def oval(center, radius, colour, lean=0.0):
+        draw_oval(
+            tuple(value * MALLARD_SCALE for value in center),
+            tuple(value * MALLARD_SCALE for value in radius),
+            colour,
+            lean,
+        )
+
     # A narrow pair of curved surface ripples starts at the flanks and fans aft.
     wake = Image.new("1", (CELL * scale, CELL * scale))
     pen = ImageDraw.Draw(wake)
@@ -59,7 +69,11 @@ def mallard(drake, direction, scale=1):
             (-0.38, 0.32),
             (-0.13, 0.25),
         ]:
-            x, y = project(co * a - si * b * side, si * a + co * b * side, 0)
+            x, y = project(
+                (co * a - si * b * side) * MALLARD_SCALE,
+                (si * a + co * b * side) * MALLARD_SCALE,
+                0,
+            )
             outline.append(
                 (
                     (ANCHOR + (x - ox) * DENSITY) * scale,

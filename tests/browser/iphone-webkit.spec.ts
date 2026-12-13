@@ -10,7 +10,7 @@ test.use({
   hasTouch,
   userAgent,
 });
-test("maximum zoom paints Retina park guests, mixers and train carriages", async ({ page }) => {
+test("zoom 6 paints Retina park guests, mixers and train carriages", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.clock.setFixedTime(new Date("2026-01-01T10:00:00Z"));
   for (const [view, selector, minimumWidth] of [
@@ -19,7 +19,7 @@ test("maximum zoom paints Retina park guests, mixers and train carriages", async
     ["1046,-89,6", '.train-car[data-route="ice"]', 600],
   ] as const) {
     await page.goto(`/?view=${view}`);
-    await expect(page.getByRole("button", { name: "Vergrößern" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Vergrößern" })).toBeEnabled();
     await expect
       .poll(async () =>
         page.locator(selector).evaluateAll((nodes, minWidth) => {
@@ -102,15 +102,13 @@ for (const inward of [true, false]) {
     const settled = inward ? ".train-car" : ".rural-coach";
     await expect(page.locator(`${settled}[data-route="ice"]:visible`)).toHaveCount(4);
     if (!inward) {
-      // The temporary station sheet uses its full cell. The loaded heading
-      // replaces it with a tight crop even while the clock is stopped.
+      // At this fixed station pose and zoom the 27.45 m cabs occupy
+      // 100 samples, the 25.90 m coaches 94. A pending preview is square.
       await expect
         .poll(() =>
-          train.evaluateAll((coaches) =>
-            coaches.every((node) => (node as HTMLCanvasElement).width < 100),
-          ),
+          train.evaluateAll((coaches) => coaches.map((node) => (node as HTMLCanvasElement).width)),
         )
-        .toBe(true);
+        .toEqual([100, 94, 94, 100]);
     }
     await expect.poll(painted).toBe(4);
   });
@@ -154,19 +152,30 @@ test("the schoolyard keeps its Retina artwork through a reversing pinch", async 
   await expect.poll(transformScale).toBeCloseTo(0.25);
   await expect(decor).toBeHidden();
   expect(await pupil.evaluate((node, first) => node === first, original)).toBe(true);
-  await pinch("touchmove", 150);
-  await expect.poll(transformScale).toBe(1);
+  // Leaflet ignores a move exactly back to the starting touch coordinates.
+  await pinch("touchmove", 121);
+  await expect.poll(transformScale).toBeCloseTo(121 / 120);
   await pinch("touchend", 0);
-  await expect(page.getByRole("button", { name: "Vergrößern" })).toBeDisabled();
+  const zoomIn = page.getByRole("button", { name: "Vergrößern" });
+  await expect(zoomIn).toBeEnabled();
+  await expect.poll(transformScale).toBe(1);
   await expect(pupil).toBeInViewport();
   expect(
     await pupil.evaluate((node) => node.getBoundingClientRect().width * devicePixelRatio),
   ).toBe(264);
+  await pinch("touchstart", 30);
+  await pinch("touchmove", 150);
+  await expect.poll(transformScale).toBe(4);
+  await pinch("touchend", 0);
+  await expect(zoomIn).toBeDisabled();
+  await expect.poll(transformScale).toBe(1);
+  await expect(pupil).toBeInViewport();
+  expect(
+    await pupil.evaluate((node) => node.getBoundingClientRect().width * devicePixelRatio),
+  ).toBe(1056);
 });
 
-test("the ASK 13 keeps its blue tips on both gold wings at maximum zoom", async ({
-  page,
-}, info) => {
+test("the ASK 13 keeps its blue tips on both gold wings at zoom 6", async ({ page }, info) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.clock.setFixedTime(new Date("2026-01-01T10:00:00Z"));
   await page.goto("/?view=3937,10837,6");

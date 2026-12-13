@@ -7,9 +7,27 @@ from functools import lru_cache
 import numpy as np
 from raster import HEIGHT, WIDTH, draw_face
 
-CELL = 176
+CELL = 224
 DENSITY = 2
-PITCH = {"ice": 21.8, "arverio": 16.8, "bodo": 22.0}
+# Coupler-to-coupler metres. FLIRT intermediate sections use the 16.1 m
+# increment between the three- and four-section versions of the same family.
+LENGTHS = {
+    "ice": (27.45, 25.90, 25.90, 27.45),
+    "arverio": (21.25, 16.10, 16.10, 21.25),
+    "bodo": (25.50, 25.50),
+}
+PADDING = CELL // (2 * DENSITY) + 2
+
+
+def formation(kind):
+    """Signed centre offsets along the rail, in fixed order even when reversing."""
+    lengths = LENGTHS[kind]
+    left = -sum(lengths) / 2
+    coaches = []
+    for length in lengths:
+        coaches.append({"length": length, "shift": round(left + length / 2, 3)})
+        left += length
+    return coaches
 
 
 def regioshuttle(face, panel, cross, end):
@@ -110,12 +128,16 @@ def render_carriage(kind, cab, heading, density=DENSITY):
     stripe = [234, 236, 225] if regional else [196, 60, 53]
     roof = [76, 155, 188] if regional else [184, 189, 184]
     glass = [54, 77, 85]
-    end = (PITCH[kind] - 0.3) / 2
+    end = (LENGTHS[kind][0 if cab else 1] - 0.3) / 2
     shoulder = end - (2.1 if regional else 4.5) if cab else end
-    top = 3.9 if regional else 3.72
+    top = 3.9 if regional else 3.89
 
     def face(points, colour):
         a, b, z = np.asarray(points).T
+        # Scale the existing panels, windows and trim as one cross-section.
+        b = b * ({"ice": 2.85, "arverio": 2.88, "bodo": 2.90}[kind] / 3)
+        if kind == "bodo":
+            z = z * (3.70 / 3.94)
         vertices = np.column_stack((a * co - b * si, a * si + b * co, z))
         draw_face(
             rgb,
@@ -162,7 +184,8 @@ def render_carriage(kind, cab, heading, density=DENSITY):
         return x, y, depth[y, x], rgb[y, x]
 
     # Recessed bogies, skirting, inset glazing and a bevelled roof shoulder.
-    for axle in (-end + 3, end - 3):
+    axle_offset = end - 3 if regional else 9.5
+    for axle in (-axle_offset, axle_offset):
         panel(axle - 1.6, axle + 1.6, 1.15, 0.15, 0.9, [68, 72, 70])
     panel(-end, shoulder, 1.37, 0.63, 1.08, [118, 125, 121])
     panel(-end, shoulder, 1.44, 1.08, top - 0.35, body * 0.87)

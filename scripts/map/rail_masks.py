@@ -8,14 +8,14 @@ from functools import lru_cache
 import numpy as np
 from numba import njit
 from railway import lines
-from raster import HEIGHT, SCALE, TOWN_MARGIN, WIDTH, D, project
+from raster import AZIMUTH, HEIGHT, SCALE, TOWN_MARGIN, WIDTH, C, D, project
 from region_scene import SpatialIndex, Terrain, add_survey
 from region_sources import cells, inverse
 from regional_traffic import BLOCK, survey_depth
 from scipy.ndimage import binary_dilation, distance_transform_edt, map_coordinates
 from shapely import Point
 from sources import CACHE, ORIGIN, ROOT
-from train_models import CELL, DENSITY, carriage
+from train_models import CELL, DENSITY, LENGTHS, carriage
 
 OUT = ROOT / "public/map/rail-masks"
 SPAN, STEPS = 128, 4
@@ -110,28 +110,30 @@ def section(tile, town, kind, section_id, rail, path, start, station_length):
     if not valid.any():
         return
     step = step[valid]
-    x, y = (
-        np.interp(step, rail[:, 0], rail[:, 1]),
-        np.interp(step, rail[:, 0], rail[:, 2]),
-    )
-    headings = rail[
-        np.clip(np.searchsorted(rail[:, 0], step, side="right") - 1, 0, len(rail) - 1),
-        3,
-    ].astype(int)
-    # Interpolate the same screen anchors as the browser. At a known world
-    # coordinate the vertical projection difference gives the coach floor Z.
+    # Match the browser's chord between couplers. The projected separation
+    # includes track grade, so use the same screen endpoints for the heading.
     xy = np.array(path.coords)
     metres = np.r_[0, np.cumsum(np.linalg.norm(np.diff(xy, axis=0), axis=1))] - start
-    ex, ny = (np.interp(step, metres, axis) for axis in xy.T)
-    height = (project(ex, ny, 0)[1] - y) / (D * SCALE)
-    depth, l, t = depth_window(tile, town, x, y)
-    col = np.floor((x - l) * 2 + 0.5).astype(int) - CELL // 2
-    row = np.floor((y - t) * 2 + 0.5).astype(int) - CELL // 2
+
+    def endpoint(d):
+        x, y = (np.interp(d, rail[:, 0], axis) for axis in rail[:, 1:3].T)
+        ex, ny = (np.interp(d, metres, axis) for axis in xy.T)
+        return x, y, (project(ex, ny, 0)[1] - y) / (D * SCALE)
+
+    depth, l, t = depth_window(tile, town, *endpoint(step)[:2])
     mapping = np.zeros((3, SLOTS), dtype="<u2")
     records = {b"": CLEAR, None: HIDDEN}
     for p, part in enumerate(PARTS):
         if kind == "bodo" and part == "coach":
             continue
+        half = LENGTHS[kind][int(part == "coach")] / 2
+        ax, ay, az = endpoint(step - half)
+        bx, by, bz = endpoint(step + half)
+        angle = np.arctan2((ay - by) / C, bx - ax) - AZIMUTH
+        headings = (np.floor(angle * 64 / math.pi + 0.5).astype(int) * 2) % 256
+        height = (az + bz) / 2
+        col = np.floor(ax + bx - 2 * l + 0.5).astype(int) - CELL // 2
+        row = np.floor(ay + by - 2 * t + 0.5).astype(int) - CELL // 2
         masks = []
         for h, z, cx, cy in zip(headings, height, col, row):
             u, v, roof = silhouette(kind, part, h)

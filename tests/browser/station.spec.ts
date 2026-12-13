@@ -61,7 +61,7 @@ test("the guide finds each moving train after time away and preserves a paused j
 
 for (const [id, title, timeAtTurnback, timeUnderCloud, cars] of [
   ["ice", "ICE", 188, 216, 4],
-  ["arverio", "Arverio", 188, 213.625, 3],
+  ["arverio", "Arverio", 188, 213.625, 4],
   ["bodo", "bodo-Regionalzug", 203, 230.375, 2],
 ] as const) {
   test(`following ${title} waits for the same formation to return from its turnback`, async ({

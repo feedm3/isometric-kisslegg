@@ -1,6 +1,7 @@
 """Original isometric garden miniatures, drawn in native map pixels at any density."""
 
 import math
+from copy import copy
 
 from PIL import Image, ImageDraw
 
@@ -30,17 +31,41 @@ SKINS = [
 class Paint:
     def __init__(self, density):
         self.d = density
+        self.scale = 1.0
+        self.origin = (0, 0, 0)
         self.image = Image.new("RGBA", (SIZE * density,) * 2)
         self.height = Image.new("L", self.image.size)
         self.pen = ImageDraw.Draw(self.image)
         self.heights = ImageDraw.Draw(self.height)
 
+    def scaled(self, factor, x=0, y=0, z=0):
+        """Share the canvas and depth mask, keeping a contact point fixed.
+
+        x and y are native pixels. z is the height in metres above the site.
+        """
+        group = copy(self)
+        group.origin = tuple(
+            offset + pivot * self.scale * (1 - factor)
+            for offset, pivot in zip(self.origin, (x, y, z))
+        )
+        group.scale *= factor
+        return group
+
     def xy(self, x, y):
-        return round((x + AX) * self.d), round((y + AY) * self.d)
+        ox, oy, _ = self.origin
+        return (
+            round((AX + ox + x * self.scale) * self.d),
+            round((AY + oy + y * self.scale) * self.d),
+        )
 
     def shape(self, method, pts, fill, z, width=0):
         points = [self.xy(x, y) for x, y in pts]
-        kwargs = {"width": max(1, round(width * self.d))} if method == "line" else {}
+        kwargs = (
+            {"width": max(1, round(width * self.scale * self.d))}
+            if method == "line"
+            else {}
+        )
+        z = self.origin[2] + z * self.scale
         for draw, value in ((self.pen, fill), (self.heights, round(max(0, z) * 32))):
             getattr(draw, method)(points, fill=value, **kwargs)
 

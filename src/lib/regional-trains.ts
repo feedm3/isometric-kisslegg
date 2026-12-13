@@ -4,7 +4,7 @@ import { modelImage } from "./model-art";
 import { railMasks } from "./rail-masks";
 import type { StationHandoff } from "./station";
 import { groundOrder, type StreetScene, type View } from "./street-sprites";
-import { trainMaskScale, trains } from "./train-routes";
+import { coachPadding, trainMaskScale, trains } from "./train-routes";
 
 type Train = (typeof trains)[number];
 
@@ -16,7 +16,7 @@ function ruralCoach(
   refresh: () => void,
   handoff: StationHandoff,
 ) {
-  const part = i === 0 ? "rear" : i === train.cars - 1 ? "front" : "coach";
+  const part = i === 0 ? "rear" : i === train.coaches.length - 1 ? "front" : "coach";
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1;
   canvas.className = "rural-coach";
@@ -35,7 +35,7 @@ function ruralCoach(
   let paintedSamples = 2;
   let previousMask: ReturnType<typeof masks.at>;
   let previousDensity = 0;
-  const shift = (i - (train.cars - 1) / 2) * train.pitch;
+  const { shift } = train.coaches[i];
   function hide() {
     if (!requested && canvas.hidden) return;
     canvas.hidden = true;
@@ -53,13 +53,14 @@ function ruralCoach(
       const inYard = distance >= 0 && distance <= train.length;
       // Keep an existing wide-view coach moving until the first station paint.
       if (masked && inYard && (handoff.preview || !requested)) return hide();
-      const { x, y, heading } = train.railPose(distance);
+      const { x, y, heading } = train.coachPose(distance, i);
       if (
-        x + 48 < view.left ||
-        x - 48 > view.right ||
-        y + 48 < view.top ||
-        y - 48 > view.bottom ||
-        tileCoverage(x - 48, y - 48, x + 48, y + 48) === "outside"
+        x + coachPadding < view.left ||
+        x - coachPadding > view.right ||
+        y + coachPadding < view.top ||
+        y - coachPadding > view.bottom ||
+        tileCoverage(x - coachPadding, y - coachPadding, x + coachPadding, y + coachPadding) ===
+          "outside"
       )
         return hide();
       const angle = part === "rear" ? (heading + 128) % 256 : heading;
@@ -141,7 +142,7 @@ export async function regionalTrains(
   const masks = railMasks(signal, refreshWhenReady);
   const fleets = trains.map((train) => ({
     train,
-    coaches: Array.from({ length: train.cars }, (_, i) =>
+    coaches: train.coaches.map((_, i) =>
       ruralCoach(pane, train, i, masks, refreshWhenReady, handoff),
     ),
   }));

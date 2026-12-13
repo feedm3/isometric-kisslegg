@@ -18,10 +18,10 @@
   "anchorY": 32,
   "positionScale": 4,
   "frame": {
-    "left": 3,
-    "top": 14,
-    "width": 58,
-    "height": 36
+    "left": 10,
+    "top": 18,
+    "width": 44,
+    "height": 28
   },
   "routes": [
     {

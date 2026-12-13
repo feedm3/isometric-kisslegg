@@ -1,11 +1,12 @@
 import coverage from "../data/rail-masks.json";
+import station from "../data/station.json";
 import { fetchMapAsset } from "./map-asset";
 
 type Part = "rear" | "coach" | "front";
 type Clip = (context: CanvasRenderingContext2D, width: number, height: number) => void;
 
 const slots = 128 * 4;
-const cell = 176;
+const cell = station.coachCell;
 const partIndex = { rear: 0, coach: 1, front: 2 };
 const available: Record<string, Set<number>> = Object.fromEntries(
   Object.entries(coverage).map(([kind, pages]) => [kind, new Set(pages)]),

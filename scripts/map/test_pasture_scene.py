@@ -33,7 +33,7 @@ class PastureTests(unittest.TestCase):
                 # Only the calf is to the right of the gap between the animals.
                 calf = x > (AX + 1) * CLOSE
                 y, x = y[calf], x[calf]
-            self.assertGreater(len(y), 5)
+            self.assertGreater(len(y), 2 if colour == BREAST else 5)
             return np.array([x.mean(), y.mean()]) / CLOSE
 
         centres = []
@@ -46,9 +46,9 @@ class PastureTests(unittest.TestCase):
         bird, nose = np.array(centres).transpose(1, 0, 2)
         offset = bird - nose
         perched = np.flatnonzero(
-            (abs(offset[:, 0]) < 0.45) & (offset[:, 1] < -0.4) & (offset[:, 1] > -0.93)
+            (abs(offset[:, 0]) < 0.45) & (offset[:, 1] < -0.30) & (offset[:, 1] > -0.65)
         )
-        self.assertGreaterEqual(len(perched), 9)
+        self.assertEqual(len(perched), 11)
         self.assertTrue(np.all(np.diff(perched) == 1))
         self.assertGreater(np.ptp(nose[perched, 1]), 0.3)
         sneeze = perched[-1]

@@ -14,13 +14,20 @@ LOOPS = json.loads((ROOT / "src/data/encounter-loops.json").read_text())
 
 
 def frames(key):
-    detail = LOOPS[key]["details"][-1]
-    group = detail["groups"][0]
+    for pose in sheet_frames(key, LOOPS[key]["details"][-1]):
+        yield pose[:, :, :3]
+
+
+def sheet_frames(key, detail=None):
+    loop = LOOPS[key]
+    group = detail["groups"][0] if detail else loop
+    columns = (detail or loop)["columns"]
+    path = group.get("art", f"encounters/{key}/actors.rgba.webp")
     frame = group["frame"]
     w, h = frame["width"], frame["height"]
-    with Image.open(ROOT / "public/map" / group["art"]) as sheet:
+    with Image.open(ROOT / "public/map" / path) as sheet:
         for i in range(LOOPS[key]["routes"][0]["length"]):
-            row, col = divmod(i, detail["columns"])
+            row, col = divmod(i, columns)
             if "motion" in frame:
                 x, y, dw, dh = frame["motion"]
                 a, b = col * dw, h + row * dh
@@ -28,10 +35,20 @@ def frames(key):
                 pose.paste(sheet.crop((a, b, a + dw, b + dh)), (x, y))
             else:
                 pose = sheet.crop((col * w, row * h, (col + 1) * w, (row + 1) * h))
-            yield np.asarray(pose)[:, :, :3]
+            yield np.asarray(pose)
 
 
 class IllustratedScenes(unittest.TestCase):
+    def test_painted_wrap_is_no_larger_than_an_ordinary_animation_step(self):
+        for key in LOOPS:
+            with self.subTest(scene=key):
+                poses = np.stack(list(sheet_frames(key))).astype(np.float32)
+                # Transparent pixels carry arbitrary RGB. Compare visible ink.
+                poses[..., :3] *= poses[..., 3:] / 255
+                steps = np.abs(np.diff(poses, axis=0)).sum(axis=(1, 2, 3))
+                wrap = np.abs(poses[0] - poses[-1]).sum()
+                self.assertLessEqual(wrap, steps.max() * 1.05)
+
     def test_nest_rests_on_the_high_junction_of_three_palace_roof_planes(self):
         point = np.array(LOOPS["schlossstoerche"]["routes"][0]["point"])
         tile = np.floor(point / SPAN).astype(int)

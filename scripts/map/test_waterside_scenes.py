@@ -97,8 +97,8 @@ class WatersideTests(unittest.TestCase):
         leaf = poses[-7][0].mean(axis=0)
         frog, bill = max(poses, key=lambda pose: pose[1][:, 1].max())
         self.assertLess(np.linalg.norm(bill - leaf, axis=1).min(), 0.39)
-        self.assertGreater(frog[:, 0].min() - leaf[0], 1.7)
-        self.assertLess(frog[:, 1].mean(), leaf[1] - 1)
+        self.assertGreater(frog[:, 0].min() - leaf[0], 1.24)
+        self.assertLess(frog[:, 1].mean(), leaf[1] - 0.73)
 
     def test_twig_follows_both_muzzles_until_the_kit_slips(self):
         held = []

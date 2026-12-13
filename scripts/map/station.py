@@ -17,7 +17,7 @@ from regional_traffic import BLOCK, road_surface, survey_depth
 from shapely import LineString, Point, box, get_coordinates, line_interpolate_point
 from sources import CACHE, OSM, ROOT
 from track_art import track_shapes
-from train_models import CELL, DENSITY, PITCH, carriage
+from train_models import CELL, DENSITY, PADDING, carriage, formation
 from vehicle_art import train_art
 
 # Signed, connected OSM ways in travel order. Each stop is the matching
@@ -124,6 +124,8 @@ def bake(terrain, objects):
     (ROOT / "src/data/station.json").write_text(
         json.dumps(
             {
+                "coachCell": CELL,
+                "coachPadding": PADDING,
                 "point": np.rint(stop_xy[0]).astype(int).tolist(),
                 "bounds": bounds,
                 "cameraStep": CAMERA_STRIDE * STEP,
@@ -311,7 +313,7 @@ def bake_formations(fine_depth, ways, stops, project_xy, foreground, decor, out)
                 "id": kind,
                 "stop": line.project(Point(stop)),
                 "platformY": round(float(project_xy([stop])[0][0, 1])),
-                "pitch": PITCH[kind],
+                "coaches": formation(kind),
                 "length": float(distance[-1]),
                 "points": np.rint(np.vstack([xy[::CAMERA_STRIDE], xy[-1]]))
                 .astype(int)
@@ -322,21 +324,19 @@ def bake_formations(fine_depth, ways, stops, project_xy, foreground, decor, out)
             section = xy[start : start + 513]
             bounds.append(
                 [
-                    *(np.floor(section.min(axis=0)) - 48).astype(int).tolist(),
-                    *(np.ceil(section.max(axis=0)) + 48).astype(int).tolist(),
+                    *(np.floor(section.min(axis=0)) - PADDING).astype(int).tolist(),
+                    *(np.ceil(section.max(axis=0)) + PADDING).astype(int).tolist(),
                 ]
             )
         for part in ("rear", "coach", "front"):
             routes.append({"offset": len(poses) // 6, "length": len(distance)})
-            count = {"ice": 4, "arverio": 3, "bodo": 2}[kind]
-            for j in range(count):
+            coaches = guides[-1]["coaches"]
+            for j, coach in enumerate(coaches):
                 if part != (
-                    "rear" if j == 0 else "front" if j == count - 1 else "coach"
+                    "rear" if j == 0 else "front" if j == len(coaches) - 1 else "coach"
                 ):
                     continue
-                distance_at_stop = (
-                    guides[-1]["stop"] + (j - (count - 1) / 2) * PITCH[kind]
-                )
+                distance_at_stop = guides[-1]["stop"] + coach["shift"]
                 sample = math.floor(distance_at_stop / STEP + 0.5)
                 heading = int(
                     (2 * angles[sample] + (128 if part == "rear" else 0)) % 256
@@ -406,7 +406,7 @@ def bake_formations(fine_depth, ways, stops, project_xy, foreground, decor, out)
         "frame": {"left": int(l), "top": int(t), "width": int(w), "height": int(h)},
         # Open pages from the first station export read the service table here.
         "services": [
-            {key: guide[key] for key in ("id", "stop", "pitch", "platformY")}
+            {key: guide[key] for key in ("id", "stop", "coaches", "platformY")}
             for guide in guides
         ],
         "routes": routes,

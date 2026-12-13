@@ -265,6 +265,8 @@ def tabby(p, t):
     air = max(0, 1 - ((f - 24) / 5) ** 2)
     u = x + 0.64 * air
     v = y - 5.22 - 2.8 * air
+    # Leave the bale at farm scale and keep the smaller cat on its crest.
+    p = p.scaled(0.56, u, v, 1.52)
     for side in (-1, 1):
         for limb in (-1, 1):
             hip = u + limb * 0.62 + 0.12 * side
@@ -368,6 +370,8 @@ def duckling(p, x, y):
 
 
 def wheel(p, t):
+    # A metre-wide wash tub. Keep the toy, paddles and splashes together.
+    p = p.scaled(0.35)
     # Galvanised wash tub, rolled lip, two wire handles and a toy waterwheel.
     p.shadow(0, 0.68, 5.25, 1.11)
     p.poly([(-5.4, -1.23), (5.4, -1.23), (4.84, 0.49), (-4.84, 0.49)], "#52727f", 0.21)
@@ -460,6 +464,8 @@ def garment(p, a, style):
     if style == 0:
         # A sock wearer of a different sort.
         x, y = cloth(0, 0)
+        # Keep the sock and its passenger attached to the full-size line.
+        p = p.scaled(0.43, x, y, 1.87)
         y -= 0.16 + 0.78 * ease(cos(a), -0.88, 0)
         p.line(
             [

@@ -157,34 +157,34 @@ class ForestScenes(unittest.TestCase):
         waiting, tongue = samples(frog_prince, 13, BRASS, "#ee7284")
         worn, tongue_back = samples(frog_prince, 27, BRASS, "#ee7284")
         returned = next(samples(frog_prince, 47, BRASS))
-        self.assertLess(tongue[:, 0].min(), -2)
+        self.assertLess(tongue[:, 0].min(), -0.5)
         self.assertLess(np.linalg.norm(tongue[:, None] - waiting, axis=2).min(), 0.15)
-        self.assertLess(worn[:, 1].max(), -5.9)
-        self.assertLess(worn[:, 0].mean(), -3.8)
+        self.assertLess(worn[:, 1].max(), -1.36)
+        self.assertLess(worn[:, 0].mean(), -0.86)
         self.assertEqual(len(tongue_back), 0)
         np.testing.assert_array_equal(returned, waiting)
 
     def test_hen_keeps_both_feet_above_egg_at_either_end_of_the_rope(self):
         for frame, direction in ((12, 1), (36, -1)):
             white, feet = samples(circus, frame, PAPER, "#c67727")
-            egg = white[(white[:, 1] > -4) & (white[:, 1] < -0.5)]
-            self.assertGreater(egg[:, 0].mean() * direction, 3.6)
-            self.assertLess(abs(egg[:, 1].min() - feet[:, 1].max()), 0.35)
+            egg = white[(white[:, 1] > -1.2) & (white[:, 1] < -0.15)]
+            self.assertGreater(egg[:, 0].mean() * direction, 1.04)
+            self.assertLess(abs(egg[:, 1].min() - feet[:, 1].max()), 0.17)
             centre = egg[:, 0].mean()
-            toes = feet[feet[:, 1] > -4.1]
-            self.assertLess(toes[:, 0].min(), centre - 0.45)
-            self.assertGreater(toes[:, 0].max(), centre + 0.45)
+            toes = feet[feet[:, 1] > -1.45]
+            self.assertLess(toes[:, 0].min(), centre - 0.13)
+            self.assertGreater(toes[:, 0].max(), centre + 0.13)
 
     def test_letter_goes_underground_and_returns_above_both_noses(self):
         def envelope(frame):
             paper = next(samples(mole_post, frame, PAPER))
-            return paper[np.abs(paper[:, 0]) < 7]
+            return paper[np.abs(paper[:, 0]) < 1.6]
 
         letter = envelope(0)
-        self.assertLess(letter[:, 0].mean(), -3.5)
-        self.assertLess(len(envelope(16)), 10)  # Eye highlights only.
-        self.assertGreater(envelope(30)[:, 0].mean(), 3.5)
+        self.assertLess(letter[:, 0].mean(), -0.84)
+        self.assertLess(len(envelope(16)), 3)  # Eye highlights only.
+        self.assertGreater(envelope(30)[:, 0].mean(), 0.84)
         noses = next(samples(mole_post, 39, "#f48e8e"))
-        self.assertGreater(np.ptp(noses[:, 0]), 6)
-        self.assertLess(envelope(39)[:, 1].min(), noses[:, 1].min() - 5)
+        self.assertGreater(np.ptp(noses[:, 0]), 1.5)
+        self.assertLess(envelope(39)[:, 1].min(), noses[:, 1].min() - 1.2)
         np.testing.assert_array_equal(letter, envelope(47))
