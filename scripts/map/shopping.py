@@ -10,12 +10,13 @@ import numpy as np
 from authored_traffic import FPS, overlaps, reserve, schedule_phase, write_reservations
 from driver_journeys import write_journeys
 from lossless_webp import save_lossless_webp
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
 from pose_stream import write_poses
-from raster import WIDTH, draw_face
+from raster import WIDTH, draw_face, project
 from region_scene import SpatialIndex, Terrain, add_survey
 from regional_traffic import BLOCK, road_surface, survey_depth
 from shapely import LineString, box
+from shop_buildings import ALDI_APPROACH, building_mesh
 from sources import CACHE, ROOT
 from traffic import car
 from venue_models import SIZE, artwork
@@ -29,7 +30,6 @@ SITES = {
         "angle": 0,
         "name": "Feneberg",
         "colours": ("fff4de", "be302a"),
-        "sign": (-20, 13),
         "carts": (-6.1, 8),
         "rows": [
             (-15, 14, "1203041"),
@@ -55,9 +55,7 @@ SITES = {
         "angle": -5.7,
         "name": "ALDI SÜD",
         "colours": ("234a74", "fff4dd"),
-        "sign": (10.5, -7.0),
         "carts": (4, -4.5),
-        "outward": (0, -1),
         "rows": [
             (-10.2, -64, "10301000214030301"),
             (-3.8, -64, "30021001000301002"),
@@ -67,18 +65,19 @@ SITES = {
         "arrival": [(28, -11.6), (2.8, -11.6), (2.8, -38.35)],
         "visitor_bays": {"customer": (2, 9), "errand": (1, 14), "waiting": (1, 1)},
         "local_turn": 1.6,
-        "shopper_timetable": (72, 42),
-        "walk": [(8.5, -37.1), (3.8, -37.1), (3.8, -11), (0, -4), (0, 0.5)],
-        "other": [(-3.8, -19.7), (0.2, -19.7), (0.2, -10), (0, -4), (0, 0.5)],
+        "shopper_timetable": (72, 55.75),
+        # Keep the existing parking reservation on the longer walk east.
+        "walk_seconds": 34.35434831334872,
+        "shopper_speed": 1.45,
+        "walk": [(8.5, -37.1), (3.8, -37.1), (3.8, -11), *ALDI_APPROACH],
+        "other": [(-3.8, -19.7), (0.2, -19.7), (0.2, -10), *ALDI_APPROACH],
         "focus": (2, -21),
     },
     "netto": {
         "origin": (789.9, -207.2),
-        "outward": (-1, 0),
         "angle": 3.4,
         "name": "Netto",
         "colours": ("f6c742", "ac322c"),
-        "sign": (-2.0, 10),
         "carts": (-1.6, 5),
         "rows": [
             (-10.3, -22, "1003102003010"),
@@ -104,7 +103,6 @@ SITES = {
         "angle": -86,
         "name": "EDEKA",
         "colours": ("245487", "ffe04f"),
-        "sign": (-2, 6),
         "carts": (2, 4),
         "flowers": (1, 2.7),
         "rows": [(-1.5, 10, "1200301"), (-13.4, 10, "3102010"), (-29, 9.5, "0210320")],
@@ -167,19 +165,26 @@ def parked_spaces(site):
 
 
 class Court:
-    def __init__(self, site, terrain, height, town, tile, timetable):
+    def __init__(self, key, site, terrain, height, town, tile, timetable):
         self.site = site
         self.walks = [rounded(site[key], 0.7) for key in ("walk", "other")]
         a = math.radians(site["angle"])
         self.axes = np.array([[math.cos(a), math.sin(a)], [-math.sin(a), math.cos(a)]])
         self.terrain, self.height = terrain, height
-        pts = [site["sign"], *site["walk"], *arrival_route(site), *site["other"]]
+        pts = [site["carts"], *site["walk"], *arrival_route(site), *site["other"]]
         for stages in timetable[:2]:
             for _, line, *_ in stages:
                 pts.extend(line.coords)
         for x, y, mask in site["rows"]:
             pts.extend([(x, y), (x, y + len(mask) * 2.85)])
         u, v, _ = self.surface(pts)
+        # Include the entire visible elevation, even when the car park
+        # itself and the camera target are on the far side of the shop.
+        self.building = building_mesh(key)
+        vertices = np.vstack([face for face, _ in self.building])
+        xy = vertices[:, :2] @ self.axes + site["origin"]
+        bx, by = project(*xy.T, vertices[:, 2])
+        u, v = np.r_[u, bx], np.r_[v, by]
         self.left, self.top = np.floor([u.min() - 18, v.min() - 26]).astype(int)
         self.width, self.tall = np.ceil(
             [u.max() + 18 - self.left, v.max() + 16 - self.top]
@@ -213,10 +218,10 @@ class Court:
         xy = np.asarray(points) @ self.axes + self.site["origin"]
         return road_surface(self.terrain, self.height, xy)[:3]
 
-    def face(self, vertices, colour):
+    def face(self, vertices, colour, *, absolute=False):
         v = np.asarray(vertices)
         xy = v[:, :2] @ self.axes + self.site["origin"]
-        z = self.surface(v[:, :2])[2] + v[:, 2]
+        z = v[:, 2] if absolute else self.surface(v[:, :2])[2] + v[:, 2]
         draw_face(
             self.rgb,
             self.depth,
@@ -228,7 +233,7 @@ class Court:
         )
 
     def box(self, x, y, w, h, z, top, colour, side):
-        # Check the whole stand, post or trolley, including protruding
+        # Check the whole stand or trolley, including protruding
         # handles. A shopper must be able to pass carrying a bag at one side.
         footprint = box(x, y, x + w, y + h)
         if any(path.distance(footprint) < 0.55 for path in self.walks):
@@ -253,45 +258,6 @@ class Court:
         ]
         self.face([(x + u + 0.36, y + v + 0.28, 0.08) for u, v in contour], "585449")
 
-    def sign(self):
-        # A two-post sign with original typesetting. Turn the printed face
-        # along the camera's horizontal axis for legibility at miniature scale.
-        x, y = self.site["sign"]
-        bg, ink = self.site["colours"]
-        direction = np.array([0.9063, -0.4226]) @ self.axes.T
-
-        def at(u, z):
-            return (*(np.array([x, y]) + direction * u), z)
-
-        for u in (-1.2, 1.2):
-            a, b, _ = at(u, 0)
-            self.box(a - 0.1, b - 0.1, 0.20, 0.20, 0, 2.12, "bfc5bb", "788078")
-        self.face([at(-2.2, 2.1), at(2.2, 2.1), at(2.2, 4.0), at(-2.2, 4.0)], bg)
-        font = ImageFont.truetype(
-            ROOT
-            / "node_modules/@fontsource/dm-sans/files/dm-sans-latin-700-normal.woff",
-            24,
-        )
-        name = self.site["name"]
-        box = font.getbbox(name)
-        mask = Image.new("1", (box[2] - box[0], box[3] - box[1]))
-        ImageDraw.Draw(mask).text((-box[0], -box[1]), name, fill=1, font=font)
-        # One quad per contiguous run of ink on the sign face.
-        for row, bits in enumerate(np.array(mask)):
-            edges = np.flatnonzero(np.diff(np.r_[False, bits, False]))
-            for i, j in edges.reshape(-1, 2):
-                l, r = -1.88 + 3.76 * i / mask.width, -1.88 + 3.76 * j / mask.width
-                top = 3.67 - 1.10 * row / mask.height
-                self.face(
-                    [
-                        at(l, top),
-                        at(r, top),
-                        at(r, top - 1.1 / mask.height),
-                        at(l, top - 1.1 / mask.height),
-                    ],
-                    ink,
-                )
-
     def furnish(self):
         for x, y, mask in self.site["rows"]:
             for i in range(len(mask) + 1):
@@ -307,39 +273,13 @@ class Court:
                 )
         for _, _, (x, y), _, _, _ in parked_spaces(self.site):
             self.parked_shadow(x, y)
-        # Glazed entrance and shallow canopy on the parking-facing wall.
-        outward = np.array(self.site.get("outward", (0, 1)))
-        across = np.array([outward[1], -outward[0]])
-
-        def vertex(u, v, h):
-            return (*(across * u + outward * v), h)
-
-        def panel(u, v, w, low, high, colour):
-            self.face(
-                [
-                    vertex(u, v, low),
-                    vertex(u + w, v, low),
-                    vertex(u + w, v, high),
-                    vertex(u, v, high),
-                ],
-                colour,
-            )
-
-        panel(-2.2, 0.35, 4.4, 0, 2.95, "c2c7c0")
-        for u in (-2.05, -1.05, 0.05, 1.05):
-            panel(u, 0.41, 0.92, 0.16, 2.60, "527078")
-            panel(u, 0.47, 0.92, 1.12, 1.19, "d1cdb7")
-        self.face(
-            [
-                vertex(-2.6, 0.1, 3.3),
-                vertex(2.6, 0.1, 3.3),
-                vertex(2.6, 2.05, 3.3),
-                vertex(-2.6, 2.05, 3.3),
-            ],
-            "b9b9ac",
-        )
-        panel(-2.6, 2.05, 5.2, 2.92, 3.30, self.site["colours"][0])
-        self.sign()
+        # Match the surveyed elevations despite rounding to the town
+        # (3x) or regional (2x) depth grid. Retain the actual actor depth.
+        survey = self.depth
+        self.depth = survey - 0.45
+        for vertices, colour in self.building:
+            self.face(vertices, colour, absolute=True)
+        np.maximum(self.depth, survey, out=self.depth)
         # A small trolley return, including nested wire baskets and handle bars.
         x, y = self.site["carts"]
         for i in range(5):
@@ -504,7 +444,7 @@ def plan_customer(key, site, reservations):
     )
     entry, exit_lane = outward[-1][1], returning[-1][1]
     drive_time = sum(stage[0] for stage in outward)
-    walking = walk.length / 1.25
+    walking = site.get("walk_seconds", walk.length / 1.25)
     dwell = 2 + walking * 2 + 19 + 2
     car_trip = [
         *outward,
@@ -636,7 +576,7 @@ def bake(key, site, court, folder, timetable):
 
     track("customer-car", "car", car_trip, phase, shared=True)
     track("driver", 2, driver_trip, phase, shared=True)
-    w = other.length / 1.05
+    w = other.length / site.get("shopper_speed", 1.05)
     track(
         "shopper",
         0,
@@ -733,7 +673,7 @@ def main():
     for key, site in SITES.items():
         folder = ROOT / "public/map" / f"shopping-{key}"
         folder.mkdir(exist_ok=True)
-        court = Court(site, terrain, height, town, tile, timetables[key])
+        court = Court(key, site, terrain, height, town, tile, timetables[key])
         court.furnish()
         tiles = court.save_decor(folder)
         manifest = bake(key, site, court, folder, timetables[key])

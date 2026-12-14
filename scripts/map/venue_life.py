@@ -9,6 +9,7 @@ import numpy as np
 from authored_traffic import overlaps, reserve, write_reservations
 from driver_journeys import write_journeys
 from resident_drives import TRIPS, plan_drives
+from shop_buildings import ALDI_APPROACH
 from shopping import SITES, check_bay_clearance, parking_bay, rounded
 from sources import ROOT
 from venue_bake import Scene
@@ -281,7 +282,9 @@ ERRANDS = {
         "origin": [(493, -931), (497, -931), (500, -923), (504, -923.4)],
         "door": [(488.8, -934.5), (491.5, -933.1), (493, -932.2)],
         "aisle": [(2.25, -24.1), (2.25, -11.6), (28, -11.6)],
-        "foot": [(-3.8, -22.75), (-0.85, -22.75), (-0.85, -10.5), (0, -4), (0, 0.5)],
+        "foot": [(-3.8, -22.75), (-0.85, -22.75), (-0.85, -10.5), *ALDI_APPROACH],
+        # Preserve the reserved departure time, including the walk both ways.
+        "visit_seconds": 58.67297638882058,
         "colour": 5,
         "phase": 63,
     },
@@ -344,6 +347,7 @@ def errand(scene, key, reservations, *, reservations_only=False):
         [lot(*p) for p in plan["foot"]],
         reservations=reservations,
         start_seconds=plan["phase"],
+        visit_seconds=plan.get("visit_seconds"),
         reservations_only=reservations_only,
     )
     return bay

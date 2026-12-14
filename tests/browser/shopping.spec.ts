@@ -136,3 +136,50 @@ test("the forecourt preserves translucent edges when scaled over the map", async
   );
   expect(equal).toBe(true);
 });
+
+test("the four store buildings retain their surveyed details at maximum zoom", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(new Date(0));
+  // Native samples on the east sliding door, west door, mosaic and pale roof fitting.
+  for (const [key, x, y, colour] of [
+    ["aldi", 7188.9, 4066.6, [91, 118, 123]],
+    ["netto", 5100.47, 1154.7, [82, 108, 115]],
+    ["feneberg", 2581.24, 2271.8, [131, 172, 79]],
+    ["edeka", 4635.02, 1121.91, [229, 230, 219]],
+  ] as const) {
+    await page.goto(`/?view=${x},${y},8`);
+    const tiles = page.locator(`.scene-decor-tile[src*="/shopping-${key}/"]`);
+    await expect
+      .poll(() =>
+        tiles.evaluateAll(
+          (images, [x, y]) => {
+            for (const node of images) {
+              const image = node as HTMLImageElement;
+              if (!image.complete || !image.naturalWidth) continue;
+              const u = (x - parseFloat(image.style.left)) / parseFloat(image.style.width);
+              const v = (y - parseFloat(image.style.top)) / parseFloat(image.style.height);
+              if (u < 0 || u >= 1 || v < 0 || v >= 1) continue;
+              const canvas = document.createElement("canvas");
+              canvas.width = canvas.height = 1;
+              const ctx = canvas.getContext("2d");
+              if (!ctx) throw Error("Canvas unavailable");
+              ctx.drawImage(
+                image,
+                Math.floor(u * image.naturalWidth),
+                Math.floor(v * image.naturalHeight),
+                1,
+                1,
+                0,
+                0,
+                1,
+                1,
+              );
+              return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+            }
+          },
+          [x, y],
+        ),
+      )
+      .toEqual([...colour, 255]);
+  }
+});

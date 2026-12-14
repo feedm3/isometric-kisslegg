@@ -131,6 +131,7 @@ def tour(
     *,
     reservations,
     start_seconds=None,
+    visit_seconds=None,
     reservations_only=False,
 ):
     pizza = car_role == "punto"
@@ -150,12 +151,17 @@ def tour(
     # At home the driver walks from the doorway to the car. At the destination
     # they walk from the car to the doorway, stay, and walk back.
     walk_a, walk_b = (p.length / 1.35 for p in walk)
+    inside = 5 if pizza else 20
+    if visit_seconds is not None:
+        inside = visit_seconds - 2 * walk_b
+        if inside <= 0:
+            raise ValueError(f"{scene.key}: walk exceeds the parking stop")
     durations = [
         walk_a,
         2 if pizza else 1,
         out_time,
         walk_b,
-        5 if pizza else 20,
+        inside,
         walk_b,
         2,
         in_time,

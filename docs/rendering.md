@@ -763,9 +763,26 @@ each car and the other driver when that person is on foot. Each extra shopper
 uses the same world clock. The tests sweep the visible pedestrian pairs and
 the shopper's clearance from both cars between successive pose changes.
 
+[Shop elevations](../scripts/map/shop_buildings.py) use each lot’s local
+axes and absolute survey heights relative to 640 m. Only the visible sides
+receive artwork. Feneberg’s north entrance and the old EDEKA’s east entrance
+face away. The ALDI door is 14.45 m east of the lot origin. Both local walks
+and the visiting driver use the same final approach. The original walking
+time for the local driver and total stop for the visitor preserve their
+road reservations. Rebuild `.venv/bin/python scripts/map/venue_life.py` too
+if the approach changes, and check the full-cycle shopping clearance tests.
+
+At zoom 3 the two 2.90 m glazed entrance frames measure 70 / 8 = 8.75
+native pixels in the detail artwork at ALDI and Netto. A 1.80 m walker
+projects to 5.39. At zoom 6 these span about 70 and 43 CSS pixels. Feneberg’s
+six panel courses span 108 / 8 = 13.5 native pixels (4.5 m). The old EDEKA’s
+four square roof fittings have 1.58 m bases, about 36% of a 4.41 m parked
+car along the same axis. No intentional scale enlargement. See the
+[photo references](../ATTRIBUTION.md#supermarket-forecourts).
+
 The ordinary forecourt image stays visible while close-zoom detail tiles load.
 Rebuild the export, run
-`node scripts/scene-previews.mjs einkauf-feneberg einkauf-netto einkauf-edeka einkauf-aldi`
+`pnpm review:run node scripts/scene-previews.mjs einkauf-feneberg einkauf-netto einkauf-edeka einkauf-aldi besorgung-aldi besorgung-edeka besorgung-netto einkaufsfahrt`
 and build again to include the guide thumbnails.
 
 ## Venue activities and driving tours

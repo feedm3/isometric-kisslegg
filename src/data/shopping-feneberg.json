@@ -194,8 +194,8 @@
   "decor": {
     "left": 2448,
     "top": 2082,
-    "width": 233,
-    "height": 184
+    "width": 353,
+    "height": 334
   },
   "decorTiles": [
     {
@@ -230,8 +230,8 @@
       "path": "shopping-feneberg/detail-64-128.webp",
       "left": 2537.375,
       "top": 2210.0,
-      "width": 35.5,
-      "height": 30.75
+      "width": 38.625,
+      "height": 58.75
     },
     {
       "path": "shopping-feneberg/detail-128-64.webp",
@@ -242,10 +242,24 @@
     },
     {
       "path": "shopping-feneberg/detail-128-128.webp",
-      "left": 2579.25,
+      "left": 2576.0,
       "top": 2210.0,
-      "width": 49.75,
-      "height": 24.625
+      "width": 64.0,
+      "height": 64.0
+    },
+    {
+      "path": "shopping-feneberg/detail-128-192.webp",
+      "left": 2580.375,
+      "top": 2274.0,
+      "width": 59.625,
+      "height": 64.0
+    },
+    {
+      "path": "shopping-feneberg/detail-128-256.webp",
+      "left": 2627.75,
+      "top": 2338.0,
+      "width": 12.25,
+      "height": 46.375
     },
     {
       "path": "shopping-feneberg/detail-192-64.webp",
@@ -256,10 +270,38 @@
     },
     {
       "path": "shopping-feneberg/detail-192-128.webp",
-      "left": 2670.875,
+      "left": 2640.0,
       "top": 2210.0,
-      "width": 4.5,
-      "height": 2.125
+      "width": 52.0,
+      "height": 25.125
+    },
+    {
+      "path": "shopping-feneberg/detail-192-192.webp",
+      "left": 2640.0,
+      "top": 2332.0,
+      "width": 4.625,
+      "height": 6.0
+    },
+    {
+      "path": "shopping-feneberg/detail-192-256.webp",
+      "left": 2640.0,
+      "top": 2338.0,
+      "width": 64.0,
+      "height": 59.875
+    },
+    {
+      "path": "shopping-feneberg/detail-256-256.webp",
+      "left": 2704.0,
+      "top": 2343.5,
+      "width": 64.0,
+      "height": 39.875
+    },
+    {
+      "path": "shopping-feneberg/detail-320-256.webp",
+      "left": 2768.0,
+      "top": 2339.375,
+      "width": 14.375,
+      "height": 25.625
     }
   ]
 }

@@ -123,46 +123,102 @@
   },
   "decorDensity": 2,
   "decor": {
-    "left": 4647,
+    "left": 4453,
     "top": 1000,
-    "width": 159,
-    "height": 139
+    "width": 353,
+    "height": 220
   },
   "decorTiles": [
     {
-      "path": "shopping-edeka/detail-0-0.webp",
-      "left": 4656.375,
-      "top": 1029.5,
-      "width": 54.625,
-      "height": 28.5
-    },
-    {
       "path": "shopping-edeka/detail-0-64.webp",
-      "left": 4683.125,
-      "top": 1073.0,
-      "width": 27.875,
-      "height": 49.0
+      "left": 4471.875,
+      "top": 1112.875,
+      "width": 14.75,
+      "height": 15.125
     },
     {
-      "path": "shopping-edeka/detail-64-0.webp",
-      "left": 4711.0,
-      "top": 1022.875,
-      "width": 50.125,
-      "height": 41.125
+      "path": "shopping-edeka/detail-0-128.webp",
+      "left": 4471.875,
+      "top": 1128.0,
+      "width": 45.125,
+      "height": 51.5
     },
     {
       "path": "shopping-edeka/detail-64-64.webp",
-      "left": 4711.0,
-      "top": 1064.0,
+      "left": 4540.0,
+      "top": 1114.0,
+      "width": 41.0,
+      "height": 14.0
+    },
+    {
+      "path": "shopping-edeka/detail-64-128.webp",
+      "left": 4517.0,
+      "top": 1128.0,
       "width": 64.0,
-      "height": 56.875
+      "height": 64.0
+    },
+    {
+      "path": "shopping-edeka/detail-64-192.webp",
+      "left": 4528.25,
+      "top": 1192.0,
+      "width": 10.375,
+      "height": 11.5
     },
     {
       "path": "shopping-edeka/detail-128-64.webp",
-      "left": 4775.0,
+      "left": 4581.0,
+      "top": 1092.125,
+      "width": 64.0,
+      "height": 35.875
+    },
+    {
+      "path": "shopping-edeka/detail-128-128.webp",
+      "left": 4581.0,
+      "top": 1128.0,
+      "width": 64.0,
+      "height": 24.375
+    },
+    {
+      "path": "shopping-edeka/detail-192-0.webp",
+      "left": 4656.375,
+      "top": 1029.625,
+      "width": 52.625,
+      "height": 28.375
+    },
+    {
+      "path": "shopping-edeka/detail-192-64.webp",
+      "left": 4645.0,
+      "top": 1073.0,
+      "width": 64.0,
+      "height": 55.0
+    },
+    {
+      "path": "shopping-edeka/detail-192-128.webp",
+      "left": 4645.0,
+      "top": 1128.0,
+      "width": 7.375,
+      "height": 2.5
+    },
+    {
+      "path": "shopping-edeka/detail-256-0.webp",
+      "left": 4709.0,
+      "top": 1022.875,
+      "width": 52.125,
+      "height": 41.125
+    },
+    {
+      "path": "shopping-edeka/detail-256-64.webp",
+      "left": 4709.0,
+      "top": 1064.0,
+      "width": 64.0,
+      "height": 57.25
+    },
+    {
+      "path": "shopping-edeka/detail-320-64.webp",
+      "left": 4773.0,
       "top": 1079.625,
-      "width": 9.5,
-      "height": 12.625
+      "width": 11.5,
+      "height": 13.875
     }
   ]
 }

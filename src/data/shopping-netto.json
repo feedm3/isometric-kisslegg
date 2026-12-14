@@ -131,45 +131,80 @@
   "decorDensity": 2,
   "decor": {
     "left": 4858,
-    "top": 1111,
-    "width": 278,
-    "height": 142
+    "top": 1042,
+    "width": 389,
+    "height": 211
   },
   "decorTiles": [
     {
-      "path": "shopping-netto/detail-128-0.webp",
+      "path": "shopping-netto/detail-128-64.webp",
       "left": 4998.25,
       "top": 1137.125,
       "width": 51.75,
-      "height": 37.875
+      "height": 32.875
     },
     {
-      "path": "shopping-netto/detail-128-64.webp",
-      "left": 5018.875,
-      "top": 1175.0,
-      "width": 31.125,
-      "height": 38.75
+      "path": "shopping-netto/detail-128-128.webp",
+      "left": 5013.75,
+      "top": 1170.0,
+      "width": 36.25,
+      "height": 43.75
     },
     {
       "path": "shopping-netto/detail-192-0.webp",
-      "left": 5050.0,
-      "top": 1126.125,
-      "width": 55.5,
-      "height": 48.875
+      "left": 5073.0,
+      "top": 1083.0,
+      "width": 41.0,
+      "height": 23.0
     },
     {
       "path": "shopping-netto/detail-192-64.webp",
       "left": 5050.0,
-      "top": 1175.0,
+      "top": 1106.0,
       "width": 64.0,
-      "height": 56.375
+      "height": 64.0
+    },
+    {
+      "path": "shopping-netto/detail-192-128.webp",
+      "left": 5050.0,
+      "top": 1170.0,
+      "width": 64.0,
+      "height": 61.375
+    },
+    {
+      "path": "shopping-netto/detail-256-0.webp",
+      "left": 5114.0,
+      "top": 1069.0,
+      "width": 16.875,
+      "height": 17.375
     },
     {
       "path": "shopping-netto/detail-256-64.webp",
       "left": 5114.0,
-      "top": 1209.625,
-      "width": 3.125,
-      "height": 5.0
+      "top": 1147.75,
+      "width": 64.0,
+      "height": 22.25
+    },
+    {
+      "path": "shopping-netto/detail-256-128.webp",
+      "left": 5114.0,
+      "top": 1170.0,
+      "width": 64.0,
+      "height": 44.625
+    },
+    {
+      "path": "shopping-netto/detail-320-64.webp",
+      "left": 5178.0,
+      "top": 1159.875,
+      "width": 50.25,
+      "height": 10.125
+    },
+    {
+      "path": "shopping-netto/detail-320-128.webp",
+      "left": 5178.0,
+      "top": 1170.0,
+      "width": 50.25,
+      "height": 20.0
     }
   ]
 }

@@ -77,10 +77,20 @@ The older EDEKA building at Erlenweg 2 is labelled as the former site in the gui
 The operator lists its new market at Erlenweg 1. The scenes follow the buildings
 visible in the atlas survey. [Feneberg](https://www.feneberg.de/maerkte-service/markt/feneberg-kisslegg/) · [Netto](https://www.netto-online.de/filialen/kisslegg/erlenweg-3/7949) · [ALDI SÜD](https://www.aldi-sued.de/filialen/l/kisslegg/siemensstrasse-5/bl91) · [EDEKA Hammer, Erlenweg 2](https://www.edeka.de/maerkte/038099/) · [EDEKA Hammer, Erlenweg 1](https://www.edeka.de/maerkte/035375/)
 
-The illustrated aisle positions and parking rows use the LGL DOP20, surveyed
-building edges and the town and regional OSM extracts. Doors, signs, fixtures,
-occupancy and journeys are illustrative. No retailer photography or logo artwork
-is included. The OSM-derived shopping routes are available under ODbL 1.0.
+The 14 December 2026 revision uses [local photographs of Netto and Feneberg](https://diebildschirmzeitung.de/kisslegg/grosser-zuspruch-bei-der-eroeffnung-der-neuen-rossmann-filiale-255516/)
+for the yellow entrance, shutters and four south window bays at Netto and
+the six-row green and yellow pattern on Feneberg’s dark cladding. The
+[municipal photographs, pp. 52–53](https://www.kisslegg.de/fileadmin/Dateien/Website/Dateien/Gemeindeinfo-Wirtschaft/Gemeindeentwicklung/1._%C3%84nderung_Erlenweg_-_Textteil.pdf#page=52)
+show an earlier red finish at Netto. The [ALDI exterior photographed by Michael Haas in March 2022](https://www.google.com/maps/place/ALDI+S%C3%9CD/@47.7731153,9.8910158,3a,75y,90t/data=!3m5!1e2!3m3!1sCIHM0ogKEICAgICWse3gxwE!2e10!3e12)
+locates the glass doors at the east end of the arcade under a light ribbed gable.
+The [regional retail atlas, pp. 191–192](https://www.rvbo.de/media/1495de34-eb7c-4e60-b50a-397a4b32fa9d/hhrMtw/RVBO/PDF/06_Konzepte/Regionales%20Einzelhandelskonzept/Endfassung_RVBO_Regionalatlas_internet_557.pdf#page=196)
+shows the former EDEKA footprint. Its visible west wall finish is unconfirmed.
+
+The illustrated roof fields, fittings, aisles and parking rows use LGL LoD2
+and DOP20 (including the [ALDI west slope](https://owsproxy.lgl-bw.de/owsproxy/ows/WMS_LGL-BW_ATKIS_DOP_20_C?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=IMAGES_DOP_20_RGB&STYLES=&SRS=EPSG:25832&WIDTH=600&HEIGHT=900&FORMAT=image/jpeg&BBOX=566720,5291410,566780,5291500))
+and the town and regional OSM extracts. Individual panes, panel divisions,
+roof fitting types, occupancy and journeys are illustrative. No retailer
+photography, signage or logo artwork is included. The OSM-derived shopping routes are available under ODbL 1.0.
 © OpenStreetMap contributors · Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0
 (verändert). Original scene artwork is CC BY 4.0.
 
