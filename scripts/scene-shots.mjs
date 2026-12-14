@@ -155,6 +155,15 @@ for (const key of ["aldi", "feneberg", "edeka", "netto"]) {
 }
 sceneShots.einkaufsfahrt = { selector: '.venue-actor[data-route="tour-car"]', width: 155 };
 sceneShots["venue-parking"] = { selector: '.venue-actor[data-route^="venue-parking-"]', width: 195 };
+for (const id of ["parklauf", "lauf-zellersee", "lauf-ach", "sportplatzrunde"]) {
+  const pair = id === "sportplatzrunde";
+  sceneShots[id] = {
+    selector: `.venue-actor[data-route="${id}"]`,
+    width: pair ? 208 : 114,
+    offsetY: -18,
+    captureTime: new Date(0),
+  };
+}
 sceneShots.spaziergang = { selector: ".walker", width: 90 };
 sceneShots.kreuzung = { selector: ".road-vehicle", width: 135 };
 sceneShots["zaisenhofen-verkehr"] = {

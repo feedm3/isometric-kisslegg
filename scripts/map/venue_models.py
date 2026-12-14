@@ -499,10 +499,80 @@ def playground(m, role, t):
         return x, z
 
 
+def runner(m, shade, phase):
+    # A planted shoe travels backwards relative to the hip for four frames.
+    # The heel then folds up behind the knee before the next landing.
+    ankle = (
+        (0.32, 0.095),
+        (0.16, 0.095),
+        (0, 0.095),
+        (-0.16, 0.095),
+        (-0.32, 0.11),
+        (-0.46, 0.22),
+        (-0.51, 0.35),
+        (-0.43, 0.44),
+        (-0.25, 0.44),
+        (0.01, 0.37),
+        (0.25, 0.26),
+        (0.35, 0.15),
+    )
+    turning = phase == 12
+    t = (phase - 2) * math.tau / 12
+    hip = 0.90 if turning else 0.895 - 0.04 * math.cos(2 * t)
+    shirt = ("e65439", "148c91", "8853bd", "edaf28", "2777bf")[shade]
+    skin = SKIN[shade % len(SKIN)]
+    hair = ("563626", "382a2a", "945231", "44332a", "8e6241")[shade]
+    shorts, white = "273550", "fff7dc"
+    m.oval((0.045, 0, hip + 0.29), (0.18, 0.225, 0.32), shirt)
+    m.oval((0, 0, hip + 0.025), (0.17, 0.22, 0.135), shorts)
+    m.oval((0.13, 0, hip + 0.73), (0.155, 0.155, 0.19), skin)
+    m.oval((0.09, 0, hip + 0.815), (0.17, 0.165, 0.122), hair)
+    if shade in (0, 4):
+        m.oval((0.13, 0, hip + 0.845), (0.177, 0.175, 0.10), white)
+        m.oval((0.27, 0, hip + 0.82), (0.13, 0.15, 0.025), white)
+    elif shade in (1, 2):
+        m.oval(
+            (-0.105, 0, hip + 0.77 + 0.03 * math.sin(2 * t)), (0.11, 0.09, 0.12), hair
+        )
+    for side in (-1, 1):
+        y = 0.108 * side
+        x, z = (0, 0.095) if turning else ankle[(phase + (6 if side < 0 else 0)) % 12]
+        # Solve the forward knee of two 46 cm segments in the sagittal plane.
+        drop = hip - z
+        bend = math.sqrt(max(0, 0.46**2 / (x * x + drop * drop) - 0.25))
+        knee = (0.5 * x + bend * drop, y, hip - drop * 0.5 + bend * x)
+        m.rod((0, y, hip), knee, 0.088, skin)
+        m.rod(
+            (0, y, hip),
+            (0.64 * knee[0], y, hip + 0.64 * (knee[2] - hip)),
+            0.109,
+            shorts,
+        )
+        m.oval(knee, (0.088,) * 3, skin)
+        m.rod(knee, (x, y, z), 0.066, skin)
+        toe = min(0.13, z - 0.095) if x < -0.3 else 0
+        m.oval((x, y, z - 0.015), (0.093, 0.083, 0.08), white)
+        m.rod((x, y, z - 0.015), (x + 0.12, y, z - toe - 0.015), 0.073, white)
+        m.oval((x + 0.115, y, z - toe - 0.035), (0.086, 0.083, 0.06), white)
+        m.rod((x - 0.045, y, z - 0.073), (x + 0.17, y, z - toe - 0.073), 0.022, shirt)
+        m.oval((0.257, side * 0.077, hip + 0.73), (0.017,) * 3, shorts)
+        swing = 0 if turning else side * math.sin(t)
+        shoulder = (0.08, side * 0.215, hip + 0.47)
+        elbow = (0.005 + 0.20 * swing, side * 0.29, hip + 0.23 - 0.06 * swing)
+        hand = (elbow[0] + 0.21, side * 0.225, elbow[2] + 0.105 + 0.16 * swing)
+        m.oval(shoulder, (0.108,) * 3, shirt)
+        m.rod(shoulder, elbow, 0.075, skin)
+        m.oval(elbow, (0.073,) * 3, skin)
+        m.rod(elbow, hand, 0.064, skin)
+        m.oval(hand, (0.075,) * 3, skin)
+
+
 def artwork(role, shade, heading, phase, density):
     m = Miniature(heading, density)
     t = phase * math.tau / 12
-    if role in ("parked", "punto", "tour-car"):
+    if role == "runner":
+        runner(m, shade, phase)
+    elif role in ("parked", "punto", "tour-car"):
         rgb, z = car(
             heading * math.tau / 32,
             tuple(bytes.fromhex(PAINT[shade])),

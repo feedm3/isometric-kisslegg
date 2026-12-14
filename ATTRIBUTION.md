@@ -281,3 +281,21 @@ provided reference dimensions for a historical peat wagon.
 The cut faces, shed, track alignment, cart,
 characters, animals, events and props are fictional. All original illustrations
 are CC BY 4.0.
+
+### Running scenes
+
+The [Strava Global Heatmap](https://www.strava.com/maps/global-heatmap/routes?sport=All&style=standard&terrain=false&labels=true&poi=true&cPhotos=true&3d=false&gColor=blue&gOpacity=100#13.68/47.7838/9.8689)
+and the displayed Schloßpark Loop recommendation were visual references for
+choosing areas on 14 December 2026. The all-sport view does not identify
+runner counts. The [2024 Strava Year in Sport report, p. 12](https://assets.ctfassets.net/wad4jonn1ykp/1sJg4OiBKFoGYDtw9NV9v4/8c39f8a577db84a32cec43055938124c/Strava_Year_in_Sport_-_The_Trend_Report_-_en-US.pdf#page=12)
+gives the global median pace of 6 min 22 s/km. The five runners, individual
+speeds, training sections and timetable are fictional. No Strava imagery,
+personal activity or GPS trace is distributed.
+
+The projected routes in `src/data/runs.json` and the four scene pose files
+derive from the credited OSM extracts (© OpenStreetMap contributors, ODbL 1.0).
+The field lap uses DOP20 cells 566-5292 and 566-5293 (cached edition
+credited above, checked 14 December 2026 in EPSG:25832, easting
+566590–566810 and northing 5292880–5293060). Terrain and foreground
+use the credited regional survey (Datenquelle: LGL-BW, www.lgl-bw.de,
+dl-de/by-2-0, verändert). Original runner artwork is CC BY 4.0.

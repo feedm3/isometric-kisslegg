@@ -942,3 +942,27 @@ decompression the hashed schedule pack starts with a little-endian uint32
 JSON header length and ordered course metadata with row counts. The remaining
 bytes are 24 columns of unrounded little-endian Float64 elapsed time, pose
 and rate triples. Both readers restore the rows once.
+
+## Running scenes
+
+Run `.venv/bin/python scripts/map/runners.py` with the committed regional
+geometry and OSM extracts. After exporting, run
+`pnpm review:run node scripts/scene-previews.mjs parklauf lauf-zellersee lauf-ach sportplatzrunde`
+and build again. [Source notes](../ATTRIBUTION.md#running-scenes)
+
+The park, lake approach and Ach routes use sections of OSM ways 1218931120,
+42378358 and 41731412. Each section fits a timed out-and-back with 1.2 s
+acceleration and braking ramps and a 0.75 s planted turn. Cruise speeds
+are 104%, 100% and 94% of the Strava median speed. The Zellersee section
+ends at metre 98.43, before the walkers at metre 114. At the sports ground
+two runners follow the same 307.74 m circuit inside the grass pitch one
+second apart. The northern sprint strip is separate. All four cameras
+are simplified from the projected foot anchors at 16 samples per second.
+
+A supporting stance (outfit 0, heading 30, phase 2) measures 5.50 native
+pixels at base density and 5.38 at close density, excluding shadow. The
+1.80 m vertical reference is 5.39 native pixels. The corresponding painted
+street walker in a standing pose spans 6.33 and 6.25 including hair and
+projected foot depth. At zoom 6 the runner spans about 43 CSS pixels.
+No deliberate enlargement. Verify the four links at phase zero and compare
+zoom 4 with zoom 8 using the same camera points in `src/data/runs.json`.

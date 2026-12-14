@@ -1,0 +1,1 @@
+{"cell":64,"columns":8,"density":2,"anchorX":32,"anchorY":32,"positionScale":4,"sheetPath":"lauf-ach/actors.rgba.webp","routes":[{"id":"lauf-ach","offset":0,"length":1152,"phase":0,"period":72.0}],"frame":{"left":27,"top":20,"width":11,"height":15},"models":{"folder":"lauf-ach/models","columns":8,"density":16}}

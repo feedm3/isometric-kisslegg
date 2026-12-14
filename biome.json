@@ -21,6 +21,7 @@
       "!src/data/bikepark.json",
       "!src/data/gliders.json",
       "!src/data/walks.json",
+      "!src/data/runs.json",
       "!src/data/cycling-school.json",
       "!src/data/ducks.json",
       "!src/data/schoolyard.json",

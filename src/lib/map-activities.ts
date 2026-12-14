@@ -5,6 +5,7 @@ import neighbourhood from "../data/neighbourhood.json";
 import region from "../data/region.json";
 import discoveries from "../data/resident-discoveries.json";
 import residentDrives from "../data/resident-drives.json";
+import runs from "../data/runs.json";
 import shopping from "../data/shopping.json";
 import station from "../data/station.json";
 import venues from "../data/venues/venue-views.json";
@@ -13,6 +14,7 @@ import { residentJourney, type StoryAt, venueJourney } from "./journey";
 import { lazyLoop } from "./lazy-loop";
 import type { FollowPoint } from "./map-follow";
 import { residentDiscovery, residentMinZoom } from "./resident-discoveries";
+import { driveCamera } from "./resident-drives-camera";
 import type { StationHandoff } from "./station";
 import type { StreetScene } from "./street-sprites";
 import { railBounds, trainMaskZoom, trains } from "./train-routes";
@@ -111,6 +113,32 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
     bounds: bounds.roadTraffic,
     error: "Der Straßenverkehr konnte nicht geladen werden.",
   };
+  const training = [
+    [
+      "parklauf",
+      "Lauf im Schlosspark",
+      "Nördlicher Parkweg",
+      () => import("../data/venues/parklauf.json"),
+    ],
+    [
+      "lauf-zellersee",
+      "Lauf in Richtung Zellersee",
+      "Westlich des Zellersees",
+      () => import("../data/venues/lauf-zellersee.json"),
+    ],
+    [
+      "lauf-ach",
+      "Lauf an der Ach",
+      "Südlich der Wolfegger Ach",
+      () => import("../data/venues/lauf-ach.json"),
+    ],
+    [
+      "sportplatzrunde",
+      "Gemeinsam warmlaufen",
+      "Sportplatz Kißlegg",
+      () => import("../data/venues/sportplatzrunde.json"),
+    ],
+  ] as const;
   const shops = [
     [
       "aldi",
@@ -405,6 +433,23 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
           minZoom: 2.5,
           bounds: site.bounds,
           error: `Die Szene „${details.title}“ konnte nicht geladen werden.`,
+        },
+      };
+    }),
+    ...training.map(([id, title, location, manifest]) => {
+      const { camera, point, bounds } = runs[id];
+      return {
+        id,
+        title,
+        location,
+        ambient: true,
+        pointAt: (seconds: number) => driveCamera(camera, seconds),
+        view: { point, zoom: 6 },
+        layer: {
+          load: lazyLoop(manifest, `${id}/actors`, undefined, "venue-actor"),
+          minZoom: 2.5,
+          bounds,
+          error: `Die Szene „${title}“ konnte nicht geladen werden.`,
         },
       };
     }),

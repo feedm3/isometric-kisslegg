@@ -1,0 +1,1 @@
+{"cell":64,"columns":8,"density":2,"anchorX":32,"anchorY":32,"positionScale":4,"sheetPath":"parklauf/actors.rgba.webp","routes":[{"id":"parklauf","offset":0,"length":1440,"phase":0,"period":90.0}],"frame":{"left":27,"top":20,"width":11,"height":15},"models":{"folder":"parklauf/models","columns":8,"density":16}}
