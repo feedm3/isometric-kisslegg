@@ -272,25 +272,34 @@ test.describe("Burgermoos on Retina screens", () => {
   test("the trail uses the base and slow detail replaces it as a whole", async ({ page }) => {
     const base = page.locator('img.scene-base-decor[src$="/torflore/moor.webp"]');
     const tiles = page.locator('img.scene-decor-tile[src*="/torflore/"]');
-    await page.goto("/?view=-3205.81%2C3246.54%2C3.75");
+    await page.goto("/?view=-3205.81%2C3246.54%2C3.75", { waitUntil: "domcontentloaded" });
+    // The scene attaches its ground image only after the lazy sprite bundle and
+    // poses have loaded. Wait for that scene, not for unrelated map requests.
+    await expect(base).toBeAttached({ timeout: 12_000 });
     await expect(base).toBeInViewport();
-    await page.waitForLoadState("networkidle");
     await expect(tiles).toHaveCount(0);
+
+    const rail = page.locator('img.scene-decor-tile[src$="/torflore/moor-right.webp"]');
     const pending = Promise.withResolvers<void>();
+    let detailRequested = false;
     await page.route("**/torflore/moor-detail.webp", async (route) => {
+      detailRequested = true;
       await pending.promise;
       await route.continue();
     });
     try {
       await page.goto("/?view=-3218,3154,6", { waitUntil: "domcontentloaded" });
-      const rail = page.locator('img.scene-decor-tile[src$="/torflore/moor-right.webp"]');
+      await expect.poll(() => detailRequested, { timeout: 12_000 }).toBe(true);
       await expect(rail).toHaveJSProperty("complete", true);
+      expect(await rail.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(
+        0,
+      );
       await expect(rail).toBeHidden();
-      await expect(base).toBeVisible();
+      await expect(base).toBeInViewport();
     } finally {
       pending.resolve();
     }
     await expect(base).toBeHidden();
-    await expect(tiles.first()).toBeVisible();
+    await expect(rail).toBeVisible();
   });
 });
