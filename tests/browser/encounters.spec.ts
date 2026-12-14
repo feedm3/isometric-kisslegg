@@ -213,6 +213,11 @@ test("the Stolzensee label clears the egg and the three chicks throughout the ac
   await page.goto("/#huehnerzirkus");
   const label = page.locator(".settlement-name span").filter({ hasText: "Stolzensee" });
   const stage = page.locator('canvas[data-map-activity="huehnerzirkus"]');
+  await expect(stage).toBeInViewport();
+  await expect(label).toHaveCount(0);
+  // From the scene at zoom 6, back out to the first half-step with names.
+  for (let i = 0; i < 5; i++)
+    await page.getByRole("button", { name: "Verkleinern", exact: true }).click();
   await expect(label).toBeInViewport();
   await expect(stage).toBeInViewport();
   const a = await label.boundingBox();

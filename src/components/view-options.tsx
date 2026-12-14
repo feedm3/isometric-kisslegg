@@ -1,27 +1,16 @@
-import { Footprints, Layers, MapPin, Tags } from "lucide-react";
+import { Footprints, Layers, Tags } from "lucide-react";
 
 type Props = {
   labels: boolean;
-  poi: boolean;
   playing: boolean;
   ready: boolean;
   toggleLabels: () => void;
-  togglePoi: () => void;
   togglePlaying: () => void;
 };
 
-export function ViewOptions({
-  labels,
-  poi,
-  playing,
-  ready,
-  toggleLabels,
-  togglePoi,
-  togglePlaying,
-}: Props) {
+export function ViewOptions({ labels, playing, ready, toggleLabels, togglePlaying }: Props) {
   const switches = [
     { title: "Ortsnamen", icon: Tags, checked: labels, toggle: toggleLabels },
-    { title: "Sehenswürdigkeiten", icon: MapPin, checked: poi, toggle: togglePoi },
     {
       title: "Leben auf der Karte",
       icon: Footprints,

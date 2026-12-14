@@ -667,7 +667,7 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
-.scene-motif .chapter-chevron {
+.place-row .chapter-chevron {
   margin-left: auto;
   flex: none;
 }
@@ -692,6 +692,9 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
   padding: 7px 8px;
   border-radius: var(--radius-control);
   text-align: left;
+}
+.destination-row {
+  min-height: 44px;
 }
 .place-index picture {
   display: flex;
@@ -846,33 +849,6 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
   min-height: 32px;
   text-underline-offset: 3px;
   font-size: 13px;
-}
-.atlas-pin {
-  display: grid;
-  place-items: center;
-  background: transparent;
-}
-.atlas-pin span {
-  width: 12px;
-  height: 12px;
-  border: 3px solid white;
-  border-radius: 50%;
-  background: #345e4c;
-  box-shadow: 0 1px 5px #293e4288;
-}
-.atlas-label.leaflet-tooltip {
-  background: #fbfbf3ef;
-  border: 1px solid #bdc5ad;
-  border-radius: 4px;
-  padding: 2px 6px;
-  color: #264736;
-  font:
-    600 11px / 1.5 "DM Sans",
-    sans-serif;
-  box-shadow: 0 1px 3px #253c301c;
-}
-.atlas-label:before {
-  display: none;
 }
 .info-dialog {
   width: min(480px, 92vw);

@@ -56,11 +56,12 @@ deployment.
 
 The map opens in the town centre. Drag, pinch, scroll or use the keyboard and zoom controls. After panning or zooming, copy the address to share the view. The `view=x,y,zoom` query stores the center in native atlas pixels and the zoom level, so another screen opens on the same spot.
 
-The guide can be closed and reopened with **Entdecken**. Select a place on
-the map to open its details. The fragment in the address bar
-links directly to that place. Open **Ebenen** beside the zoom controls to change the map display. **Ortsnamen** controls settlement labels down to
-hamlets and farmsteads. **Sehenswürdigkeiten** independently controls
-the guide pins. **Leben auf der Karte** pauses or resumes walkers, drivers, mallards, park guests and bike-park riders. Open **Zum Parkfest** in the Neues Schloss or Schlosspark guide to see the 50-person gathering. Reduced-motion preferences start the map paused.
+Open **Entdecken** and expand **Orte** to visit a place and read its details.
+The fragment in the address bar links directly to that place. Open **Ebenen**
+beside the zoom controls to change the map display. **Ortsnamen** controls
+clickable villages in the overview and smaller settlement labels down to
+hamlets and farmsteads. At zoom 4 and above the map hides all place names.
+**Leben auf der Karte** pauses or resumes walkers, drivers, mallards, park guests and bike-park riders. Open **Zum Parkfest** in the Neues Schloss or Schlosspark guide to see the 50-person gathering. Reduced-motion preferences start the map paused.
 
 Choose **Überrasch mich** (the dice in the header) to visit a listed or hidden
 activity. The picker varies the activity before repeating a garden routine at

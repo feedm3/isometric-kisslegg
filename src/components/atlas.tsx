@@ -46,8 +46,6 @@ export default function Atlas({
     (open ? closeButton : openButton).current?.focus({ preventScroll: true });
   }
   const [labels, setLabels] = useState(true);
-  const [poi, setPoi] = useState(true);
-  const [scenePins, setScenePins] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [sceneErrors, setSceneErrors] = useState<string[]>([]);
   const [activities, setActivities] = useState<MapActivity[] | null>(null);
@@ -69,7 +67,6 @@ export default function Atlas({
     setDrawer(true);
   }, [placeIdeas]);
   const watched = watchedActivity?.id ?? null;
-  const visiblePins = poi && (!watchedActivity || scenePins);
   const ready = activities !== null;
   const [failed, setFailed] = useState(false);
   const [releaseChanged, setReleaseChanged] = useState(false);
@@ -91,7 +88,6 @@ export default function Atlas({
     }
     replaceMapTarget(activity.id);
     select(null);
-    setScenePins(false);
     setWatchedActivity(activity);
     setDrawer(false);
     if (moveCamera) api.current?.watch(activity);
@@ -140,7 +136,6 @@ export default function Atlas({
         sceneBounds,
         initial: target,
         initialView: view,
-        pick: openPlace,
         pickActivity: openActivity,
         routeChanged: setRoute,
         driveChanged: setDriveStatus,
@@ -186,8 +181,8 @@ export default function Atlas({
     };
   }, [openActivity, openPlace, openRegion, sceneBounds]);
   useEffect(() => {
-    if (ready) api.current?.showPlaces(selected, labels, visiblePins);
-  }, [ready, selected, labels, visiblePins]);
+    if (ready) api.current?.showNames(labels);
+  }, [ready, labels]);
   function dismiss() {
     api.current?.saveView();
     setWatchedActivity(null);
@@ -318,14 +313,9 @@ export default function Atlas({
           <div className="map-tools">
             <ViewOptions
               labels={labels}
-              poi={visiblePins}
               playing={route?.playing ?? playing}
               ready={ready}
               toggleLabels={() => setLabels(!labels)}
-              togglePoi={() => {
-                if (watchedActivity) setScenePins(true);
-                setPoi(!visiblePins);
-              }}
               togglePlaying={() => {
                 if (route && editor) {
                   editor.route.toggle();
@@ -420,6 +410,7 @@ export default function Atlas({
           ) : (
             <PlaceGuide
               selected={selected}
+              openPlace={openPlace}
               activities={activities ?? []}
               unlocked={unlocked}
               tracking={tracking}

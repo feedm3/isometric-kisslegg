@@ -1,36 +1,9 @@
-import { devices, expect, type Page, test } from "@playwright/test";
+import { devices, expect, test } from "@playwright/test";
 import atlas from "../../src/data/atlas.json";
 import footprint from "../../src/data/footprint.json";
+import { expectSameView, renderedView } from "./map-view";
 
 const homeView = { x: 1838.51, y: 1016.47, scale: 2 ** (3.75 - atlas.nativeZoom) };
-
-// Measure the artwork under the center of the actual map pane, independently of the URL.
-async function renderedView(page: Page) {
-  return page
-    .locator('img[src$="/map/region-overview.webp"]')
-    .evaluate((image, [west, north, east]) => {
-      const art = image.getBoundingClientRect();
-      const pane = image.closest(".map-canvas")?.getBoundingClientRect();
-      if (!pane) throw Error("Map pane missing");
-      const scale = art.width / (east - west);
-      return {
-        x: west + (pane.x + pane.width / 2 - art.x) / scale,
-        y: north + (pane.y + pane.height / 2 - art.y) / scale,
-        scale,
-      };
-    }, footprint.bounds);
-}
-
-async function expectSameView(page: Page, expected: Awaited<ReturnType<typeof renderedView>>) {
-  await expect(page.locator(".leaflet-tile-loaded").first()).toBeVisible();
-  await expect
-    .poll(async () => {
-      const view = await renderedView(page);
-      if (Math.abs(view.scale - expected.scale) > 0.001) return Infinity;
-      return Math.hypot(view.x - expected.x, view.y - expected.y) * expected.scale;
-    })
-    .toBeLessThan(2);
-}
 
 test("Back restores a shared northern view after following a place link", async ({ page }) => {
   await page.goto("/?view=1086,-42,3.5");
@@ -128,7 +101,7 @@ test("locating keeps the device fix out of copied and reloaded URLs", async ({ p
   await expect(page.locator(".current-location")).toBeInViewport();
   await page.locator(".map-canvas").focus();
   await page.keyboard.press("Control+ArrowRight");
-  await page.locator(".atlas-pin").first().focus();
+  await page.getByRole("button", { name: "Mein Standort" }).focus();
   await page.keyboard.press("ArrowRight");
   await page.getByRole("button", { name: "Vergrößern", exact: true }).click();
   await page.setViewportSize({ width: 980, height: 680 });

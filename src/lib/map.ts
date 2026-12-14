@@ -124,7 +124,6 @@ type Options = {
   editMode: boolean;
   initial: string;
   initialView: MapView | null;
-  pick: (id: PlaceId) => void;
   pickActivity: (activity: MapActivity) => void;
   routeChanged: (state: RouteState | null) => void;
   driveChanged: (status: string) => void;
@@ -468,20 +467,8 @@ export function createMap(node: HTMLElement, options: Options) {
   }
   new NetworkTracks().addTo(map);
   const labels = L.layerGroup().addTo(map);
-  const pins = L.layerGroup().addTo(map);
   const major = new Set(villages.map((v) => v.name));
-  let selected: PlaceId | null = null,
-    namesEnabled = true,
-    pinsEnabled = true;
-  function activate(layer: L.LayerGroup, marker: L.Marker, callback: () => void) {
-    if (options.editMode) {
-      marker.options.interactive = false;
-      marker.options.keyboard = false;
-      marker.addTo(layer);
-      return;
-    }
-    activateMarker(marker.addTo(layer), callback);
-  }
+  let namesEnabled = true;
   // Reserve the entire motion envelope, including props that disappear
   // between poses. An OSM settlement node can sit right inside a scene.
   const stories = activities.flatMap(({ groupBounds, layer }) =>
@@ -505,8 +492,9 @@ export function createMap(node: HTMLElement, options: Options) {
     nameZoom = map.getZoom();
     labels.clearLayers();
     const zoom = map.getZoom();
+    if (!namesEnabled || zoom >= 4) return;
     const occupied: L.Bounds[] = [];
-    if (namesEnabled && zoom < 0.75) {
+    if (zoom < 0.75) {
       const anchors = villages.map((v) => map.latLngToContainerPoint(coord(v.point)));
       occupied.push(...anchors.map((p) => L.bounds(p.subtract([4, 4]), p.add([4, 4]))));
       const size = map.getSize();
@@ -516,6 +504,8 @@ export function createMap(node: HTMLElement, options: Options) {
         const label = document.createElement("span");
         label.textContent = village.name;
         const marker = L.marker(anchor, {
+          interactive: !options.editMode,
+          keyboard: !options.editMode,
           zIndexOffset: 3000,
           title: village.name,
           alt: village.name,
@@ -526,11 +516,13 @@ export function createMap(node: HTMLElement, options: Options) {
             iconAnchor: [5, 5],
           }),
         });
-        activate(labels, marker, () => {
-          navigate(() => map.setView(anchor, 2, { animate: false }));
-          options.village();
-          node.focus({ preventScroll: true });
-        });
+        marker.addTo(labels);
+        if (!options.editMode)
+          activateMarker(marker, () => {
+            navigate(() => map.setView(anchor, 2, { animate: false }));
+            options.village();
+            node.focus({ preventScroll: true });
+          });
         // The font and padding determine the actual space this label occupies.
         const width = label.offsetWidth,
           height = label.offsetHeight;
@@ -575,7 +567,7 @@ export function createMap(node: HTMLElement, options: Options) {
         }
       }
     }
-    if (namesEnabled && zoom >= -1.75) {
+    if (zoom >= -1.75) {
       const view = map.getBounds().pad(0.08);
       const scale = map.getZoomScale(zoom, atlas.nativeZoom);
       for (const settlement of visibleSettlements) {
@@ -616,40 +608,6 @@ export function createMap(node: HTMLElement, options: Options) {
       }
     }
   }
-  function refreshPins() {
-    pins.clearLayers();
-    if (!pinsEnabled) return;
-    const zoom = map.getZoom();
-    const visiblePins: L.Point[] = [];
-    for (const place of places) {
-      if (place.group !== "landmark" && place.listed === false && place.id !== selected) continue;
-      const at = coord(points[place.id]);
-      if (zoom < 0.75) {
-        const p = map.latLngToContainerPoint(at);
-        if (visiblePins.some((v) => v.distanceTo(p) < 34)) continue;
-        visiblePins.push(p);
-      }
-      const tooltip = document.createElement("span");
-      tooltip.textContent = place.name;
-      const marker = L.marker(at, {
-        title: place.name,
-        alt: place.name,
-        keyboard: true,
-        icon: L.divIcon({
-          className: "atlas-pin",
-          html: "<span></span>",
-          iconSize: [20, 20],
-          iconAnchor: [10, 10],
-        }),
-      }).bindTooltip(tooltip, {
-        permanent: zoom >= 0.75,
-        direction: place.id === "park" ? "right" : "top",
-        offset: place.id === "park" ? [7, 0] : [0, -6],
-        className: "atlas-label",
-      });
-      activate(pins, marker, () => options.pick(place.id));
-    }
-  }
   function limits() {
     const size = map.getSize();
     const fit =
@@ -678,7 +636,7 @@ export function createMap(node: HTMLElement, options: Options) {
   }
   const observer = new ResizeObserver(resize);
   observer.observe(node);
-  map.on("zoomend", limits).on("moveend resize", refreshNames).on("zoomend", refreshPins);
+  map.on("zoomend", limits).on("moveend resize", refreshNames);
   limits();
   const setStreetLife = streetLife(map, activities, abort.signal, options.sceneError, clock);
   const traffic = map.getPane("traffic");
@@ -791,13 +749,10 @@ export function createMap(node: HTMLElement, options: Options) {
     activities,
     surprise: (current?: string) => surprise(clock.seconds(), current),
     watch,
-    showPlaces: (nextSelected: PlaceId | null, names: boolean, pins: boolean) => {
-      selected = nextSelected;
-      if (namesEnabled !== names) nameCenter = undefined;
-      namesEnabled = names;
-      pinsEnabled = pins;
+    showNames: (enabled: boolean) => {
+      namesEnabled = enabled;
+      nameCenter = undefined;
       refreshNames();
-      refreshPins();
     },
     motion: (playing: boolean) => {
       liveMotion = playing;

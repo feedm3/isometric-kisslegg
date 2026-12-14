@@ -182,9 +182,12 @@ settlement. For historical details, link the municipality, the operator or the
 regional tourism office. Rebuild the atlas to update projected positions and
 thumbnails.
 
-Every landmark has a map pin. Stories have a pin when listed or selected
-through a direct link. The sidebar lists scenes. For
-scene thumbnails, add each listed activity’s ID, actor selector and crop width
+The sidebar groups landmarks and listed stories under **Orte**. Direct links
+also open unlisted stories. These destinations have no map pins. The overview
+shows clickable village names below zoom 0.75. Smaller settlement names
+appear from zoom −1.75, subject to spacing, and disappear at zoom 4.
+
+For scene thumbnails, add each listed activity’s ID, actor selector and crop width
 to `scripts/scene-shots.mjs`. The complete guide needs previews for ambient
 activities too. Repeated resident motifs share a representative thumbnail
 (`resident-<styleIndex>`) while each location keeps its own link. For the

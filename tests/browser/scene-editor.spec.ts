@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { version } from "../../package.json";
 import atlas from "../../src/data/atlas.json";
 import { readRoadAssets, witness } from "../road-assets";
+import { expectSameView, renderedView } from "./map-view";
 
 test("scene ideas round-trip through the editor, native map coordinates and JSON", async ({
   page,
@@ -16,13 +17,15 @@ test("scene ideas round-trip through the editor, native map coordinates and JSON
   const description = page.getByRole("textbox", { name: "Was passiert hier?" });
   const visibility = page.getByRole("checkbox", { name: "In der Seitenleiste zeigen" });
   const save = page.getByRole("button", { name: "Speichern", exact: true });
-  const palace = page.locator('.atlas-pin[title="Neues Schloss"]');
-  await expect(palace).toBeVisible();
-  const center = await palace.evaluate((marker) => {
-    const rect = marker.getBoundingClientRect();
-    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
-  });
-  // A landmark underneath the cursor must not hijack the editor.
+  await expectSameView(page, { x, y, scale: 2 });
+  // The pane and the rendered artwork can round their origins differently.
+  const view = await renderedView(page);
+  const pane = await map.boundingBox();
+  if (!pane) throw Error("Missing editor map");
+  const center = {
+    x: Math.round(pane.x + pane.width / 2 + (x - view.x) * view.scale),
+    y: Math.round(pane.y + pane.height / 2 + (y - view.y) * view.scale),
+  };
   await page.mouse.click(center.x, center.y);
   await expect(description).toBeFocused();
   await description.fill("   ");
@@ -70,17 +73,7 @@ test("scene ideas round-trip through the editor, native map coordinates and JSON
   await page.goto(scenes[1].link);
   await expect(page.getByRole("list", { name: "Szenen", exact: true })).toBeVisible();
   await expect(page.locator(".idea-pin")).toHaveCount(0);
-  await expect(palace).toBeVisible();
-  const offset = await palace.evaluate((marker) => {
-    const rect = marker.getBoundingClientRect();
-    const pane = marker.closest(".map-canvas")?.getBoundingClientRect();
-    if (!pane) throw Error("Map missing");
-    return [
-      rect.x + rect.width / 2 - pane.x - pane.width / 2,
-      rect.y + rect.height / 2 - pane.y - pane.height / 2,
-    ];
-  });
-  expect(Math.hypot(offset[0] + 120, offset[1] - 80)).toBeLessThan(2);
+  await expectSameView(page, { x: x + 60, y: y - 40, scale: 2 });
   await map.click({ position: { x: 120, y: 120 } });
   await expect(description).toHaveCount(0);
 });

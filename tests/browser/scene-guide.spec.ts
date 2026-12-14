@@ -26,7 +26,7 @@ test("scene rows frame their activity and keep the guide ready for the next pick
   await expect(page.getByRole("heading", { name: "Szenen", exact: true })).toBeVisible();
   const guide = page.getByRole("complementary");
   await expect(guide.getByRole("button", { name: /^(Szenen|Orte)$/ })).toHaveCount(0);
-  await expect(guide.getByText("Altes Schloss", { exact: true })).toHaveCount(0);
+  await expect(guide.getByText("Altes Schloss", { exact: true })).toBeHidden();
   const scenes = page.getByRole("list", { name: "Szenen" });
   await expect(
     scenes.getByRole("button", {
@@ -85,14 +85,13 @@ test("choosing a scene on a phone reveals the map and preserves the scene list",
   await expect(row).toHaveAttribute("aria-current", "location");
 });
 
-test("dragging away from Parkfest restores the guide and landmarks at the same zoom", async ({
+test("dragging away from Parkfest keeps the map free of place pins at the same zoom", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/#parkfest");
   const scene = page.getByRole("button", { name: /Parkfest mit Livemusik.*Zum Ort/ });
   await expect(scene).toHaveAttribute("aria-current", "location");
-  await expect(page.locator(".atlas-pin")).toHaveCount(0);
   const overview = page.locator('img[src$="/map/region-overview.webp"]');
   const scale = (await overview.boundingBox())?.width;
   await page.mouse.move(260, 360);
@@ -100,10 +99,10 @@ test("dragging away from Parkfest restores the guide and landmarks at the same z
   await page.mouse.move(340, 385, { steps: 8 });
   await page.mouse.up();
   await expect(scene).not.toHaveAttribute("aria-current", "location");
-  await expect(page.locator(".atlas-pin").first()).toBeAttached();
+  await expect(page.locator(".map-canvas")).not.toContainText("Neues Schloss");
   await page.getByRole("button", { name: "Ebenen" }).click();
   await expect(page.getByRole("switch", { name: "Ortsnamen" })).toBeChecked();
-  await expect(page.getByRole("switch", { name: "Sehenswürdigkeiten" })).toBeChecked();
+  await expect(page.getByRole("switch", { name: "Sehenswürdigkeiten" })).toHaveCount(0);
   await expect(page).toHaveURL(/\?view=[^#]+$/);
   expect((await overview.boundingBox())?.width).toBe(scale);
 });
@@ -123,7 +122,7 @@ test("the layers panel opens above the map controls on a narrow phone", async ({
   expect(locationBox.x + locationBox.width).toBeLessThan(discoverBox.x);
   await layers.click();
   const panel = page.getByRole("region", { name: "Ebenen" });
-  await expect(panel.getByRole("switch")).toHaveCount(3);
+  await expect(panel.getByRole("switch")).toHaveCount(2);
   const panelBox = await panel.boundingBox();
   if (!panelBox) throw Error("Missing layers panel");
   expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(layersBox.y);
