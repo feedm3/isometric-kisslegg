@@ -8,6 +8,9 @@ import airfield from "../src/data/gliders.json" with { type: "json" };
 // uses the optional custom view. Browser tests always open the public hash.
 /** @type {Record<string, {selector: string, width: number, offsetY?: number, view?: string, captureTime?: Date}>} */
 export const sceneShots = {
+  burgermoos: { selector: 'canvas[data-route="burgermoos-56699497-1"]', width: 181 },
+  "zellersee-runde": { selector: 'canvas[data-route="zellersee-runde-42378358-0"]', width: 158 },
+  wiesengaenger: { selector: 'canvas[data-route="wiesengaenger-30079890-0"]', width: 159 },
   torflore: {
     selector: 'canvas[data-map-activity="torflore"]',
     width: 215,

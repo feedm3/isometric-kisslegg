@@ -91,3 +91,50 @@ PY
 Check the trail view, `#torflore` and `?view=-3217.625,3154.25,6`.
 The browser tests cover the moving cart, close-up detail and the
 fallback image when the detail request fails.
+
+## The Burgermoos nature trail
+
+The [municipal trail](https://www.kisslegg.de/gaeste/erleben-entdecken/ausflugsziele/erlebnispfad-burgermoos)
+runs from the recreation area to a fork. The circuit heads south, west
+across the forest, north along the former peat railway and east beside the
+modern railway before turning back to the fork. The signed ways in
+[hikers.py](../scripts/map/hikers.py) follow [OSM relation 18587869](https://www.openstreetmap.org/relation/18587869).
+The circuit measures 2,997 m. Walking the 468 m approach twice brings the
+total to 3.93 km. Five separate stretches are tagged as boardwalk.
+The original regional decks supply the elevation and the near railing
+masks. The weathering, 24 cm plank pitch, fastenings, cotton grass,
+moss cushions and gravel are illustrations. The trail painter sets boards by the nearest
+verge. Locations are approximate, especially OSM boards 3–5 marked for
+position checks. Board 7 is shifted 3 m along the same verge so a
+foreground tree does not hide the panel. The double board at station 6 has two mapped nodes.
+
+Seventeen people in nine parties move on selected stretches at walking
+speed. Each takes a break and retraces the path. On the boardwalk a family
+walks single file with 1.6 m between foot anchors. Open **#burgermoos** to
+follow them. Two more pairs walk on the [Ortsrunde](https://www.allgaeu.de/touren/trilogie-rundgang-kisslegg)
+west of the Zellersee (**#zellersee-runde**, OSM 42378358) and on the
+[Wiesengänger stage to Kißlegg](https://www.allgaeu.de/touren/wandertrilogie-wiesengaenger-13-eintuernen-kisslegg)
+beside the Obersee (**#wiesengaenger**, OSM 30079890). Each hash follows
+the first walker of a group. Selecting a person follows that individual.
+
+At 20 samples per native pixel, a standing adult in the ochre hat at
+heading 15 spans 6.45 native pixels and the child 4.40, excluding shadows.
+At zoom 6 these are 52 and 35 CSS pixels. The nearby peat worker with hat
+measures 6.2 native pixels and the upright 1.80 m reference 5.39. The
+rounded head, hat brim and boots are enlarged slightly for legibility.
+The 0.31 m backpack radius projects to about 1.86 native pixels for its
+full height. An illustrated information board reaches 5.72 native pixels
+(1.91 m), a signpost 6.7 (2.24 m) and the bench back 2.8 (0.94 m).
+These are model dimensions, not measurements of the site.
+
+With the cached town depth and height grids, regional packs and terrain
+archives, run from the root:
+
+```sh
+.venv/bin/python scripts/map/hikers.py
+.venv/bin/python scripts/map/hiking_trail.py
+.venv/bin/python -m unittest discover -s scripts/map -p test_hikers.py
+pnpm build
+pnpm review:run node scripts/scene-previews.mjs burgermoos zellersee-runde wiesengaenger
+pnpm build
+```

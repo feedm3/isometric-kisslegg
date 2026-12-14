@@ -1,6 +1,7 @@
 import works from "../data/concrete-works-view.json";
 import encounters from "../data/encounters.json";
 import airfield from "../data/gliders.json";
+import hikes from "../data/hikes.json";
 import neighbourhood from "../data/neighbourhood.json";
 import region from "../data/region.json";
 import discoveries from "../data/resident-discoveries.json";
@@ -522,6 +523,30 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
         error: `Die Szene „${title}“ konnte nicht geladen werden.`,
       },
     })),
+    ...(
+      [
+        ["burgermoos", "Familienausflug ins Burgermoos", "Erlebnispfad · Bohlensteg"],
+        ["zellersee-runde", "Am Zellersee entlang", "Ortsrunde · Westufer"],
+        ["wiesengaenger", "Auf dem Wiesengängerweg", "Obersee · Richtung Strandbad"],
+      ] as const
+    ).map(([id, title, location]) => {
+      const { camera, bounds } = hikes[id];
+      return {
+        id,
+        title,
+        location,
+        ambient: id !== "burgermoos",
+        view: { point: camera[0].slice(1), zoom: 6 },
+        pointAt: (elapsed: number) => driveCamera(camera, elapsed),
+        layer: {
+          bounds,
+          minZoom: 2.5,
+          load: async (pane: HTMLElement, signal: AbortSignal, refresh: () => void) =>
+            (await import("./hiking")).hiking(id, pane, signal, refresh),
+          error: `Die Wanderung „${title}“ konnte nicht geladen werden.`,
+        },
+      };
+    }),
     {
       id: "spaziergang",
       ambient: true,

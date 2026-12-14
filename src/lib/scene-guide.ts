@@ -100,6 +100,8 @@ const chapters = [
       "grosse-landpartie",
       "einkaufsfahrt",
       "spaziergang",
+      "zellersee-runde",
+      "wiesengaenger",
       "parklauf",
       "lauf-zellersee",
       "lauf-ach",

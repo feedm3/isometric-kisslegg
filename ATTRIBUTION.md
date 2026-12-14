@@ -282,6 +282,22 @@ The cut faces, shed, track alignment, cart,
 characters, animals, events and props are fictional. All original illustrations
 are CC BY 4.0.
 
+### Walking parties and the Burgermoos trail
+
+The [hiking scenes](docs/moor-scenes.md#the-burgermoos-nature-trail) use
+© OpenStreetMap contributors (ODbL 1.0). Ways and projected board, bench
+and fingerpost positions were selected from the 2026-11-30 Geofabrik
+extract credited above. Route references are
+[13](https://www.openstreetmap.org/relation/18587869),
+[1](https://www.openstreetmap.org/relation/18580960) and
+[Wiesengänger 13](https://www.openstreetmap.org/relation/19825199).
+Modified LGL terrain, building and vegetation data supply ground positions
+and foreground masking under the licences above. The clothing, group
+sizes, walks, furniture and path textures are original illustrations
+(CC BY 4.0). The town and Allgäu tourism descriptions linked in the
+[scene notes](docs/moor-scenes.md#the-burgermoos-nature-trail) provided
+context. No guide artwork or trail map was copied.
+
 ### Running scenes
 
 The [Strava Global Heatmap](https://www.strava.com/maps/global-heatmap/routes?sport=All&style=standard&terrain=false&labels=true&poi=true&cPhotos=true&3d=false&gColor=blue&gOpacity=100#13.68/47.7838/9.8689)
