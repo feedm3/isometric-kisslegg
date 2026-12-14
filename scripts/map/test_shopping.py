@@ -22,6 +22,23 @@ class ParkingRelocation(unittest.TestCase):
 
 
 class PaintedForecourts(unittest.TestCase):
+    def sample(self, key, x, y, *, detail=True):
+        manifest = json.loads((ROOT / f"src/data/shopping-{key}.json").read_text())
+        tiles = (
+            manifest["decorTiles"]
+            if detail
+            else [dict(manifest["decor"], path=f"shopping-{key}/forecourt.rgba.webp")]
+        )
+        for tile in tiles:
+            dx, dy = x - tile["left"], y - tile["top"]
+            if 0 <= dx < tile["width"] and 0 <= dy < tile["height"]:
+                with Image.open(ROOT / "public/map" / tile["path"]) as image:
+                    scale = image.width / tile["width"]
+                    return image.convert("RGBA").getpixel(
+                        (int(dx * scale), int(dy * scale))
+                    )
+        self.fail(f"{key}: no {'detail' if detail else 'base'} coverage at {x}, {y}")
+
     def test_both_resolutions_leave_the_old_billboard_faces_clear(self):
         # Native atlas coordinates in the middle of the old two-post panels.
         for key, x, y in (
@@ -30,22 +47,20 @@ class PaintedForecourts(unittest.TestCase):
             ("edeka", 4703.77, 1102.10),
             ("feneberg", 2546.54, 2231.44),
         ):
-            manifest = json.loads((ROOT / f"src/data/shopping-{key}.json").read_text())
-            base = dict(manifest["decor"], path=f"shopping-{key}/forecourt.rgba.webp")
-            for tile in [base, *manifest["decorTiles"]]:
-                dx, dy = x - tile["left"], y - tile["top"]
-                if 0 <= dx < tile["width"] and 0 <= dy < tile["height"]:
-                    with (
-                        self.subTest(asset=tile["path"]),
-                        Image.open(ROOT / "public/map" / tile["path"]) as image,
-                    ):
-                        scale = image.width / tile["width"]
-                        self.assertLess(
-                            image.convert("RGBA").getpixel(
-                                (int(dx * scale), int(dy * scale))
-                            )[3],
-                            8,
-                        )
+            for detail in (False, True):
+                with self.subTest(key=key, detail=detail):
+                    self.assertLess(self.sample(key, x, y, detail=detail)[3], 8)
+
+    def test_netto_gable_meets_the_roof(self):
+        # Trace the formerly open wedge from the right eave towards the ridge.
+        for x, y in (
+            (5113.13, 1158.88),
+            (5115.84, 1160.50),
+            (5119.45, 1162.66),
+            (5123.07, 1164.82),
+        ):
+            with self.subTest(x=x):
+                self.assertEqual(self.sample("netto", x, y)[3], 255)
 
     def test_painted_entrances_fit_an_adult_and_a_transom(self):
         # Trace the blue-grey glass and framing through the middle of a
@@ -66,5 +81,7 @@ class PaintedForecourts(unittest.TestCase):
                         if foot - 11 < y < foot + 1 and alpha and b - r > 12:
                             glass.append(y)
             with self.subTest(key=key):
+                # The foreground just past the threshold belongs to the paving.
+                self.assertEqual(self.sample(key, x, foot + 0.5)[3], 0)
                 self.assertAlmostEqual(max(glass), foot, delta=0.2)
                 self.assertAlmostEqual(max(glass) - min(glass), 8.68, delta=0.25)

@@ -5,10 +5,26 @@ on the far side of the building hidden. See ATTRIBUTION.md for the imagery.
 """
 
 import numpy as np
+from raster import project
+
+DECOR_DENSITY = 8
 
 # The glazed entrance is at the east end of the south arcade.
 ALDI_DOOR = 14.45
 ALDI_APPROACH = [(ALDI_DOOR, -4), (ALDI_DOOR, 0.5)]
+
+
+def strip_spacing(axes, along, across, pitch, width):
+    """Snap repeated strips to whole detail pixels across their projected run."""
+
+    def delta(x, y, z):
+        return np.subtract(project(*([x, y] @ axes), z), project(0, 0, 0))
+
+    # Measure horizontally for steep lines, vertically for shallow ones.
+    dx, dy = delta(*along)
+    sx, sy = delta(*across)
+    pixels = abs(dx * sy - dy * sx) / max(abs(dx), abs(dy)) * DECOR_DENSITY
+    return round(pitch * pixels) / pixels, max(1, round(width * pixels)) / pixels
 
 
 class Wall:
@@ -45,25 +61,18 @@ class Wall:
         self.panel(a, b, eave - 0.22, eave, "848681")
         self.panel(a, b, eave - 0.08, eave, "babbb2")
 
-    def gable(self, a, ridge, b, low, peak, colour, *, left=None, right=None):
+    def gable(self, axes, a, ridge, b, low, peak, colour, *, left=None, right=None):
         left = low if left is None else left
         right = low if right is None else right
-        self.faces.append(
-            (
-                [
-                    self.point(a, low),
-                    self.point(a, left),
-                    self.point(ridge, peak),
-                    self.point(b, right),
-                    self.point(b, low),
-                ],
-                colour,
-            )
-        )
-        for u in np.arange(a + 0.24, b, 0.24):
+        edge = self.point(a, left), self.point(ridge, peak), self.point(b, right)
+        self.faces.append(([self.point(a, low), *edge, self.point(b, low)], colour))
+        across = (1, 0, 0) if self.south is not None else (0, 1, 0)
+        pitch, width = strip_spacing(axes, (0, 0, 1), across, 0.24, 0.045)
+        for u in np.arange(a + pitch, b, pitch):
             top = np.interp(u, [a, ridge, b], [left, peak, right])
-            self.panel(u - 0.045, u, low, top, "777d7c")
+            self.panel(u - width, u, low, top, "777d7c")
         self.panel(a, b, low - 0.16, low, "565d5d")
+        return edge
 
     def glazing(self, a, b, sill, head, panes):
         self.panel(a, b, sill, head, "38494c")
@@ -120,25 +129,39 @@ def roof_light(faces, x, y, plane):
         )
 
 
-def aldi(faces):
+def aldi(faces, axes):
     # LoD2 2747187910 and 1724624355. The covered arcade follows the
     # pitch of the main roof across the entire south end.
     front = Wall(faces, south=-0.52)
-    front.cladding(-8.33, 17.05, 12.95, 17.96, "edeadc")
-    front.panel(-0.21, 17.05, 12.95, 14.22, "a49e90")
-    front.gable(-8.33, 4.38, 17.05, 17.96, 22.06, "c4c6bf")
-    front.panel(-0.21, 17.05, 14.22, 17.83, "aba699")
+    # The paved forecourt meets the doors above the LoD2 foundation.
+    paving = 14.22
+
+    # The west corner sits 15 cm lower. Continue the paving around the
+    # corner so the underlying survey facade cannot show below the sill.
+    def pavement(x, y):
+        return (
+            14.07
+            + max(0, x + 8.36) * (paving - 14.07) / 8.15
+            - max(0, y + 0.52) * 0.028
+        )
+
+    rectangle(faces, -8.96, -2.02, 8.75, 1.5, pavement, "c9c3b5")
+    rectangle(faces, -8.96, -0.52, 0.6, 28.35, pavement, "c9c3b5")
+    front.cladding(-8.36, -0.21, 14.07, 17.96, "edeadc")
+    front.cladding(-0.21, 17.05, paving, 17.96, "edeadc")
+    front.gable(axes, -8.33, 4.38, 17.05, 17.96, 22.06, "c4c6bf")
+    front.panel(-0.21, 17.05, paving, 17.83, "aba699")
     front.glazing(-0.15, 12.22, 14.56, 17.15, 10)
-    front.doors(14.22, ALDI_DOOR)
+    front.doors(paving, ALDI_DOOR)
     for x in (-0.21, 3.9, 8, 12.1, 16.65):
-        front.panel(x, x + 0.18, 14.22, 17.86, "485456")
-        front.panel(x, x + 0.05, 14.22, 17.86, "88908c")
+        front.panel(x, x + 0.18, paving, 17.86, "485456")
+        front.panel(x, x + 0.05, paving, 17.86, "88908c")
     side = Wall(faces, west=-8.36)
     side.cladding(-0.53, 27.83, 12.95, 17.96, "d1cebf")
     side.cladding(41.61, 58.55, 12.95, 17.96, "d1cebf")
     wing = Wall(faces, west=-15.51)
     wing.cladding(27.82, 41.61, 12.95, 17.96, "d1cebf")
-    wing.gable(27.82, 34.68, 41.61, 17.96, 20.21, "939b9b")
+    wing.gable(axes, 27.82, 34.68, 41.61, 17.96, 20.21, "939b9b")
     Wall(faces, south=27.82).cladding(-15.51, -8.36, 12.95, 17.96, "dedbcc")
     Wall(faces, south=6.7).cladding(17.04, 21.13, 12.95, 17.90, "dedbcc")
 
@@ -171,28 +194,32 @@ def aldi(faces):
     roof_light(faces, -5.2, 10.7, roof)
 
 
-def netto(faces):
+def netto(faces, axes):
     # LoD2 782989347 and 3907799883. November 2026 colours.
     front = Wall(faces, west=0.07)
-    front.panel(-21.65, -5.42, 12.61, 15.92, "c89732")
-    front.gable(-21.65, -14.76, -5.42, 15.62, 18.96, "858b89", left=16.38)
-    front.doors(12.69, -19)
-    front.glazing(-10, -5.5, 12.69, 15.59, 4)
+    paving = 12.69
+    front.panel(-21.65, -5.42, paving, 15.92, "c89732")
+    left, peak, right = front.gable(
+        axes, -21.65, -14.76, -5.42, 15.62, 19.0, "858b89", left=16.41, right=16.24
+    )
+    front.doors(paving, -19)
+    front.glazing(-10, -5.5, paving, 15.59, 4)
     for y in (-21.6, -5.72):
-        front.panel(y, y + 0.28, 12.61, 15.92, "e6b939")
-        front.panel(y, y + 0.06, 12.61, 15.92, "ffde70")
-        front.panel(y, y + 0.28, 12.61, 13.01, "acafa7")
-    front.cladding(-5.42, 5.55, 12.11, 16.2, "dfb440")
-    front.glazing(-5.28, -2.22, 12.69, 15.59, 2)
-    front.doors(12.69)
+        front.panel(y, y + 0.28, paving, 15.92, "e6b939")
+        front.panel(y, y + 0.06, paving, 15.92, "ffde70")
+        front.panel(y, y + 0.28, paving, 13.01, "acafa7")
+    front.cladding(-5.42, 5.55, paving, 16.2, "dfb440")
+    front.glazing(-5.28, -2.22, paving, 15.59, 2)
+    front.doors(paving)
+    pitch, width = strip_spacing(axes, (0, 1, 0), (0, 0, 1), 0.12, 0.052)
     for low in (2.24, 3.9):
-        front.panel(low, low + 1.57, 12.69, 15.70, "606c70")
-        for z in np.arange(12.8, 15.7, 0.12):
-            front.panel(low, low + 1.57, z, z + 0.052, "919a98")
+        front.panel(low, low + 1.57, paving, 15.70, "606c70")
+        for z in np.arange(12.8, 15.7 - width, pitch):
+            front.panel(low, low + 1.57, z, z + width, "919a98")
     side = Wall(faces, south=-21.64)
     side.cladding(0.08, 5, 12.61, 16.38, "d9d4c7")
     side.cladding(5, 26.31, 12.11, 16.47, "e7e3d8")
-    side.gable(5, 16.65, 26.31, 16.47, 20.2, "737d7d", left=17.4)
+    side.gable(axes, 5, 16.65, 26.31, 16.47, 20.2, "737d7d", left=17.4)
     for x in (4.9, 9.3, 13.7, 18.1):
         side.glazing(x, x + 3.68, 13.19, 15.84, 3)
     wing = Wall(faces, west=4.96)
@@ -200,15 +227,15 @@ def netto(faces):
     wing.panel(5.55, 24.74, 12.6, 15.95, "ddb146")
     # The aerial shows a continuous cross-gable reaching the main roof.
     # Bridge the step between the two separate LoD2 solids.
-    ridge = [(0.07, -14.76, 19.0), (11.6, -14.76, 19.0)]
-    faces.append(([*ridge, (4.97, -7.04, 17.41), (0.07, -5.42, 16.24)], "888781"))
-    faces.append(([*ridge, (4.98, -21.64, 17.43), (0.08, -21.65, 16.41)], "9b9990"))
+    ridge = [peak, (11.6, *peak[1:])]
+    faces.append(([*ridge, (4.97, -7.04, 17.41), right], "888781"))
+    faces.append(([*ridge, (4.98, -21.64, 17.43), left], "9b9990"))
     for x, y in [(12.4, 17.9), (13.1, -14.2), (13.1, -15.85)]:
         roof_light(faces, x, y, lambda x, y: 16.2 + 0.241 * x)
     roof_light(faces, 19.4, 21.7, lambda x, y: 20.2 - 0.386 * (x - 16.6))
 
 
-def feneberg(faces):
+def feneberg(faces, _axes):
     # LoD2 2718177684 / 1275754680. Preserve the existing rooftop arrays.
     west = Wall(faces, west=-17.85)
     west.panel(-59.3, -3.1, 11.5, 18.99, "494d51")
@@ -240,7 +267,7 @@ def feneberg(faces):
     Wall(faces, south=-59.3).cladding(-23.53, -17.8, 11.5, 16.12, "a5a69c")
 
 
-def edeka(faces):
+def edeka(faces, axes):
     # Erlenweg 2 (2029545961). The pale centre is on two different
     # surveyed pitches, with a darker perimeter and four small openings.
     for x, end, slope in [(-11.8, -5.81, 0.22), (-5.81, 2.4, -0.18)]:
@@ -251,18 +278,23 @@ def edeka(faces):
         rectangle(
             faces, x, -50.18, end - x, 44.6, roof, "e3dfd1" if slope < 0 else "cecdc4"
         )
-        for v in np.arange(-49, -5.6, 1.5):
-            rectangle(faces, x, v, end - x, 0.045, roof, "c4c3b9")
+        pitch, width = strip_spacing(axes, (1, 0, slope), (0, 1, 0), 1.5, 0.045)
+        for v in np.arange(-49, -5.6, pitch):
+            rectangle(faces, x, v, end - x, width, roof, "c4c3b9")
         for v in (-35.35, -15.15):
             roof_light(faces, -9.28 if slope > 0 else -1.16, v, roof)
     # The lot is rotated by -86 degrees. Local -y faces geographic west.
     west = Wall(faces, south=-50.32)
     west.cladding(-26.25, 9.98, 8.83, 12.85, "cbc8bb")
-    west.gable(-26.25, -23.16, -12, 12.85, 15.69, "c5c6bf", left=14.35, right=13.63)
-    west.gable(-12, -5.81, 9.98, 12.85, 15.7, "c5c6bf", left=14.33)
+    west.gable(
+        axes, -26.25, -23.16, -12, 12.85, 15.69, "c5c6bf", left=14.35, right=13.63
+    )
+    west.gable(axes, -12, -5.81, 9.98, 12.85, 15.7, "c5c6bf", left=14.33)
 
 
-def building_mesh(key):
+def building_mesh(key, axes):
     faces = []
-    {"aldi": aldi, "netto": netto, "edeka": edeka, "feneberg": feneberg}[key](faces)
+    {"aldi": aldi, "netto": netto, "edeka": edeka, "feneberg": feneberg}[key](
+        faces, axes
+    )
     return faces

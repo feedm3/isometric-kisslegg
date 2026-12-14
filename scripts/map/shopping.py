@@ -16,7 +16,7 @@ from raster import WIDTH, draw_face, project
 from region_scene import SpatialIndex, Terrain, add_survey
 from regional_traffic import BLOCK, road_surface, survey_depth
 from shapely import LineString, box
-from shop_buildings import ALDI_APPROACH, building_mesh
+from shop_buildings import ALDI_APPROACH, DECOR_DENSITY, building_mesh
 from sources import CACHE, ROOT
 from traffic import car
 from venue_models import SIZE, artwork
@@ -116,7 +116,6 @@ SITES = {
     },
 }
 PAINTS = ["a74f37", "507c85", "d7c7a6", "637b59"]
-DECOR_DENSITY = 8
 ACTOR_DENSITY = 6
 
 
@@ -180,7 +179,7 @@ class Court:
         u, v, _ = self.surface(pts)
         # Include the entire visible elevation, even when the car park
         # itself and the camera target are on the far side of the shop.
-        self.building = building_mesh(key)
+        self.building = building_mesh(key, self.axes)
         vertices = np.vstack([face for face, _ in self.building])
         xy = vertices[:, :2] @ self.axes + site["origin"]
         bx, by = project(*xy.T, vertices[:, 2])
@@ -445,6 +444,8 @@ def plan_customer(key, site, reservations):
     entry, exit_lane = outward[-1][1], returning[-1][1]
     drive_time = sum(stage[0] for stage in outward)
     walking = site.get("walk_seconds", walk.length / 1.25)
+    if walking <= 0 or walk.length / walking > 1.5:
+        raise ValueError(f"{site['name']}: walk to the shop exceeds 1.5 m/s")
     dwell = 2 + walking * 2 + 19 + 2
     car_trip = [
         *outward,

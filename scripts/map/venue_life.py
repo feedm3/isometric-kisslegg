@@ -283,8 +283,6 @@ ERRANDS = {
         "door": [(488.8, -934.5), (491.5, -933.1), (493, -932.2)],
         "aisle": [(2.25, -24.1), (2.25, -11.6), (28, -11.6)],
         "foot": [(-3.8, -22.75), (-0.85, -22.75), (-0.85, -10.5), *ALDI_APPROACH],
-        # Preserve the reserved departure time, including the walk both ways.
-        "visit_seconds": 58.67297638882058,
         "colour": 5,
         "phase": 63,
     },
@@ -347,7 +345,6 @@ def errand(scene, key, reservations, *, reservations_only=False):
         [lot(*p) for p in plan["foot"]],
         reservations=reservations,
         start_seconds=plan["phase"],
-        visit_seconds=plan.get("visit_seconds"),
         reservations_only=reservations_only,
     )
     return bay

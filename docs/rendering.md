@@ -767,14 +767,21 @@ the shopper's clearance from both cars between successive pose changes.
 axes and absolute survey heights relative to 640 m. Only the visible sides
 receive artwork. Feneberg’s north entrance and the old EDEKA’s east entrance
 face away. The ALDI door is 14.45 m east of the lot origin. Both local walks
-and the visiting driver use the same final approach. The original walking
-time for the local driver and total stop for the visitor preserve their
-road reservations. Rebuild `.venv/bin/python scripts/map/venue_life.py` too
-if the approach changes, and check the full-cycle shopping clearance tests.
+and the visiting driver use the same final approach. The visiting driver
+walks at 1.35 m/s and spends 20 seconds inside, independent of walk length.
+The local driver covers the approach at about 1.38 m/s to keep the reserved
+parking time. The other pedestrian walks at 1.45 m/s. If the approach changes,
+rebuild the [venue and shopping tours](#venue-activities-and-driving-tours)
+and the road timetable, then check the full-cycle shopping clearances.
 
-At zoom 3 the two 2.90 m glazed entrance frames measure 70 / 8 = 8.75
-native pixels in the detail artwork at ALDI and Netto. A 1.80 m walker
-projects to 5.39. At zoom 6 these span about 70 and 43 CSS pixels. Feneberg’s
+The ALDI and Netto shopfronts end at their paved thresholds, above the LoD2
+foundations. The Netto roof and gable share the same ridge and eave vertices.
+Repeated ribs, shutter slats and roof seams use whole detail pixels for their
+projected width and spacing to avoid alternating thin and thick strokes.
+
+In the 8× detail tiles, both 2.90 m glazed entrance frames measure 70 pixels,
+or 8.75 native pixels (expected 2.90 × 2.994 = 8.68). A 1.80 m walker projects
+to 5.39 native pixels. At zoom 6 these span about 70 and 43 CSS pixels. Feneberg’s
 six panel courses span 108 / 8 = 13.5 native pixels (4.5 m). The old EDEKA’s
 four square roof fittings have 1.58 m bases, about 36% of a 4.41 m parked
 car along the same axis. No intentional scale enlargement. See the

@@ -39,6 +39,7 @@ for (const name of [
       expect(venueJourney(name, other.id)).toBeUndefined();
     }
     const statuses = new Set<string>();
+    let shoppingSeconds = 0;
     let maxStep = 0;
     let footError = 0;
     let carError = 0;
@@ -47,6 +48,7 @@ for (const name of [
       const elapsed = i / 8;
       const { point, status } = selected.storyAt(elapsed);
       statuses.add(status);
+      if (status === "Im Laden") shoppingSeconds += 1 / 8;
       maxStep = Math.max(maxStep, Math.hypot(point[0] - last[0], point[1] - last[1]));
       last = point;
       const t = (elapsed + driver.phase * driver.period) % driver.period;
@@ -73,7 +75,8 @@ for (const name of [
     expect(maxStep).toBeLessThan(7);
     expect(footError).toBeLessThan(0.5);
     expect(carError).toBeLessThan(0.5);
-    expect(statuses.has(name === "pizza-express" ? "Pizzaübergabe" : "Im Laden")).toBe(true);
+    if (name === "pizza-express") expect(statuses.has("Pizzaübergabe")).toBe(true);
+    else expect(shoppingSeconds).toBeGreaterThanOrEqual(name.startsWith("shopping-") ? 19 : 20);
     expect(statuses.has("Zurück zum Auto")).toBe(true);
     expect(statuses.has("Rückfahrt")).toBe(true);
     expect(onFoot.storyAt(550).actor).toBe(`${name}/actors:${car.id}`);
