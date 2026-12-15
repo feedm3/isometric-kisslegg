@@ -95,7 +95,7 @@ def neighbours(p, phase):
             )
 
     # A self-contained, planked raised bed. Long side runs into the picture.
-    p.shadow(0.39, 1.7, 2.61, 0.8)
+    p.ground(1.7)
     p.poly([(-2.1, 0.31), (1.66, -0.65), (3.1, -0.05), (-0.75, 0.98)], WOOD)
     p.poly([(-2.1, 0.31), (-0.75, 0.98), (-0.75, 2.7), (-2.1, 1.96)], "#975637")
     p.poly([(-0.75, 0.98), (3.1, -0.05), (3.1, 1.62), (-0.75, 2.7)], "#bd794a")
@@ -118,7 +118,7 @@ def neighbours(p, phase):
 
 
 def garden_chair(p):
-    p.shadow(-0.22, 0.34, 1.76, 0.53)
+    p.ground(0.34)
     for x, y in ((-1.34, 0.28), (0.68, 0.04), (-0.53, 0.8), (1.42, 0.58)):
         p.line([(x, y), (x, y - 1.45)], WOOD, 0.23)
     for x in (-1.34, 0.68):
@@ -136,7 +136,7 @@ def knitting(p, wave, lift):
     )
     at = person(p, 0, 0.28, 4, seated=True, gaze=0.13, hands=hands)
     (x, y), (u, v) = (at(*hand) for hand in hands)
-    p.shadow(2.24, 0.65, 0.69, 0.24)
+    p.ground(0.65)
     p.oval(2.48, 0.47, 0.62, 0.5, CORAL)
     for i in (-0.21, 0.18):
         p.line([(2.12 + i, 0.16), (2.4 + i, 0.49), (2.75 + i, 0.74)], "#ab4640", 0.13)
@@ -149,7 +149,7 @@ def knitting(p, wave, lift):
 
 
 def tea(p, lift):
-    p.shadow(2.04, 1.98, 2.77, 0.84)
+    p.ground(1.98)
     hand = (1.6, -3.08 - 0.67 * lift)
     at = person(
         p, -1.13, 0.37, 1, hands=((-1, -2.7), hand), gaze=0.13, lean=0.29 * lift
@@ -195,10 +195,11 @@ def laundry(p, wave, lift):
     def line_y(x):
         return -5.48 + 0.1 * x - 0.034 * x * x
 
-    for x in (-3.82, 4.27):
-        p.shadow(x - 0.27, line_y(x) + 5.9, 0.58, 0.16)
+    # The right post leaves room for its shadow inside the surveyed garden.
+    for x in (-3.82, 3.87):
+        p.ground(line_y(x) + 5.9)
         p.line([(x, line_y(x) + 5.9), (x, line_y(x) - 0.25)], WOOD, 0.26)
-    p.line([(x, line_y(x)) for x in (-3.82, -2, -1, 0, 1, 2, 3, 4.27)], INK, 0.12)
+    p.line([(x, line_y(x)) for x in (-3.82, -2, -1, 0, 1, 2, 3, 3.87)], INK, 0.12)
     hand = (1.57 - 0.42 * lift, -5.34 - 0.73 * lift)
     at = person(p, 2.27, 0.65, 5, facing=-1, hands=((-0.7, -2.48), hand), gaze=-0.09)
     hx, hy = at(*hand)
@@ -230,7 +231,7 @@ def laundry(p, wave, lift):
 
 
 def feeder(p, lift):
-    p.shadow(1.87, 0.55, 1.05, 0.31)
+    p.ground(0.55)
     p.line([(2.36, 0.55), (2.36, -3.39)], WOOD, 0.32)
     for x in (1.67, 3.04):
         p.line([(x, -3.29), (x, -4.46)], WOOD, 0.16)
@@ -257,7 +258,7 @@ def feeder(p, lift):
     x = 4.11 - 0.89 * lift
     y = 0.43 - 0.75 * 4 * lift * (1 - lift)
     # The 14 cm bird hops independently of the shadow at its take-off point.
-    p.scaled(0.36, x, 0.88).shadow(x - 0.32, 0.88, 0.61, 0.16)
+    p.scaled(0.36, x, 0.88).ground(0.88)
     p = p.scaled(0.36, x, y + 0.46)
     for dx in (-0.14, 0.14):
         p.line([(x + dx, y + 0.15), (x + dx, y + 0.46)], INK, 0.08)
@@ -289,7 +290,7 @@ def photograph(p, wave, lift):
     p.oval(x + 0.6, y, 0.27, 0.37, INK)
     p.oval(x + 0.71, y, 0.2, 0.29, "#8cb3c4")
     p.oval(x + 0.75, y - 0.1, 0.07, 0.09, LINEN)
-    p.shadow(3.28, 0.32, 0.94, 0.23)
+    p.ground(0.32)
     for sx, sy in ((3.62, -2.69), (4.31, -1.34)):
         p.line([(sx, 0.27), (sx - 0.14, sy * 0.52), (sx, sy)], LEAF, 0.13)
         p.oval(sx - 0.31, sy * 0.35, 0.36, 0.17, MINT)
@@ -349,7 +350,7 @@ def potting(p, lift):
     # Firm the soil around the stem. The roots stay in the pot for the
     # entire loop, while pressure from the hand bends the top leaves.
     hands = ((0.94, -2.37), (1.69, -2.79 + 0.64 * lift))
-    p.shadow(2.07, 1.98, 2.77, 0.84)
+    p.ground(1.98)
     at = person(
         p, -1.11, 0.39, 4, hat=True, lean=0.52 + 0.34 * lift, hands=hands, gaze=0.13
     )
@@ -426,7 +427,7 @@ def main():
     for style in range(STYLE_COUNT):
         poses = []
         for i in range(DETAIL_FRAMES):
-            full = gesture(style, i / DETAIL_FRAMES).image
+            full = gesture(style, i / DETAIL_FRAMES).lit()
             bounds = full.getbbox()
             if (
                 not bounds

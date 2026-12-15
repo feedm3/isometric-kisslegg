@@ -3,9 +3,11 @@
 import math
 from copy import copy
 
+import numpy as np
+import sun
 from PIL import Image, ImageDraw
 
-SIZE = 38
+SIZE = 40  # anchor to the right edge leaves room for the shadow of a tall prop
 AX, AY = 19, 23
 INK, WOOD, HONEY = "#413c39", "#74523c", "#d0a469"
 LEAF, MINT, LINEN = "#486b47", "#85a866", "#f7e9c9"
@@ -35,8 +37,13 @@ class Paint:
         self.origin = (0, 0, 0)
         self.image = Image.new("RGBA", (SIZE * density,) * 2)
         self.height = Image.new("L", self.image.size)
+        # Where each sample meets the ground, for the sun: see `ground`.
+        self.stand = Image.new("I", self.image.size)
         self.pen = ImageDraw.Draw(self.image)
         self.heights = ImageDraw.Draw(self.height)
+        self.stands = ImageDraw.Draw(self.stand)
+        self.footing = [0, False]  # row and lock, shared by scaled groups
+        self.cast = None
 
     def scaled(self, factor, x=0, y=0, z=0):
         """Share the canvas and depth mask, keeping a contact point fixed.
@@ -66,7 +73,12 @@ class Paint:
             else {}
         )
         z = self.origin[2] + z * self.scale
-        for draw, value in ((self.pen, fill), (self.heights, round(max(0, z) * 32))):
+        solid = isinstance(fill, str) or len(fill) < 4 or fill[3] >= 128
+        for draw, value in (
+            (self.pen, fill),
+            (self.heights, round(max(0, z) * 32)),
+            (self.stands, self.footing[0] if solid else 0),
+        ):
             getattr(draw, method)(points, fill=value, **kwargs)
 
     def poly(self, pts, fill, z=0.1):
@@ -78,8 +90,46 @@ class Paint:
     def oval(self, x, y, rx, ry, fill, z=0.1):
         self.shape("ellipse", [(x - rx, y - ry), (x + rx, y + ry)], fill, z)
 
-    def shadow(self, x, y, rx=1.5, ry=0.48):
-        self.oval(x + 0.38, y + 0.13, rx, ry, (56, 49, 41, 58), 0.02)
+    def ground(self, y=None, rise=None):
+        """Say where the following parts meet the ground, for their sun shadow.
+
+        Upright parts stand on native row y: a sample painted above that row
+        is that far above the ground. With `rise`, in native pixels, the parts
+        instead lie level at that height, like a table top or a hovering disc.
+        Without arguments the parts cast nothing: use that for flat ground
+        cover, ripples, wakes and reflections.
+        """
+        if self.footing[1]:
+            return
+        if y is None:
+            self.footing[0] = 0
+        elif rise is None:
+            self.footing[0] = self.xy(0, y)[1] + 1
+        else:
+            self.footing[0] = -max(1, round(rise * self.scale * self.d))
+
+    def afloat(self):
+        """Keep the whole picture out of the sun pass.
+
+        Open water and roofs carry their own painted shade, and a flat ground
+        shadow would hang in the air beside them.
+        """
+        self.footing[:] = 0, True
+
+    def outline(self):
+        """Hard coverage of the ground shadow that the painted parts cast."""
+        return sun.ground_shadow(self.image.getchannel("A"), self.stand, self.d)
+
+    def shade(self):
+        """Feathered shadow coverage, and the painted ground cover it darkens."""
+        if self.cast is None:
+            flat = np.asarray(self.stand) == 0
+            self.cast = sun.feather(self.outline(), self.d), flat
+        return self.cast
+
+    def lit(self):
+        """Artwork over its shadow, for sites without a foreground survey."""
+        return sun.shaded(self.image, *self.shade())
 
 
 def person(
@@ -119,7 +169,7 @@ def person(
     def poly(points, color, z):
         p.poly([at(*s) for s in points], color, z * size)
 
-    p.shadow(x, y + airborne, 1.3 * size, 0.42 * size)
+    p.ground(y + airborne)
     for side in (-1, 1):
         h = side * 0.42
         foot = h + side * step * 0.55 + (0.65 if seated else 0)
@@ -166,7 +216,10 @@ def person(
 
 def table(p, x, y, cloth):
     for dx, dy in [(-2, -0.3), (2.2, 0), (0, 1.1)]:
+        p.ground(y + dy)
         p.line([(x + dx, y + dy - 2), (x + dx, y + dy)], WOOD, 0.35, 0.34)
+    # The top and whatever is laid on it afterwards are level, 2 px up.
+    p.ground(y, rise=2)
     p.poly(
         [
             (x - 2.8, y - 2.2),
@@ -194,7 +247,7 @@ def table(p, x, y, cloth):
 def garden_party(p, phase, wave):
     # The arriving guest stands just behind the right pole, at (+7.2, -1.65).
     for x, y in ((-7, 0), (5.15, -0.75)):
-        p.shadow(x, y, 0.61, 0.24)
+        p.ground(y)
         p.line([(x, y), (x, y - 10.4)], WOOD, 0.24, 1.5)
         p.oval(x, y - 10.4, 0.19, 0.20, HONEY, 3.1)
     points = [
@@ -236,7 +289,6 @@ def garden_party(p, phase, wave):
         p.oval(u - 0.09 * facing, v - 0.07, 0.16, 0.1, SKINS[shade][0], 1.3)
 
     toast(-2.2, -2.6, 1, 1, 0)
-    p.shadow(0, 1.1, 2.77, 1.08)
     table(p, 0, 1.3, LINEN)
     for x, y in [(-1.53, -0.79), (1.54, -0.75)]:
         p.oval(x, y, 0.47, 0.19, BLUE, 0.82)
@@ -323,6 +375,7 @@ def bubbles(p, phase, shade):
     y -= 0.5
     p.oval(x, y, 0.32, 0.31, GOLD, 1.22)
     p.oval(x, y, 0.21, 0.19, (183, 220, 224, 114), 1.23)
+    p.ground()  # soap film lets the sun through
     for i in range(5):
         t = (phase - (3 + 2 * i) / 16) % 1
         u, v = x + 0.33 + 5.25 * t, -3.04 - 5.3 * t + 0.81 * math.sin(5 * t + i) * t
@@ -376,11 +429,12 @@ def table_tennis(p, phase):
 
     player(-1, 1, CORAL)
     corners = [tabletop(e, s) for e, s in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-    p.poly([(x + 0.37, y + 2.48) for x, y in corners], (56, 49, 41, 52), 0.02)
     for e in (-0.8, 0.8):
         for s in (-0.82, 0.82):
             x, y = tabletop(e, s)
+            p.ground(y + 2.27)
             p.line([(x, y), (x, y + 2.27)], "#42515a", 0.26, 0.35)
+    p.ground(0, rise=2.27)
     p.poly([(x, y + 0.25) for x, y in corners], "#31575a", 0.66)
     p.poly(corners, "#487f79", 0.76)
     p.line(corners + corners[:1], LINEN, 0.13, 0.77)
@@ -393,11 +447,12 @@ def table_tennis(p, phase):
     u, v = tabletop(end, 0)
     if abs(end) < 0.95:
         p.oval(u + 0.08, v, 0.26, 0.12, "#355e58", 0.77)
+    p.ground(v + 2.27)
     p.oval(u, v - h - 0.17, 0.20, 0.20, "#fffbdd", 0.82 + h / 3)
 
 
 def painter(p, shade, motion):
-    p.shadow(2.2, 0.68, 1.92, 0.48)
+    p.ground(0.68)
     for end in [(0.8, 0.85), (4.1, 1.25), (3.8, -0.15)]:
         p.line([(2.45, -5.7), end], WOOD, 0.27, 0.78)
     p.poly([(0.9, -5.1), (3.9, -5.55), (3.85, -2.25), (0.65, -1.75)], HONEY, 1.18)
@@ -490,6 +545,7 @@ def watering(p, phase, shade, tilt, side):
     p.line([can(0.44, 1.09), spout], "#477d80", 0.24, 0.63)
     p.oval(*spout, 0.17, 0.24, "#a6bbaa", 0.64)
     if tilt > 0.34:
+        p.ground()
         for i in range(5):
             t = (phase * 3 + i / 5) % 1
             p.oval(
@@ -509,7 +565,7 @@ def dog_trick(p, phase, shade, wave):
     pose = person(p, -1.6, 1.4, shade, hands=((-0.55, -2.6), grip), gaze=0.12)
     jump = max(0.0, 1 - (4 * (phase - 0.5)) ** 2)
     x, y = 2.8 - 0.52 * jump, 1.1 - 1.66 * jump
-    p.shadow(2.8, 1.1, 1.13)
+    p.ground(1.1)
     for dx in (-0.56, 0.48):
         p.line(
             [(x + dx, y - 0.57), (x + dx + 0.24 * jump, y + 0.08)],
@@ -549,6 +605,7 @@ def skipping(p, shade, angle):
     y = 1 - lift
     wrist = -3.3 + 0.23 * math.cos(angle)
     radius = 2.97
+    p.ground(1)
 
     def rope():
         pts = []
@@ -607,7 +664,7 @@ def paper_plane(p, phase, shade):
     t = min(1.0, (phase * 2 % 1) * 4 / 3)
     x, y = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - 6.4 * t * (1 - t)
     flip = (1 if phase < 0.5 else -1) * max(0, 1 - 8 * max(0, phase * 2 % 1 - 0.75))
-    p.oval(x + 0.32, 1.13, 0.64, 0.19, (56, 49, 41, 48), 0.02)
+    p.ground(1.13)
     tail = (x - 0.72 * flip, y - 0.4)
     tip = (x + 1.07 * flip, y - 0.55 + 0.52 * t)
     fold = (x - 0.26 * flip, y + 0.52)
@@ -616,7 +673,7 @@ def paper_plane(p, phase, shade):
 
 
 def apples(p, phase, shade):
-    p.shadow(2.5, 1.0, 2.1, 0.82)
+    p.ground(1.0)
     p.line([(2.5, 1.0), (2.15, -4.0), (3.05, -6.2)], WOOD, 0.55, 1.05)
     for dx, dy in [(-0.74, -4.55), (0.91, -5.65), (1.85, -4.2)]:
         p.oval(2.4 + dx, dy, 1.47, 1.20, LEAF, 1.5)
@@ -693,7 +750,7 @@ def guitar(p, shade, wave, beat):
 
 
 def reading(p, shade, phase):
-    p.shadow(0, 0.28, 2.68, 0.81)
+    p.ground(0.7)
     for x in (-2.28, 1.93):
         y = -0.18 * x
         p.line(
@@ -759,7 +816,7 @@ def sweeping(p, shade, rise):
     person(p, -1.05, 0.7, shade, hands=(hand(0), hand(0.39)), step=0.14, gaze=0.11)
     x, y = head
     p.line([along(-0.18), head], WOOD, 0.20, 0.64)
-    p.shadow(x - 0.24, y + 0.79, 0.85, 0.26)
+    p.ground(y + 0.79)
     p.poly(
         [
             (x - 0.47, y + 0.02),

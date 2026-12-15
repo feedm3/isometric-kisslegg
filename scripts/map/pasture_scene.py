@@ -70,7 +70,7 @@ def cattle(p, x, y, t, *, calf=False):
             )
             oval(foot + 0.05, h - 0.12, 0.29, 0.18, INK)
 
-    p.shadow(x, y - 0.22 * s, 3.8 * s, 0.81 * s)
+    p.ground(y - 0.22 * s)
     legs(False)
     # Curving switch and a darker tuft at the tip.
     tip = -3.72 + 0.59 * sway

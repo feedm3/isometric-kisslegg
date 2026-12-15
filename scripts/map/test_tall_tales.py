@@ -37,7 +37,7 @@ class TaleTests(unittest.TestCase):
         pole = []
         for image in frames("flugschwein"):
             y, x = np.where((image == [116, 82, 60]).all(axis=2))
-            pole.append(y[x > image.shape[1] * 0.70].max())
+            pole.append(y[x > x.max() - 2 * 12].max())
         self.assertEqual(np.ptp(pole), 0)
 
     def test_fountain_raises_the_gnome_and_the_kite_lifts_the_dog(self):

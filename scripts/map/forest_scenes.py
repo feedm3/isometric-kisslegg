@@ -32,7 +32,7 @@ def blink(p, x, y, closed, scale=1):
 
 
 def mushrooms(p, x, y):
-    p.shadow(x, y, 1.3, 0.34)
+    p.ground(y)
     for dx, dy, size in [(0, 0, 1), (1.12, 0.3, 0.62)]:
         a, b = x + dx, y + dy
         p.line([(a, b), (a, b - 1.1 * size)], LINEN, 0.54 * size, 0.19)
@@ -60,6 +60,7 @@ def crown_position(t):
 def frog_prince(p, t):
     # The crowned frog is about 2.4 times the heron scene's frog width
     # so the crown and tongue remain visible on a 47 cm lily pad.
+    p.afloat()
     p = p.scaled(0.23)
     pad(p, -4.1, 0.25, 3.89)
     pad(p, 5.2, -0.97, 2.45)
@@ -142,7 +143,7 @@ def circus(p, t):
     wobble = math.cos(t * math.tau * 2)
     flap = math.sin(t * math.tau * 6)
     for a in (-8.3, 8.3):
-        p.shadow(a, 0.2, 0.95, 0.23)
+        p.ground(0.2)
         p.line([(a, 0.12), (a, -6.91)], WOOD, 0.29, 0.85)
         p.oval(a, -6.92, 0.32, 0.32, GOLD, 2.1)
         p.poly([(a, -6.63), (a + 1.91, -6.26), (a, -5.58)], POST, 1.96)
@@ -156,7 +157,7 @@ def circus(p, t):
             1.53,
         )
     p.line([(-8.3, -0.45), (8.3, -0.45)], WOOD, 0.24, 0.16)
-    p.shadow(x, 0.08, 1.99, 0.46)
+    p.ground(0.08)
     p.oval(x, -2.16, 2.04, 1.73, "#cfa77a", 0.58)
     p.oval(x, -2.31, 1.97, 1.6, PAPER, 0.68)
     for i in range(3):
@@ -205,7 +206,7 @@ def circus(p, t):
     # Tiny audience, too small to see unless they hop.
     for i, a in enumerate((-5.7, 4.35, 6.45)):
         hop = max(0, math.sin(t * math.tau * 3 + i * 2.15))
-        p.shadow(a, 2.69, 1.14, 0.28)
+        p.ground(2.69)
         y = 1.73 - hop * 0.83
         s = 1 if a < 0 else -1
         for dx in (-0.31, 0.31):
@@ -283,7 +284,7 @@ def mole_post(p, t):
     right = ease(t, 0.44, 0.56) - ease(t, 0.83, 0.98)
     x, y = letter_position(t)
     for pos in (-6.22, 6.22):
-        p.shadow(pos, 0.79, 3.8, 0.78)
+        p.ground(0.79)
         p.oval(pos, 0.05, 3.43, 1.59, WOOD, 0.23)
         p.oval(pos, 0.04, 2.77, 0.83, "#443336", 0.25)
     # Clip the mail and both characters against the near lip of the tunnel.

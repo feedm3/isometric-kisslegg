@@ -51,17 +51,22 @@ class Patch(Paint):
         self.pen = ImageDraw.Draw(self.image)
         self.height = Image.new("L", self.image.size)
         self.heights = ImageDraw.Draw(self.height)
+        self.stand = Image.new("I", self.image.size)
+        self.stands = ImageDraw.Draw(self.stand)
+        self.footing = [0, False]
+        self.cast = None
         self.z = samples[:, 2].mean()
 
     def xy(self, x, y):
         return round((x - self.left) * self.d), round((y - self.top) * self.d)
 
     def save(self, out, key):
-        crop = self.image.getbbox()
+        lit = self.lit()
+        crop = lit.getbbox()
         if not crop:
             return
         l, t, r, b = crop
-        image = self.image.crop(crop)
+        image = lit.crop(crop)
         # Reuse the measured foreground, including the illustrated handrails.
         xs = (np.arange(l, r) + 0.5) / self.d
         ys = (np.arange(t, b) + 0.5) / self.d
@@ -89,7 +94,7 @@ class Patch(Paint):
 
 
 def fixture(p, x, y, kind):
-    p.shadow(x, y, 2.7, 0.67)
+    p.ground(y)
     if kind == "bench":
         for dx in (-2.4, 2.4):
             p.line([(x + dx, y), (x + dx, y - 2.7)], "#604935", 0.34)

@@ -62,6 +62,7 @@ def emmental(p, x, y, z):
 
 def saucer(p, x, y, lift, t):
     z = 1 + lift / 3
+    p.ground(y + 2.91 + lift)
     for side in (-1, 1):
         a = x + side * 4.05
         p.line([(x + side * 2.7, y + 0.66), (a, y + 2.86)], SPACE, 0.47, z - 0.47)
@@ -69,6 +70,8 @@ def saucer(p, x, y, lift, t):
         p.oval(a, y + 2.9, 0.95, 0.31, SPACE, z - 0.93)
         p.oval(a, y + 2.76, 0.8, 0.18, "#68818b", z - 0.88)
     # A ribbed aluminium skirt, a polished lip and a travelling row of lights.
+    # The disc is level, so its shadow keeps the full ellipse.
+    p.ground(0, rise=2.6 + lift)
     for dy, rx, ry, c in (
         (0.93, 4.41, 1.31, SPACE),
         (0.55, 6.12, 1.55, "#496982"),
@@ -93,6 +96,7 @@ def saucer(p, x, y, lift, t):
             z,
         )
     # Transparent-looking bubble with a curious passenger behind the rim.
+    p.ground(y + 2.91 + lift)
     p.oval(x, y - 2.25, 3.54, 3.13, SPACE, z + 0.6)
     p.oval(x, y - 2.33, 3.36, 2.88, GLASS, z + 0.72)
     p.oval(x + 0.36, y - 2.06, 2.94, 2.4, "#399aa9", z + 0.7)
@@ -136,9 +140,6 @@ def cheese_landing(p, t):
     airborne = 1 - ease(t, 0, 0.24) + ease(t, 0.78, 1)
     lift = 8.8 * airborne
     x, y = -2.94 - 1.45 * airborne, -2.91 - lift
-    p.shadow(x, 0, 6.11 - 2.2 * airborne, 1.65 - 0.67 * airborne)
-    for side in (-1, 1):
-        p.shadow(x + side * 4.05, 0, 1.01, 0.31)
     pickup = ease(t, 0.29, 0.51)
     drop = ease(t, 0.64, 0.83)
     travel = pickup - drop
@@ -172,7 +173,9 @@ def cheese_landing(p, t):
                 0.12,
             )
     saucer(p, x, y, lift, t)
+    p.ground(0.53)
     emmental(p, cx, cy, 0.12 + (0.53 - cy) / 3)
+    p.ground()
     if 0.44 < t < 0.72:
         for i, (dx, dy) in enumerate(((-2.39, -1.45), (2.47, -1.92), (1.85, 0.04))):
             sparkle(
@@ -191,8 +194,7 @@ def pit_stop(p, t):
     x = -2.7 + 8.45 * (launch - ease(t, 0.79, 47 / 48))
     snail = p.scaled(size, x=x)
     r = 1.62 + 0.61 * sum(ease(t, n / 5, n / 5 + 0.1) for n in range(3)) - 1.83 * launch
-    snail.shadow(x + 0.89, 0.37, 4.05, 0.54)
-    p.shadow(7.23, -0.33, 1.1, 0.31)
+    p.ground(-0.33)
     p.line([(7.23, -0.29), (7.23, -7.72)], WOOD, 0.23, 1.1)
 
     def corner(i, j):
@@ -212,12 +214,14 @@ def pit_stop(p, t):
                 2.2,
             )
     # The hose stays attached as the snail reaches the flag.
+    p.ground()
     p.line(
         [(-6.48, -0.17), (-5.72, 0.69), (-4.3, 0.77), (x, -1.98 * size)],
         TYRE,
         0.15,
         0.08,
     )
+    p.ground(0.21)
     p.oval(-6.5, 0.21, 1, 0.25, TYRE, 0.04)
     p.line([(-6.5, -0.05), (-6.5, -3.92 + push * 1.28)], SILVER, 0.27, 0.64)
     p.line([(-6.5, -0.05), (-6.5, -2.26)], CORAL, 0.64, 0.41)
@@ -233,6 +237,7 @@ def pit_stop(p, t):
         lean=0.53 + 0.67 * push,
         hands=((0.89, -4.11 + push * 1.28), (1.75, -4.11 + push * 1.28)),
     )
+    snail.ground(0.37)
     racing_snail(snail, x, r, launch)
 
 
@@ -327,7 +332,7 @@ def sunflower(p, t):
             p.oval(0.66 + 2.9 * f, -3.84 + 3.68 * f**2, 0.12, 0.2, DROPS, 0.59)
     a = 4.18 - 4.9 * bow
     b = -1.52 - 11.35 * grow + 3.41 * bow
-    p.shadow(4, 0, 1.41 + grow, 0.49 + grow * 0.3)
+    p.ground(0)
     p.line([(3.93, 0), (4.36, b * 0.52), (4.21, b * 0.78), (a, b)], LEAF, 0.4, 1.03)
     for side in (-1, 1):
         l = 1.04 + grow * 1.4
@@ -426,11 +431,11 @@ def woolly_jump(p, t):
     facing = math.cos(math.pi * (ease(t, 0.43, 0.55) - ease(t, 0.92, 1)))
     wool_x = min(0, x)
     wool_y = y if x < 0 else -5.58
-    p.shadow(0, 0, 1.57, 0.48)
+    p.ground(0)
     p.line([(0, 0), (0, -2.54)], "#425972", 0.42, 0.51)
     p.oval(0, 0, 1.02, 0.23, "#425972", 0.09)
     hoop_half(p, False)
-    p.shadow(x, 0, 2.83 - 0.97 * spring, 0.52)
+    p.ground(0)
     # The sheep's coat catches on the rim. It jumps back into it on the return.
     for side in (-1, 1):
         for leg in (-1, 1):

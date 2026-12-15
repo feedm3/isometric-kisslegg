@@ -93,6 +93,7 @@ def chick(p, x, up, flap):
 
 def nest(p, phase):
     # Keep the nest on the surveyed ridge and the standing bird near 1.1 m.
+    p.afloat()  # the roof ridge carries the nest's own painted shade
     p = p.scaled(0.79)
     # A shallow support and crossed, staggered twigs wrap around the birds.
     p.oval(0.27, 0.15, 3.55, 1.06, (59, 33, 28, 90), 0.02)

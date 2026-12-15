@@ -660,6 +660,45 @@ changing a model or building. Include the attribution for new sources and cover
 a clear or partially occluded pose at the highest zoom in a browser test.
 
 
+## One sun for the ground and the actors
+
+`scripts/map/sun.py` holds the sun of the whole atlas. A point one metre above
+the ground darkens the ground 0.55 m east and 0.35 m north of its foot. On
+screen that is 0.445 native pixels to the right and 0.43 up the ground for
+every native pixel of height. The terrain baker reads the vector and the two
+ground tones (67/255 under roofs, 56/255 under crowns) from there. Actor
+shadows are black at 60/255, between the two, with an edge a quarter of a
+native pixel soft, stored in four alpha levels to keep lossless sheets small.
+
+Flat painters (`Paint`, the peat `Clearing` and the trail `Patch`) record with
+each painted sample where it meets the ground, in a third channel next to
+colour and height:
+
+- `p.ground(y)` before upright parts: they stand on native row `y`. A sample
+  painted above that row is that far above the ground. `person` does this
+  itself and adds its `airborne` lift, so a jump leaves the shadow on the
+  ground.
+- `p.ground(y, rise=h)` before level parts such as a table top, a goal
+  crossbar or a hovering disc: every sample lies `h` native pixels above the
+  ground beneath it.
+- `p.ground()` before flat ground cover (a rug, a toy track, soil, petals,
+  ripples): it casts nothing and darkens like the bare ground when another
+  part shades it.
+- `p.afloat()` at the top of a scene on open water or a roof keeps the whole
+  picture out of the sun pass. Those scenes carry their own painted shade.
+
+The setting stays in force until the next call and is shared by `scaled`
+groups. Fills with less than half opacity never cast. The bakers call
+`sun.ground_shadow` for the silhouette and `sun.shaded` to lay the artwork
+over it: `neighbourhood.baked_frames` for households and encounters, where
+the surveyed foreground also hides the shadow, and `Paint.lit` for residents,
+the peat workings and the trail fixtures. A shadow that reaches the edge of the
+work area is an error. Move the prop or enlarge the area instead of clipping
+it. Published `bounds`, anchors and scale measurements describe the artwork
+without its shadow. Do not paint a second shadow by hand on dry ground.
+`test_sun.py` measures direction, length per metre and the detached shadow of
+a raised part on painted pixels.
+
 ## The 12-minute world loop
 
 The atlas repeats every 720 seconds, aligned to UTC. Read the shared time
@@ -857,7 +896,8 @@ and depth caches and regional geometry available. Each entry supplies a site
 in local metres and a painter for a 48-frame cycle. A third coordinate gives
 the surveyed support elevation relative to 640 m for the palace ridge. The
 same elevation drives both projection and foreground masking. Keep all painted
-parts inside the 38-pixel work area and at least 99% visible in every pose.
+parts and their [sun shadows](#one-sun-for-the-ground-and-the-actors) inside
+the 40-pixel work area and at least 99% visible in every pose.
 The [source record](../ATTRIBUTION.md#outdoor-encounters) identifies each site.
 Use a shared 255-colour palette per animation for the base and middle
 sheets. This limits the number of near-identical colours introduced by

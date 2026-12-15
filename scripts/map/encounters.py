@@ -22,6 +22,7 @@ import numpy as np
 import pasture_scene
 import peat_workings
 import stork_scene
+import sun
 import tall_tales
 import town_scenes
 import village_scenes
@@ -79,7 +80,7 @@ def fetch(p, phase):
         lean=0.25 * reach + 0.48 * take,
         hands=((-0.8, -2.72), wrist),
     )(*wrist)
-    p.shadow(x, y, 1.55 - 0.3 * jump)
+    p.ground(y)
     y -= 1.75 * jump + 0.14 * abs(stride)
     turn = (
         -math.cos(math.pi * progress(phase, 0.01, 0.09))
@@ -130,7 +131,7 @@ def fetch(p, phase):
         glide = (flight - 1.25 * max(0, flight - 0.6) ** 2) / 0.8
         dx = -5.376 + (9.64 + 5.376) * glide
         dy = -3.48 + 1.13 * flight**6 - 3.65 * math.sin(math.pi * flight)
-        p.shadow(dx - 0.38, 0.8, 0.75, 0.17)
+        p.ground(0.8)
     else:
         dx, dy = nose[0] + 0.34 * turn, nose[1] + 0.19
         give = ease(progress(phase, 0.93, 0.99))
@@ -145,7 +146,7 @@ def pass_ball(p, phase):
     for side in (-1, 1):
         for dy in (-2.4, 2.4):
             x, y = side * 4.5 - dy * 0.42, side * 0.96 + dy
-            p.shadow(x, y, 0.6, 0.22)
+            p.ground(y)
             p.poly([(x - 0.52, y), (x, y - 1.15), (x + 0.52, y)], CORAL, 0.2)
             p.line([(x - 0.25, y - 0.4), (x + 0.25, y - 0.4)], LINEN, 0.16, 0.21)
     for side in (-1, 1):
@@ -174,7 +175,7 @@ def pass_ball(p, phase):
     side = 1 if phase < 0.5 else -1
     x, y = side * 7 * (1 - 2 * t), side * 1.5 * (1 - 2 * t)
     lift = 0.72 * abs(math.sin(2.5 * math.pi * t)) * (1 - t) ** 2
-    p.shadow(x, y, 0.55, 0.21)
+    p.ground(y)
     y -= 0.41 + lift
     p.oval(x, y, 0.48, 0.48, INK, 0.23 + lift / 3)
     p.oval(x, y, 0.42, 0.42, LINEN, 0.24 + lift / 3)
@@ -193,7 +194,7 @@ def pass_ball(p, phase):
 def coffee(p, phase):
     # A touring bike on its kickstand beside a picnic rug on the grass.
     for x in (-9.1, -5.1):
-        p.shadow(x, 0.6, 0.95, 0.25)
+        p.ground(0.6)
         rim = [
             (
                 x + 1.15 * math.cos(i * math.pi / 10),
@@ -220,6 +221,7 @@ def coffee(p, phase):
     p.line([(-9.52, -1.63), (-8.53, -1.61)], LINEN, 0.11, 0.49)
 
     # A folded stripe at each end follows the same two ground axes.
+    p.ground()
     p.poly([(-3.8, 0.7), (0.6, -1.48), (6.2, 0.18), (1.7, 2.52)], "#a45548")
     for x, y in ((-3.48, 0.79), (-3.18, 0.89), (0, -1.16), (0.26, -1.3)):
         p.line(
@@ -275,7 +277,7 @@ def coffee(p, phase):
         p.oval(a, b - 0.28, 0.35, 0.40, colour, 0.7)
         p.oval(a, b - 0.57, 0.31, 0.14, WOOD, 0.79)
     # Flask and wicker basket within reach of the two friends.
-    p.shadow(4.96, 0.36, 1.3, 0.46)
+    p.ground(0.36)
     p.line(
         [(4.33, -0.55), (4.65, -1.54), (5.45, -1.69), (5.77, -0.57)], WOOD, 0.15, 0.42
     )
@@ -371,12 +373,14 @@ def bake(destination):
                 p = Paint(density)
                 p.image = fine.image.reduce(2)
                 p.height = fine.height.reduce(2)
+                flat = np.asarray(fine.stand)[::2, ::2] == 0
+                p.cast = sun.feather(fine.outline().reduce(2), density), flat
                 return p
             p = Paint(density)
             artist(p, phase)
             return p
 
-        high, visible = baked_frames(
+        high, visible, art = baked_frames(
             key, point, site, 0, terrain, depth, paint=paint, frames=FRAMES
         )
         if visible < 0.99:
@@ -394,13 +398,11 @@ def bake(destination):
             path = folder / f"{suffix}.rgba.webp"
             rect = sheet(frames, path, compact=True, palette=density == BASE)
             if density == CLOSE:
-                left = point[0] - AX + rect["left"] / CLOSE
-                top = point[1] - AY + rect["top"] / CLOSE
                 bounds = [
-                    math.floor(left) - 1,
-                    math.floor(top) - 1,
-                    math.ceil(left + rect["width"] / CLOSE) + 1,
-                    math.ceil(top + rect["height"] / CLOSE) + 1,
+                    math.floor(point[0] - AX + art[0]) - 1,
+                    math.floor(point[1] - AY + art[1]) - 1,
+                    math.ceil(point[0] - AX + art[2]) + 1,
+                    math.ceil(point[1] - AY + art[3]) + 1,
                 ]
             if density != BASE:
                 details.append(

@@ -70,7 +70,7 @@ def gymnast(p, t, child):
             max(0.06, -size * sum(b for _, b in points) / len(points) / 3),
         )
 
-    p.shadow(*at((sx + hip[0]) / 2, 0), 1.6 * size, 0.4 * size)
+    p.ground(y)
     for side, ankle in zip((-1, 1), feet):
         ax, ay = ankle
         tone = "#384557" if side < 0 else "#536789"
@@ -109,7 +109,7 @@ def handstand(p, phase):
     for child in (False, True):
         gymnast(p, phase * 48, child)
     # A rolled towel and water bottle just beyond the adult's kicking range.
-    p.shadow(7.86, 0.55, 1.67, 0.4)
+    p.ground(0.55)
     p.line([(7.2, 0.43), (8.88, -0.05)], "#f0ac48", 0.97, 0.17)
     p.line([(7.1, 0.24), (8.82, -0.24)], "#f9d477", 0.5, 0.23)
     p.oval(7.2, 0.44, 0.43, 0.47, "#ce7639", 0.19)

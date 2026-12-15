@@ -38,7 +38,7 @@ def homecoming(p, phase):
         return (x + dx - parent_x + shoulder * lean / 5, shoulder)
 
     # A ridged suitcase with a leather tag, two wheels and a mountain sticker.
-    p.shadow(-3.88, 0.28, 1.64)
+    p.ground(0.28)
     for dx in (-4.65, -3.49):
         p.oval(dx, 0.22, 0.16, 0.16, INK)
     p.line([(-4.33, -2), (-4.33, -3.49), (-3.56, -3.66), (-3.56, -2.14)], INK, 0.16)
@@ -218,6 +218,7 @@ def flea_market(p, phase):
     def track(angle, r=1):
         return 4.26 * r * math.cos(angle), 2.13 * r * math.sin(angle)
 
+    p.ground()
     for i in range(32):
         angle = i * math.tau / 32
         p.line([track(angle, 0.88), track(angle, 1.12)], WOOD, 0.21, 0.05)
@@ -230,8 +231,10 @@ def flea_market(p, phase):
         train.append((y, x, angle, i, colour))
     for y, x, angle, i, colour in sorted(train + [(0, 0, 0, -1, "")]):
         if i == -1:
+            p.ground(0.15)
             teddy(p)
             continue
+        p.ground(y)
 
         def at(distance, z, angle=angle):
             a, b = track(angle + distance)
@@ -267,14 +270,14 @@ def training_goal(p):
             0.19,
             0.12,
         )
-        p.line([(x, y + 5.25), (x + 3.4, y + 2.98)], (70, 62, 47, 50), 0.37, 0.01)
     for i in range(13):
         u = i / 12
         x, y = net(u, 0)
+        p.ground(y + 5.25)
         p.line([net(u, 0), net(u, 1), (x + 2.41, y + 3.99)], "#d1dbb9", 0.08, 0.72)
-        p.line([(x, y + 5.25), (x + 3.4, y + 2.98)], (62, 66, 47, 38), 0.09, 0.01)
+    p.ground()
     p.line([(4.86, -2.49), (15.6, 0.25)], "#b4b99e", 0.18, 0.05)
-    p.line([(5.85, -3.5), (16.59, -0.76)], (62, 66, 47, 52), 0.31, 0.01)
+    p.ground(-2.2)
     # A red practice bib hanging from the back corner.
     p.poly(
         [(3.78, -3.26), (4.2, -3.4), (4.85, -3.2), (5.16, -2.2), (4.17, -2.21)],
@@ -283,17 +286,21 @@ def training_goal(p):
     )
     p.line([(3.88, -3.38), (4.61, -3.22), (4.88, -2.25)], "#f58b57", 0.24, 0.27)
     for x, y in [(15.08, 1.71), (15.86, 1.56)]:
-        p.shadow(x, y, 0.49, 0.21)
+        p.ground(y)
         p.line([(x, y), (x, y - 0.88)], "#1f728e", 0.47, 0.16)
         p.line([(x, y - 0.2), (x, y - 0.49)], "#82c8c0", 0.39, 0.19)
         p.oval(x, y - 0.88, 0.22, 0.11, LINEN, 0.27)
         p.oval(x, y - 1.03, 0.095, 0.1, INK, 0.33)
+    # The net falls from the bar, 5.25 px up, to the frame on the grass.
     for i in range(6):
+        p.ground(0, rise=5.25 - 0.85 * i)
         p.line([net(0, i / 5), net(1, i / 5)], "#d1dbb9", 0.08, 0.77)
     for side in (0, 1):
         x, y = net(side, 0)
+        p.ground(y + 5.25)
         p.line([(x, y), (x, y + 5.25)], "#d7cfb6", 0.39, 0.83)
         p.line([(x - 0.09, y), (x - 0.09, y + 5.25)], "#fff6e2", 0.21, 0.86)
+    p.ground(0, rise=5.25)
     p.line([net(0, 0), net(1, 0)], "#fff9e7", 0.35, 1.75)
 
 
@@ -385,7 +392,7 @@ def keeper(p, phase):
             1.7 * max(0, 1 - (f / 0.27) ** 2)
             + 0.55 * abs(math.sin(math.pi * max(0, f - 0.27) * 4)) * (1 - f) ** 2
         )
-    p.shadow(bx, by, 0.54 - 0.019 * lift, 0.16)
+    p.ground(by)
     by -= lift + 0.47
     z = 0.17 + lift / 3
     p.oval(bx, by, 0.52, 0.52, "#354963", z)

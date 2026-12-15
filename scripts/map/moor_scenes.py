@@ -97,7 +97,7 @@ def trolley(p, s, rise, cap):
         )
 
     x, y = at(0, 0, 0)
-    p.shadow(x, y, 5.25, 1.18)
+    p.ground(y)
     for side in (-1, 1):
         for axle in (-0.71, 0.71):
             u, v = at(axle, side * RAIL_OFFSET, 0.166 + 0.20)
@@ -222,7 +222,7 @@ def peat(p, t):
 
 def bale(p, x, y):
     # The orientation of each straw follows the drum's actual travel.
-    p.shadow(x, y, 3.54, 0.72)
+    p.ground(y)
     u, v = x + 1.02, y - 2.49
 
     def rim(r, a):
@@ -373,7 +373,7 @@ def wheel(p, t):
     # A metre-wide wash tub. Keep the toy, paddles and splashes together.
     p = p.scaled(0.35)
     # Galvanised wash tub, rolled lip, two wire handles and a toy waterwheel.
-    p.shadow(0, 0.68, 5.25, 1.11)
+    p.ground(0.68)
     p.poly([(-5.4, -1.23), (5.4, -1.23), (4.84, 0.49), (-4.84, 0.49)], "#52727f", 0.21)
     p.oval(0, 0.4, 4.87, 1.04, "#52727f", 0.15)
     p.oval(0.66, 0.27, 4.13, 0.95, "#7499a1", 0.19)
@@ -553,7 +553,7 @@ def garment(p, a, style):
 
 
 def laundry(p, t):
-    p.shadow(0, 0, 3.7, 1.13)
+    p.ground(0)
     p.line([(0, 0), (0, -6.27)], "#384853", 0.38, 0.95)
     p.line([(0.09, 0), (0.09, -6.28)], "#9ebcc0", 0.14, 0.95)
     angles = [(tau * t + i * pi / 2, i) for i in range(4)]

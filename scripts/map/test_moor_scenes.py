@@ -22,7 +22,7 @@ from neighbourhood import CLOSE
 from neighbourhood_art import AX, AY, SIZE, Paint
 from peat_workings import railway
 from PIL import Image, ImageColor
-from raster import SCALE, A, B, C, project
+from raster import SCALE, A, B, C, D, project
 from region_sources import inverse
 from roads import ROAD
 from scipy.ndimage import minimum_filter
@@ -72,9 +72,14 @@ class MoorScenes(unittest.TestCase):
                         min(left, top, SIZE * CLOSE - right, SIZE * CLOSE - bottom),
                         CLOSE,
                     )
-                    contact |= (np.asarray(p.image)[:, :, 3] > 0) & (
-                        np.asarray(p.height) <= 4
+                    # Ground cover, and upright parts within 12 cm of the
+                    # row where they meet the ground.
+                    stand = np.asarray(p.stand)
+                    rise = stand - 1 - np.arange(SIZE * CLOSE)[:, None]
+                    low = (np.asarray(p.height) <= 4) | (
+                        (stand > 0) & (rise <= 0.125 * SCALE * D * CLOSE)
                     )
+                    contact |= (np.asarray(p.image)[:, :, 3] > 0) & low
                 pixels = np.argwhere(contact)[:, ::-1] / CLOSE - (AX, AY)
                 offsets = np.array([inverse(x, y, 0) for x, y in pixels]) - inverse(
                     0, 0, 0

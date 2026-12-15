@@ -225,7 +225,7 @@ def bouquet(p, x, y, colour, centre, height):
 def flower_stall(p):
     # A second pitch set back from the child's hat and the apple's arcs.
     # It stays still so the plaza only needs a single copy at each density.
-    p.shadow(5.2, -7.77, 3.8, 1.66)
+    p.ground(-7.77)
     p.line([(3.57, -8.12), (3.57, -16.72)], WOOD, 0.22, 1.24)
     rim = [
         (
@@ -325,11 +325,6 @@ def flower_stall(p):
 def market(p, phase):
     frame = phase * FRAMES
     flower_stall(p)
-    p.poly(
-        [(-7.88, 1.85), (0.63, 2.35), (1.66, -1.01), (-6.85, -1.51)],
-        (56, 49, 41, 58),
-        0.02,
-    )
     for x in (-7.18, -0.88):
         p.line([(x, -1.13), (x, -8.61)], WOOD, 0.24, 1.33)
     p.line([(-0.88, -6.69), (0.06, -7.41)], WOOD, 0.19, 2.28)
@@ -350,7 +345,7 @@ def market(p, phase):
     helper(p, frame)
     x, y = fruit(frame)
     if 13 < frame < 20 or 27 < frame < 34:
-        p.shadow(x, 0.7, 0.43, 0.12)
+        p.ground(0.7)
     z = (0.78 - y) / (D * SCALE)
     p.line([(x, y - 0.26), (x - 0.1, y - 0.54)], WOOD, 0.13, z)
     p.oval(x + 0.12, y - 0.46, 0.20, 0.095, LEAF, z)

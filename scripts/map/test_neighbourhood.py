@@ -35,12 +35,17 @@ class NeighbourhoodTests(unittest.TestCase):
             rope.append(pixels(frame, CORAL)[0].max())
             # The close sheet has opaque clothing and translucent shadows.
             alpha = frame[:, :, 3]
-            shadows.append(np.where((alpha > 0) & (alpha < 255))[0].min())
-        self.assertLessEqual(np.ptp(shadows), 1)
+            shadows.append(np.where((alpha >= 30) & (alpha < 255))[0].max())
         self.assertGreater(np.ptp(shoes), CLOSE / 2)
         peak = np.argmin(shoes)
         self.assertLess(shoes[peak], rope[peak])
         self.assertLess(rope[peak], max(shoes))
+        # The projected shadow starts at the same ground row all the time:
+        # under the soles on landing, clear below them at the top of a jump.
+        self.assertLessEqual(np.ptp(shadows), CLOSE / 4)
+        landed = np.argmax(shoes)
+        self.assertLessEqual(shadows[landed], shoes[landed])
+        self.assertGreater(shadows[peak], shoes[peak] + CLOSE / 2)
 
     def test_table_is_full_size_and_each_return_clears_the_net_before_bouncing(self):
         def metres(a, b):

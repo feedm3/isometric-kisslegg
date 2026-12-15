@@ -127,7 +127,8 @@ for (const [id, title, colour] of details) {
         0,
       );
       expect(scenery).toBeLessThan(1_000_000);
-      expect(bytes - scenery).toBeLessThan(70_000);
+      // 48 poses of the loaded trolley each carry their own sun shadow: 71.9 KB.
+      expect(bytes - scenery).toBeLessThan(73_000);
     } else {
       const waterScene = id === "platsch-am-obersee" || id === "knapp-am-haken-vorbei";
       expect(bytes, id).toBeLessThan(waterScene ? 70_000 : 60_000);
@@ -172,7 +173,8 @@ test("the base dog scene works without the close-up sheet and comes back on a la
   await page.goto(`/?view=${site.point.join(",")},6`);
   const dog = page.locator('canvas[data-map-activity="fliegende-scheibe"]');
   await expect.poll(() => painted(dog)).toBe(true);
-  await expect(dog).toHaveJSProperty("width", 43);
+  // The base crop, which includes the thrown disc and the sun shadows.
+  await expect(dog).toHaveJSProperty("width", 46);
   await page.unroute(detail);
   await page.goto("/#segelflug");
   await expect(dog).toBeHidden();

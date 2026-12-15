@@ -83,6 +83,7 @@ def fish(p, t):
 
 
 def angling(p, phase):
+    p.afloat()
     t = (round(phase * 48) + 16) % 48
     a = math.tau * t / 48
     # Perspective of a single small rowing boat. Both people, oars and tackle
@@ -383,6 +384,7 @@ def heron(p, t):
 
 
 def frog_escape(p, phase):
+    p.afloat()
     # Fit the heron to the branch while keeping the bill aligned with the pad.
     p = p.scaled(0.73)
     t = (round(phase * 48) + 16) % 48
@@ -597,6 +599,7 @@ def beaver(p, x, y, face, size, pulse, young=False, depth=0):
 
 
 def stick_tug(p, phase):
+    p.afloat()
     t = (round(phase * 48) + 14) % 48
     a = math.tau * t / 48
     # Fallen leaves give a stationary reference for the little tug-of-war.

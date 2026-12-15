@@ -337,6 +337,7 @@ def jumper(p, t):
 
 
 def draw(p, phase):
+    p.afloat()
     # Start on the airborne silhouette, including in the still version.
     t = (round(phase * 48) + 15) % 48
     x, y = at(-5.5, -0.72)

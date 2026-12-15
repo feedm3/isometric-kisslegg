@@ -30,7 +30,7 @@ def countryside_art(style_index, phase, shade, density):
         def at(dx, dy):
             return x + dx * facing, y + dy
 
-        p.shadow(x - 0.24, 0.88, 1.06 - 0.26 * arc, 0.26)
+        p.ground(0.88)
         p.oval(*at(-0.88, -0.54), 0.20, 0.17, LINEN)
         p.oval(x, y - 0.52, 0.88 + 0.2 * arc, 0.39, "#997550")
         p.oval(*at(-0.37, -0.48), 0.54, 0.42, "#ac8660")
@@ -59,7 +59,7 @@ def countryside_art(style_index, phase, shade, density):
             (0.25, 0.8, GOLD),
             (2, 0.0, CORAL),
         ]:
-            p.shadow(x - 0.25, y + 0.69, 0.55, 0.17)
+            p.ground(y + 0.69)
             p.line([(x, y + 0.7), (x + 0.20, y - 1.4)], LEAF, 0.16)
             p.oval(x - 0.22, y - 0.35, 0.37, 0.18, MINT)
             bloom = p.scaled(0.48, x + 0.2, y - 1.4)
@@ -118,7 +118,7 @@ def countryside_art(style_index, phase, shade, density):
         # About 1.16 m from nose to tail. Keep the paws on the same grass.
         p = p.scaled(0.72, y=0.81)
         tilt = (1 - math.cos(angle)) / 2
-        p.shadow(-0.38, 0.81, 1.90, 0.42)
+        p.ground(0.81)
         p.poly(
             [
                 (-0.88, -0.75),

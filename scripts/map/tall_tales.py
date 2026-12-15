@@ -44,6 +44,7 @@ def sparkle(p, x, y, size, z):
 
 
 def lautersee(p, t):
+    p.afloat()
     # Three humps move in succession. A folded paper boat rides up on
     # the last one, which turns out to have a remarkably long neck.
     lift = smooth(t, 0.12, 0.43) - smooth(t, 0.63, 0.94)
@@ -180,7 +181,7 @@ def aviator(p, t):
     z = -y / 3.5
     # Preserve the flight path and full-size windsock. The pig is 1.7 m long.
     scene = p
-    p.shadow(x, 0, 2.45 - 0.9 * flight, 0.67 - 0.2 * flight)
+    p.ground(0)
     p = p.scaled(0.64, x, y + 2.32, z - 0.66)
     for i in (-1, 1):
         for j in (-1, 1):
@@ -404,7 +405,7 @@ def magic(p, t):
     # The rabbit is the magician. It produces a carrot almost its own size.
     up = smooth(t, 0.12, 0.32) - smooth(t, 0.81, 0.94)
     carrot = smooth(t, 0.44, 0.60) - smooth(t, 0.72, 0.81)
-    p.shadow(0, 0, 4.7, 1.3)
+    p.ground(0)
     p.oval(0, -0.24, 2.85, 0.89, NAVY)
     p.poly([(-2.87, -0.25), (-3.29, -4.08), (3.29, -4.08), (2.87, -0.25)], NAVY, 0.72)
     p.line([(-1.93, -0.33), (-2.16, -3.9)], "#535077", 0.86, 0.8)
@@ -501,6 +502,7 @@ def dachshund(p, t):
     # Keep the kite aloft while shortening the dog to 82 cm nose to tail.
     size = 0.29
     paws = y + 1.42
+    p.ground(0)
     p.line(
         [
             (x + 1.95 * size, paws - 1.42 * size),
@@ -535,7 +537,6 @@ def dachshund(p, t):
         p.poly([(a, b), kite[i], kite[(i + 1) % 4]], colour, 4.6)
     for i in (0, 1):
         p.line([kite[i], kite[i + 2]], LINEN, 0.14, 4.7)
-    scene.shadow(x, 0, (3.72 - lift) * size, (0.86 - lift * 0.27) * size)
     z = -y / 3.4
     p = scene.scaled(size, x, paws, z - 1.42 / 3.4)
     for sign in (-1, 1):

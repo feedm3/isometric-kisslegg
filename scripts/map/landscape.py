@@ -25,6 +25,7 @@ from roof_materials import PALETTE as ROOF_TONES
 from roof_materials import PATCH_COLOR, assignments
 from roof_observations import observed_meshes
 from sources import ORIGIN, archive, cemetery_paths
+from sun import BUILDING, EAST, NORTH, TREE
 
 PALETTE = {
     "water": "#70b5bf",
@@ -223,15 +224,15 @@ def ground_shadows(size, models, trees, window):
             # Project both the eaves and their displaced shadows onto the ground.
             a = [window.point(x, y) for x, y, z in p]
             b = [
-                window.point(x + (z - z0) * 0.55, y + (z - z0) * 0.35) for x, y, z in p
+                window.point(x + (z - z0) * EAST, y + (z - z0) * NORTH) for x, y, z in p
             ]
-            d.polygon(b, fill=67)
+            d.polygon(b, fill=BUILDING)
             for i in range(len(p)):
-                d.polygon([a[i - 1], a[i], b[i], b[i - 1]], fill=67)
+                d.polygon([a[i - 1], a[i], b[i], b[i - 1]], fill=BUILDING)
     for tree in trees:
         cx, cy = window.point(tree.x + tree.height * 0.45, tree.y + tree.height * 0.32)
         sx, sy = tree.radius_x * g, tree.radius_y * g * 0.72
-        d.ellipse((cx - sx, cy - sy, cx + sx, cy + sy), fill=56)
+        d.ellipse((cx - sx, cy - sy, cx + sx, cy + sy), fill=TREE)
     return shadow.filter(ImageFilter.GaussianBlur(0.4 * g))
 
 

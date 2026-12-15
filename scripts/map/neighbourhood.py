@@ -10,6 +10,7 @@ from functools import partial
 from tempfile import TemporaryDirectory
 
 import numpy as np
+import sun
 from neighbourhood_art import AX, AY, SIZE, artwork
 from neighbourhood_sites import RADIUS, STREETS, flower_bed_side, garden_sites
 from PIL import Image
@@ -153,6 +154,7 @@ def baked_frames(
         foreground = regional_foreground(u, v, axis - AX, axis - AY)
     result = []
     fractions = []
+    extent = []
     for frame in range(frames):
         a = paint(kind, frame / frames, shade, CLOSE)
         rgba = np.array(a.image)
@@ -162,12 +164,21 @@ def baked_frames(
         fractions.append(
             np.count_nonzero(painted & ~hidden) / np.count_nonzero(painted)
         )
-        result.append(Image.fromarray(rgba))
+        extent.append(Image.fromarray(rgba).getbbox())
+        # The shadow lies on the site's ground and stops at roofs and crowns.
+        result.append(
+            sun.shaded(Image.fromarray(rgba), *a.shade(), foreground <= z + 0.20)
+        )
     if min(fractions) < 0.62:
         raise ValueError(
             f"{kind} garden at {garden} has only {min(fractions):.1%} visible art"
         )
-    return result, round(float(min(fractions)), 3)
+    # Scene bounds follow the painted subject, not the shadow beside it.
+    box = [
+        pick(edge) / CLOSE
+        for pick, edge in zip((min, min, max, max), zip(*extent), strict=True)
+    ]
+    return result, round(float(min(fractions)), 3), box
 
 
 def pack_motion(image, rect, count):
@@ -250,7 +261,7 @@ def bake(output):
             if key in {"blumenpflege", "blumendusche"}:
                 side = flower_bed_side(h["garden"])
                 paint = partial(artwork, bed_side=side)
-            high, visible = baked_frames(
+            high, visible, art = baked_frames(
                 key, point, h["garden"], seed % 6, terrain, depth, paint=paint
             )
             offset = len(base)
@@ -277,10 +288,10 @@ def bake(output):
                 earlier.append(point)
             rect = sheet(high, folder / f"garden-{j}.rgba.webp")
             box = [
-                math.floor(point[0] - AX + rect["left"] / CLOSE) - 1,
-                math.floor(point[1] - AY + rect["top"] / CLOSE) - 1,
-                math.ceil(point[0] - AX + (rect["left"] + rect["width"]) / CLOSE) + 1,
-                math.ceil(point[1] - AY + (rect["top"] + rect["height"]) / CLOSE) + 1,
+                math.floor(point[0] - AX + art[0]) - 1,
+                math.floor(point[1] - AY + art[1]) - 1,
+                math.ceil(point[0] - AX + art[2]) + 1,
+                math.ceil(point[1] - AY + art[3]) + 1,
             ]
             bounds.append(box)
             middle_frame = sheet(

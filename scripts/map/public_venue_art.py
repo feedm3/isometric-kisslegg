@@ -8,7 +8,7 @@ from neighbourhood_art import BLUE, CORAL, GOLD, HONEY, INK, LINEN, WOOD, Paint,
 def passengers(p, lift):
     # A ticket in one hand, a wheeled suitcase in the other.
     ticket = (1.07, -3.1 - lift * 0.78)
-    p.shadow(-3.4, 0.24, 0.91, 0.24)
+    p.ground(0.24)
     pose = person(p, -1.65, 0.3, 3, hands=((-1.15, -2.62), ticket))
     x, y = pose(*ticket)
     p.poly(
@@ -128,7 +128,7 @@ def silver_hair(p, pose, facing=1):
 
 def reader(p, lift):
     # Slatted seat and a folded newspaper with a photo and turning cream page.
-    p.shadow(-0.32, 0.34, 3.12, 0.67)
+    p.ground(0.34)
     for x in (-2.32, 2.19):
         y = -0.07 * x
         p.line([(x - 0.26, y - 2.77), (x - 0.12, y + 0.19)], INK, 0.22)
@@ -177,7 +177,7 @@ def courtyard_chat(p, lift):
         hands=((-0.71, -2.73), (1.12 + lift * 0.38, -3.42 - lift * 0.56)),
     )
     grips = ((0.91, -2.79), (2.04, -2.65))
-    p.shadow(-0.12, 0.50, 1.41, 0.34)
+    p.ground(0.50)
     pose = person(p, -1.57, 0.45, 4, lean=0.34, size=0.98, hands=grips)
     silver_hair(p, pose)
     for x, y in ((-0.52, 0.37), (0.72, 0.71), (1.27, -0.02), (0.07, -0.32)):

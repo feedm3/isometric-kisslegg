@@ -363,6 +363,7 @@ def petal_shower(p, t):
     grandfather(p, t)
     grandmother(p, t)
     hand = flower_child(p, t)
+    p.ground()
     for i in range(17):
         colour = (PETAL, SILK, CORAL, PINK, GOLD)[i % 5]
         # The ground petals stay put. Falling petals end on this same scatter.
@@ -400,7 +401,7 @@ def petal_shower(p, t):
 
 
 def bistro_chair(p, x, y, facing):
-    p.shadow(x, y, 1.53, 0.41)
+    p.ground(y)
     for side in (-1, 1):
         foot = x + side * 0.65
         p.line([(foot, y), (x + side * 0.46, y - 1.61)], INK, 0.15, 0.32)
@@ -420,7 +421,7 @@ def bistro_chair(p, x, y, facing):
 
 def terrace(p):
     bistro_chair(p, 5.85, -0.75, -1)
-    p.shadow(2.84, -0.85, 2.73, 0.77)
+    p.ground(-0.85)
     p.oval(2.84, -0.88, 1.03, 0.39, INK, 0.04)
     p.line([(2.84, -0.89), (2.84, -3.09)], INK, 0.29, 0.47)
     p.oval(2.84, -2.93, 2.36, 0.91, WOOD, 0.74)

@@ -31,7 +31,7 @@ def horse(p, t, nose, tug):
     x, y = nose
     swish = math.sin(math.tau * t / 24)
     dark = "#894127"
-    p.shadow(-3.76, -0.26, 4.23, 0.94)
+    p.ground(-0.26)
     # A bent hock behind, straighter knee in front. Mark the fetlocks and socks.
     for front in (False, True):
         for near in (False, True):
@@ -176,7 +176,7 @@ def horse(p, t, nose, tug):
 def hat_thief(p, phase):
     t = phase * FRAMES
     # A grooming pail with a wooden-backed brush.
-    p.shadow(7.46, 0.69, 1.36, 0.43)
+    p.ground(0.69)
     p.poly([(6.35, -0.91), (8.44, -0.91), (8.14, 0.62), (6.66, 0.62)], "#2c6466", 0.27)
     p.oval(7.4, 0.55, 0.75, 0.21, "#2c6466", 0.08)
     p.oval(7.4, -0.94, 1.06, 0.37, HALTER, 0.5)
@@ -256,7 +256,7 @@ def hen(p, t):
     x, y = -2.57, 0.12
     gold = "#8c5026"
     comb = "#c83226"
-    p.shadow(x, y, 1.58, 0.39)
+    p.ground(y)
     for dx in (-0.44, 0.31):
         foot = x + dx
         h = y + 0.27 * dx
@@ -325,7 +325,7 @@ def boot(p, x, y, *, front):
     # The hollow rim behind the chick, then the shaft in front of it.
     top = y - 1.88
     if not front:
-        p.shadow(x + 0.27, y, 1.24, 0.42)
+        p.ground(y)
         p.oval(x, top, 0.68, 0.27, GOLD, 0.55)
         p.oval(x, top, 0.57, 0.18, INK, 0.56)
         return
@@ -397,7 +397,7 @@ def boots(p, phase):
 
 
 def hive(p, x, y, *, closed):
-    p.shadow(x, y, 1.98, 0.51)
+    p.ground(y)
     dark = "#22625a" if closed else "#ae612c"
     paint = HIVE if closed else "#f2ae4d"
     for dx in (-0.92, 0.87):
@@ -530,7 +530,7 @@ def apiary(p, phase):
         2.13 + (x - 2.13) * inspect,
         -3.2 - 1.53 * lift + 0.76 * inspect + 0.44 * surprised,
     )
-    p.shadow(x, 0.4, 1.57, 0.52)
+    p.ground(0.4)
     for side in (-1, 1):
         p.line([(x + 0.39 * side, -2.36), (x + 0.61 * side, 0.17)], LINEN, 0.72, 0.4)
         p.line(

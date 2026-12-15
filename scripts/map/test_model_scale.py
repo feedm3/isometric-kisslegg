@@ -16,12 +16,14 @@ from train_models import render_carriage
 
 
 def silhouette(key, detail=None):
-    """Opacity-weighted position and spread include antialiased edge coverage."""
+    """Painted position and spread, including antialiased edge coverage."""
     loop = LOOPS[key]
     crop = detail["groups"][0]["frame"] if detail else loop["frame"]
     density = loop["density"] * (detail["scale"] if detail else 1)
     for image in sheet_frames(key, detail):
-        alpha = image[:, :, 3]
+        # Weigh by premultiplied colour. The black ground shadow is not part
+        # of the subject, and resampling keeps that weight at every tier.
+        alpha = image[:, :, 3] * image[:, :, :3].sum(axis=2, dtype=float)
         result = []
         for axis, offset in enumerate(("left", "top")):
             weights = alpha.sum(axis=axis)

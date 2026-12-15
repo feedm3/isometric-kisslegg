@@ -24,6 +24,8 @@ class Clearing(Paint):
         self.pen = ImageDraw.Draw(self.image)
         self.height = Image.new("L", self.image.size)
         self.heights = ImageDraw.Draw(self.height)
+        self.stand = Image.new("I", self.image.size)
+        self.stands = ImageDraw.Draw(self.stand)
         self.rng = Random(1860)
 
         noise = np.random.default_rng(1860)
@@ -366,7 +368,7 @@ def cut(p, x, y, length, width, depth):
 
 
 def stack(p, x, y, count, rows):
-    p.shadow(x + count * 0.54, y - 0.34, count * 0.68, 0.88)
+    p.ground(y + 0.1 * count * 0.54)
     for row in range(rows):
         for i in range(count - row):
             dx = 1.09 * i + 0.54 * row
@@ -716,6 +718,7 @@ def outer_workings(p):
         p, -26, -21, 3, hat=True, lean=-0.65, hands=((1, -2.1), (1.9, -2.3)), facing=-1
     )
     sod(p, *pose(1.45, -2.3), 0.7)
+    p.ground()
     p.fringe([(-37, -40), (-31, -34), (-28, -29), (-58, -25), (-14, -38)])
     # Follow the gaps between the surveyed trees with smaller plants.
     for x, y in [
@@ -854,11 +857,14 @@ def artwork(point):
         stack(p, x, y, n, h)
     person(p, -34, -2.8, 2, hat=True, hands=((1, -2.7), (1.6, -2.55)), lean=0.65)
     sod(p, -32.6, -5.45, 0.83)
+    p.ground()
     railway(p)
     woodland(p, point)
-    image = p.image.resize(
-        (WIDTH * DENSITY, HEIGHT * DENSITY), Image.Resampling.LANCZOS
-    )
+    # The stacks and the two cutters shade the peat like the shelter does.
+    # Only painted peat darkens: the gaps belong to the surveyed tree crowns.
+    image = p.lit()
+    image.putalpha(p.image.getchannel("A"))
+    image = image.resize((WIDTH * DENSITY, HEIGHT * DENSITY), Image.Resampling.LANCZOS)
     # Feather only the outer wash. Leave the trail west of the clearing free.
     y, x = np.ogrid[: image.height, : image.width]
     u, v = x / DENSITY + LEFT, y / DENSITY + TOP

@@ -32,12 +32,14 @@ def flowers(p, x, y, s, z):
 
 
 def arbor(p):
-    p.oval(5.36, -1.3, 4.52, 0.96, (53, 42, 38, 48), 0.02)
     # A portable timber arch with an asymmetrical garland.
     for x in (2, 9):
         y = -1 - x * 0.16
+        p.ground(y)
         p.line([(x, y), (x, y - 7.9)], "#ac774e", 0.31, 1.4)
         p.line([(x - 0.65, y + 0.09), (x + 0.65, y - 0.09)], WOOD, 0.28, 0.04)
+    # The beam and its garland run level across both posts.
+    p.ground(0, rise=7.9)
     p.line([(1.58, -9.21), (9.42, -10.46)], WOOD, 0.35, 2.54)
     for i in range(29):
         x = 1.94 + i * 0.25
@@ -58,7 +60,7 @@ def arbor(p):
 def couple(p, t):
     turn = progress(t, 17, 23) - progress(t, 32, 39)
     # Groom, with lapels, buttonhole and an arm around the bride.
-    p.shadow(6.52, -0.82)
+    p.ground(-0.82)
     for x in (6.18, 7.04):
         p.line([(x, -3.39), (x, -1.01)], NAVY, 0.56, 0.52)
         p.oval(x - 0.11, -0.98, 0.46, 0.19, INK, 0.08)
@@ -70,7 +72,7 @@ def couple(p, t):
     p.oval(7.25, -3.03, 0.2, 0.24, "#b5714c", 0.83)
     flowers(p, 6.93, -4.98, 0.25, 1.44)
 
-    p.shadow(4.21, -0.19, 1.95)
+    p.ground(-0.19)
     p.poly(
         [
             (3.55, -4.24),
@@ -141,7 +143,7 @@ def dog(p, t):
     stride = math.sin(run * math.tau * 3)
     y = ground - 3.35 * jump - 0.16 * abs(stride)
     ginger = "#aa532b"
-    p.shadow(x, ground, 1.32 - 0.28 * jump, 0.41 - 0.06 * jump)
+    p.ground(ground)
     for side in (-1, 1):
         for end in (-1, 1):
             hip = x + end * 0.59 * turn
@@ -211,6 +213,7 @@ def photo(p, phase):
     p.oval(-6.09, -3.56, 0.16, 0.35, "#89b2ba", 1.4)
     p.line([(-7.55, -4.19), (-6.94, -4.19)], IVORY, 0.3, 1.53)
     if flash:
+        p.ground()
         for i in range(8):
             a = i * math.pi / 4
             r = (1.61 if i % 2 else 2.06) * flash
