@@ -3,7 +3,14 @@ import station from "../data/station.json";
 import { fetchMapAsset } from "./map-asset";
 
 type Part = "rear" | "coach" | "front";
-type Clip = (context: CanvasRenderingContext2D, width: number, height: number) => void;
+// Erases the hidden samples, each moved by every shift in native pixels.
+type Clip = (
+  context: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  shifts?: readonly (readonly [number, number])[],
+) => void;
+const inPlace = [[0, 0]] as const;
 
 const slots = 128 * 4;
 const cell = station.coachCell;
@@ -41,7 +48,7 @@ function readPage(buffer: ArrayBuffer, scratch: HTMLCanvasElement) {
     if (cached) return cached;
     const start = offsets[variant];
     const [x, y, w, h] = bytes.subarray(start, start + 4);
-    const clip: Clip = (ctx, width, height) => {
+    const clip: Clip = (ctx, width, height, shifts = inPlace) => {
       // The visible artwork is symmetrically cropped around the ground anchor.
       // Map the cropped 2x visibility sample to the actual output backing store.
       if (scratch.width !== w) scratch.width = w;
@@ -58,13 +65,14 @@ function readPage(buffer: ArrayBuffer, scratch: HTMLCanvasElement) {
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalCompositeOperation = "destination-out";
-      ctx.drawImage(
-        scratch,
-        ctx.canvas.width / 2 + (x - cell / 2) * scaleX,
-        ctx.canvas.height / 2 + (y - cell / 2) * scaleY,
-        w * scaleX,
-        h * scaleY,
-      );
+      for (const [dx, dy] of shifts)
+        ctx.drawImage(
+          scratch,
+          ctx.canvas.width / 2 + (x + 2 * dx - cell / 2) * scaleX,
+          ctx.canvas.height / 2 + (y + 2 * dy - cell / 2) * scaleY,
+          w * scaleX,
+          h * scaleY,
+        );
       ctx.restore();
     };
     masks.set(variant, clip);

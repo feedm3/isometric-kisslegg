@@ -1,4 +1,4 @@
-import { coachShadow, paintShadow, shadowBounds } from "./cast-shadow";
+import { coachShadow, paintShadow, shadowBounds, shadowReach } from "./cast-shadow";
 import { bindActor } from "./map-actor";
 import { tileCoverage } from "./map-footprint";
 import { modelImage } from "./model-art";
@@ -8,6 +8,13 @@ import { groundOrder, type StreetScene, type View } from "./street-sprites";
 import { coachPadding, trainMaskScale, trains } from "./train-routes";
 
 type Train = (typeof trains)[number];
+
+// Where the shadow of a hidden part of a coach falls, from its sill to its
+// roof, and the soft rim on the side facing the sun.
+const hiddenShade = [-1, 0, 1, 2, 3, 4].map((height) => {
+  const [x, y] = shadowReach(height);
+  return [x, y] as const;
+});
 
 function ruralCoach(
   pane: HTMLElement,
@@ -131,8 +138,10 @@ function ruralCoach(
         canvas.style.width = `${w}px`;
         canvas.style.height = `${h}px`;
       } else ctx.clearRect(0, 0, width, height);
-      ctx.drawImage(model.image, padX, padY, paintWidth, paintHeight);
       paintShadow(ctx, cast, density, width / 2, height / 2);
+      // Nothing hidden behind a tree or roof may shade the crown in front of it.
+      mask?.(ctx, w, h, hiddenShade);
+      ctx.drawImage(model.image, padX, padY, paintWidth, paintHeight);
       mask?.(ctx, w, h);
     },
   };

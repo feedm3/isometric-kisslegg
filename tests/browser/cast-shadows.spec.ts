@@ -5,6 +5,7 @@ import errand from "../../src/data/venues/besorgung-aldi.json";
 import pizza from "../../src/data/venues/pizza-express.json";
 import parking from "../../src/data/venues/venue-parking.json";
 import { type SheetCasts, sheetCasts } from "../../src/lib/cast-shadow";
+import { trains } from "../../src/lib/train-routes";
 import { frameCodes, loopRoute } from "../loop-poses";
 import { readRoadAssets, witness } from "../road-assets";
 
@@ -332,4 +333,30 @@ test("a mixer carries its shadow through the end of the world loop", async ({ pa
     expect(shadow.far).toBeGreaterThan(shadow.lit + 0.3);
   }
   expect(after.shade).toBe(before.shade);
+});
+
+test("a coach behind trees takes its shade off their crowns", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const train = trains.find(({ id }) => id === "arverio");
+  if (!train) throw Error("Missing the regional train");
+  // The same heading twice: in the open, then in the copse south of the town.
+  async function middle(second: number) {
+    const pose = train?.coachPose(train.position(second) + train.coaches[1].shift, 1);
+    if (!pose) throw Error("Missing coach");
+    await page.clock.setFixedTime(new Date(Date.UTC(2026, 0, 1) + second * 1000));
+    await page.goto(`/?view=${pose.x},${pose.y},5&at=${second}`);
+    const coach = page.locator('.rural-coach[data-route="arverio"]').nth(1);
+    await expect(coach).toBeVisible();
+    return { coach, heading: pose.heading };
+  }
+  const open = await middle(60);
+  await expect.poll(async () => (await measure(open.coach)).body).toBeGreaterThan(5000);
+  const whole = await measure(open.coach);
+  const copse = await middle(312);
+  expect(copse.heading).toBe(open.heading);
+  // The mask arrives after the artwork.
+  await expect.poll(async () => (await measure(copse.coach)).body / whole.body).toBeLessThan(0.5);
+  const hidden = await measure(copse.coach);
+  expect(hidden.body).toBeGreaterThan(0);
+  expect(hidden.shade / whole.shade).toBeLessThan(hidden.body / whole.body + 0.1);
 });
