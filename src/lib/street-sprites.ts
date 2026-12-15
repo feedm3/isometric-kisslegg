@@ -53,6 +53,35 @@ export function spritePoint(
   return point;
 }
 
+// Copy one frame of a sprite sheet to its place in the cell.
+export function copySheetFrame(
+  target: CanvasRenderingContext2D,
+  {
+    sheet,
+    cell,
+    columns,
+    frame: crop,
+  }: Pick<Book, "cell" | "columns" | "frame"> & {
+    sheet: CanvasImageSource;
+  },
+  frame: number,
+  left = 0,
+  top = 0,
+) {
+  const region = crop ?? { left: 0, top: 0, width: cell, height: cell };
+  target.drawImage(
+    sheet,
+    (frame % columns) * region.width,
+    Math.floor(frame / columns) * region.height,
+    region.width,
+    region.height,
+    region.left - left,
+    region.top - top,
+    region.width,
+    region.height,
+  );
+}
+
 export async function loadSprites(
   manifest: Book,
   positions: string,
@@ -78,6 +107,8 @@ export function streetSprite(
     model?: (frame: number, pose: number) => DetailModel | undefined;
     cleanFrame?: (ctx: CanvasRenderingContext2D, frame: number) => void;
     shadow?: (frame: number, pose: number) => CastShadow | undefined;
+    // Paints a clipped vehicle together with its shadow and returns true.
+    castFrame?: (ctx: CanvasRenderingContext2D, frame: number) => boolean;
   },
   pane: HTMLElement,
   className: string,
@@ -137,6 +168,7 @@ export function streetSprite(
   const motion = book.fixed && book.frame?.motion;
   if (motion) ctx.drawImage(sheet, 0, 0, width, height, 0, 0, width, height);
   function paintBase(target: CanvasRenderingContext2D, frame: number) {
+    if (book.castFrame?.(target, frame)) return true;
     if (book.paintFrame) {
       book.paintFrame(target, frame);
       return;
@@ -158,17 +190,7 @@ export function streetSprite(
       return;
     }
     target.clearRect(0, 0, width, height);
-    target.drawImage(
-      sheet,
-      (frame % columns) * region.width,
-      Math.floor(frame / columns) * region.height,
-      region.width,
-      region.height,
-      region.left - left,
-      region.top - top,
-      region.width,
-      region.height,
-    );
+    copySheetFrame(target, book, frame, left, top);
   }
   const detail =
     book.model &&

@@ -1,3 +1,4 @@
+import { type SheetCasts, sheetCasts } from "./cast-shadow";
 import { venueJourney } from "./journey";
 import { bindActor } from "./map-actor";
 import { mapAsset } from "./map-asset";
@@ -6,7 +7,9 @@ import { loadMapTexture } from "./map-texture";
 import { detailCodes } from "./model-art";
 import { minimumRepeatDistance } from "./resident-spacing";
 import { type DecorTile, sceneDecor } from "./scene-decor";
+import { shadowedSprites } from "./shadowed-sprites";
 import {
+  copySheetFrame,
   loadSprites,
   type StreetScene,
   spritePoint,
@@ -47,6 +50,8 @@ export type LoopManifest = {
   decorDensity?: number;
   translucentDecor?: boolean;
   models?: { folder: string; columns: number; density: number };
+  // The base frames that show a vehicle. See sheetCasts.
+  casts?: SheetCasts;
 };
 export type LoopDecor<M extends LoopManifest> = M extends { decor: Rect } ? string : undefined;
 type Book = Awaited<ReturnType<typeof loadSprites>>;
@@ -100,6 +105,39 @@ export function loopTrack(data: DataView, positionScale: number, route: Route) {
       const { from, to, mix, sampled, hidden } = at(elapsed);
       if (hidden && endsWalk(sampled)) return null;
       return spritePoint(data, positionScale, from, to, mix);
+    },
+  };
+}
+
+// Story vehicles stand on the shadow of road traffic. A whole frame gets it
+// from the model painter. A frame that scenery clips is composed with the
+// shadow hidden behind the same roof or crown as the body beside it.
+function vehicleCasts(book: Book, density: number, runs: SheetCasts) {
+  const { shadow, whole } = sheetCasts(runs);
+  const copy = (ctx: CanvasRenderingContext2D, frame: number) => {
+    ctx.clearRect(0, 0, book.cell, book.cell);
+    copySheetFrame(ctx, book, frame);
+  };
+  let sprites: ReturnType<typeof shadowedSprites> | undefined;
+  // About 50 bytes for each clipped frame that came into view.
+  const masks = new Map<number, Uint8Array>();
+  let clipped = 0;
+  const paintClipped = (ctx: CanvasRenderingContext2D) => copy(ctx, clipped);
+  return {
+    shadow,
+    castFrame(ctx: CanvasRenderingContext2D, frame: number) {
+      const base = whole(frame);
+      const cast = shadow(frame);
+      if (!cast || base === undefined || base === frame) return false;
+      sprites ??= shadowedSprites(book.cell, density, copy);
+      let mask = masks.get(frame);
+      if (!mask) {
+        clipped = frame;
+        mask = sprites.mask(base, paintClipped);
+        masks.set(frame, mask);
+      }
+      sprites.draw(ctx, base, undefined, cast, mask, 0);
+      return true;
     },
   };
 }
@@ -283,8 +321,10 @@ export function loopingScene<M extends LoopManifest>(
     }
     const models = manifest.models;
     const codes = models && detailCodes(`${models.folder}/frames.bin`, signal, refresh);
+    const casts = models && manifest.casts && vehicleCasts(base, manifest.density, manifest.casts);
     const book = {
       ...base,
+      ...casts,
       model:
         models && codes
           ? (frame: number) => {

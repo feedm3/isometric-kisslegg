@@ -8,6 +8,7 @@ from functools import lru_cache
 
 import numpy as np
 from authored_traffic import FPS, write_reservations
+from cast_frames import arrange, reorder
 from concrete_plant import (
     ELEVATOR,
     SILO_HALL,
@@ -337,17 +338,33 @@ def bake_actors(terrain, depth):
         routes.append(route)
         if role == "mixer":
             routes.append({**route, "id": "fahrmischer-2", "phase": MIXER_PHASE + 0.5})
+    # The browser casts the mixers' shadows and cuts them with the samples
+    # that a clipped frame lacks against the whole silhouette.
+    casts = {}
+    for key, idx in keys.items():
+        if key[0] != "mixer":
+            continue
+        casts[idx + 1] = ("truck", key[1])
+        rgb, heights = base_art(key, BASE)
+        whole = heights > -99
+        art = np.dstack((rgb * whole[:, :, None], 255 * whole)).astype(np.uint8)
+        if frames.setdefault((idx + 1, art.tobytes()), len(frames)) == len(codes):
+            codes.append(idx + 1)
+    order, runs = arrange(codes, casts)
+    artwork_of = [art for _, art in frames]
     sheet = Image.new("RGBA", (pixels * 16, pixels * math.ceil(len(frames) / 16)))
-    for (_, art), idx in frames.items():
+    for idx, source in enumerate(order):
         sheet.paste(
-            Image.frombytes("RGBA", (pixels, pixels), art),
+            Image.frombytes("RGBA", (pixels, pixels), artwork_of[source]),
             ((idx % 16) * pixels, (idx // 16) * pixels),
         )
     save_lossless_webp(sheet, OUT / "actors.rgba.webp")
-    write_poses(OUT / "actors.bin", raw)
+    write_poses(OUT / "actors.bin", reorder(raw, order))
     folder = OUT / "models"
     folder.mkdir(exist_ok=True)
-    (folder / "frames.bin").write_bytes(np.array(codes, dtype="<i2").tobytes())
+    (folder / "frames.bin").write_bytes(
+        np.array([codes[i] for i in order], dtype="<i2").tobytes()
+    )
     for key, idx in keys.items():
         rgb, heights = artwork(key, DETAIL)
         mask = heights > -99
@@ -360,7 +377,7 @@ def bake_actors(terrain, depth):
             Image.fromarray(np.dstack((rgb[crop], mask[crop] * 255)).astype(np.uint8)),
             folder / f"{idx}.rgba.webp",
         )
-    return routes
+    return routes, runs
 
 
 def main():
@@ -388,7 +405,7 @@ def main():
     if "--actors-only" in sys.argv:
         # Repaint the crew and mixers against the scenery already published.
         data = json.loads(manifest.read_text())
-        data["routes"] = bake_actors(survey[0], depth)
+        data["routes"], data["casts"] = bake_actors(survey[0], depth)
         manifest.write_text(json.dumps(data, indent=2) + "\n")
         return
     x, y, r, b = base.getbbox()
@@ -406,7 +423,7 @@ def main():
             tile = save_tile(patch, OUT, l, t, DETAIL)
             if tile:
                 tiles.append(tile)
-    routes = bake_actors(survey[0], depth)
+    routes, casts = bake_actors(survey[0], depth)
     data = {
         "decor": decor,
         "decorTiles": tiles,
@@ -418,6 +435,7 @@ def main():
         "positionScale": 4,
         "routes": routes,
         "models": {"folder": "concrete-works/models", "columns": 1, "density": DETAIL},
+        "casts": casts,
     }
     manifest.write_text(json.dumps(data, indent=2) + "\n")
     camera = {

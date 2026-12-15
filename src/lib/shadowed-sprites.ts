@@ -13,6 +13,22 @@ export function maskOwners(alpha: Uint8ClampedArray, size: number) {
   return spreadNearest(owners, size);
 }
 
+// A looping scene bakes the foreground into its frames instead of shipping
+// masks. These are the mask bits of a clipped frame: one per sample of the
+// whole body in reading order, set where the clipped frame still shows it.
+export function keptBits(whole: Uint8ClampedArray, kept: Uint8ClampedArray) {
+  let body = 0;
+  for (let i = 3; i < whole.length; i += 4) if (whole[i]) body++;
+  const bits = new Uint8Array((body + 7) >> 3);
+  let k = 0;
+  for (let i = 3; i < whole.length; i += 4) {
+    if (!whole[i]) continue;
+    if (kept[i]) bits[k >> 3] |= 1 << (k & 7);
+    k++;
+  }
+  return bits;
+}
+
 // A clipped vehicle keeps its shadow at the cost of its usual masked copy.
 // The glazed body and its shadow are composed once per heading. Every shadow
 // sample then follows the mask bit of the nearest body sample.
@@ -49,6 +65,13 @@ export function shadowedSprites(
     };
   }
   return {
+    // Mask bits for `draw`, from a painter that shows what the scenery leaves of `base`.
+    mask(base: number, paintClipped: (ctx: CanvasRenderingContext2D) => void) {
+      paintClean(reader, base);
+      const whole = reader.getImageData(0, 0, cell, cell).data;
+      paintClipped(reader);
+      return keptBits(whole, reader.getImageData(0, 0, cell, cell).data);
+    },
     draw(
       ctx: CanvasRenderingContext2D,
       base: number,

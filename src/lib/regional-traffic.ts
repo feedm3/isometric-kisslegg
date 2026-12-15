@@ -1,5 +1,5 @@
 import atlas from "../data/atlas.json";
-import { solids, vehicleShadow } from "./cast-shadow";
+import { clippedShadow, solids, vehicleShadow } from "./cast-shadow";
 import { bindActor } from "./map-actor";
 import { fetchMapAsset, mapAsset, mapImage } from "./map-asset";
 import { WORLD_LOOP_SECONDS } from "./map-clock";
@@ -185,7 +185,7 @@ async function roadPatch(
       (frame) => {
         const clipped = frame > templates.count;
         const shadow = cast(clipped ? variants[frame - 1 - templates.count].base : frame - 1);
-        return shadow && clipped ? { ...shadow, clipped } : shadow;
+        return shadow && clipped ? clippedShadow(shadow) : shadow;
       },
     );
     let currentLane: Lane | undefined;
