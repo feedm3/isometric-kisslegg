@@ -33,11 +33,8 @@ class WatersideTests(unittest.TestCase):
                 for tags, r in json.load(source)
                 if tags.get("natural") == "water"
             ]
-        actors = [
-            row[:2]
-            for path in (ROOT / "public/map/atlas-residents/cells").glob("*.json")
-            for row in json.loads(path.read_text())
-        ]
+        cells = json.loads((ROOT / "public/map/atlas-residents/cells.json").read_text())
+        actors = [row[:2] for rows in cells.values() for row in rows]
         self.assertTrue(actors)
         outline = Polygon(
             json.loads((ROOT / "src/data/footprint.json").read_text())["outline"]

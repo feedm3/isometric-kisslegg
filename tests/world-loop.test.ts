@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { expect, test, vi } from "vitest";
 import ducks from "../src/data/ducks.json";
 import encounters from "../src/data/encounter-loops.json";
@@ -256,9 +256,10 @@ test("every published reaction opens and closes on the first pose of its residen
   const folder = new URL("../public/map/atlas-residents/", import.meta.url);
   const cues = parseCues(JSON.parse(readFileSync(new URL("cues.json", folder), "utf8")), 3);
   const rows = new Map<string, number[]>();
-  for (const file of readdirSync(new URL("cells/", folder)))
-    for (const row of JSON.parse(readFileSync(new URL(`cells/${file}`, folder), "utf8")))
-      rows.set(`${row[0]},${row[1]}`, row);
+  const cells: Record<string, number[][]> = JSON.parse(
+    readFileSync(new URL("cells.json", folder), "utf8"),
+  );
+  for (const row of Object.values(cells).flat()) rows.set(`${row[0]},${row[1]}`, row);
   const frames = residentArt.detailFrames;
   const sheets: Record<string, { codes: number[] } | undefined> = residentArt.reactions;
   let windows = 0;

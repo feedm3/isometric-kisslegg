@@ -392,8 +392,8 @@ def passers():
 
 def residents():
     """Published rows: x, y, style, phase byte and an optional spacing."""
-    cells = sorted((ROOT / "public/map/atlas-residents/cells").glob("*.json"))
-    return [row for cell in cells for row in json.loads(cell.read_text())]
+    cells = json.loads((ROOT / "public/map/atlas-residents/cells.json").read_text())
+    return [row for rows in cells.values() for row in rows]
 
 
 def number(value):
