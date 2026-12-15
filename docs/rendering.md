@@ -714,9 +714,11 @@ towards the sun against each oval they draw. A raised foot, a bicycle frame
 or a jumping child therefore leaves its own shadow on the ground. Pass
 `shadow=False` for a figure on water or on a climbing net. The palette's
 second entry holds the shared shadow tone. Venue miniatures
-(`venue_models.artwork`: runners, shoppers, playground, beach and parked cars)
-cast every opaque sample by its own height. Cover below 8 cm, such as sand
-and towels, darkens with the ground instead of casting.
+(`venue_models.artwork`: runners, shoppers, playground and beach) cast every
+opaque sample by its own height. Cover below 8 cm, such as sand and towels,
+darkens with the ground instead of casting. Their cars (`VEHICLES`) and the
+concrete mixers are baked without a shadow. The browser casts it, as for
+[road traffic](#vehicle-and-train-shadows).
 
 Repaint these actors without baking terrain: `walkers.py`, `party.py`,
 `schoolyard.py`, `cycling_school.py`, `hikers.py`, `venue_life.py`,
@@ -1080,6 +1082,7 @@ vehicles: the outline is the convex hull of the footprint and of its roof
 corners moved along the sun. The solids follow `traffic.py` and `lorry.py`:
 a 4.4 m car with a 1.45 m roof, an estate, a 6.9 m mixer and coaches of their
 own length, 3.9 m tall. Coupled coach ends cast nothing along the train.
+The delivery hatchback is the car at 0.88 of its length under a 1.53 m roof.
 The soft rim is 0.8 native pixels drawn as stacked outlines.
 
 - Close-up sprites paint art, tint, shadow and then the existing occlusion
@@ -1091,14 +1094,29 @@ The soft rim is 0.8 native pixels drawn as stacked outlines.
   body with its shadow per frame and glaze (96 entries at most) and draws
   it with one `putImageData`. Reading pixels back every frame costs ten times
   the main-thread budget on a throttled phone.
-- Looping scenes (resident drives, parked cars, mixers) and the clipped
-  base frames of station trains have no runtime shadow. Their sheets carry
-  the shadow where the painter added one.
+- Up to four samples per native pixel, `paintShadow` copies one raster per
+  solid and heading, shared by every actor (1 MiB of samples at most). A
+  turning car repaints with one blit. Closer views fill the outlines directly.
+- Story vehicles in looping scenes (shopping trips, the pizza delivery,
+  resident drives, parked cars and the concrete mixers) use the same solids.
+  `cast_frames.arrange` puts the whole frame of each vehicle in front of its
+  clipped frames and lists the runs under `casts` in the scene manifest:
+  per solid, triples of first frame, frame count and heading out of 32. No
+  request is added. A whole frame gets its shadow from the model painter. A
+  clipped frame is composed like clipped road traffic: `keptBits` compares it
+  with the whole frame once and the result serves as its mask. A parked car
+  is painted once per view.
+- The clipped base frames of station trains have no runtime shadow. The
+  supermarket forecourts keep the shadow patches painted into their ground
+  beneath the bays. Their slow customer car casts none: its 18-pixel cell
+  has no room beside the body.
 
 A 4.4 m car spans 16.7 native pixels and its shadow reaches 0.8 m east.
 [Unit](../tests/cast-shadow.test.ts) and
 [browser](../tests/browser/cast-shadows.spec.ts) tests compare the sun with
-`landscape.py` and measure the lit rim on the L 265.
+`landscape.py`, measure the lit rim on the L 265 and on each story vehicle,
+compare the headings with the driven course and check a half-hidden pose of
+every journey against its sheet.
 
 ### Level crossings
 

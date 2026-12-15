@@ -5,12 +5,13 @@ import math
 import struct
 
 import numpy as np
+from cast_frames import arrange, reorder
 from lossless_webp import save_lossless_webp
 from PIL import Image
 from pose_stream import write_poses
 from raster import SCALE, D
 from sources import ROOT
-from venue_models import BASE, DETAIL, SIZE, artwork, base_art
+from venue_models import BASE, DETAIL, SIZE, artwork, base_art, cast
 from venue_survey import check_parked_spaces, elevation, foreground
 from world_time import WORLD_LOOP_SECONDS
 
@@ -50,9 +51,12 @@ class Scene:
                 if clipped.any():
                     sprite = rgba.copy()
                     sprite[clipped] = 0
-                if sprite[:, :, 3].any():
+                if (sprite[:, :, 3] == 255).any():
                     code = self.models.setdefault(model, len(self.models)) + 1
                     mask_code = -code if clipped.any() else code
+                else:
+                    # Never leave a few shadow samples of a hidden figure.
+                    sprite = np.zeros_like(sprite)
             frame = (sprite.tobytes(), mask_code)
             if frame not in self.frames:
                 self.frames[frame] = len(self.frames)
@@ -94,7 +98,20 @@ class Scene:
             )
 
         n = BASE * SIZE
-        frames = [Image.frombytes("RGBA", (n, n), raw) for raw, _ in self.frames]
+        # A vehicle hidden at every pose still needs its whole silhouette:
+        # the browser cuts the shadow with the samples a clipped frame lacks.
+        casts = {}
+        for model, index in self.models.items():
+            if solid := cast(*model):
+                casts[index + 1] = solid
+                frame = (base_art(*model)[0].tobytes(), index + 1)
+                if frame not in self.frames:
+                    self.frames[frame] = len(self.frames)
+                    self.codes.append(index + 1)
+        order, runs = arrange(self.codes, casts)
+        sheets = list(self.frames)
+        frames = [Image.frombytes("RGBA", (n, n), sheets[i][0]) for i in order]
+        codes = [self.codes[i] for i in order]
         boxes = [f.getbbox() for f in frames if f.getbbox()]
         crop = (
             min(b[0] for b in boxes),
@@ -110,11 +127,11 @@ class Scene:
             save_lossless_webp(sheet, self.folder / sheet_name)
         else:
             sheet.save(self.folder / sheet_name, lossless=True)
-        write_poses(self.folder / "actors.bin", self.records)
+        write_poses(self.folder / "actors.bin", reorder(self.records, order))
         details = self.folder / "models"
         details.mkdir(exist_ok=True)
         (details / "frames.bin").write_bytes(
-            np.array(self.codes, dtype="<i2").tobytes()
+            np.array(codes, dtype="<i2").tobytes()
         )
         models = list(self.models)
         for i in range(0, len(models), COLUMNS):
@@ -147,6 +164,7 @@ class Scene:
                     "columns": COLUMNS,
                     "density": DETAIL,
                 },
+                **({"casts": runs} if runs else {}),
             },
         )
         merged = []

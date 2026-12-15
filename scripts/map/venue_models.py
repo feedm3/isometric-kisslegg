@@ -15,6 +15,15 @@ PAINT = ["a74d3e", "41877e", "5b779b", "d59a50", "97799b", "dcd9c8", "f5f4f0"]
 SKIN = ["d9a47e", "b77a57", "efbd94", "bd8b6a"]
 WOOD, STEEL = "a47547", "9eaead"
 BOX_REACH = 0.39
+# The browser casts the shadow of these roles at run time, as for road traffic.
+VEHICLES = ("parked", "punto", "tour-car")
+
+
+def cast(role, shade, heading, phase=0):
+    """The solid in src/lib/cast-shadow.ts beneath a vehicle and its heading."""
+    if role in VEHICLES:
+        kind = "punto" if role == "punto" else "wagon" if shade == 5 else "car"
+        return kind, heading % 32
 
 
 class Miniature:
@@ -671,7 +680,7 @@ def artwork(role, shade, heading, phase, density):
     else:
         figure(m, role, shade, t)
     alpha = np.uint8(m.z > -99) * 255
-    if role not in ("swim", "breaststroke"):
+    if role not in ("swim", "breaststroke", *VEHICLES):
         # Cast each opaque sample onto the ground along the atlas sun. Sand,
         # towels and other cover below 8 cm darken with the ground instead.
         flat = m.z < 0.08

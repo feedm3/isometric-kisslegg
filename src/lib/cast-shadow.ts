@@ -54,6 +54,15 @@ const car: Solid = [
 ];
 export const solids = {
   car: [...car, [-0.91, -0.65, 1.45], [-0.91, 0.65, 1.45], [0.34, -0.65, 1.45], [0.34, 0.65, 1.45]],
+  // The delivery hatchback: the same body at 0.88 of the length and 0.94 of
+  // the width, under a longer and higher roof.
+  punto: [
+    ...car.map(([along, side, height]) => [along * 0.88, side * 0.94, height] as const),
+    [-1.31, -0.61, 1.53],
+    [-1.31, 0.61, 1.53],
+    [0.31, -0.61, 1.53],
+    [0.31, 0.61, 1.53],
+  ],
   wagon: [
     ...car,
     [-1.39, -0.65, 1.54],
@@ -157,6 +166,45 @@ export function vehicleShadow(kind: keyof typeof solids, heading: number, headin
   return shadow;
 }
 
+// The same outline for a frame that a roof or crown partly hides.
+const hidden = new WeakMap<CastShadow, CastShadow>();
+export function clippedShadow(shadow: CastShadow) {
+  let twin = hidden.get(shadow);
+  if (!twin) {
+    twin = { outline: shadow.outline, clipped: true };
+    hidden.set(shadow, twin);
+  }
+  return twin;
+}
+
+// Which base frames of a looping scene's sheet show a vehicle. The baker
+// (scripts/map/cast_frames.py) lists, per solid, triples of first frame,
+// frame count and heading out of 32. The first frame of a run shows the whole
+// vehicle. The others lack the samples that scenery hides.
+export type SheetCasts = Partial<Record<keyof typeof solids, readonly number[]>>;
+export function sheetCasts(runs: SheetCasts) {
+  const shadows: (CastShadow | undefined)[] = [];
+  const whole: number[] = [];
+  for (const kind of Object.keys(runs) as (keyof typeof solids)[]) {
+    const list = runs[kind] ?? [];
+    for (let i = 0; i + 2 < list.length; i += 3) {
+      const first = list[i];
+      const shadow = vehicleShadow(kind, list[i + 2], 32);
+      shadows[first] = shadow;
+      whole[first] = first;
+      for (let frame = first + 1; frame < first + list[i + 1]; frame++) {
+        shadows[frame] = clippedShadow(shadow);
+        whole[frame] = first;
+      }
+    }
+  }
+  return {
+    shadow: (frame: number) => shadows[frame],
+    // The unclipped frame of the same vehicle, or undefined for other actors.
+    whole: (frame: number) => whole[frame],
+  };
+}
+
 // Train headings count 256 steps per turn. The cab of a rear car faces backwards.
 export function coachShadow(
   length: number,
@@ -241,6 +289,44 @@ function fillLayers(
   ctx.globalAlpha = 1;
 }
 
+// Every actor with the same solid and heading copies one raster at the
+// densities of the overview sheets. A turning car then repaints with a single
+// blit and without building outlines. Closer views fill the layers directly:
+// few vehicles are in sight and their rasters would be large.
+type Raster = { canvas: HTMLCanvasElement; density: number; left: number; top: number };
+const rasters = new Map<number[][], Raster[]>();
+const rasterDensity = 4;
+const rasterBudget = 1024 * 1024;
+let rasterSamples = 0;
+
+function shadowRaster(shadow: CastShadow, density: number) {
+  let list = rasters.get(shadow.outline);
+  if (list) for (const raster of list) if (raster.density === density) return raster;
+  const bounds = shadowBounds(shadow);
+  const left = Math.floor(bounds.left * density);
+  const top = Math.floor(bounds.top * density);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.ceil(bounds.right * density) - left;
+  canvas.height = Math.ceil(bounds.bottom * density) - top;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas unavailable");
+  fillLayers(ctx, shadow, density, -left, -top);
+  const raster = { canvas, density, left, top };
+  if (!list) {
+    list = [];
+    rasters.set(shadow.outline, list);
+  }
+  list.push(raster);
+  rasterSamples += canvas.width * canvas.height;
+  // Long trains pass through many headings. Drop the oldest outlines first.
+  for (const [outline, old] of rasters) {
+    if (rasterSamples <= rasterBudget || old === list) break;
+    for (const entry of old) rasterSamples -= entry.canvas.width * entry.canvas.height;
+    rasters.delete(outline);
+  }
+  return raster;
+}
+
 // Paint beneath whatever the canvas already shows. `density` is canvas
 // samples per native pixel and (x, y) the ground anchor in canvas samples.
 export function paintShadow(
@@ -253,6 +339,11 @@ export function paintShadow(
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = "destination-over";
-  fillLayers(ctx, shadow, density, x, y);
+  if (density <= rasterDensity && Number.isInteger(x) && Number.isInteger(y)) {
+    const raster = shadowRaster(shadow, density);
+    ctx.drawImage(raster.canvas, x + raster.left, y + raster.top);
+  } else {
+    fillLayers(ctx, shadow, density, x, y);
+  }
   ctx.restore();
 }

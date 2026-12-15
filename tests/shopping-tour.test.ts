@@ -12,7 +12,11 @@ import { loopPosition } from "../src/lib/looping-scene";
 import { fitWorldPeriod, WORLD_LOOP_SECONDS } from "../src/lib/map-clock";
 import { spritePoses } from "../src/lib/sprite-poses";
 
-async function track(folder: string, routeId: string, manifest: typeof feneberg | typeof hotel) {
+async function track(
+  folder: string,
+  routeId: string,
+  manifest: Pick<typeof feneberg | typeof hotel, "routes" | "positionScale">,
+) {
   const route = manifest.routes.find((item) => item.id === routeId);
   if (!route) throw new Error(`Missing route ${routeId}`);
   const file = readFileSync(new URL(`../public/map/${folder}/actors.bin`, import.meta.url));
