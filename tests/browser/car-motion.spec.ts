@@ -17,6 +17,11 @@ for (const [street, x, y, select] of [
       x,
       y,
     );
+    // The step limits below hold at the display rate. A small memory class would
+    // start the tab at 30 Hz and double every step.
+    await page.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, "deviceMemory", { get: () => 8 });
+    });
     await page.emulateMedia({ reducedMotion: "no-preference" });
     const cycle = Date.UTC(2026, 0, 1);
     const instant = cycle + actor.phase * 1000;
@@ -26,6 +31,7 @@ for (const [street, x, y, select] of [
     const car = page.locator(`[data-vehicle="${actor.id}"]:visible`);
     await expect(car).toBeInViewport();
     await expect(car).toHaveCount(1);
+    await expect(page.locator(".leaflet-traffic-pane")).toHaveAttribute("data-pace", "display");
     const centre = () =>
       car.evaluate((node) => {
         const rect = node.getBoundingClientRect();

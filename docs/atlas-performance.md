@@ -158,9 +158,17 @@ watches the gaps between frames. After three consecutive one-second windows
 with a mean gap above 21 ms, display-rate scenes repaint every second frame. Positions
 still come from the shared map clock, so actors keep their place and speed.
 The pane returns to the display rate after ten calm seconds and waits longer
-after each relapse. A phone that reports two cores or 2 GB of memory at most
-starts at the lower rate and is tested for recovery after 60 s. Capable
-devices never start reduced.
+after each relapse. A phone that reports 2 GB of memory at most starts at
+the lower rate and is tested for recovery after 60 s. Capable devices never
+start reduced.
+
+The core count is not a hint. Release 0.26.0 also started a device with two
+reported cores at the lower rate. The two-core test runner then stepped every
+tab at 30 Hz for its first minute although nothing had measured a missed
+frame: a car at zoom 6 advanced 11.2 px per repaint where the display rate
+gives 5.6 px. Weak phones report four to eight cores, so the count selected virtual
+machines and old desktops instead of the phones the mode is for. A two-core
+device that does miss frames still switches after three seconds.
 
 The emulated phone kept 60 frames a second even at 6× CPU, so it never
 switched by itself. The comparison forced the lower rate through the memory

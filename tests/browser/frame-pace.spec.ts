@@ -5,11 +5,11 @@ const roads = readRoadAssets();
 const actor = witness(roads, (section) => section.ref === "L 265", 3292, 1104);
 const instant = Date.UTC(2026, 0, 1) + actor.phase * 1000;
 
-async function open(page: Page, memory?: number) {
-  if (memory)
-    await page.addInitScript((value) => {
-      Object.defineProperty(Navigator.prototype, "deviceMemory", { get: () => value });
-    }, memory);
+// The reported memory class decides the starting pace, not the machine that runs the test.
+async function open(page: Page, memory: number) {
+  await page.addInitScript((value) => {
+    Object.defineProperty(Navigator.prototype, "deviceMemory", { get: () => value });
+  }, memory);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto(`/?view=${actor.x},${actor.y},6`);
   const car = page.locator(`[data-vehicle="${actor.id}"]:visible`);
@@ -30,7 +30,7 @@ test("a low-memory phone steps road traffic at 30 Hz on the shared clock", async
   await clock.pauseAt(new Date(instant));
   const slow = await open(page, 1);
   const referencePage = await context.newPage();
-  const reference = await open(referencePage);
+  const reference = await open(referencePage, 8);
   await expect(slow.pane).toHaveAttribute("data-pace", "reduced");
   await expect(reference.pane).toHaveAttribute("data-pace", "display");
 

@@ -10,6 +10,7 @@ import {
   protectDocument,
 } from "../scripts/export-checks.mjs";
 import {
+  contentSecurityPolicy,
   headersFile,
   matchHeaders,
   parseHeadersFile,
@@ -154,4 +155,48 @@ test("a document declares a policy that names its own inline scripts and no othe
   expect(() => protectDocument("<html><head><script>x</script></head></html>")).toThrow(
     "charset declaration",
   );
+});
+
+test("only a Vercel preview build admits the Vercel toolbar", () => {
+  const page =
+    '<!DOCTYPE html><html><head><meta charSet="utf-8"/></head><body><script>alert(1)</script></body></html>';
+  const policy = (environment?: string) =>
+    /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(
+      protectDocument(page, environment),
+    )?.[1] ?? "";
+  const strict = policy();
+  expect(strict).toBe(contentSecurityPolicy(["bhHHL3z2vDgxUt0W3dWQOrprscmda2Y5pLsLg4GF+pI="]));
+  expect(strict).not.toMatch(/vercel|pusher|frame-src|https?:|wss?:/);
+  for (const environment of ["production", "development", "Preview", ""])
+    expect(policy(environment), environment).toBe(strict);
+
+  const directives = (text: string) =>
+    new Map(
+      text.split("; ").map((directive) => {
+        const [name, ...sources] = directive.split(" ");
+        return [name, sources];
+      }),
+    );
+  const preview = directives(policy("preview"));
+  const added = new Map<string, string[]>();
+  for (const [name, sources] of preview) {
+    const before = directives(strict).get(name) ?? [];
+    // Every production source survives in place and nothing is dropped.
+    expect(sources.slice(0, before.length), name).toEqual(before);
+    if (sources.length > before.length) added.set(name, sources.slice(before.length));
+  }
+  expect([...preview.keys()].slice(0, directives(strict).size)).toEqual([
+    ...directives(strict).keys(),
+  ]);
+  // The toolbar loads a script from vercel.live, frames it and talks to its live channel.
+  expect(Object.fromEntries(added)).toEqual({
+    "script-src": ["https://vercel.live"],
+    "style-src": ["https://vercel.live"],
+    "img-src": ["https://vercel.live", "https://vercel.com"],
+    "font-src": ["https://vercel.live", "https://assets.vercel.com"],
+    "connect-src": ["https://vercel.live", "wss://ws-us3.pusher.com"],
+    "frame-src": ["https://vercel.live"],
+  });
+  // Opening the preview to the toolbar must not open it to inline or evaluated script.
+  expect(preview.get("script-src")?.join(" ")).not.toMatch(/unsafe|\*/);
 });

@@ -95,6 +95,23 @@ function expected(flight: (typeof flights)[number], time: number) {
   return [point[0] - frame.left, point[1] - frame.top];
 }
 
+// A skein that is on the world clock. The scene leaves up to 40 ms of drift
+// alone, and the compositor advances the flight once per presented frame. A
+// single sample taken late in a long frame on a busy runner therefore reads
+// further behind. A flight that left the clock never returns within the limit.
+async function onClock(page: Page, flight: (typeof flights)[number]) {
+  let sample = await skein(page);
+  await expect
+    .poll(async () => {
+      sample = await skein(page);
+      const [x, y] = expected(flight, sample.now);
+      // 15 m/s is 44 native pixels a second: two pixels are 45 ms of flight.
+      return Math.hypot(sample.x - x, sample.y - y);
+    })
+    .toBeLessThan(2);
+  return sample;
+}
+
 test("geese fly on the world clock, stop with the map and cross the seam", async ({ page }) => {
   // The first skein passes the Neues Schloss.
   const [palace, , overSeam] = flights;
@@ -102,14 +119,9 @@ test("geese fly on the world clock, stop with the map and cross the seam", async
   await page.goto("/?view=1941,1051,4");
   await expect(page.locator(".bird-flock")).toHaveCount(1);
   await expect.poll(async () => (await skein(page)).states).toEqual(["running", "running"]);
-  const first = await skein(page);
+  const first = await onClock(page, palace);
   await page.waitForTimeout(1200);
-  const second = await skein(page);
-  for (const sample of [first, second]) {
-    const [x, y] = expected(palace, sample.now);
-    // 15 m/s is 44 native pixels a second: two pixels are 45 ms of flight.
-    expect(Math.hypot(sample.x - x, sample.y - y)).toBeLessThan(2);
-  }
+  const second = await onClock(page, palace);
   expect(second.x - first.x).toBeGreaterThan(30);
 
   // A paused map freezes the flight and the wing beat on the same world second.
@@ -124,9 +136,7 @@ test("geese fly on the world clock, stop with the map and cross the seam", async
   // Resuming catches up with the clock instead of continuing from the pause.
   await motion.click();
   await expect.poll(async () => (await skein(page)).states).toEqual(["running", "running"]);
-  const live = await skein(page);
-  const [x, y] = expected(palace, live.now);
-  expect(Math.hypot(live.x - x, live.y - y)).toBeLessThan(2);
+  await onClock(page, palace);
 
   // The third skein is over the map when the twelve minutes restart.
   const at = flightPoint(overSeam, 0);

@@ -81,13 +81,15 @@ test("the display rate returns after ten calm seconds and waits longer after a r
   expect(secondRecovered - secondReduced).toBeGreaterThan(1.8 * (firstRecovered - firstReduced));
 });
 
-test("only little memory or two cores start a device at the reduced pace", () => {
-  expect(lowEndDevice({ deviceMemory: 8, hardwareConcurrency: 8 })).toBe(false);
+test("only little memory starts a device at the reduced pace", () => {
+  expect(lowEndDevice({ deviceMemory: 8 })).toBe(false);
+  expect(lowEndDevice({ deviceMemory: 4 })).toBe(false);
   // Safari and Firefox report no memory class.
-  expect(lowEndDevice({ hardwareConcurrency: 6 })).toBe(false);
   expect(lowEndDevice({})).toBe(false);
-  expect(lowEndDevice({ deviceMemory: 2, hardwareConcurrency: 8 })).toBe(true);
-  expect(lowEndDevice({ deviceMemory: 4, hardwareConcurrency: 2 })).toBe(true);
+  expect(lowEndDevice({ deviceMemory: 2 })).toBe(true);
+  // A two-core virtual machine with enough memory has to miss frames first.
+  const runner = { deviceMemory: 8, hardwareConcurrency: 2 };
+  expect(lowEndDevice(runner)).toBe(false);
   // A hinted device returns to the display rate after a longer proof that it keeps up.
   const pace = framePace(true);
   const { now } = run(pace, 0, 1000 / 60, 30);
