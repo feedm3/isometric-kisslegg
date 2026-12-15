@@ -304,7 +304,12 @@ cows. On the Rathausplatz the bread, cheese, vegetable, honey, sausage,
 herb and hat stalls, their traders and customers, the accordion player and
 the gear on the paving are invented. The municipal market guide cited for
 the story confirms only that a Saturday food market is held there. No
-trader, stand layout or product range is documented. The dressing uses the
+trader, stand layout or product range is documented. At Unterhorgen the
+paddock fence, the bath, the Haflinger and the two onlookers are invented,
+at Oberriedgarten the water tank, the two cows and the second calf, and at
+Wallmusried the tractor, the baler, the swaths, the farmer and his dog. No
+paddock, herd or harvest is surveyed at these sites: OSM maps all three as
+meadow. The dressing uses the
 same OSM, LGL terrain and survey sources as its story for positioning and
 foreground masks, and the walker poses of the atlas to keep clear of their
 routes. No further source was added.

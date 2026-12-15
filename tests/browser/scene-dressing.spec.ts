@@ -190,3 +190,84 @@ test("the market rows stand behind the apple stall and open its story", async ({
   await page.mouse.click(stripe.x, stripe.y);
   await expect(page.locator(".discovery-caption")).toContainText("Ein Apfel im Hut");
 });
+
+test("the paddock fence passes behind and in front of the hat thief", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const site = encounters.find((entry) => entry.id === "strohhutdieb");
+  if (!site) throw Error("Missing paddock");
+  await page.clock.setFixedTime(new Date(0));
+  await page.goto(`/?view=${site.point.join(",")},6`);
+  const story = page.locator('canvas[data-map-activity="strohhutdieb"]');
+  const cell = (name: string) =>
+    page.locator(`canvas[data-actor^="scene-dressing/strohhutdieb/${name}/"]`);
+  const order = (canvas: typeof story) =>
+    canvas.evaluate((node) => Number(getComputedStyle(node).zIndex));
+  for (const name of Object.keys(cells.strohhutdieb))
+    await expect.poll(() => painted(cell(name)), name).toBe(true);
+  await page.waitForLoadState("networkidle");
+  const horse = await order(story);
+  // North and east runs and the pony stand behind the horse, the south and
+  // west runs in front of it. The guests lean on the south run from outside.
+  for (const name of ["zaun-nord", "zaun-ost", "pony"])
+    expect(await order(cell(name)), name).toBeLessThan(horse);
+  for (const name of ["zaun-sued", "zaun-west", "zaungaeste"])
+    expect(await order(cell(name)), name).toBeGreaterThan(horse);
+  expect(await order(cell("zaun-nord"))).toBeLessThan(await order(cell("pony")));
+  expect(await order(cell("zaungaeste"))).toBeGreaterThan(await order(cell("zaun-sued")));
+  // Dun flank of the Haflinger: sunlit tone of #cf9455.
+  const flank = await cell("pony").evaluate((canvas: HTMLCanvasElement) => {
+    const box = canvas.getBoundingClientRect();
+    const pixels = canvas.getContext("2d")?.getImageData(0, 0, canvas.width, canvas.height).data;
+    if (!pixels) throw Error("No canvas");
+    for (let i = 0; i < pixels.length; i += 4) {
+      const [r, g, b, a] = pixels.subarray(i, i + 4);
+      if (a !== 255 || r < 185 || g < 125 || g > 170 || b < 60 || b > 120) continue;
+      const pixel = i / 4;
+      return {
+        x: box.x + (((pixel % canvas.width) + 2.5) * box.width) / canvas.width,
+        y: box.y + ((Math.floor(pixel / canvas.width) + 2.5) * box.height) / canvas.height,
+      };
+    }
+    throw Error("Pony missing");
+  });
+  await page.mouse.click(flank.x, flank.y);
+  await expect(page.locator(".discovery-caption")).toContainText("Wer hat meinen Strohhut?");
+});
+
+test("the herd and the farm dog react on the beat of their stories", async ({ page }) => {
+  // First opaque row of a cell's canvas, in native pixels from its top.
+  const top = (id: string, name: string) =>
+    page
+      .locator(`canvas[data-actor^="scene-dressing/${id}/${name}/"]`)
+      .evaluate((canvas: HTMLCanvasElement) => {
+        const pixels = canvas
+          .getContext("2d")
+          ?.getImageData(0, 0, canvas.width, canvas.height).data;
+        if (!pixels) throw Error("No canvas");
+        const first = pixels.findIndex((value, index) => index % 4 === 3 && value === 255);
+        return first < 0
+          ? -1
+          : Math.floor(first / 4 / canvas.width) /
+              (canvas.width / canvas.getBoundingClientRect().width) /
+              8;
+      });
+  // Loop seconds of the calm pose and of the reaction: the calf sneezes
+  // 3.4 s into its 6 s, the cat leaps 2.5 s into its 5 s.
+  for (const [id, name, calm, beat, rise] of [
+    ["hatschi", "kuh-schreck", 500, 4000, 1.2],
+    ["heuballett", "hund", 500, 2500, 0.4],
+  ] as const) {
+    const site = encounters.find((entry) => entry.id === id);
+    if (!site) throw Error(`Missing ${id}`);
+    await page.clock.setFixedTime(new Date(calm));
+    await page.goto(`/?view=${site.point.join(",")},6`);
+    const canvas = page.locator(`canvas[data-actor^="scene-dressing/${id}/${name}/"]`);
+    await expect.poll(() => painted(canvas)).toBe(true);
+    await page.waitForLoadState("networkidle");
+    await expect.poll(() => top(id, name)).toBeGreaterThan(0);
+    const before = await top(id, name);
+    await page.clock.setFixedTime(new Date(beat));
+    // The head comes up by at least `rise` native pixels.
+    await expect.poll(() => top(id, name), `${id}/${name}`).toBeLessThan(before - rise);
+  }
+});
