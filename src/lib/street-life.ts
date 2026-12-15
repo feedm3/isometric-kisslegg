@@ -12,6 +12,7 @@ export function streetLife(
   signal: AbortSignal,
   reportFailure: (message: string, failed: boolean) => void,
   clock: MapClock,
+  ready?: () => void,
 ) {
   const pane = atlasPane(map, "traffic", 450, signal);
   // The three train scenes share one station renderer and one countryside renderer.
@@ -45,6 +46,15 @@ export function streetLife(
   let view: View;
   let transition: { view: View; zoom: number } | undefined;
   let startingDensity = 0;
+
+  // Tell the map once the first visible scenes have their artwork or have failed.
+  let loading = 0;
+  function settle() {
+    if (loading || !ready) return;
+    const done = ready;
+    ready = undefined;
+    done();
+  }
 
   type Scene = (typeof scenes)[number];
   const animatedScenes: Scene[] = [];
@@ -201,6 +211,7 @@ export function streetLife(
       scene.requested = true;
       clearTimeout(scene.retry);
       scene.retry = undefined;
+      loading++;
       scene
         .load(
           scene.container,
@@ -221,8 +232,13 @@ export function streetLife(
             checkMapRelease();
             loadFailed(scene);
           }
+        })
+        .finally(() => {
+          loading--;
+          settle();
         });
     }
+    settle();
     pane.style.visibility = scenes.some((scene) => scene.visible) ? "visible" : "hidden";
     if (playing && trafficScenes.length) {
       if (!trafficFrame) trafficFrame = requestAnimationFrame(tickTraffic);

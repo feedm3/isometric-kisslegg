@@ -7,6 +7,7 @@ export function paintTouchBackdrop(
   map: L.Map,
   layers: { region: MapBackdrop; town: MapBackdrop; clouds: MapBackdrop },
   signal: AbortSignal,
+  townPending = false,
 ) {
   if (!window.matchMedia("(any-pointer: coarse)").matches) return;
   const canvas = document.createElement("canvas");
@@ -19,7 +20,8 @@ export function paintTouchBackdrop(
   container.prepend(canvas);
   const paintings = [layers.region, layers.town, layers.clouds];
   const sources = new WeakMap<HTMLImageElement, HTMLImageElement | ImageBitmap | null>();
-  const townVisibleAtStart = map.hasLayer(layers.town);
+  // A deferred opening still starts in town and needs no extra bitmap.
+  const townVisibleAtStart = townPending || map.hasLayer(layers.town);
   let townBitmap: ImageBitmap | undefined;
 
   async function prepare(layer: MapBackdrop, image: HTMLImageElement) {
@@ -143,4 +145,69 @@ export class MapBackdrop extends L.ImageOverlay {
     image.style.transformOrigin = "0 0";
     image.style.transform = `translate3d(${topLeft.x}px,${topLeft.y}px,0) scale(${size.x / image.naturalWidth},${size.y / image.naturalHeight})`;
   }
+}
+
+// The inline opening patch already paints a first visit to the town centre, and
+// Leaflet reuses those tiles from the cache. Both overview paintings then sit
+// unseen below the grid. Hold them back until the first actors have their
+// artwork, so 265 kB of covered pixels do not compete with them on a slow link.
+// Any camera change needs the paintings at once and shows them again.
+export function deferBackdrops(
+  map: L.Map,
+  pane: HTMLElement,
+  show: () => void,
+  signal: AbortSignal,
+  limit = 10_000,
+) {
+  const node = map.getContainer();
+  const patch = node.querySelector(".opening-map")?.shadowRoot?.querySelectorAll("img");
+  const frame = node.getBoundingClientRect();
+  let left = Infinity,
+    top = Infinity,
+    right = -Infinity,
+    bottom = -Infinity;
+  for (const image of patch ?? []) {
+    const box = image.getBoundingClientRect();
+    left = Math.min(left, box.left);
+    top = Math.min(top, box.top);
+    right = Math.max(right, box.right);
+    bottom = Math.max(bottom, box.bottom);
+  }
+  // A wide display reaches beyond the patch. Its outer tiles still need the fallback.
+  if (
+    left > frame.left ||
+    top > frame.top ||
+    right < frame.right ||
+    bottom < frame.bottom ||
+    signal.aborted
+  ) {
+    show();
+    return;
+  }
+  // A covered image would otherwise count as the largest contentful paint.
+  pane.style.visibility = "hidden";
+  let pending = true;
+  function load() {
+    if (!pending) return;
+    pending = false;
+    window.clearTimeout(timer);
+    show();
+  }
+  function reveal() {
+    map.off("movestart resize", reveal);
+    pane.style.visibility = "";
+    load();
+  }
+  const timer = window.setTimeout(load, limit);
+  map.on("movestart resize", reveal);
+  signal.addEventListener(
+    "abort",
+    () => {
+      pending = false;
+      window.clearTimeout(timer);
+      map.off("movestart resize", reveal);
+    },
+    { once: true },
+  );
+  return load;
 }

@@ -8,7 +8,7 @@ import { homeView } from "./home-view";
 import { type MapActivity, mapActivities, type SceneBounds } from "./map-activities";
 import { actorPicker } from "./map-actor";
 import { mapAsset } from "./map-asset";
-import { MapBackdrop, paintTouchBackdrop } from "./map-backdrop";
+import { deferBackdrops, MapBackdrop, paintTouchBackdrop } from "./map-backdrop";
 import { mapClock } from "./map-clock";
 import { followCamera, type Tracking } from "./map-follow";
 import { containsPoint, limitToLand, needsClouds } from "./map-footprint";
@@ -405,7 +405,7 @@ export function createMap(node: HTMLElement, options: Options) {
     pane: "overview",
     interactive: false,
     alt: "",
-  }).addTo(map);
+  });
   const [cloudWest, cloudNorth, cloudEast, cloudSouth] = footprint.cloudBounds;
   const cloudPane = map.createPane("clouds");
   cloudPane.style.zIndex = "480";
@@ -441,9 +441,22 @@ export function createMap(node: HTMLElement, options: Options) {
     townPreview.addTo(map);
     map.off("moveend", warmTownPreview);
   }
-  map.on("moveend", warmTownPreview);
-  warmTownPreview();
-  paintTouchBackdrop(map, { region: regionPreview, town: townPreview, clouds }, abort.signal);
+  const lifeReady = deferBackdrops(
+    map,
+    map.getPane("overview") ?? node,
+    () => {
+      regionPreview.addTo(map);
+      map.on("moveend", warmTownPreview);
+      warmTownPreview();
+    },
+    abort.signal,
+  );
+  paintTouchBackdrop(
+    map,
+    { region: regionPreview, town: townPreview, clouds },
+    abort.signal,
+    !!lifeReady,
+  );
   const tiles = new AtlasTiles({
     bounds: terrain,
     noWrap: true,
@@ -638,7 +651,14 @@ export function createMap(node: HTMLElement, options: Options) {
   observer.observe(node);
   map.on("zoomend", limits).on("moveend resize", refreshNames);
   limits();
-  const setStreetLife = streetLife(map, activities, abort.signal, options.sceneError, clock);
+  const setStreetLife = streetLife(
+    map,
+    activities,
+    abort.signal,
+    options.sceneError,
+    clock,
+    lifeReady,
+  );
   const traffic = map.getPane("traffic");
   function setPlacing(value: boolean) {
     placing = value;
