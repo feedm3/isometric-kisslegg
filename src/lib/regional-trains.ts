@@ -1,3 +1,4 @@
+import { coachShadow, paintShadow, shadowBounds } from "./cast-shadow";
 import { bindActor } from "./map-actor";
 import { tileCoverage } from "./map-footprint";
 import { modelImage } from "./model-art";
@@ -108,17 +109,30 @@ function ruralCoach(
       paintedSamples = modelSamples;
       previousMask = mask;
       previousDensity = density;
-      const w = model.image.width / modelSamples;
-      const h = model.image.height / modelSamples;
-      const width = Math.ceil(w * density),
-        height = Math.ceil(h * density);
+      const artWidth = model.image.width / modelSamples;
+      const artHeight = model.image.height / modelSamples;
+      const paintWidth = Math.ceil(artWidth * density),
+        paintHeight = Math.ceil(artHeight * density);
+      // The shadow reaches past the tight crop. Add whole samples evenly so
+      // the centre stays on the ground anchor and the artwork stays crisp.
+      const cast = coachShadow(train.coaches[i].length, angle, true, part === "coach");
+      const reach = shadowBounds(cast);
+      const extra = (far: number, painted: number) =>
+        Math.max(0, Math.ceil(far * density - painted / 2));
+      const padX = extra(Math.max(reach.right, -reach.left), paintWidth);
+      const padY = extra(Math.max(reach.bottom, -reach.top), paintHeight);
+      const width = paintWidth + 2 * padX,
+        height = paintHeight + 2 * padY;
+      const w = artWidth + (2 * padX) / density;
+      const h = artHeight + (2 * padY) / density;
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width;
         canvas.height = height;
         canvas.style.width = `${w}px`;
         canvas.style.height = `${h}px`;
       } else ctx.clearRect(0, 0, width, height);
-      ctx.drawImage(model.image, 0, 0, width, height);
+      ctx.drawImage(model.image, padX, padY, paintWidth, paintHeight);
+      paintShadow(ctx, cast, density, width / 2, height / 2);
       mask?.(ctx, w, h);
     },
   };

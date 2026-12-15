@@ -3,7 +3,9 @@ import atlas from "../data/atlas.json";
 import footprint from "../data/footprint.json";
 import region from "../data/region.json";
 import settlements from "../data/settlements.json";
+import { arrivalLabel } from "./arrival";
 import { CloudDetail } from "./cloud-detail";
+import { cloudShadows } from "./cloud-shadows";
 import { homeView } from "./home-view";
 import { type MapActivity, mapActivities, type SceneBounds } from "./map-activities";
 import { actorPicker } from "./map-actor";
@@ -172,6 +174,7 @@ export function createMap(node: HTMLElement, options: Options) {
   let liveMotion = false;
   function motion(value: boolean) {
     setStreetLife(value);
+    setCloudShadows(value);
     tracking.play(value);
   }
   const route = options.editMode
@@ -344,7 +347,11 @@ export function createMap(node: HTMLElement, options: Options) {
         const elapsed = clock.seconds();
         const point = storyAt?.(elapsed).point ?? pointAt?.(elapsed);
         const inAtlas = point && containsPoint(point[0], point[1]);
-        map.setView(coord(inAtlas ? point : view.point), zoom, { animate: false });
+        // An actor due within 45 seconds is awaited where the camera picks it
+        // up. A longer wait is spent at the scene's own place.
+        const wait = (!point && activity.arrival?.(elapsed)) || 0;
+        const pickup = wait > 0 && wait <= 45 ? pointAt?.(elapsed + wait + 0.1) : undefined;
+        map.setView(coord(inAtlas ? point : (pickup ?? view.point)), zoom, { animate: false });
         if (!activity.id) saveView();
         if (pointAt) {
           let previous: string | undefined;
@@ -361,6 +368,13 @@ export function createMap(node: HTMLElement, options: Options) {
               options.driveChanged(status);
             }
             const target = story?.point ?? pointAt(time);
+            // Count down to an actor that is away, then show its place again.
+            const left = target ? 0 : (activity.arrival?.(time) ?? 0);
+            const due = left > 0 && Number.isFinite(left) ? arrivalLabel(left) : "";
+            if (activity.arrival && !story && !drive && previous !== due) {
+              previous = due;
+              options.driveChanged(due);
+            }
             if (target && containsPoint(target[0], target[1]))
               selection.show(target, !story || !!story.actor);
             else selection.hide();
@@ -659,6 +673,7 @@ export function createMap(node: HTMLElement, options: Options) {
     clock,
     lifeReady,
   );
+  const setCloudShadows = cloudShadows(map, clock, abort.signal);
   const traffic = map.getPane("traffic");
   function setPlacing(value: boolean) {
     placing = value;

@@ -9,8 +9,28 @@ import errand from "../src/data/resident-drives/einkauf-im-viertel.json";
 import schoolyard from "../src/data/schoolyard.json";
 import shoppingTrip from "../src/data/venues/einkaufsfahrt.json";
 import walks from "../src/data/walks.json";
+import {
+  altitude,
+  beatSeconds,
+  flightHeading,
+  flightPoint,
+  flights,
+  flockView,
+  lift,
+  skeinFrame,
+} from "../src/lib/bird-flight";
+import { groundMetres, shadowReach } from "../src/lib/cast-shadow";
+import {
+  cloudDrift,
+  cloudLapSeconds,
+  cloudPeriod,
+  cloudRaster,
+  cloudTexturePoint,
+  cloudTile,
+} from "../src/lib/cloud-field";
 import { loopPosition, loopTrack } from "../src/lib/looping-scene";
 import { fitWorldPeriod, mapClock, WORLD_LOOP_SECONDS, worldPhase } from "../src/lib/map-clock";
+import { containsPoint, terrainCoverage } from "../src/lib/map-footprint";
 import { spritePoses } from "../src/lib/sprite-poses";
 import { walkerTrack } from "../src/lib/walkers";
 
@@ -215,4 +235,111 @@ test("the editor can cross the seam at speed and return to the original paused o
     date.mockRestore();
     timer.mockRestore();
   }
+});
+
+test("cloud shadows drift east at one pace, also across the seam", () => {
+  expect(Number.isInteger(WORLD_LOOP_SECONDS / cloudLapSeconds)).toBe(true);
+  const pace = (cloudDrift(100.5) - cloudDrift(100)) / 0.5;
+  // About 3 m/s at 3.8 native pixels per metre along the screen's x axis.
+  expect(pace / 3.8).toBeGreaterThan(2);
+  expect(pace / 3.8).toBeLessThan(4);
+  const seam = (cloudDrift(after) - cloudDrift(before) + cloudPeriod) % cloudPeriod;
+  expect(seam).toBeCloseTo(pace * (after + WORLD_LOOP_SECONDS - before), 6);
+  expect(cloudDrift(-1)).toBeCloseTo(cloudDrift(WORLD_LOOP_SECONDS - 1), 9);
+});
+
+test("every cloud raster covers its view for a whole lap and shades a field from the same texture point", () => {
+  const lawn = [1800, 900];
+  const screens = [
+    { width: 390, height: 780, x: 1838, y: 1016, zoom: 3.75 },
+    { width: 1440, height: 900, x: 1790, y: 905, zoom: 6 },
+    { width: 1920, height: 1080, x: 1700, y: 1000, zoom: 8 },
+    { width: 1440, height: 900, x: 2900, y: 3700, zoom: -1 },
+    { width: 390, height: 780, x: 2900, y: 3700, zoom: -2.25 },
+  ];
+  for (const { width, height, x, y, zoom } of screens) {
+    const scale = 2 ** (zoom - 3);
+    const view = {
+      left: x - width / 2 / scale,
+      top: y - height / 2 / scale,
+      right: x + width / 2 / scale,
+      bottom: y + height / 2 / scale,
+    };
+    const raster = cloudRaster(view, cloudTile(scale));
+    // Small enough for an old phone, large enough for a GPU texture in Chromium.
+    expect(raster.width * raster.height, String(zoom)).toBeLessThanOrEqual(400_000);
+    expect(raster.width * raster.height, String(zoom)).toBeGreaterThanOrEqual(257 * 256);
+    expect(Number.isInteger(raster.tile)).toBe(true);
+    expect(raster.top).toBeLessThanOrEqual(view.top);
+    expect(raster.top + raster.height * raster.step).toBeGreaterThanOrEqual(view.bottom);
+    for (const seconds of [0, 100, 360, before]) {
+      const shown = raster.left + cloudDrift(seconds);
+      expect(shown).toBeLessThanOrEqual(view.left);
+      expect(shown + raster.width * raster.step).toBeGreaterThanOrEqual(view.right);
+      // The texture is anchored to the atlas origin and moves east with the drift.
+      const wrap = (value: number) => ((value % 1) + 1) % 1;
+      const [u, v] = cloudTexturePoint(raster, lawn[0], lawn[1], seconds);
+      expect(u).toBeCloseTo(wrap((lawn[0] - cloudDrift(seconds)) / cloudPeriod), 9);
+      expect(v).toBeCloseTo(wrap(lawn[1] / cloudPeriod), 9);
+    }
+  }
+});
+
+test("geese enter and leave beyond the terrain and hold a goose's pace across the seam", () => {
+  expect(Number.isInteger(WORLD_LOOP_SECONDS / beatSeconds)).toBe(true);
+  let overSeam = 0;
+  for (const flight of flights) {
+    const frame = skeinFrame(flightHeading(flight));
+    // Neither the geese nor their shadow may pop up over painted land.
+    for (const seconds of [flight.phase, flight.phase + flight.duration - 1e-6]) {
+      const point = flightPoint(flight, seconds);
+      if (!point) throw Error("The skein is missing at the end of its flight");
+      const left = point[0] - frame.left;
+      const top = point[1] - frame.top;
+      expect(terrainCoverage(left, top, left + frame.width, top + frame.height)).toBe("outside");
+    }
+    expect(flightPoint(flight, flight.phase + flight.duration + 1)).toBeUndefined();
+    expect(flight.duration).toBeLessThan(WORLD_LOOP_SECONDS);
+    // Greylag geese commute at 13 to 17 m/s.
+    const pace = (from: number, to: number) => {
+      const a = flightPoint(flight, from);
+      const b = flightPoint(flight, to);
+      if (!a || !b) return;
+      const [east, north] = groundMetres(b[0] - a[0], b[1] - a[1]);
+      return Math.hypot(east, north) / ((to - from + WORLD_LOOP_SECONDS) % WORLD_LOOP_SECONDS);
+    };
+    const cruising = pace(flight.phase + 1, flight.phase + 2);
+    expect(cruising).toBeGreaterThan(13);
+    expect(cruising).toBeLessThan(17);
+    const seam = pace(before, after);
+    if (seam === undefined) continue;
+    overSeam++;
+    expect(seam).toBeCloseTo(cruising ?? 0, 6);
+  }
+  // One skein is always in the air when the loop restarts.
+  expect(overSeam).toBeGreaterThan(0);
+});
+
+test("the camera stays with one skein until it has left the map", () => {
+  const step = 0.25;
+  let followed = 0;
+  let changes = 0;
+  for (let seconds = 0; seconds < WORLD_LOOP_SECONDS; seconds += step) {
+    const from = flockView(seconds);
+    const to = flockView(seconds + step);
+    if (!from || !to) continue;
+    followed += step;
+    // 15 m/s is about 11 native pixels in a quarter second.
+    if (Math.hypot(to[0] - from[0], to[1] - from[1]) < 20) continue;
+    changes++;
+    // Had the camera kept its course, the leader would now be beyond the map edge.
+    const earlier = flockView(seconds - step) ?? [0, 0];
+    const [dx, dy] = shadowReach(altitude);
+    const x = 2 * from[0] - earlier[0] - dx / 2;
+    const y = 2 * from[1] - earlier[1] - (dy - lift * altitude) / 2;
+    expect(containsPoint(x, y), `at ${seconds} s`).toBe(false);
+  }
+  expect(changes).toBe(flights.length);
+  // A link to the geese almost never opens on an empty sky.
+  expect(followed).toBeGreaterThan(WORLD_LOOP_SECONDS * 0.95);
 });

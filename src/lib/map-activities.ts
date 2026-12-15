@@ -10,6 +10,8 @@ import runs from "../data/runs.json";
 import shopping from "../data/shopping.json";
 import station from "../data/station.json";
 import venues from "../data/venues/venue-views.json";
+import { arrival } from "./arrival";
+import { flockBounds, flockView } from "./bird-flight";
 import { flightSample } from "./glider-flight";
 import { residentJourney, type StoryAt, venueJourney } from "./journey";
 import { lazyLoop } from "./lazy-loop";
@@ -25,6 +27,8 @@ export type MapActivity = {
   title: string;
   location: string;
   pointAt?: FollowPoint;
+  // Seconds until a followed actor is back on the map, for the countdown.
+  arrival?: (elapsed: number) => number;
   storyAt?: StoryAt;
   picked?: {
     repeatDistance?: number;
@@ -56,6 +60,7 @@ type StreetLayer = {
 };
 
 export type SceneBounds = {
+  crossing: { point: number[]; activeSeconds: string; bounds: number[][] };
   junction: { point: number[]; activeSeconds: string };
   zaisenhofen: { point: number[]; activeSeconds: string };
   roadTraffic: number[][];
@@ -334,6 +339,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       title: train.title,
       location: train.id === "bodo" ? "Reute · Bahnhof Kißlegg" : "Wallmusried · Bahnhof Kißlegg",
       pointAt: train.followPoint,
+      arrival: arrival(train.followPoint),
       view: { point: station.point, zoom: followZoom },
       layer: stationLayer,
       routeLayer: railwayLayer,
@@ -569,6 +575,37 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       view: { point: bounds.junction.point, zoom: 4 },
       activeSeconds: bounds.junction.activeSeconds,
       layer: roadLayer,
+    },
+    {
+      id: "graugaense",
+      ambient: true,
+      title: "Graugänse im Formationsflug",
+      location: "Zellersee · Schlosspark",
+      pointAt: flockView,
+      arrival: arrival(flockView),
+      view: { point: region.points.palace, zoom: followZoom },
+      layer: {
+        load: async (pane) => (await import("./bird-flock")).birdFlock(pane),
+        displayRate: true,
+        minZoom: 2,
+        bounds: flockBounds,
+        error: "Die Graugänse konnten nicht geladen werden.",
+      },
+    },
+    {
+      id: "bahnuebergang",
+      ambient: true,
+      title: "Schranken am Bahnübergang",
+      location: "Schloßstraße · L 265",
+      view: { point: bounds.crossing.point, zoom: 5 },
+      activeSeconds: bounds.crossing.activeSeconds,
+      layer: {
+        load: async (pane) => (await import("./level-crossings")).levelCrossings(pane),
+        displayRate: true,
+        minZoom: 2,
+        bounds: bounds.crossing.bounds,
+        error: "Die Bahnschranken konnten nicht geladen werden.",
+      },
     },
     {
       id: "zaisenhofen-verkehr",

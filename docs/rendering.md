@@ -314,7 +314,7 @@ views `?view=2106,1530,6` (K 8043), `?view=2922,1504,6` (Espanweg) and
 
 ## Close zoom
 
-The map opens at zoom 3.75 near the Neues Schloss. Pinch, wheel, buttons,
+The map opens at zoom 3.5 near the Neues Schloss. Pinch, wheel, buttons,
 keyboard controls and shared `?view=x,y,8` links reach zoom 8. One native
 town pixel spans eight CSS pixels at zoom 6 and 32 at zoom 8. Above zoom 6,
 Leaflet enlarges the last terrain grid and keeps the track overlay on its
@@ -1037,3 +1037,114 @@ street walker in a standing pose spans 6.33 and 6.25 including hair and
 projected foot depth. At zoom 6 the runner spans about 43 CSS pixels.
 No deliberate enlargement. Verify the four links at phase zero and compare
 zoom 4 with zoom 8 using the same camera points in `src/data/runs.json`.
+
+## Weather, cast shadows and ambient life
+
+These layers tie the moving actors to the baked ground. All of them read the
+[world loop](#the-12-minute-world-loop) and stop with **Leben auf der Karte**.
+
+### Cloud shadows
+
+`.venv/bin/python scripts/map/cloud_shadows.py` paints one tileable 256 × 256
+coverage texture (`public/map/weather/cloud-shadow.webp`, 7.5 kB, no survey
+data needed). [cloud-field.ts](../src/lib/cloud-field.ts) stretches a tile
+over 8192 native pixels and moves it one period east per loop, a westerly of
+about 3 m/s. [cloud-shadows.ts](../src/lib/cloud-shadows.ts) draws the visible
+part once into a canvas of at most 400 000 samples in the `weather` pane
+(z 470, above the actors, below the cloud fringe) and hands the drift to the
+compositor as one transform animation. Script repaints only after a pan, a
+zoom or when the drift leaves the padded canvas. Shade is 20 % at most.
+The canvas keeps at least 257 × 256 samples so that Chromium uploads it as
+a texture instead of rasterising it again at screen size.
+
+### Vehicle and train shadows
+
+The bakes cast every shadow 0.55 m east and 0.35 m north per metre of height.
+[cast-shadow.ts](../src/lib/cast-shadow.ts) uses the same sun for moving
+vehicles: the outline is the convex hull of the footprint and of its roof
+corners moved along the sun. The solids follow `traffic.py` and `lorry.py`:
+a 4.4 m car with a 1.45 m roof, an estate, a 6.9 m mixer and coaches of their
+own length, 3.9 m tall. Coupled coach ends cast nothing along the train.
+The soft rim is 0.8 native pixels drawn as stacked outlines.
+
+- Close-up sprites paint art, tint, shadow and then the existing occlusion
+  cut. `blockSprite` spreads its nearest-sample map over the padded canvas
+  (`spreadNearest`), so the shadow hides with the part of the body it
+  belongs to.
+- Clipped base frames of road traffic come from
+  [shadowed-sprites.ts](../src/lib/shadowed-sprites.ts). It caches the tinted
+  body with its shadow per frame and glaze (96 entries at most) and draws
+  it with one `putImageData`. Reading pixels back every frame costs ten times
+  the main-thread budget on a throttled phone.
+- Looping scenes (resident drives, parked cars, mixers) and the clipped
+  base frames of station trains have no runtime shadow. Their sheets carry
+  the shadow where the painter added one.
+
+A 4.4 m car spans 16.7 native pixels and its shadow reaches 0.8 m east.
+[Unit](../tests/cast-shadow.test.ts) and
+[browser](../tests/browser/cast-shadows.spec.ts) tests compare the sun with
+`landscape.py` and measure the lit rim on the L 265.
+
+### Level crossings
+
+`.venv/bin/python scripts/map/level_crossings.py` reads the committed
+[crossing extract](../data/osm/rail-crossings.json) and the regional OSM
+extract and writes road bearing, carriageway width and track distances to
+`src/data/level-crossings.json`. Crossings up to 12 m apart on one road share
+a pair of barriers. [level-crossing-state.ts](../src/lib/level-crossing-state.ts)
+derives the closures from the train timetable exactly like
+`rail_crossings.py`: 8 samples a second, half the train length plus 8 m and
+3 s either side. The road bake reserves the same windows, so no scheduled
+car is between the booms. The lamp flashes at 1 Hz from 2.5 s before a
+closure, the boom takes 3 s each way and stays down when the next train is
+due within 10 s. Six crossings inside the atlas have barriers. Each gate
+stands back along the road until the boom clears every rail axis by 3.2 m.
+A gate beyond the track sorts 24 native pixels behind its post and a gate
+in front 24 ahead, because a train is one long sprite sorted by its centre.
+
+Scale: the L 265 boom is 4.05 m (15.4 native pixels), the drive post 1.0 m
+(3 pixels) and the mast with the St Andrew's cross 2.6 m (7.8 pixels), beside
+a 4.4 m car at 16.7 pixels. The lamp glow has a 2.4 pixel radius. That is a
+deliberate enlargement of a 0.3 m lantern so that the warning reads at
+zoom 3. [level-crossings.ts](../src/lib/level-crossings.ts) repaints a gate
+only when the boom step (28 steps) or the lamp changes. After a change, run
+`pnpm review:run node scripts/scene-previews.mjs bahnuebergang` on a fresh
+export and build again. Cars do not queue at a lowered barrier: the schedule
+keeps them at least 19 m away.
+
+### Greylag geese
+
+[bird-flight.ts](../src/lib/bird-flight.ts) flies three skeins of seven geese
+across the whole map once per loop at 15 m/s and 34 m above the ground. Each
+flight starts and ends beyond the terrain under the cloud fringe. One flight
+spans the seam. The skeins pass the Neues Schloss, the Schlosspark and the
+Zellersee at world seconds 307, 67 and 547. [bird-flock.ts](../src/lib/bird-flock.ts)
+paints three wing frames with the ground shadow (the baked sun at 34 m) into
+one strip per skein when it comes within 200 native pixels of the view and
+removes it afterwards. Two compositor animations fly the strip and step the
+wing beat (0.6 s, 1200 beats per loop). Script corrects them only when they
+drift more than 40 ms from the clock and pauses them within 250 ms after the
+map stops. `#graugaense` follows the skein that has been over the map longest.
+
+Scale: a greylag is about 0.85 m long with a 1.6 m wingspan, or 6.1 native
+pixels. The geese are painted 1.6 times life size (9.7 pixels) because a
+true goose is two screen pixels wide at town zoom. Spacing in the V grows
+with them to 3.1 m back and 2.5 m to the side. Shadows fall on the ground
+plane and ignore roofs and tree crowns. Run
+`pnpm review:run node scripts/scene-previews.mjs graugaense` after changing
+the artwork. [ambient-life.spec.ts](../tests/browser/ambient-life.spec.ts)
+checks the barriers against a passing train and the geese against the clock,
+pause, resume and the seam.
+
+### The first minute
+
+[home-view.ts](../src/lib/home-view.ts) frames the Neues Schloss, the park
+party, the street in front of it and the weekly market on a 390 × 780 phone.
+The static opening and Leaflet share that camera, so keep the centre on a
+whole screen pixel at the opening zoom. A followed actor that leaves the map
+reports the seconds until the camera can pick it up again through
+[arrival.ts](../src/lib/arrival.ts). The caption counts down on the map
+clock. A link opened up to 45 seconds before the return waits at the pick-up
+point. The dice draw their first three rolls from `openingScenes` in
+[surprise.ts](../src/lib/surprise.ts), subject to the usual presence checks.
+[first-minute.spec.ts](../tests/browser/first-minute.spec.ts) covers all three.

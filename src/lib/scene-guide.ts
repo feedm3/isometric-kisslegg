@@ -66,8 +66,8 @@ const chapters = [
   {
     id: "wildlife",
     title: "Wildtiere",
-    // Dancing grebes, hares, foxes and butterflies.
-    order: ["resident-14", "resident-12", "resident-15", "resident-13"],
+    // Greylag geese, dancing grebes, hares, foxes and butterflies.
+    order: ["graugaense", "resident-14", "resident-12", "resident-15", "resident-13"],
   },
   {
     id: "neighbours",
@@ -115,6 +115,7 @@ const chapters = [
       "besorgung-netto",
       "besorgung-aldi",
       "kreuzung",
+      "bahnuebergang",
       "zaisenhofen-verkehr",
       "venue-parking",
     ],

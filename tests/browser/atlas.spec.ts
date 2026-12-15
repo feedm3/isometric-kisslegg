@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { version } from "../../package.json";
 import atlas from "../../src/data/atlas.json";
+import { homeView } from "../../src/lib/home-view";
 import { expectSameView } from "./map-view";
 
 test("desktop atlas, place links, controls and attribution", async ({ page }) => {
@@ -40,7 +41,8 @@ test("keyboard navigation opens a focused place detail and returns to scenes", a
   await page.locator("summary").filter({ hasText: "Orte" }).press("Enter");
   await page.getByRole("button", { name: "Schaupunkt am Zellersee" }).press("Enter");
   const [x, y] = atlas.points.lakeside;
-  await expectSameView(page, { x, y, scale: 2 ** 0.75 });
+  // A place link keeps the zoom of the opening view.
+  await expectSameView(page, { x, y, scale: 2 ** (homeView.zoom - atlas.nativeZoom) });
   await expect(page.getByRole("heading", { name: "Schaupunkt am Zellersee" })).toBeFocused();
   await expect(page).toHaveURL(/#lakeside$/);
   await page.getByRole("button", { name: "Zu den Szenen" }).click();

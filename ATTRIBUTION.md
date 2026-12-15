@@ -205,6 +205,17 @@ as the preceding table. Local metres are offsets from (566000, 5293000).
 
 Closed road itineraries, off-map rail extensions and the level-crossing positions use the pinned OpenStreetMap extracts credited above. The level-crossing extract stores OSM node IDs, projected local coordinates and distances along the survey track. Projection and clipping use the credited modified LGL elevation data. Routes, formation timetables, road volumes and closure windows are fictional. [Level-crossing extract](data/osm/rail-crossings.json)
 
+### Weather, barriers and geese
+
+The cloud-shadow texture is procedural noise from `scripts/map/cloud_shadows.py`
+and uses no external source. Barrier positions, road bearings and carriageway
+widths in `src/data/level-crossings.json` derive from the credited OSM
+extracts (© OpenStreetMap contributors, ODbL 1.0). Closure times follow the
+fictional train timetable. The half barriers, warning lamps and St Andrew's
+crosses are generic drawings, not surveyed installations: the real crossings
+may be equipped differently. The greylag skeins, their routes and timing are
+fictional. Original barrier and goose artwork is CC BY 4.0.
+
 ### Households and wildlife across the atlas
 
 The atlas-wide household inventory uses the residential functions and ground footprints in the pinned LGL LoD2 survey. Projected roofs, crowns and terrain govern foreground clearance. Nearest place names, roads, public and commercial grounds and habitat polygons come from the OpenStreetMap extracts credited above. The facility supplement extracts and projects tagged venues from the same SHA-pinned Geofabrik edition. Household siting also uses the credited DOP20 near-infrared vegetation, surface heights and hardstanding. Venue anchors were fitted against the surveyed footprints and orthophotos. The station, club, care operators and municipality document the uses of the four illustrated facilities. [Local primary sources and placement notes](docs/place-context.md) The illustrated activities and animal encounters are fictional. They describe neither actual occupants nor observed wildlife. Original illustrations are CC BY 4.0. OSM-derived data retains ODbL 1.0; LGL-derived positions retain the source and modification notices above. [ALKIS building function catalogue](https://registry.gdi-de.org/codelist/de.adv-online.gid/AX_Gebaeudefunktion)

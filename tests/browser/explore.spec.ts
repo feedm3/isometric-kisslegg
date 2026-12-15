@@ -1,6 +1,7 @@
 import { devices, expect, test } from "@playwright/test";
 import { mapActivities } from "../../src/lib/map-activities";
 import { sceneBounds } from "../../src/lib/scene-bounds";
+import { openingRolls, openingScenes } from "../../src/lib/surprise";
 import { readRoadAssets, witness } from "../road-assets";
 
 const car = witness(readRoadAssets(), (lane) => lane.name === "Wangener Straße", 8228, 5323);
@@ -54,6 +55,11 @@ test("surprise reveals a hidden scene without adding it to the guide", async ({ 
   });
   await page.goto("/");
   const dice = page.getByRole("button", { name: "Überrasch mich" });
+  // The opening rolls visit crowd-pullers from the public list first.
+  for (let roll = 0; roll < openingRolls; roll++) {
+    await dice.tap();
+    await expect(page).toHaveURL(new RegExp(`#(${openingScenes.join("|")})$`));
+  }
   await dice.tap();
   const scene = mapActivities(sceneBounds).find((a) => a.id === new URL(page.url()).hash.slice(1));
   expect(scene?.ambient).toBe(true);

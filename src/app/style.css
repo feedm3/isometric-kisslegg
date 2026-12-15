@@ -332,6 +332,49 @@ button svg {
   transform-origin: top left;
   pointer-events: none;
 }
+.bird-flock {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1000000;
+  overflow: hidden;
+  pointer-events: none;
+  will-change: transform;
+}
+.bird-flock canvas {
+  display: block;
+  will-change: transform;
+}
+.level-crossing {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: top left;
+  pointer-events: none;
+}
+.cloud-shadow-land {
+  position: absolute;
+  overflow: hidden;
+}
+.cloud-shadows {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: top left;
+  pointer-events: none;
+  will-change: transform;
+  animation: cloud-shadows-arrive 2.4s ease-out;
+}
+@keyframes cloud-shadows-arrive {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cloud-shadows {
+    animation: none;
+  }
+}
 canvas:is([data-map-activity], [data-map-actor]) {
   pointer-events: auto;
   cursor: pointer;

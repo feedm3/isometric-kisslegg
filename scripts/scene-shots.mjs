@@ -169,6 +169,22 @@ for (const id of ["parklauf", "lauf-zellersee", "lauf-ach", "sportplatzrunde"]) 
 }
 sceneShots.spaziergang = { selector: ".walker", width: 90 };
 sceneShots.kreuzung = { selector: ".road-vehicle", width: 135 };
+// The bodo train passes the lowered barriers. The geese are over the Neues
+// Schloss with level wings, when the strip of wing frames is centred on the skein.
+sceneShots.bahnuebergang = {
+  selector: ".level-crossing",
+  width: 170,
+  offsetY: 8,
+  captureTime: new Date(353250),
+};
+sceneShots.graugaense = {
+  view: "?view=1975,990,5",
+  selector: ".bird-flock canvas",
+  width: 240,
+  offsetX: -74,
+  offsetY: -118,
+  captureTime: new Date(307850),
+};
 sceneShots["zaisenhofen-verkehr"] = {
   selector: ".road-vehicle",
   width: 88,
@@ -179,7 +195,7 @@ sceneShots["zaisenhofen-verkehr"] = {
 export const shotTime = new Date("2026-01-01T10:00:10Z");
 
 // Runs in the browser. Choose the closest visible canvas with painted pixels.
-export function paintedFrame({ selector, width, offsetY = 0 }) {
+export function paintedFrame({ selector, width, offsetX = 0, offsetY = 0 }) {
   const nodes = [...document.querySelectorAll(selector)];
   const map = document.querySelector(".map-canvas").getBoundingClientRect();
   const cx = map.left + map.width / 2;
@@ -210,7 +226,7 @@ export function paintedFrame({ selector, width, offsetY = 0 }) {
   if (!candidates.length) return null;
   const [actor] = candidates;
   return {
-    x: Math.round(Math.max(map.left, Math.min(map.right - width, actor.x - width / 2))),
+    x: Math.round(Math.max(map.left, Math.min(map.right - width, actor.x + offsetX - width / 2))),
     y: Math.round(Math.max(map.top, Math.min(map.bottom - height, actor.y + offsetY - height / 2))),
     width,
     height,
