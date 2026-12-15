@@ -43,6 +43,7 @@ const leafletMap = L.Map.prototype as L.Map & {
   _animateZoom(center: L.LatLng, zoom: number, startAnim?: boolean, noUpdate?: boolean): void;
   _onPanTransitionStep(): void;
   _move(center: L.LatLng, zoom?: number, data?: { pinch?: boolean }, silent?: boolean): L.Map;
+  _moveEnd(zoomChanged: boolean): L.Map;
 };
 class AtlasViewport extends L.Map {
   private landOffset(center: L.Point, zoom: number) {
@@ -66,6 +67,22 @@ class AtlasViewport extends L.Map {
   }
 
   _animateZoom(center: L.LatLng, zoom: number, startAnim?: boolean, noUpdate?: boolean) {
+    // On iOS the entire scene pane can disappear for Leaflet's 250 ms CSS
+    // transition. Keep live pinch frames, then settle all layers together.
+    // TouchZoom already fired zoomstart. Even an exact snap needs zoomend
+    // to restore detail and resume the follow camera.
+    if (
+      L.Browser.webkit &&
+      !L.Browser.chrome &&
+      window.matchMedia("(any-pointer: coarse)").matches
+    ) {
+      // The last touchmove may have shifted the center without changing
+      // zoom. Reproject the tile grid and overlays in that case too.
+      this._move(center, zoom, undefined, true);
+      this.fire("zoom").fire("move");
+      leafletMap._moveEnd.call(this, true);
+      return;
+    }
     leafletMap._animateZoom.call(this, this.landCenter(center), zoom, startAnim, noUpdate);
   }
 
