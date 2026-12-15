@@ -12,6 +12,7 @@ test("regional terrain stays painted in the frames presented during repeated pin
   context,
 }, info) => {
   test.setTimeout(90_000);
+  const began = Date.now();
   const cdp = await context.newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
   await cdp.send("Network.enable");
@@ -49,10 +50,13 @@ test("regional terrain stays painted in the frames presented during repeated pin
   });
   // Capture presented frames. Reading DOM visibility or taking a screenshot
   // after touchend misses a compositor tile that was absent for a single frame.
+  // Half the viewport size is ample for the 64 × 32 sample below. Full-size
+  // frames came to 400 MB a run, and decoding them outlasted the test on a
+  // two-core runner.
   await cdp.send("Page.startScreencast", {
     format: "png",
-    maxWidth: 418,
-    maxHeight: 803,
+    maxWidth: 209,
+    maxHeight: 402,
     everyNthFrame: 1,
   });
   await wait(180);
@@ -78,17 +82,23 @@ test("regional terrain stays painted in the frames presented during repeated pin
   }
   await wait(350);
   await cdp.send("Page.stopScreencast");
+  const pinched = Date.now();
   expect(largest).toBeGreaterThan((start?.width ?? Infinity) * 3);
   expect(frames.length).toBeGreaterThan(12);
 
   // The central strip is over Kißlegg throughout this route. The sky outside
   // the illustrated footprint can legitimately be blue on the opening frame.
+  // The throttled page would keep animating and compete with the reader for the processor.
+  const version = await page.locator(".atlas-version").textContent();
+  const viewport = page.viewportSize();
+  if (!viewport) throw Error("Missing viewport size");
+  await page.close();
   const reader = await context.newPage();
   let peak = 0;
   let worst = "";
   for (let index = 0; index < frames.length; index += 16) {
     const scores = await reader.evaluate(
-      async ({ batch, box, background }) => {
+      async ({ batch, box, background, viewport }) => {
         const canvas = document.createElement("canvas");
         canvas.width = 64;
         canvas.height = 32;
@@ -99,12 +109,14 @@ test("regional terrain stays painted in the frames presented during repeated pin
           const image = new Image();
           image.src = `data:image/png;base64,${data}`;
           await image.decode();
+          const sx = image.naturalWidth / viewport.width;
+          const sy = image.naturalHeight / viewport.height;
           ctx.drawImage(
             image,
-            box.x + box.width * 0.2,
-            box.y + box.height * 0.42,
-            box.width * 0.6,
-            box.height * 0.2,
+            (box.x + box.width * 0.2) * sx,
+            (box.y + box.height * 0.42) * sy,
+            box.width * 0.6 * sx,
+            box.height * 0.2 * sy,
             0,
             0,
             64,
@@ -124,7 +136,7 @@ test("regional terrain stays painted in the frames presented during repeated pin
         }
         return scores;
       },
-      { batch: frames.slice(index, index + 16), box, background },
+      { batch: frames.slice(index, index + 16), box, background, viewport },
     );
     const maximum = Math.max(...scores);
     if (maximum > peak) {
@@ -132,9 +144,11 @@ test("regional terrain stays painted in the frames presented during repeated pin
       worst = frames[index + scores.indexOf(maximum)];
     }
   }
-  console.log("Pinch replay", await page.locator(".atlas-version").textContent(), {
+  console.log("Pinch replay", version, {
     frames: frames.length,
     peak,
+    pinchSeconds: (pinched - began) / 1000,
+    readSeconds: (Date.now() - pinched) / 1000,
   });
   if (peak >= 0.1)
     await info.attach("missing-terrain", {
