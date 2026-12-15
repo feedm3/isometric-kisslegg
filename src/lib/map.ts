@@ -369,7 +369,8 @@ export function createMap(node: HTMLElement, options: Options) {
             }
             const target = story?.point ?? pointAt(time);
             // Count down to an actor that is away, then show its place again.
-            const due = !target && activity.arrival ? arrivalLabel(activity.arrival(time)) : "";
+            const left = target ? 0 : (activity.arrival?.(time) ?? 0);
+            const due = left > 0 && Number.isFinite(left) ? arrivalLabel(left) : "";
             if (activity.arrival && !story && !drive && previous !== due) {
               previous = due;
               options.driveChanged(due);
