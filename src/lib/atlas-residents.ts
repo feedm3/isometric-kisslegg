@@ -1,19 +1,28 @@
 import { cells as cellDirectory, cellSize } from "../data/atlas-residents.json";
-import { baseFrames, crops, detailFrames } from "../data/resident-art.json";
+import {
+  baseFrames,
+  crops,
+  detailFrames,
+  periods,
+  reactionFrames,
+  reactions,
+} from "../data/resident-art.json";
 import witnesses from "../data/resident-discoveries.json";
 import { bindActor } from "./map-actor";
 import { fetchMapAsset } from "./map-asset";
 import { fitWorldPeriod } from "./map-clock";
 import { loadMapTexture, type MapTexture } from "./map-texture";
+import { type CueWindows, cueAt, parseCues } from "./resident-cues";
 import { residentDiscovery, residentMinZoom, residentTitles } from "./resident-discoveries";
 import { minimumRepeatDistance } from "./resident-spacing";
 import { groundOrder, type StreetScene, type View } from "./street-sprites";
 
 // Every figure fits the 12 × 12 native pixels checked against the town survey.
 const size = 12;
-const periods = [
-  6.8, 4.7, 3.8, 4.8, 3.3, 5, 4.2, 3.7, 4.2, 2.9, 3.6, 4.6, 3.4, 3, 5, 4.5, 6, 3.6, 7.5, 4.7,
-];
+// A reaction sheet has one row per window code that its style can meet.
+type ReactionSheet = { codes: number[]; 6: number[]; 12: number[] };
+const reactionSheets: Partial<Record<string, ReactionSheet>> = reactions;
+const cueKinds = ["wave", "lookup", "startle"];
 const occupied = cellDirectory.map((key) => {
   const [col, row] = key.split("_").map(Number);
   return { key, col, row };
@@ -25,6 +34,13 @@ type Row = [number, number, number, number, number?];
 const folder = "atlas-residents";
 const maxCells = 96;
 const maxActors = 160;
+
+// Who notices which train, glider, runner or walker, and when on the loop.
+async function residentCues(_name: string, signal: AbortSignal) {
+  const response = await fetchMapAsset(`${folder}/cues.json`, { signal });
+  if (!response.ok) throw Error("Missing resident cues");
+  return parseCues(await response.json(), cueKinds.length);
+}
 
 async function cellRows(key: string, signal: AbortSignal): Promise<Row[]> {
   const response = await fetchMapAsset(`${folder}/cells/${key}.json`, { signal });
@@ -144,31 +160,70 @@ function residentActor(pane: HTMLElement, cell: string, row: Row) {
   pane.append(canvas);
   let previousFrame = -1;
   let previousImage: MapTexture | undefined;
+  let previousCue = -1;
   const period = fitWorldPeriod(periods[style] * (1 + phase / 2048));
+  const sheet = reactionSheets[style];
   return {
     remove() {
       canvas.remove();
       canvas.width = canvas.height = 0;
     },
-    draw(time: number, image: MapTexture, sourceDensity: number, targetDensity: number) {
+    // `reaction` is this style's sheet at the density of `image`. Inside one
+    // of the resident's windows it replaces the gesture. Both strips share the
+    // pose on which a window opens and closes, so the change is seamless.
+    draw(
+      time: number,
+      image: MapTexture,
+      sourceDensity: number,
+      targetDensity: number,
+      windows?: CueWindows,
+      reaction?: MapTexture,
+    ) {
       const frames = sourceDensity === 2 ? baseFrames : detailFrames;
-      const frame = Math.floor((time / period + phase / 256) * frames) % frames;
+      let frame = Math.floor((time / period + phase / 256) * frames) % frames;
+      let row = -1;
+      if (reaction && windows && sheet) {
+        const cue = cueAt(windows, time);
+        const code = Math.floor(cue);
+        row = sheet.codes.indexOf(code);
+        if (row >= 0) {
+          image = reaction;
+          frame = Math.floor((cue - code) * reactionFrames);
+        }
+      }
+      const pose = (row + 1) * 64 + frame;
       const backing = Math.min(sourceDensity, targetDensity) * size;
-      if (canvas.width === backing && previousFrame === frame && previousImage === image) return;
-      previousFrame = frame;
+      if (canvas.width === backing && previousFrame === pose && previousImage === image) return;
+      previousFrame = pose;
       previousImage = image;
       if (canvas.width !== backing || canvas.height !== backing) {
         canvas.width = canvas.height = backing;
       } else ctx.clearRect(0, 0, backing, backing);
       canvas.dataset.density = String(sourceDensity);
+      if (row !== previousCue) {
+        previousCue = row;
+        if (row < 0) delete canvas.dataset.cue;
+        else canvas.dataset.cue = cueKinds[(sheet?.codes[row] ?? 0) >> 1];
+      }
       if (sourceDensity === 2) {
         const n = size * sourceDensity;
         ctx.drawImage(image, frame * n, style * n, n, n, 0, 0, backing, backing);
         return;
       }
-      const [x, y, w, h] = crops[sourceDensity === 6 ? 6 : 12][style];
+      const tier = sourceDensity === 6 ? 6 : 12;
+      const [x, y, w, h] = row < 0 || !sheet ? crops[tier][style] : sheet[tier];
       const scale = backing / (size * sourceDensity);
-      ctx.drawImage(image, frame * w, 0, w, h, x * scale, y * scale, w * scale, h * scale);
+      ctx.drawImage(
+        image,
+        frame * w,
+        Math.max(0, row) * h,
+        w,
+        h,
+        x * scale,
+        y * scale,
+        w * scale,
+        h * scale,
+      );
     },
   };
 }
@@ -191,8 +246,13 @@ export async function atlasResidents(
     actor: ReturnType<typeof residentActor>;
     image: MapTexture;
     sourceDensity: number;
+    windows?: CueWindows;
+    reaction?: MapTexture;
   }[] = [];
   const cells = visibleFiles(cellRows, 6, changed);
+  // Residents appear without waiting for the cues and simply carry on with
+  // their gesture if the cues or a reaction sheet cannot be loaded.
+  const cueFile = visibleFiles(residentCues, 1, changed);
   const books = visibleFiles(
     (name, signal) => loadMapTexture(`${folder}/art/${name}.rgba.webp`, signal),
     4,
@@ -285,10 +345,20 @@ export async function atlasResidents(
     tier = !moving || density <= 2 ? 2 : density <= 6 ? 6 : 12;
     const needed = new Set<string>();
     const kept = new Set<Row>();
+    // Reactions need the detail strips. Fetch the cues with the first of them
+    // and keep them for as long as this layer is shown.
+    if (tier > 2 && people.length) cueFile.select(new Set(["cues"]));
+    const cues = tier > 2 ? cueFile.entries.get("cues")?.value : undefined;
+    const noticing = new Map<Row, CueWindows>();
     for (const { row } of people) {
       kept.add(row);
       needed.add("base");
-      if (tier > 2) needed.add(`${row[2]}-${tier}`);
+      if (tier === 2) continue;
+      needed.add(`${row[2]}-${tier}`);
+      const windows = reactionSheets[row[2]] && cues?.get(`${row[0]},${row[1]}`);
+      if (!windows) continue;
+      noticing.set(row, windows);
+      needed.add(`${row[2]}r-${tier}`);
     }
     selectBooks(needed);
     updateReport(failed || !!books.entries.get("base")?.failed);
@@ -308,7 +378,14 @@ export async function atlasResidents(
         actor = residentActor(pane, cell, row);
         actors.set(row, actor);
       }
-      cast.push({ actor, image, sourceDensity: detail ? tier : 2 });
+      const windows = detail ? noticing.get(row) : undefined;
+      cast.push({
+        actor,
+        image,
+        sourceDensity: detail ? tier : 2,
+        windows,
+        reaction: (windows && books.entries.get(`${row[2]}r-${tier}`)?.value) || undefined,
+      });
     }
   }
   function paint(time: number, view: View) {
@@ -317,13 +394,14 @@ export async function atlasResidents(
       dirty = false;
       select(view);
     }
-    for (const { actor, image, sourceDensity } of cast)
-      actor.draw(moving ? time : 0, image, sourceDensity, density);
+    for (const { actor, image, sourceDensity, windows, reaction } of cast)
+      actor.draw(moving ? time : 0, image, sourceDensity, density, windows, reaction);
   }
   function hide() {
     grid = "";
     previous = undefined;
     cells.select(new Set());
+    cueFile.select(new Set());
     books.select(new Set());
     spareDetails = [];
     for (const actor of actors.values()) actor.remove();

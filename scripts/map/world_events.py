@@ -10,13 +10,14 @@ renderer swaps in a reaction strip while the clock is inside one.
 """
 
 import gzip
+import hashlib
 import json
 import math
 from dataclasses import dataclass
 
 import numpy as np
 from pose_stream import read_poses
-from resident_reactions import KINDS, PERIODS, REACTIONS, RISE, fitted_period
+from resident_reactions import KINDS, PERIODS, REACTIONS, SHAPE, fitted_period
 from sources import ROOT
 from world_time import WORLD_LOOP_SECONDS
 
@@ -51,10 +52,12 @@ EVENTS = {
     "runner": Event(radius=26, wild_radius=20, rank=2, per_loop=3),
     "walker": Event(radius=16, wild_radius=12, rank=3, per_loop=2),
 }
-# Seconds a reaction should roughly last, and how long before the closest
-# moment the figure has fully turned to it.
-TARGET_SECONDS = {"wave": 6.4, "lookup": 7.6, "startle": 6.8}
-ANTICIPATION = {"wave": 0.6, "lookup": 1.2, "startle": 0.2}
+# Seconds: the shortest reaction, how long after the moment of a pass the pose
+# may at the latest be fully raised (negative: before it), and how long past
+# that moment it must still be held.
+SHORTEST = {"wave": 4.5, "lookup": 6.0, "startle": 4.5}
+READY = {"wave": -0.3, "lookup": 0.0, "startle": 0.25}
+LINGER = {"wave": 1.2, "lookup": 2.0, "startle": 1.5}
 COOL_DOWN = 70  # seconds between two reactions of the same resident
 MAX_PER_LOOP = 6
 
@@ -138,14 +141,35 @@ def window(moment, kind, period, phase):
     The resident's own gesture returns to its first pose once per `period`.
     A window starts on such an instant and lasts whole periods, so the
     reaction strip, which begins and ends on that same pose, never pops.
+    The shortest such window is chosen whose raised pose is ready for the
+    moment and outlasts it. Among its possible starts the latest wins.
     """
-    cycles = max(1, math.floor(TARGET_SECONDS[kind] / period + 0.5))
-    duration = cycles * period
-    target = moment - ANTICIPATION[kind] - RISE * duration
-    # Rest instants satisfy t / period + phase = n.
-    n = math.floor(target / period + phase + 0.5)
-    start = (n - phase) * period
-    return start % LOOP, duration
+    rise, relax = SHAPE[kind]
+    for cycles in range(1, 64):
+        duration = cycles * period
+        if duration < SHORTEST[kind]:
+            continue
+        latest = moment + READY[kind] - rise * duration
+        # Rest instants satisfy t / period + phase = n.
+        start = (math.floor(latest / period + phase + 1e-9) - phase) * period
+        if start + relax * duration >= moment + LINGER[kind]:
+            return start % LOOP, duration
+    raise ValueError("No window fits")
+
+
+def attentive(key, found):
+    """Whether a resident notices this particular pass.
+
+    The nearest third of each radius always does. Beyond it attention thins
+    out to a third at the rim, decided once per resident and pass, so a row
+    of gardens along the line does not rise as one.
+    """
+    event = EVENTS[found.event]
+    reach = max(event.radius, event.wild_radius)
+    share = min(1.0, 1.3 - found.distance / reach)
+    token = f"{key}/{found.passer}/{found.time:.2f}".encode()
+    draw = int.from_bytes(hashlib.blake2s(token, digest_size=4).digest(), "big")
+    return draw / 2**32 < share
 
 
 def separation(a, b):
@@ -164,8 +188,10 @@ def clear(start, duration, taken):
     return True
 
 
-def schedule(found, style, phase_byte, periods):
+def schedule(found, style, phase_byte, periods, key=None):
     """Choose a calm subset of passes and turn it into windows.
+
+    With a resident's `key`, distant passes are noticed only now and then.
 
     Returns [(start, duration, kind, side)] sorted by start, never overlapping
     and at least COOL_DOWN apart, also across the seam of the loop.
@@ -174,7 +200,11 @@ def schedule(found, style, phase_byte, periods):
     period = fitted_period(periods[style], phase_byte)
     phase = phase_byte / 256
     ranked = sorted(
-        (p for p in found if p.event in reactions),
+        (
+            p
+            for p in found
+            if p.event in reactions and (key is None or attentive(key, p))
+        ),
         key=lambda p: (EVENTS[p.event].rank, round(p.distance, 1), p.time, p.passer),
     )
     taken, chosen, per_passer = [], [], {}
@@ -397,9 +427,10 @@ def cues(rows, movers, periods):
     result = {}
     for i, items in sorted(found.items()):
         x, y, style, phase = rows[i][:4]
-        windows = schedule(items, style, phase, periods)
+        key = actor_key(x, y)
+        windows = schedule(items, style, phase, periods, key)
         if windows:
-            result[actor_key(x, y)] = (style, windows)
+            result[key] = (style, windows)
     return result
 
 

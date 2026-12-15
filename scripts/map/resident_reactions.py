@@ -53,8 +53,11 @@ def fitted_period(preferred, phase_byte=0):
 
 
 # Share of a reaction before the pose is fully raised, and where it relaxes.
-RISE, RELAX = 0.18, 0.76
-REACTION_FRAMES = 24
+# Share of a window at which each kind of pose is fully raised and at which
+# it starts to relax. People turn to an event and away from it at their
+# leisure. An animal is up in an instant and settles warily.
+SHAPE = {"wave": (0.18, 0.76), "lookup": (0.18, 0.76), "startle": (0.07, 0.66)}
+REACTION_FRAMES = 32
 
 
 def smooth(value):
@@ -73,14 +76,14 @@ class Cue:
     @property
     def raised(self):
         """0 at rest, 1 while the figure attends to the event."""
-        if self.kind == "startle":  # up in an instant, down warily
-            return min(smooth(self.t / 0.07), smooth((1 - self.t) / 0.34))
-        return min(smooth(self.t / RISE), smooth((1 - self.t) / (1 - RELAX)))
+        rise, relax = SHAPE[self.kind]
+        return min(smooth(self.t / rise), smooth((1 - self.t) / (1 - relax)))
 
     @property
     def swing(self):
         """Side-to-side beat of a greeting hand, still at both ends."""
-        return math.sin(math.tau * 4 * (self.t - RISE) / (RELAX - RISE)) * self.raised
+        rise, relax = SHAPE[self.kind]
+        return math.sin(math.tau * 5 * (self.t - rise) / (relax - rise)) * self.raised
 
     def after(self, delay):
         """The same cue for a companion who notices a moment later."""
@@ -98,8 +101,9 @@ def noticing(cue, hands, *, facing=1, free=(0, 1), lean=0.0, gaze=0.0, reach=1.0
     `hands` are the pose's own two hands and `free` lists those that may let
     go of their work. Without a cue, or at its first instant, the figure is
     exactly as its gesture left it, so a reaction strip joins without a jump.
-    The arm on the event's side rises, the head turns to it and the body leans
-    a little: towards a greeting, back for a look into the sky. A figure
+    The arm on the event's side rises, or the other one above the head if
+    that side is busy. The head turns to the event and the body leans a
+    little: towards a greeting, back for a look into the sky. A figure
     beside the edge of its garden keeps the greeting closer with `reach`.
     """
     if cue is None:
@@ -123,10 +127,13 @@ def noticing(cue, hands, *, facing=1, free=(0, 1), lean=0.0, gaze=0.0, reach=1.0
     if index is not None:
         if target is None:
             out = 1 if index else -1
-            target = (
-                out * reach * (1.7 + 0.42 * cue.swing),
-                -5.6 + 0.12 * abs(cue.swing),
-            )
+            if out == towards:
+                target = (
+                    out * reach * (1.7 + 0.42 * cue.swing),
+                    -5.6 + 0.12 * abs(cue.swing),
+                )
+            else:  # only the far hand is free: wave it above the head
+                target = (out * (0.9 - 0.5 * cue.swing), -6.4)
         rest = hands[index]
         hands[index] = tuple(a + (b - a) * raised for a, b in zip(rest, target))
     return {"hands": tuple(hands), "lean": lean, "gaze": gaze, "turn": turn}

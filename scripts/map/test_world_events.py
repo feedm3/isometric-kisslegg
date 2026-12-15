@@ -6,19 +6,23 @@ import unittest
 
 import numpy as np
 import world_events
-from resident_reactions import KINDS, PERIODS, REACTIONS, RISE, fitted_period
+from resident_reactions import KINDS, PERIODS, REACTIONS, SHAPE, fitted_period
 from sources import ROOT
 from world_events import (
     COOL_DOWN,
+    LINGER,
     LOOP,
     MAX_PER_LOOP,
     PX_EAST,
     PX_NORTH,
     PX_UP,
+    READY,
+    SHORTEST,
     STEP,
     Pass,
     Passer,
     active,
+    attentive,
     passes,
     schedule,
     window,
@@ -89,21 +93,28 @@ class PassTests(unittest.TestCase):
 
 class WindowTests(unittest.TestCase):
     def test_a_window_enters_and_leaves_on_the_gestures_first_pose(self):
-        for style, phase_byte in ((4, 0), (0, 201), (15, 77), (9, 255)):
+        for style, phase_byte in ((4, 0), (0, 201), (15, 77), (9, 255), (18, 3)):
             period = fitted_period(PERIODS[style], phase_byte)
             phase = phase_byte / 256
-            for moment in (0.3, 123.4, 719.9):
-                start, duration = window(moment, "wave", period, phase)
-                cycles = start / period + phase
-                self.assertAlmostEqual(cycles, round(cycles), places=9)
-                self.assertAlmostEqual(
-                    duration / period, round(duration / period), places=9
-                )
-                self.assertGreaterEqual(start, 0)
-                self.assertLess(start, LOOP)
-                # The raised pose arrives within half a gesture of the moment.
-                raised = (start + RISE * duration - moment + LOOP / 2) % LOOP - LOOP / 2
-                self.assertLessEqual(abs(raised), period / 2 + 1)
+            for kind in KINDS:
+                rise, relax = SHAPE[kind]
+                for moment in (0.3, 123.4, 500.0, 719.9):
+                    start, duration = window(moment, kind, period, phase)
+                    cycles = start / period + phase
+                    self.assertAlmostEqual(cycles, round(cycles), places=9)
+                    self.assertAlmostEqual(
+                        duration / period, round(duration / period), places=9
+                    )
+                    self.assertGreaterEqual(start, 0)
+                    self.assertLess(start, LOOP)
+                    self.assertGreaterEqual(duration, SHORTEST[kind])
+                    self.assertLess(duration, 3 * max(period, SHORTEST[kind]))
+                    # The raised pose is ready for the moment and outlasts it.
+                    since = (moment - start) % LOOP
+                    self.assertLessEqual(rise * duration, since + READY[kind] + 1e-6)
+                    self.assertGreaterEqual(
+                        relax * duration, since + LINGER[kind] - 1e-6
+                    )
 
     def test_the_period_matches_the_browser_rounding(self):
         # fitWorldPeriod(4.8) → 720 / 150, and 720 / 7.5 = 96 repetitions exactly.
@@ -131,6 +142,22 @@ class ScheduleTests(unittest.TestCase):
                     self.assertGreaterEqual(gap, COOL_DOWN)
         # One footpath greets the same resident at most twice per loop.
         self.assertEqual(len(schedule(found, 4, 0, PERIODS)), 2)
+
+    def test_distant_passes_are_noticed_only_now_and_then(self):
+        def share(distance):
+            noticed = [
+                attentive(f"{i},0", Pass(float(i), distance, 1, "ice", "train"))
+                for i in range(400)
+            ]
+            return sum(noticed) / len(noticed)
+
+        self.assertEqual(share(5), 1)
+        self.assertEqual(share(13), 1)
+        self.assertAlmostEqual(share(45), 0.3, delta=0.08)
+        self.assertGreater(share(30), share(45))
+        # The same resident and pass always decide the same way.
+        once = Pass(100.0, 40.0, 1, "ice", "train")
+        self.assertEqual(attentive("1,2", once), attentive("1,2", once))
 
     def test_a_train_wins_the_moment_over_a_walker(self):
         found = [
