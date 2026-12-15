@@ -100,7 +100,9 @@ export function streetLife(
     timer = setTimeout(tick, 1000 / 24);
   }
   // A struggling phone steps display-rate scenes at 30 Hz. See frame-pace.ts.
-  const pace = framePace(lowEndDevice(navigator), (reduced) => {
+  // Only Chromium reports a memory class.
+  const device = navigator as Navigator & { deviceMemory?: number };
+  const pace = framePace(lowEndDevice(device), (reduced) => {
     pane.dataset.pace = reduced ? "reduced" : "display";
   });
   pane.dataset.pace = pace.reduced() ? "reduced" : "display";

@@ -13,8 +13,11 @@ const longestPatience = 160;
 const reducedStep = 30; // every second 60 Hz frame, every third at 90 Hz
 const pauseGap = 250;
 
-export function lowEndDevice(device: { deviceMemory?: number; hardwareConcurrency?: number }) {
-  return (device.deviceMemory ?? 8) <= 2 || (device.hardwareConcurrency ?? 8) <= 2;
+// Only a small memory class starts a device at the reduced pace. A core count
+// does not: weak phones report four to eight cores, while virtual machines and
+// shared runners that keep up report two. Measured frame gaps decide the rest.
+export function lowEndDevice(device: { deviceMemory?: number }) {
+  return (device.deviceMemory ?? 8) <= 2;
 }
 
 export function framePace(startReduced: boolean, changed?: (reduced: boolean) => void) {
