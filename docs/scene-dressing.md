@@ -55,8 +55,19 @@ can be picked like any actor and shows the story's title.
   unrelated area first, then measures every response and the position of
   the ground layer and each cell against the story's canvas.
 
+- Long thin linework is expensive in the ground layer. A post-and-rail
+  fence round a 12 m paddock alone took 18 KB there, most of it in the
+  alpha plane. Bake such a run as a standing prop instead: one pose costs
+  5 KB to 7 KB over all three tiers. A run of up to 12 m fits one cell.
+
 Shadows must stay inside a cell's work area and inside the ground layer's
-own area. Keep rows of tall props at least 12 native pixels apart: a shadow
+own area. Leave 2.5 native pixels between the artwork and the edge of a
+cell: the base tier's resampling otherwise reaches it.
+
+The ground layer is flat about the story's anchor. Each cell is anchored on
+the terrain under its own feet, so on a slope it sits up to 1.5 native
+pixels above or below the marks painted for it. Keep ground marks that must
+register with a cell, such as a pad under an animal, out of sloping sites. Keep rows of tall props at least 12 native pixels apart: a shadow
 is painted with its own cell and would otherwise lie across the prop behind.
 
 ## Dressed scenes
@@ -137,3 +148,109 @@ Base and close views: `apfel-im-hut-after-{town,close,phone}` in the review
 set show the market at zoom 4.25 and 6.5 and in a 390 px viewport. The
 dressing adds 135.1 KB: 2.0 KB and 8.4 KB of ground, and 14.1 KB to 42.5 KB
 per cell over three tiers.
+
+### `strohhutdieb`
+
+[paddock_dressing.py](../scripts/map/paddock_dressing.py). The horse and its
+groom now stand in a paddock of 12 m by 11.5 m. It bears 20 degrees north
+of east, along the mown stripes of the meadow and the farm track. Six cells:
+
+| Cell | Offset | What happens |
+| --- | --- | --- |
+| `zaun-nord`, `zaun-ost` | (−21, −12.2), (10.6, −12.7) | The two far runs of the fence. An old enamel bath serves as a trough at the north run and a heap of hay lies in the east corner. |
+| `zaun-sued`, `zaun-west` | (9.9, 6.8), (−21.6, 7.2) | The two near runs. A galvanised gate of 3 m closes the south run. |
+| `pony` | (−23, −4) | A Haflinger grazes. It raises its head when the hat goes up, nods at the thief and grazes on once the hat is back. |
+| `zaungaeste` | (8.5, 10.5) | A child points and hops outside the south run. Grandfather puts both hands on his own straw hat for as long as the groom's is gone. |
+
+The ground layer shows the lane that horses tread along a fence, bare earth
+at the gate, by the bath and at the grooming place, hoofprints between
+them, droppings and a muck barrow with its fork.
+
+**Survey.** The paddock lies in the OSM meadow of the story. Every painted
+pixel is more than 12 m from the farm track north of it, the nearest
+mapped line. The surveyed foreground shows no tree over the paddock: all
+six cells bake fully visible.
+
+**Scale.**
+
+| Subject | Painted | Reference |
+| --- | --- | --- |
+| Haflinger | 1.45 m at the withers, 0.85 of the story's horse | 1.38 m to 1.50 m for the breed. The story's horse stands 1.65 m |
+| Fence | 1.25 m to the post caps, rails at 0.5 m and 1.0 m, posts 2.3 m apart | Chest of the shared figure, 1.3 m |
+| Gate | 3.0 m wide, 1.17 m tall | A common field gate |
+| Bath | 1.7 m long, rim at 0.6 m | A standard bath is 1.7 m |
+| Muck barrow | 1.4 m from wheel to handles, fork to 1.7 m | Handles at the hand of the shared figure, 0.6 m |
+| Child | 0.72 of the shared figure | The market's children, 0.70 and 0.72 |
+
+The dressing adds 99.4 KB: 2.9 KB and 11.7 KB of ground, 5.1 KB to 7.0 KB
+per fence run, 34.3 KB for the pony and 25.8 KB for the guests.
+
+### `hatschi`
+
+[pasture_dressing.py](../scripts/map/pasture_dressing.py). The cow and her
+calf belong to a small herd at a water tank. The calf sneezes 3.4 s into
+the story's 6 s. Four cells:
+
+| Cell | Offset | What happens |
+| --- | --- | --- |
+| `wasserfass` | (−21, −13) | A green water tank on one axle with a drinking bowl. It stands still. |
+| `kuh-schreck` | (22, −8.5) | A grazing cow jerks her head up a metre at the sneeze. The grass she was pulling hangs from her mouth until she lowers it again. |
+| `kuh-liegt` | (−24, 10) | A lying cow stops chewing, lifts her head and pricks her ears. |
+| `kalb` | (17.5, 9.5) | A second calf leaps 0.45 m into the air, lands 0.6 m further back and creeps home. Its shadow stays on the grass. |
+
+The ground layer shows mud at the bowl, a trodden path with hoofprints
+from there to the cow, cowpats and meadow flowers. The cattle are the
+[shared cow](../scripts/map/dressing_props.py) of the saucer's herd. The
+second calf is drawn at 0.67 like the story's.
+
+**Survey.** Everything stands in the OSM pasture of the story, 70 m from
+the nearest mapped lane. The pasture slopes: the cells sit up to 1.4
+native pixels off the flat ground layer, so no pad is painted under them.
+
+**Scale.** The tank's barrel is 2.3 m long between domed ends, 2.7 m in
+all, and 1.1 m across: about 2000 litres. Its top is 1.7 m above the
+grass, a little over the withers of the cow at 1.53 m. The tyre is 0.75 m
+across.
+
+The dressing adds 68.3 KB: 1.3 KB and 5.0 KB of ground, 2.6 KB for the
+tank and 12.4 KB to 27.5 KB per animal.
+
+### `heuballett`
+
+[haymaking_dressing.py](../scripts/map/haymaking_dressing.py). The bale
+that the tabby rides is one of a hay harvest. The rows follow the bale's
+own track, which drops 0.12 native pixels per pixel to the right. Three
+cells:
+
+| Cell | Offset | What happens |
+| --- | --- | --- |
+| `gespann` | (21, −8) | A red tractor and a green round baler have stopped half-way along the row behind. They stand still. |
+| `bauer` | (−15.5, 5) | The farmer leans on his hay fork and throws an arm up while the cat is in the air. |
+| `hund` | (1.5, 8.6) | A collie sits in front of the bale and follows it to and fro like a tennis match. It stands up and barks at the leap. |
+
+The ground layer shows the wheel tracks of the two baled rows, the swath
+that still lies in front of the tractor, the swath of the near row, loose
+wisps and two more bales on the story's row. They are the
+[story's own bale](../scripts/map/moor_scenes.py).
+
+**Survey.** The farm's own plot is a hole in the OSM meadow. Its edge
+passes 4.7 m north-west of the story. Every row, bale and figure lies on
+the meadow side, 55 m from the nearest lane.
+
+**Scale.**
+
+| Subject | Painted | Reference |
+| --- | --- | --- |
+| Tractor | 4.0 m long, 2.7 m to the cab roof, tyres 1.58 m and 1.0 m | A compact 60 kW tractor. The atlas car is 4.41 m long |
+| Round baler | 3.6 m with its drawbar, 2.4 m tall | A fixed-chamber baler for 1.5 m bales. The story's bale is 1.6 m |
+| Swath | 1.3 m across | A baler's pick-up is 2 m wide |
+| Wheel tracks | 1.7 m apart | The tractor's track width |
+| Collie | 0.7 m to the ears when sitting, 0.72 of the prop | 0.39 of the shared figure |
+| Hay fork | 1.9 m | Above the head of the shared figure, 1.8 m |
+
+The dressing adds 43.6 KB: 3.4 KB and 13.7 KB of ground, 6.0 KB for the
+rig, 13.0 KB for the farmer and 7.5 KB for the dog.
+
+Base and close views of the three farm scenes:
+`{strohhutdieb,hatschi,heuballett}-after-z{4.25,6}` in the review set, each
+at the key moment of its story.

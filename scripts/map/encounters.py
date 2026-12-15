@@ -20,12 +20,15 @@ import cosmic_scenes
 import dinosaurs
 import farm_scenes
 import forest_scenes
+import haymaking_dressing
 import lakeside_scene
 import market_dressing
 import market_scene
 import meadow_scene
 import moor_scenes
 import numpy as np
+import paddock_dressing
+import pasture_dressing
 import pasture_scene
 import peat_workings
 import scene_dressing
@@ -341,6 +344,8 @@ SCENES = [
 FRAMES = 48
 # What stands and lives around a story scene: see scene_dressing.py.
 DRESSINGS = {**cosmic_dressing.DRESSING, **market_dressing.DRESSING}
+DRESSINGS |= paddock_dressing.DRESSING | pasture_dressing.DRESSING
+DRESSINGS |= haymaking_dressing.DRESSING
 
 
 def bake(destination, only=()):

@@ -8,17 +8,24 @@ from itertools import pairwise
 
 import cosmic_dressing
 import cosmic_scenes
+import farm_props
+import farm_scenes
+import haymaking_dressing
 import market_dressing
 import market_scene
+import moor_scenes
 import numpy as np
+import paddock_dressing
+import pasture_dressing
+import pasture_scene
 import scene_dressing
 from dressing_props import cow
 from encounters import DRESSINGS, SCENES
-from neighbourhood_art import AX, AY, INK, WOOD, Paint
+from neighbourhood_art import AX, AY, INK, SKINS, WOOD, Paint
 from pasture_scene import CREAM, SNOUT
 from PIL import Image
 from pose_stream import read_poses
-from shapely import LineString, Point, Polygon
+from shapely import LineString, MultiPoint, Point, Polygon, contains_xy
 from sources import OSM, ROOT
 from sun import tones
 from venue_survey import world
@@ -470,6 +477,261 @@ class Market(unittest.TestCase):
         self.assertAlmostEqual((max(nose) - min(nose)) / 2.99, 0.5, delta=0.1)
         self.assertGreater(min(nose) - rail.max(), 2.99)
         self.assertLess(abs(nose[0] - nose[-1]), 0.1)
+
+
+def extent(prop, *args, **kwargs):
+    """Painted width and height of a prop in native pixels, without shadow."""
+    p = Paint(12)
+    prop(p, *args, **kwargs)
+    left, top, right, bottom = p.image.getbbox()
+    return (right - left) / 12, (bottom - top) / 12
+
+
+class Farms(unittest.TestCase):
+    """The paddock, the herd and the hay field around the three farm stories."""
+
+    KEYS = ("strohhutdieb", "hatschi", "heuballett")
+
+    @classmethod
+    def setUpClass(cls):
+        with gzip.open(ROOT / "data/osm/region.json.gz") as source:
+            ways = json.load(source)
+        cls.meadows = [
+            Polygon(rings[0], rings[1:])
+            for tags, rings in ways
+            if tags.get("landuse") == "meadow"
+        ]
+        cls.lines = [
+            LineString(rings[0])
+            for tags, rings in ways
+            if tags.keys() & {"highway", "railway", "waterway"}
+        ]
+        cls.sites = {scene[0]: scene[3] for scene in SCENES}
+
+    def place(self, key, x, y):
+        """Local metres of native-pixel offsets about a story's anchor."""
+        east, north = scene_dressing.metres(np.asarray(x), np.asarray(y))
+        return self.sites[key][0] + east, self.sites[key][1] + north
+
+    def test_everything_painted_stands_in_the_story_s_own_meadow(self):
+        for key in self.KEYS:
+            site = Point(self.sites[key])
+            (meadow,) = [area for area in self.meadows if area.contains(site)]
+            px, py = VIEWS[key]["point"]
+            left, top, _, _ = DRESSINGS[key].area
+            path = MAP / scene_dressing.FOLDER / key / "ground-close.webp"
+            with Image.open(path) as image:
+                y, x = np.nonzero(np.asarray(image.convert("RGBA"))[..., 3] > 100)
+            spots = {
+                "ground": (
+                    left + x / scene_dressing.GROUND_CLOSE,
+                    top + y / scene_dressing.GROUND_CLOSE,
+                )
+            }
+            for name in CELLS[key]:
+                x, y = solid(key, name)
+                # Cells are anchored on their own ground height, which moves
+                # them up to 1.5 native pixels on a slope: test their feet.
+                columns = np.unique(np.round(x))
+                feet = [y[np.round(x) == column].max() for column in columns]
+                spots[name] = columns - px, np.array(feet) - py
+            for name, (x, y) in spots.items():
+                self.assertGreater(len(x), 2, (key, name))
+                east, north = self.place(key, x, y)
+                inside = contains_xy(meadow, east, north)
+                self.assertTrue(inside.all(), (key, name, x[~inside], y[~inside]))
+                # No lane, track or ditch within 12 m of anything painted.
+                step = max(1, len(east) // 200)
+                points = MultiPoint(np.column_stack([east, north])[::step])
+                near = min(line.distance(points) for line in self.lines)
+                self.assertGreater(near, 12, (key, name))
+
+    def test_the_fence_encloses_both_horses_and_keeps_the_guests_out(self):
+        key = "strohhutdieb"
+        pd = paddock_dressing
+        paddock = Polygon([pd.spot(*pd.CORNERS[c]) for c in ("nw", "ne", "se", "sw")])
+        px, py = VIEWS[key]["point"]
+
+        def feet(name):
+            x, y = solid(key, name)
+            low = y > y.max() - 0.4
+            return [Point(a - px, b - py) for a, b in zip(x[low], y[low])]
+
+        # Hooves at least 0.5 m inside, shoes outside the south fence.
+        for hoof in feet("pony"):
+            self.assertTrue(paddock.buffer(-1.5).contains(hoof), hoof)
+        for shoe in feet("zaungaeste"):
+            self.assertFalse(paddock.contains(shoe), shoe)
+            self.assertLess(paddock.distance(shoe), 4.0)
+        left, top, right, bottom = VIEWS[key]["bounds"]
+        story = Polygon(
+            [(left - px, bottom - py), (right - px, bottom - py), (0, top - py)]
+        )
+        self.assertTrue(paddock.contains(story))
+        # The four published runs meet: their bounds share every corner.
+        for corner in pd.CORNERS.values():
+            x, y = pd.spot(*corner)
+            touching = [
+                name
+                for name in pd.RUNS
+                if (
+                    np.hypot(
+                        *(
+                            np.array(solid(key, f"zaun-{name}"))
+                            - [[px + x], [py + y - 1.5]]
+                        )
+                    ).min()
+                    < 0.6
+                )
+            ]
+            self.assertEqual(len(touching), 2, (corner, touching))
+
+    def test_the_pony_looks_up_for_as_long_as_the_hat_is_gone(self):
+        pd = paddock_dressing
+        home = tint(painted(farm_scenes.hat_thief, 0), farm_scenes.STRAW)[0].mean()
+        muzzle = {}
+        for frame in range(48):
+            phase = frame / 48
+            hat = tint(painted(farm_scenes.hat_thief, phase), farm_scenes.STRAW)
+            taken = home - hat[0].mean()
+            _, y = tint(painted(pd.pony, phase), "#6b4a3c")
+            muzzle[frame] = y.mean()
+            if taken > 2.0:
+                # In the horse's mouth: the pony watches, grandfather holds on.
+                self.assertLess(muzzle[frame], -3.2, frame)
+                self.assertGreater(pd.hold_on(phase), 0.85, frame)
+            elif taken < 0.15:
+                self.assertEqual(pd.hold_on(phase), 0, frame)
+        # Grazing at the start: the muzzle is in the grass, 1.2 m lower.
+        self.assertGreater(muzzle[0], -1.0)
+        self.assertGreater(muzzle[0] - min(muzzle.values()), 3.5)
+        # Both hands reach the brim of his own hat, 1.9 m up.
+        skin = SKINS[5][0]
+        calm = tint(painted(pd.guests, 0.0), skin, (0, -9, 6, 1))[1].min()
+        alarmed = tint(painted(pd.guests, 0.5), skin, (0, -9, 6, 1))[1].min()
+        self.assertLess(alarmed, calm - 0.3)
+
+    def test_paddock_props_are_life_size(self):
+        pd = paddock_dressing
+        # A Haflinger stands about 1.45 m at the withers: the top of the
+        # dun coat while the neck is lowered to graze.
+        _, coat = tint(painted(pd.pony, 0), pd.DUN)
+        self.assertAlmostEqual(-coat.min() / 2.99, 1.45, delta=0.08)
+        _, tall = extent(farm_props.rail_fence, (-5, 0), (5, 0))
+        self.assertAlmostEqual(tall / 2.99, 1.25, delta=0.05)
+        gate = math.dist(pd.spot(pd.GATE[0], 0), pd.spot(pd.GATE[1], 0))
+        self.assertAlmostEqual(pd.GATE[1] - pd.GATE[0], 3.0, delta=0.01)
+        # 3.15 native pixels per metre along the fence, between the 3.8
+        # across the screen and the 2.34 into the scene.
+        self.assertAlmostEqual(gate / 3.0, 3.15, delta=0.05)
+        long, _ = extent(farm_props.bathtub, 0, 0)
+        self.assertAlmostEqual(long / 3.8, 1.7, delta=0.05)
+        long, _ = extent(farm_props.wheelbarrow, 0, 0)
+        self.assertAlmostEqual(long / 3.8, 1.4, delta=0.05)
+
+    def test_the_herd_reacts_within_a_quarter_second_of_the_sneeze(self):
+        ps = pasture_dressing
+        # The dressing's beat is the first frame of the story's sneeze.
+        frame = round(ps.SNEEZE * 48)
+        self.assertEqual(pasture_scene.head(frame, True)[5], 0)
+        self.assertGreater(pasture_scene.head(frame + 1, True)[5], 0)
+        before, after = ps.SNEEZE - 0.04, ps.SNEEZE + 0.1
+
+        def snout(act, phase):
+            x, y = tint(painted(act, phase), pasture_scene.SNOUT)
+            return x.mean(), y.mean()
+
+        # The grazing cow's muzzle comes up a metre and stays up.
+        self.assertLess(snout(ps.startled, after)[1], snout(ps.startled, before)[1] - 3)
+        self.assertLess(snout(ps.startled, 0.75)[1], -3.5)
+        self.assertGreater(snout(ps.startled, 0.0)[1], -1.2)
+        # The lying cow lifts her head and stops chewing.
+        self.assertLess(snout(ps.resting, after)[1], snout(ps.resting, before)[1] - 0.5)
+        lip = [tint(painted(ps.resting, i / 48), "#b35f4f")[1].max() for i in range(48)]
+        self.assertGreater(np.ptp(lip[:24]), 0.1)
+        self.assertLess(np.ptp(lip[frame + 4 : 35]), 0.01)
+
+    def test_the_second_calf_leaps_back_and_lands_on_its_shadow(self):
+        ps = pasture_dressing
+        hooves, places = [], []
+        for i in range(48):
+            p = painted(ps.second_calf, i / 48)
+            hooves.append(tint(p, INK)[1].max())
+            places.append(tint(p, pasture_scene.CREAM)[0].mean())
+        peak = int(np.argmin(hooves))
+        # All four hooves leave the ground by 0.4 m, once, after the sneeze.
+        self.assertAlmostEqual((hooves[0] - hooves[peak]) / 2.99, 0.45, delta=0.1)
+        self.assertTrue(ps.SNEEZE < peak / 48 < ps.SNEEZE + 0.12, peak)
+        # It lands 0.6 m further from the sneezing calf and walks back.
+        self.assertGreater(places[36] - places[0], 2.0)
+        self.assertLess(np.abs(np.diff(places + places[:1])).max(), 0.9)
+        # The shadow stays on the grass: it touches the standing hooves and
+        # lies at least 0.5 native pixels below them in the air.
+        gaps = []
+        for frame in (0, peak):
+            p = painted(ps.second_calf, frame / 48)
+            rows = np.nonzero((np.asarray(p.outline()) > 0).any(axis=1))[0]
+            gaps.append(rows.max() / p.d - AY - hooves[frame])
+        self.assertAlmostEqual(gaps[0], 0, delta=0.45)
+        self.assertGreater(gaps[1], gaps[0] + 0.5)
+
+    def test_the_dog_follows_the_bale_and_rises_for_the_leap(self):
+        hm = haymaking_dressing
+        nose, top, bale, cat = [], [], [], []
+        for i in range(48):
+            p = painted(hm.watchdog, i / 48)
+            nose.append(tint(p, INK)[0].mean())
+            top.append(tint(p, "#3d3a38")[1].min())
+            story = painted(moor_scenes.tabby, i / 48)
+            bale.append(tint(story, "#efbb50")[0].mean())
+            cat.append(tint(story, moor_scenes.GINGER)[1].mean())
+        middle = (max(bale) + min(bale)) / 2
+        rest = np.median(nose)
+        for i in range(48):
+            if abs(bale[i] - middle) > 1.0:
+                self.assertGreater((nose[i] - rest) * (bale[i] - middle), 0, i)
+        # The dog stands up while the cat is highest in the air.
+        highest = int(np.argmin(cat))
+        self.assertLess(top[highest], top[0] - 0.4)
+        self.assertAlmostEqual(top[highest], min(top), delta=0.05)
+        # So does the farmer's free arm, above the brim of his hat.
+        skin = SKINS[1][0]
+        calm = tint(painted(hm.farmer, 0), skin)[1].min()
+        cheering = tint(painted(hm.farmer, highest / 48), skin)[1].min()
+        self.assertLess(cheering, calm - 0.8)
+
+    def test_the_hay_field_matches_the_story_s_bale_and_real_machines(self):
+        hm = haymaking_dressing
+        # The waiting bales are the story's own, on the row it rolls along.
+        self.assertIs(hm.bale, moor_scenes.bale)
+        track = [
+            tint(painted(moor_scenes.tabby, phase), "#efbb50") for phase in (0, 0.5)
+        ]
+        slope = (track[1][1].mean() - track[0][1].mean()) / (
+            track[1][0].mean() - track[0][0].mean()
+        )
+        self.assertAlmostEqual(slope, hm.SLOPE, delta=0.02)
+        long, tall = extent(farm_props.tractor, 0, 0)
+        self.assertAlmostEqual(long / 3.8, 4.0, delta=0.1)
+        self.assertAlmostEqual(tall / 2.99, 2.7, delta=0.08)
+        p = Paint(12)
+        farm_props.tractor(p, 0, 0)
+        _, rear = tint(p, farm_props.TYRE, (-1, -9, 8, 1))
+        _, front = tint(p, farm_props.TYRE, (9, -9, 16, 1))
+        self.assertAlmostEqual(np.ptp(rear) / 2.99, 1.58, delta=0.06)
+        self.assertAlmostEqual(np.ptp(front) / 2.99, 1.0, delta=0.06)
+        long, tall = extent(farm_props.round_baler, 0, 0)
+        self.assertAlmostEqual(long / 3.8, 3.6, delta=0.1)
+        self.assertAlmostEqual(tall / 2.99, 2.4, delta=0.08)
+        # Painted at 0.72, the sitting collie is 0.7 m to the ears.
+        _, tall = extent(lambda q: farm_props.dog(q.scaled(0.72), 0, 0))
+        self.assertAlmostEqual(tall / 2.99, 0.7, delta=0.06)
+        # The water tank: 2.3 m of barrel between domed ends, 1.7 m up.
+        p = Paint(12)
+        farm_props.bowser(p, 0, 0)
+        x, y = tint(p, "#5c9a72")
+        self.assertAlmostEqual(np.ptp(x) / 3.8, 2.3, delta=0.08)
+        self.assertAlmostEqual(-y.min() / 2.99, 1.7, delta=0.06)
 
 
 if __name__ == "__main__":
