@@ -4,6 +4,7 @@ import ducks from "../src/data/ducks.json";
 import encounters from "../src/data/encounter-loops.json";
 import gardens from "../src/data/neighbourhood-loops.json";
 import party from "../src/data/party.json";
+import residentArt from "../src/data/resident-art.json";
 import gardenVisit from "../src/data/resident-drives/besuch-beim-gartenfest.json";
 import errand from "../src/data/resident-drives/einkauf-im-viertel.json";
 import schoolyard from "../src/data/schoolyard.json";
@@ -31,6 +32,7 @@ import {
 import { loopPosition, loopTrack } from "../src/lib/looping-scene";
 import { fitWorldPeriod, mapClock, WORLD_LOOP_SECONDS, worldPhase } from "../src/lib/map-clock";
 import { containsPoint, terrainCoverage } from "../src/lib/map-footprint";
+import { cueAt, nextCue, parseCues } from "../src/lib/resident-cues";
 import { spritePoses } from "../src/lib/sprite-poses";
 import { walkerTrack } from "../src/lib/walkers";
 
@@ -342,4 +344,76 @@ test("the camera stays with one skein until it has left the map", () => {
   expect(changes).toBe(flights.length);
   // A link to the geese almost never opens on an empty sky.
   expect(followed).toBeGreaterThan(WORLD_LOOP_SECONDS * 0.95);
+});
+
+test("a reaction window is found on both sides of the world seam", () => {
+  // Opens 2.5 s before the seam, lasts 6 s, code 5 (startle from the right).
+  const windows = [717.5, 6, 5, 100, 4, 0];
+  const before = cueAt(windows, 719.99);
+  const after = cueAt(windows, 0.01);
+  expect(Math.floor(before)).toBe(5);
+  expect(Math.floor(after)).toBe(5);
+  expect(before - 5).toBeCloseTo(2.49 / 6, 9);
+  expect(after - before).toBeCloseTo(0.02 / 6, 9);
+  expect(cueAt(windows, 3.49)).toBeGreaterThan(5.99);
+  expect(cueAt(windows, 3.51)).toBe(-1);
+  expect(cueAt(windows, 717.49)).toBe(-1);
+  expect(cueAt(windows, 100)).toBe(0);
+  expect(cueAt(windows, 103.999)).toBeLessThan(1);
+  expect(cueAt(windows, 104)).toBe(-1);
+  expect(nextCue(windows, 719.99)).toEqual({ wait: expect.closeTo(100.01, 9), code: 0 });
+  expect(nextCue(windows, 104)).toEqual({ wait: 613.5, code: 5 });
+});
+
+test("malformed cue windows are rejected before they reach the renderer", () => {
+  expect(parseCues({ actors: { "1,2": [10, 5, 1] } }, 3).get("1,2")).toEqual([10, 5, 1]);
+  for (const windows of [
+    [10, 5],
+    [720, 5, 1],
+    [10, 0, 1],
+    [10, 5, 6],
+    [10, 5, 0.5],
+    [-1, 5, 0],
+  ])
+    expect(() => parseCues({ actors: { "1,2": windows } }, 3)).toThrow();
+  expect(() => parseCues({}, 3)).toThrow();
+});
+
+test("every published reaction opens and closes on the first pose of its resident's gesture", () => {
+  const folder = new URL("../public/map/atlas-residents/", import.meta.url);
+  const cues = parseCues(JSON.parse(readFileSync(new URL("cues.json", folder), "utf8")), 3);
+  const rows = new Map<string, number[]>();
+  const cells: Record<string, number[][]> = JSON.parse(
+    readFileSync(new URL("cells.json", folder), "utf8"),
+  );
+  for (const row of Object.values(cells).flat()) rows.set(`${row[0]},${row[1]}`, row);
+  const frames = residentArt.detailFrames;
+  const sheets: Record<string, { codes: number[] } | undefined> = residentArt.reactions;
+  let windows = 0;
+  for (const [key, flat] of cues) {
+    const row = rows.get(key);
+    if (!row) throw Error(`A cue names no resident: ${key}`);
+    const [, , style, phase] = row;
+    const period = fitWorldPeriod(residentArt.periods[style] * (1 + phase / 2048));
+    // The renderer's own pose index, a moment either side of an instant.
+    const pose = (time: number) =>
+      Math.floor((worldPhase(time * 1000) / period + phase / 256) * frames) % frames;
+    for (let i = 0; i < flat.length; i += 3) {
+      windows++;
+      const [start, duration, code] = flat.slice(i, i + 3);
+      expect(sheets[style]?.codes, key).toContain(code);
+      for (const edge of [start, start + duration]) {
+        expect(pose(edge - 0.02), key).toBe(frames - 1);
+        expect(pose(edge + 0.02), key).toBe(0);
+      }
+      // Inside, the lookup agrees with the published window, also past the seam.
+      expect(Math.floor(cueAt(flat, (start + 0.01) % WORLD_LOOP_SECONDS)), key).toBe(code);
+      expect(Math.floor(cueAt(flat, (start + duration - 0.01) % WORLD_LOOP_SECONDS)), key).toBe(
+        code,
+      );
+      expect(cueAt(flat, (start + duration + 0.01) % WORLD_LOOP_SECONDS), key).toBe(-1);
+      expect(cueAt(flat, (start - 0.01 + WORLD_LOOP_SECONDS) % WORLD_LOOP_SECONDS), key).toBe(-1);
+    }
+  }
+  expect(windows).toBeGreaterThan(100);
 });

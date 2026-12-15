@@ -8,6 +8,8 @@ test.use({ ...devices["Pixel 7"], reducedMotion: "reduce" });
 const actors = "canvas.atlas-resident";
 const { witnesses, cellSize } = atlasResidents;
 const towns = ["Kißlegg", "Zaisenhofen", "Schönenberg", "Rempertshofen", "Schattenhof"];
+// Every resident of the atlas arrives in this one fingerprinted file.
+const bundle = /\/_atlas\/[a-f0-9]+\/map\/atlas-residents\/cells\.json$/;
 
 function witness(name: string) {
   const town = witnesses.find(({ location }) => location === name);
@@ -21,6 +23,12 @@ function view(point: number[], zoom = 5) {
 
 function cell(point: number[]) {
   return point.map((n) => Math.floor(n / cellSize)).join("_");
+}
+
+function attachedCells(page: Page) {
+  return page
+    .locator(actors)
+    .evaluateAll((nodes) => [...new Set(nodes.map((node) => node.getAttribute("data-cell")))]);
 }
 
 async function visibleArt(page: Page, point: number[]) {
@@ -39,15 +47,16 @@ test("actual household artwork loads locally across the town, outer village and 
     await page.goto(view(point));
     await visibleArt(page, point);
     await page.waitForLoadState("networkidle");
-    const cells = resources.flatMap((url) => {
-      const match = /\/_atlas\/[a-f0-9]+\/map\/atlas-residents\/cells\/(-?\d+)_(-?\d+)\.json$/.exec(
-        url,
-      );
-      return match ? [[Number(match[1]), Number(match[2])]] : [];
-    });
-    expect(cells.length).toBeGreaterThan(0);
-    // At zoom 5 the phone covers less than one cell along each axis.
-    for (const [col, row] of cells) {
+    // One request brings the rows of the whole atlas, wherever the camera opens.
+    expect(resources.filter((url) => url.includes("/atlas-residents/cells"))).toEqual([
+      expect.stringMatching(bundle),
+    ]);
+    // Only the cells under the camera attach their residents. At zoom 5 the
+    // phone covers less than one cell along each axis.
+    const cells = await attachedCells(page);
+    expect(cells).toContain(cell(point));
+    for (const key of cells) {
+      const [col, row] = String(key).split("_").map(Number);
       expect(Math.abs(col - Math.floor(point[0] / cellSize))).toBeLessThanOrEqual(1);
       expect(Math.abs(row - Math.floor(point[1] / cellSize))).toBeLessThanOrEqual(1);
     }
@@ -71,6 +80,10 @@ test("returning through browser history unloads distant houses in the same map",
 }) => {
   const town = witness("Kißlegg").point;
   const village = witness("Zaisenhofen").point;
+  let transfers = 0;
+  page.on("request", (req) => {
+    if (bundle.test(new URL(req.url()).pathname)) transfers++;
+  });
   await page.goto(view(town));
   await visibleArt(page, town);
   // Seed the two shareable cameras as same-document history entries, then use real Back/Forward.
@@ -89,21 +102,56 @@ test("returning through browser history unloads distant houses in the same map",
     await visibleArt(page, town);
     await expect(page.locator(`${actors}[data-cell="${cell(village)}"]`)).toHaveCount(0);
   }
+  // The canvases of the place left behind are released; its rows are not fetched again.
+  expect(transfers).toBe(1);
 });
 
-test("a failed village cell can recover while its shared camera remains paused", async ({
+test("leaving the residents' zoom cancels the transfer of their file and returning restarts it", async ({
+  page,
+}) => {
+  const { point } = witness("Zaisenhofen");
+  const failures: string[] = [];
+  page.on("requestfailed", (req) => {
+    if (bundle.test(new URL(req.url()).pathname)) failures.push(req.failure()?.errorText ?? "");
+  });
+  let attempts = 0;
+  await page.route("**/map/atlas-residents/cells.json", async (route) => {
+    attempts++;
+    // The first transfer never completes while the camera is on the village.
+    if (attempts > 1) await route.continue();
+  });
+  await page.goto(view(point));
+  await expect.poll(() => attempts).toBe(1);
+  await page.evaluate(
+    ([far, near]) => {
+      history.pushState(history.state, "", far);
+      history.pushState(history.state, "", near);
+    },
+    [view(point, 1), view(point)],
+  );
+  await page.goBack();
+  await expect.poll(() => failures).toEqual(["net::ERR_ABORTED"]);
+  await expect(page.locator(actors)).toHaveCount(0);
+  await expect(page.locator(".scene-errors")).toBeEmpty();
+  await page.goForward();
+  await visibleArt(page, point);
+  expect(attempts).toBe(2);
+});
+
+test("the failed resident file can recover while its shared camera remains paused", async ({
   page,
 }) => {
   await stopTime(page);
   const { point } = witness("Zaisenhofen");
   let attempts = 0;
-  await page.route(`**/map/atlas-residents/cells/${cell(point)}.json`, async (route) => {
+  await page.route("**/map/atlas-residents/cells.json", async (route) => {
     attempts++;
     if (attempts === 1) await route.fulfill({ status: 503, body: "Offline" });
     else await route.continue();
   });
   await page.goto(view(point));
   await expect(page.locator(".scene-errors")).not.toBeEmpty();
+  await expect(page.locator(actors)).toHaveCount(0);
   await page.clock.fastForward(31000);
   await expect
     .poll(async () => {
@@ -190,13 +238,11 @@ test("the base resident remains painted if close-up artwork is unavailable", asy
   await expect.poll(() => painted(subject)).toBe(true);
 });
 
-test("a wide settlement overview bounds decoded cells and attached residents", async ({ page }) => {
+test("a wide settlement overview bounds the cells and residents it attaches", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
-  const cells = new Set<string>();
   const styles = new Set<string>();
   page.on("request", (req) => {
     const path = new URL(req.url()).pathname;
-    if (path.includes("/map/atlas-residents/cells/")) cells.add(path);
     if (path.includes("/map/atlas-residents/art/")) styles.add(path.split("/").at(-1) ?? "");
   });
   await page.goto(view(witness("Kißlegg").point, 2));
@@ -209,8 +255,10 @@ test("a wide settlement overview bounds decoded cells and attached residents", a
     .evaluateAll((nodes) => new Set(nodes.map((node) => node.getAttribute("data-style"))).size);
   expect(variety).toBeGreaterThanOrEqual(10);
   expect(count).toBeLessThanOrEqual(160);
-  expect(cells.size).toBeGreaterThan(0);
-  expect(cells.size).toBeLessThanOrEqual(96);
+  // Residents come from the cells closest to the centre of this camera.
+  const cells = await attachedCells(page);
+  expect(cells.length).toBeGreaterThan(20);
+  expect(cells.length).toBeLessThanOrEqual(96);
   expect([...styles]).toEqual(["base.rgba.webp"]);
 });
 

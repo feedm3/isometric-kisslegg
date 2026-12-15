@@ -38,7 +38,7 @@ from sources import CACHE, ORIGIN, ROOT, TRANSFORM
 from venue_survey import SPAN, cell, depth_tile
 
 DATA = ROOT / "src/data"
-PUBLIC = ROOT / "public/map/atlas-residents/cells"
+PUBLIC = ROOT / "public/map/atlas-residents/cells.json"
 OUTLINE_SHAPE = Polygon(OUTLINE)
 CELL_SIZE = 256
 REPEAT_SPACING = (
@@ -649,18 +649,11 @@ def main():
     if len({tuple(s["point"]) for s in discoveries}) != len(discoveries):
         raise ValueError("Two discoveries share an actor")
     annotate_household_spacing(rows, witnesses, garden_list)
-    keys = []
-    previous_cells = json.loads((DATA / "atlas-residents.json").read_text())["cells"]
-    PUBLIC.mkdir(parents=True, exist_ok=True)
-    for key, entries in sorted(rows.items()):
-        token = f"{key[0]}_{key[1]}"
-        keys.append(token)
-        (PUBLIC / f"{token}.json").write_text(encoded(entries))
-    for obsolete in set(previous_cells).difference(keys):
-        (PUBLIC / f"{obsolete}.json").unlink(missing_ok=True)
+    # One file for the whole atlas: the browser culls by cell after one request.
+    keys = [f"{key[0]}_{key[1]}" for key in sorted(rows)]
+    PUBLIC.write_text(encoded(dict(zip(keys, (rows[k] for k in sorted(rows))))))
     meta = {
         "cellSize": CELL_SIZE,
-        "cells": keys,
         "houseCount": len(houses),
         "activeHouseCount": len(selected) + sum(pilot.values()),
         "newResidents": len(selected),

@@ -8,7 +8,7 @@ The dense Kißlegg camera at (1190, 354), zoom 4, was measured on the production
 
 ## Atlas-wide households and wildlife in 0.9.0
 
-The complete atlas has residents at **1,223 of 1,747 eligible houses (70.0%)**, including the original neighbourhood. It adds 80 wildlife encounters. The export stores **30,005 bytes** of placement data in 512 occupied cells and **134,980 bytes** of shared artwork in 33 files. A visitor downloads cells around the current camera and artwork for the styles seen there. The complete base sprite sheet is 23,656 bytes.
+The complete atlas has residents at **1,223 of 1,747 eligible houses (70.0%)**, including the original neighbourhood. It adds 80 wildlife encounters. The export stores **30,005 bytes** of placement data in 512 occupied cells and **134,980 bytes** of shared artwork in 33 files. Since the cells were bundled, a visitor downloads the placement rows once (39,018 bytes, 13,727 with Brotli) and artwork for the styles seen there. The complete base sprite sheet is 23,656 bytes.
 
 The table compares the same cameras on production exports 0.8.0 (`ec6fc299`) and 0.9.0 (`cd940868`). Each Chrome row uses three cold Pixel 7 emulation runs with 4× CPU throttling. “Actors” counts visible canvases from the new layer. Main-thread work is the median across six-second samples. The town and village runs include four native touch drags. Their start points are occupied residential blocks at native (1190, 354) and (7693, 3134), both at zoom 4.
 
