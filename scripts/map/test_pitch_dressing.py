@@ -1,0 +1,111 @@
+"""The dressed football scenes: timing, scale and site."""
+
+import unittest
+
+import encounters
+import keeper_dressing
+import kickabout_dressing
+import numpy as np
+import town_scenes
+from dressing_checks import CENTRE, SITES, feet, size, track
+from neighbourhood_art import AX, HONEY, LINEN, SKINS, Paint, person
+from shapely import Point, Polygon
+from test_scene_dressing import painted, tint
+
+
+class Pitches(unittest.TestCase):
+    def test_both_squads_stand_on_their_mapped_pitch(self):
+        for key, margin in (("glanzparade", 12), ("doppelpass", 4)):
+            (pitch,) = [
+                Polygon(points)
+                for tags, points, _ in CENTRE
+                if tags.get("leisure") == "pitch"
+                and Polygon(points).contains(Point(SITES[key]))
+            ]
+            for name, point in feet(key):
+                self.assertTrue(pitch.contains(point), (key, name))
+                # Metres to the touchline: nobody stands on the line itself.
+                self.assertGreater(pitch.exterior.distance(point), margin, (key, name))
+
+    def test_the_bench_celebrates_once_the_keeper_holds_the_ball(self):
+        # The story's ball is at the gloves from pose 17: see town_scenes.keeper.
+        held = []
+        for frame in range(48):
+            story = painted(town_scenes.keeper, frame / 48)
+            bx, by = tint(story, "#fffdf9")
+            gx, gy = tint(story, "#fcea59")
+            near = np.hypot(bx.mean() - gx.mean(), by.mean() - gy.mean()) < 1.0
+            held.append(bool(near))
+        first = held.index(True)
+        self.assertEqual(first / 48, keeper_dressing.SAVE)
+        # Arms of the left substitute, in the skin of figure 3.
+        arms = track(
+            keeper_dressing.substitutes, SKINS[3][0], (-8.5, -9, -3.8, 1), np.mean
+        )
+        rest = arms[0]
+        self.assertTrue(np.allclose(arms[: first + 1], rest, atol=0.05))
+        # Both arms are over the head once the ball is held, and down again
+        # before it is back at the shooter's feet at pose 42.
+        up = np.nonzero(arms < rest - 0.9)[0]
+        self.assertGreater(len(up), 6)
+        self.assertTrue(held[up.min()])
+        self.assertLess(up.max(), 40)
+        self.assertAlmostEqual(arms[-1], rest, delta=0.05)
+
+    def test_the_first_in_line_clutches_his_head_at_the_save(self):
+        hands = track(keeper_dressing.queue, SKINS[3][0], (2, -9, 6, 1), np.mean)
+        save = round(keeper_dressing.SAVE * 48)
+        self.assertTrue(np.allclose(hands[:save], hands[0], atol=0.1))
+        self.assertLess(hands[save + 4 : save + 10].max(), hands[0] - 0.5)
+
+    def test_bench_ball_and_kit_are_life_size(self):
+        p = Paint(12)
+        keeper_dressing.bench(p, -4.2, 4.2, 0)
+        x, y = tint(p, HONEY)
+        # The board is 2.2 m long, 0.45 m up and 0.24 m deep.
+        self.assertAlmostEqual((np.ptp(x) - 0.55) / 3.8, 2.2, delta=0.06)
+        self.assertAlmostEqual(-y.max() / 2.99, 0.45, delta=0.04)
+        # The spare balls are the story's ball.
+        story = painted(town_scenes.keeper, 0)
+        own = Paint(12)
+        keeper_dressing.ball(own, 0, 0)
+        widths = [np.ptp(tint(p, "#fffdf9")[0]) for p in (story, own)]
+        self.assertAlmostEqual(widths[0], widths[1], delta=0.1)
+        self.assertAlmostEqual(
+            size(keeper_dressing.ball, 0, 0)[0] / 3.8, 0.27, delta=0.03
+        )
+        width, height = size(keeper_dressing.kit_bag, 0, 0, "#000000")
+        self.assertAlmostEqual(width / 3.8, 0.68, delta=0.05)
+        self.assertLess(height / 2.99, 0.5)
+
+    def test_heads_at_the_bolzplatz_follow_the_storys_ball(self):
+        linen = tuple(bytes.fromhex(LINEN[1:]))
+        frames = []
+        for frame in range(48):
+            p = painted(encounters.pass_ball, frame / 48)
+            frames.append((np.asarray(p.image)[..., :3] == linen).all(axis=2))
+        # The cones' stripes stay put. What moves in linen is the ball.
+        still = np.logical_and.reduce(frames)
+        for frame, mask in enumerate(frames):
+            _, x = np.nonzero(mask & ~still)
+            ball = x.mean() / 12 - AX
+            t = frame / 48
+            self.assertAlmostEqual(kickabout_dressing.ball_x(t), ball, delta=0.15)
+            if abs(ball) < 2:
+                continue
+            # The dog's muzzle points to the side the ball is on.
+            watching = painted(kickabout_dressing.onlookers, t)
+            muzzle, _ = tint(watching, LINEN, (0.5, -1.65, 3.6, -1.0))
+            head, _ = tint(watching, kickabout_dressing.FUR, (0.5, -2.1, 3.6, -1.2))
+            self.assertGreater((muzzle.mean() - head.mean()) * ball, 0, frame)
+
+    def test_the_dog_is_smaller_than_the_children_it_sits_with(self):
+        _, dog = size(kickabout_dressing.sitting_dog, 0, 0, 1, 0)
+        _, adult = size(lambda p: person(p, 0, 0, 3))
+        # 0.73 m to the ears: a mongrel of medium size on its haunches.
+        self.assertAlmostEqual(dog / 2.99, 0.73, delta=0.06)
+        self.assertLess(dog, 0.4 * adult)
+
+
+if __name__ == "__main__":
+    unittest.main()

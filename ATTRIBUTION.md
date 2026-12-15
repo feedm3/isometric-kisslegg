@@ -309,10 +309,17 @@ paddock fence, the bath, the Haflinger and the two onlookers are invented,
 at Oberriedgarten the water tank, the two cows and the second calf, and at
 Wallmusried the tractor, the baler, the swaths, the farmer and his dog. No
 paddock, herd or harvest is surveyed at these sites: OSM maps all three as
-meadow. The dressing uses the
-same OSM, LGL terrain and survey sources as its story for positioning and
-foreground masks, and the walker poses of the atlas to keep clear of their
-routes. No further source was added.
+meadow. At the Rötenbacher
+Straße pitch the squad on the bench and in the waiting line, the coach and
+their kit are invented, as are the onlookers, the dog and the bicycles at
+the Bolzplatz Am Sonnenbühl. At Bärenweiler the guests, the bar table, the
+decorated car and the toddler are imagined. No real wedding, vehicle or
+guest is shown. On the forecourt in the pedestrian zone the second table,
+its guest, the waitress, the dog, the pigeons, the menu board and the
+flower tubs are invented. No café, menu or seating plan is documented
+there. The dressing uses the same OSM, LGL terrain and survey sources as
+its story for positioning and foreground masks, and the walker poses of the
+atlas to keep clear of their routes. No further source was added.
 
 ### Walking parties and the Burgermoos trail
 

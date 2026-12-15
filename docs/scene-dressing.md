@@ -49,8 +49,9 @@ can be picked like any actor and shows the story's title.
   tiers. `pack_motion` stores the still part once, so keep the moving parts
   of a cell close together and let the rest stand still.
 - Nothing is requested until the camera reaches the story at zoom 2.5.
-  The market is the one dressing in the opening view of the town: it costs
-  that view six requests and 19.0 KB of base tier.
+  Two dressings lie in the opening view of the town. The market costs that
+  view six requests and 19.0 KB of base tier, the ice-cream terrace beside
+  it three requests and 5.8 KB.
   [The browser check](../tests/browser/scene-dressing.spec.ts) visits an
   unrelated area first, then measures every response and the position of
   the ground layer and each cell against the story's canvas.
@@ -254,3 +255,143 @@ rig, 13.0 KB for the farmer and 7.5 KB for the dog.
 Base and close views of the three farm scenes:
 `{strohhutdieb,hatschi,heuballett}-after-z{4.25,6}` in the review set, each
 at the key moment of its story.
+
+### `glanzparade`
+
+[keeper_dressing.py](../scripts/map/keeper_dressing.py). The training goal
+is now the centre of a shooting practice. The shot leaves the foot at pose 9
+and the keeper holds the ball from pose 17 to 30 of 48.
+
+| Cell | Offset | What happens |
+| --- | --- | --- |
+| `bank` | (−17, −9.5) | Two substitutes in bibs on a folding bench, a kit bag, two bottles and the coach with whistle and clipboard. At the save one substitute throws both arms up and bounces, the other claps and the coach raises a fist. |
+| `reihe` | (−25, 10.5) | Three team-mates wait behind the shooter. The next in line has a ball under his foot and clutches his head at the save, the second lets his shoulders drop. The youngest keeps a ball in the air five times a loop and sees none of it. |
+
+The ground layer wears the grass bare in the goal mouth, at the spot the
+ball is struck from and along the run-up. It adds four marker discs for the
+waiting line, three balls that missed the goal, a half-empty ball sack, a
+kit bag and two tracksuit tops.
+
+**Survey.** The goal stands in the middle of the OSM pitch (`leisure=pitch`
+at the Rötenbacher Straße), 15.5 m from the nearest touchline. The surveyed
+ground shows no markings there. Corner flags and touchline spectators would
+stand 60 native pixels from the story, so the dressing is a training
+session instead.
+
+| Subject | Painted | Reference |
+| --- | --- | --- |
+| Squad | 0.84 and 0.86 of the shared figure, 5.1 px | The story's shooter at 0.84 and keeper at 0.87 |
+| Youngest | 0.74, 4.5 px | The child-to-adult ratio of the market's children, 0.70 to 0.76 |
+| Coach | the shared adult figure, 6.1 px | A standing street walker at 5.8 px |
+| Bench | 8.4 px, 2.2 m long, board 0.45 m up | A folding beer bench of 2.2 m |
+| Ball | 1.0 px, 0.27 m | The story's own ball at 1.0 px. A size 5 ball is 0.22 m: kept as large as the story's so that it covers a pixel at the base tier |
+| Kit bag | 2.6 px, 0.68 m long, 0.32 m tall | A sports bag of 60 to 70 cm |
+| Bottle | the story's bottle, 0.9 px | Unchanged |
+| Marker disc | 0.9 px, 0.24 m | A training disc of 20 cm |
+
+The dressing adds 79.7 KB: 1.2 KB and 4.6 KB of ground, 32.1 KB and 41.8 KB
+for the cells over three tiers.
+
+### `doppelpass`
+
+[kickabout_dressing.py](../scripts/map/kickabout_dressing.py). The ball
+leaves the right foot at phase 0 and the left one at 0.5.
+
+| Cell | Offset | What happens |
+| --- | --- | --- |
+| `zaungast` | (−3, −10.5) | A little sister sits on a spare ball beside a dog. Both turn their heads after every pass, and she bounces on the ball when one is struck. |
+| `pause` | (−24.5, 7) | Two friends wait for their turn beside a bicycle on its stand. One sits on a kit bag and drinks, the other holds a ball under the arm, follows the passes and waves at the second one. |
+
+The ground layer has bare patches where the two players plant their feet
+and a worn strip between them, two children's bicycles dropped flat in the
+grass, a kit bag, a school satchel and daisies.
+
+**Survey.** Everything stands on the OSM pitch (`leisure=pitch`,
+`surface=grass`), at least 5.3 m from its edge and west of the crowns that
+cover its eastern end. The bake fails if a cell is less than 99% visible.
+
+| Subject | Painted | Reference |
+| --- | --- | --- |
+| Friends | 0.82 and 0.84 of the shared figure | The story's players at 0.82 |
+| Little sister | 0.68, 4.2 px | Below the story's players, like the market's children at 0.70 |
+| Dog, sitting | 2.2 px, 0.73 m to the ears | 0.36 of the shared adult: a mongrel of medium size on its haunches |
+| Bicycle on its stand | the market's bicycle, 1.7 m | Unchanged |
+| Bicycle in the grass | 5.3 px, 1.4 m | A 20-inch child's bicycle |
+| Satchel | 1.2 px, 0.4 m tall | A school satchel |
+
+The dressing adds 44.6 KB: 1.1 KB and 4.1 KB of ground, 18.9 KB and 20.5 KB
+for the cells.
+
+### `hochzeitsfoto` and `bluetenregen`
+
+[wedding_dressing.py](../scripts/map/wedding_dressing.py). The two stories
+run at the same time on one lawn, 11 m apart, on the same six-second clock.
+The site is dressed once. The photograph carries the ground layer, the
+guests and the car. The petal shower gains one cell and no ground layer, so
+nothing is drawn twice and no box of one dressing overlaps the other story.
+
+| Story | Cell | Offset | What happens |
+| --- | --- | --- | --- |
+| `hochzeitsfoto` | `gaeste` | (−15, 11.5) | Four guests and a bar table behind the photographer. When the dog is in the air at phase 0.5 the woman in the hat covers her mouth, her neighbour lowers his phone, a third points and the boy hops twice with his arms up. |
+| `hochzeitsfoto` | `auto` | (22, 9.5) | A cream small car, one pose: a bouquet on the bonnet, ribbons to the windscreen, a heart on the door and three tins on strings. |
+| `bluetenregen` | `petalkind` | (6, 7) | A toddler in a sun hat sets off after the petals are thrown at 0.24, hops for them twice and trots back. Three petals tumble ahead of the child. |
+
+The ground layer scatters 46 petals in the grass before the arch and puts
+the photographer's open camera bag and a spare lens behind the tripod.
+
+**Survey.** All of it stands on the OSM meadow of the stories, in front of
+the surveyed forecourt. The service lane Bärenweiler passes south of the
+lawn: the car's tins are 3.6 m from its centre line and the toddler 7.8 m.
+The forecourt is a strip 9 native pixels deep along the wall, too narrow for
+a car, so the car stands on the lawn as it would for the photographs.
+
+| Subject | Painted | Reference |
+| --- | --- | --- |
+| Guests | 0.95 to 1.0 of the shared figure | The story's photographer at 1.0 |
+| Boy | 0.66, 4.0 px | The petal shower's flower child at 0.73 |
+| Toddler | 0.58, 3.6 px with the hat | About 1.0 m beside an adult of 1.75 m |
+| Car | 15.7 px, 4.1 m long, 1.45 m to the roof edge | The atlas passenger car is 4.41 m. A small car of the sixties is 3.9 m to 4.2 m |
+| Bar table | 3.3 px, 1.1 m, top 0.76 m across | An adult's elbow at 1.1 m |
+| Camera bag | 2.4 px, 0.63 m wide | A photographer's shoulder bag |
+
+The dressing adds 45.8 KB to the photograph (0.8 KB and 2.3 KB of ground,
+38.9 KB for the guests, 3.8 KB for the car) and 22.4 KB to the petal shower.
+
+### `eisnase`
+
+[cafe_dressing.py](../scripts/map/cafe_dressing.py). The story's single
+table becomes a terrace. The scoop meets the nose at phase 0.29.
+
+| Cell | Offset | What happens |
+| --- | --- | --- |
+| `tisch` | (1, 16.5) | The story's table, chairs and parasol a second time (`village_scenes.terrace`). A guest lowers his newspaper and laughs. The waitress looks over her shoulder, her tray dips and the sundae slides. The dog before the table hops for it and licks its lips afterwards. |
+| `tauben` | (−3, 5) | Two pigeons peck at a dropped cone. One flutters back a metre at the squeal and returns. |
+
+The ground layer has the scoop that did not make it, with a melted puddle
+and a trickle towards the street, crumbs, a paper napkin, a menu board and
+two tubs of summer flowers.
+
+**Survey.** The cells stand on the paved forecourt between
+Dr.-Franz-Reich-Straße and the house: at least 2.6 m from the centre line of
+the pedestrian street, with no walker pose within 35 native pixels, and
+west of the house corner, which would otherwise mask them. The second
+parasol's rim ends south of the story's canvas. Its pole stands 16.5 native
+pixels south of the story's anchor.
+
+| Subject | Painted | Reference |
+| --- | --- | --- |
+| Table, chairs, parasol | the story's own | Unchanged |
+| Waitress | 0.97 of the shared figure | The seated mother at 1.0 |
+| Dog, sitting | 2.2 px, 0.73 m | As at the Bolzplatz |
+| Pigeon | the market's pigeon, 0.4 m | Unchanged |
+| Menu board | 3.0 px, 1.0 m tall, 0.55 m wide | The market's A-board at 0.9 m |
+| Flower tub | 2.0 px, 0.5 m across, 0.4 m tall with its rim | A terracotta tub |
+| Sundae | 1.25 px, 0.42 m with scoop | A real sundae is about 0.18 m. Enlarged like the story's cone of 0.5 m, to stay readable |
+
+The dressing adds 38.8 KB: 0.7 KB and 2.3 KB of ground, 26.9 KB for the
+table and 8.9 KB for the pigeons.
+
+### Station platform
+
+Not dressed yet. Waiting passengers around `endlich-da` must first be
+checked against the train schedule and the station's masks.

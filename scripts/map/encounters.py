@@ -15,12 +15,15 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import cafe_dressing
 import cosmic_dressing
 import cosmic_scenes
 import dinosaurs
 import farm_scenes
 import forest_scenes
 import haymaking_dressing
+import keeper_dressing
+import kickabout_dressing
 import lakeside_scene
 import market_dressing
 import market_scene
@@ -38,6 +41,7 @@ import tall_tales
 import town_scenes
 import village_scenes
 import waterside_scenes
+import wedding_dressing
 import wedding_scene
 from neighbourhood import baked_frames, write_json
 from neighbourhood_art import (
@@ -346,6 +350,8 @@ FRAMES = 48
 DRESSINGS = {**cosmic_dressing.DRESSING, **market_dressing.DRESSING}
 DRESSINGS |= paddock_dressing.DRESSING | pasture_dressing.DRESSING
 DRESSINGS |= haymaking_dressing.DRESSING
+DRESSINGS |= keeper_dressing.DRESSING | kickabout_dressing.DRESSING
+DRESSINGS |= wedding_dressing.DRESSING | cafe_dressing.DRESSING
 
 
 def bake(destination, only=()):

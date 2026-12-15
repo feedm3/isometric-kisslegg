@@ -20,16 +20,20 @@ test("an unrelated area requests no scene dressing", async ({ page }) => {
   await page.waitForLoadState("networkidle");
   expect(responses.map((response) => response.url())).toEqual([]);
   // The opening view shows the Rathausplatz from afar. It may fetch the base
-  // tier of the market around it, and nothing of a scene outside the town.
+  // tier of the market and of the ice-cream terrace beside it, and nothing of
+  // a scene outside the town centre.
   await page.goto("/");
   await page.waitForLoadState("networkidle");
-  let bytes = 0;
+  const bytes = { "apfel-im-hut": 0, eisnase: 0 };
   for (const response of responses) {
     const path = response.url().split(folder)[1];
-    expect(path).toMatch(/^apfel-im-hut\/(ground|[a-z]+\/actors\.rgba)\.webp$/);
-    bytes += (await response.body()).length;
+    const [, scene] =
+      path.match(/^(apfel-im-hut|eisnase)\/(ground|[a-z]+\/actors\.rgba)\.webp$/) ?? [];
+    expect(scene, path).toBeDefined();
+    bytes[scene as keyof typeof bytes] += (await response.body()).length;
   }
-  expect(bytes).toBeLessThan(25_000);
+  expect(bytes["apfel-im-hut"]).toBeLessThan(20_000);
+  expect(bytes.eisnase).toBeLessThan(7_000);
 });
 
 for (const [id, around] of Object.entries(cells)) {
