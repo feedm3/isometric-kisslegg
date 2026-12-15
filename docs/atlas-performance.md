@@ -203,6 +203,44 @@ moving actors. Nothing shipped. Drawing all actors of a scene into one canvas
 would remove most layers, but it rewrites sprite placement, picking targets
 and focus order together and did not fit this pass.
 
+### Memory over a long session: measured, not changed
+
+One lap pans across the town, zooms to the closest level, pans there, zooms
+out to the region and opens Parkfest, Bahnhof, Grundschule, Betonwerk and the
+region scene. It takes about 2.5 minutes and 790 requests. The soak repeated
+the lap in one document, 10 times in Chrome (Pixel 7) and 12 times in
+Playwright WebKit (iPhone 13), and sampled at the opening view after each lap.
+Chrome ran a garbage collection before each sample.
+
+| At the opening view | Start | Lap 1 | Lap 4 | Lap 7 | Lap 10 | Lap 12 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Chrome decoded images, MB | 38 | 77 | 90 | 95 | 90 | – |
+| Chrome canvas pixels, MB | 13 | 47 | 85 | 81 | 85 | – |
+| Chrome script heap, MB | 8.0 | 11.0 | 11.5 | 11.8 | 12.1 | – |
+| Chrome DOM nodes | 852 | 997 | 1,043 | 1,049 | 1,050 | – |
+| Chrome renderer process, MB | 415 | 629 | 904 | 949 | 988 | – |
+| Chrome GPU process, MB | 152 | 178 | 255 | 262 | 268 | – |
+| WebKit decoded images, MB | 52 | 100 | 177 | 235 | 226 | 148 |
+| WebKit canvas pixels, MB | 2.1 | 4.9 | 4.8 | 5.4 | 5.4 | 5.4 |
+| WebKit DOM nodes | 853 | 956 | 958 | 997 | 1,005 | 1,007 |
+| WebKit processes, MB | 482 | 669 | – | 769 | 830 | 863 |
+
+What the page itself holds levels off. Images, canvases, nodes, listeners and
+script heap stay within a band from the lap in which every scene has appeared
+once. Canvas pixels step up once by about 40 MB in Chrome, with about 40 more
+actor canvases. The step followed the map clock, in lap 5 of one run and lap 3
+of another, and did not repeat. The sprite sheets were therefore left as they
+are.
+
+Process memory still drifts upward by roughly 15 MB a lap in both engines
+after that point (Chrome renderer 871 to 988 MB over laps 5 to 10, WebKit 753
+to 863 MB over laps 5 to 12). The test server used a self-signed certificate,
+so neither browser kept an HTTP cache and each lap downloaded and decoded
+everything again. That is harsher than real use. The drift is not explained by
+anything the page retains and remains an open observation. WebKit memory was
+summed by process name on a shared machine, so the lap 4 sample was discarded
+as polluted by another job.
+
 ### Initial script and fonts: left alone
 
 DM Serif Text costs one 24.5 KB file and sets the town name, the unlock
@@ -219,7 +257,10 @@ inline scripts and stops when the export passes 19,500 files or a file passes
 24 MiB. The export holds 18,110 files and 185,489,702 bytes, and its largest
 file is 357,132 bytes. Icons, the install manifest and the link-preview image
 moved under `/_atlas/<version>/` and are immutable. `/icon.svg` used to
-revalidate on every address change.
+revalidate on every address change: ten short drags cost ten conditional
+requests before and none now. A warm revisit sends one conditional request
+for the document instead of two. The first visit adds one request for the
+manifest.
 
 A service worker was considered and left out. Versioned assets already stay in
 the HTTP cache for a year, the 185 MB export cannot be precached, and a worker

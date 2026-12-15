@@ -230,8 +230,8 @@ Measured with an emulated Pixel 7 and an empty cache:
 | Pans across the town | 300 | 3.8 MB | about 3,300 |
 | Tours town, close-ups, region and five scenes | 970 | 13.5 MB | about 1,000 |
 
-A returning visitor repeats only the document and the release marker until the
-next release changes an asset group. Expect room for a few thousand visits a
+A returning visitor repeats only the document until the next release changes
+an asset group. Expect room for a few thousand visits a
 month. Watch the request count on the Vercel usage page after a post in a
 local group or newspaper.
 
