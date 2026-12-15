@@ -5,6 +5,7 @@ import type { RegisteredActivity } from "./map-activities";
 import type { MapClock } from "./map-clock";
 import { checkMapRelease } from "./map-release";
 import type { StreetScene, View } from "./street-sprites";
+import { shareStreetView } from "./street-view";
 
 export function streetLife(
   map: L.Map,
@@ -187,6 +188,7 @@ export function streetLife(
     const level = transition?.zoom ?? zoom;
     const visibleZoom = snap ? Math.round(level / snap) * snap : level;
     view.scale = 2 ** (visibleZoom - atlas.nativeZoom);
+    shareStreetView(view);
     const elapsed = clock.seconds();
     animatedScenes.length = trafficScenes.length = 0;
     for (const scene of scenes) {
@@ -276,6 +278,7 @@ export function streetLife(
       cancelAnimationFrame(cameraFrame);
       cancelAnimationFrame(trafficFrame);
       for (const scene of scenes) clearTimeout(scene.retry);
+      shareStreetView(undefined);
       map
         .off("move", cameraMoved)
         .off("moveend resize", sync)

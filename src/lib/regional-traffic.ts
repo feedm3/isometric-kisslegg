@@ -6,6 +6,7 @@ import { containsPoint, tileCoverage } from "./map-footprint";
 import { maskedSprites } from "./masked-sprites";
 import { modelPainter } from "./model-art";
 import { groundOrder, type StreetScene, type View } from "./street-sprites";
+import { streetView } from "./street-view";
 import {
   decodeRoadSchedules,
   type RoadLookup,
@@ -113,8 +114,10 @@ async function roadPatch(
   loadCourse: (course: string, signal: AbortSignal) => Promise<RoadLookup>,
   templates: ReturnType<typeof maskedSprites>,
   signal: AbortSignal,
+  early?: Promise<ArrayBuffer>,
 ) {
-  const buffer = await unpack(`${name}.pack`, signal);
+  const buffer = await (early ?? unpack(`${name}.pack`, signal));
+  signal.throwIfAborted();
   const { header, bytes, start, byCourse, sample, pointAt } = decodePatch(buffer, index);
   const variants: { base: number; mask: number }[] = [];
   let cursor = start + header.poses * 6;
@@ -258,6 +261,32 @@ export async function regionalTraffic(
     const buffer = await unpack(index.schedule, signal);
     return decodeRoadSchedules(new Uint8Array(buffer));
   });
+  // The index names both the timetable and the road patches. Request the
+  // patches under the opening camera alongside the timetable instead of after it.
+  const early = new Map<string, Promise<ArrayBuffer>>();
+  void indexRequest.then(
+    (index) => {
+      const camera = streetView();
+      if (!camera) return;
+      const regional = (camera.scale ?? 1) >= regionalTrafficScale;
+      for (const [name, l, t, r, b] of index.patches) {
+        if (
+          l > camera.right ||
+          r < camera.left ||
+          t > camera.bottom ||
+          b < camera.top ||
+          !(regional || index.wideViewPatches.includes(name)) ||
+          tileCoverage(l, t, r, b) === "outside"
+        )
+          continue;
+        const request = unpack(`${name}.pack`, signal);
+        // The patch that adopts this download reports its failure.
+        request.catch(() => {});
+        early.set(name, request);
+      }
+    },
+    () => {},
+  );
   const [index, schedules] = await Promise.all([indexRequest, scheduleRequest, sheet.decode()]);
   signal.throwIfAborted();
   const count = index.headings * index.kinds.length;
@@ -308,6 +337,7 @@ export async function regionalTraffic(
       loadCourse,
       templates,
       patch.abort.signal,
+      early.get(name),
     )
       .then((renderer) => {
         if (patch.abort.signal.aborted) return;
@@ -385,6 +415,8 @@ export async function regionalTraffic(
       for (const [name, atEdge] of wanted) {
         loadPatch(name, atEdge);
       }
+      // A patch that returns later reads the HTTP cache like any other.
+      early.clear();
     }
     for (const patch of loaded.values()) patch.draw?.(time, view);
   }
