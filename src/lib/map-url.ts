@@ -1,6 +1,6 @@
 import catalog from "../../data/places.json";
+import atlas from "../data/atlas.json";
 import footprint from "../data/footprint.json";
-
 import region from "../data/region.json";
 import { containsPoint } from "./map-footprint";
 import { points } from "./places";
@@ -9,6 +9,20 @@ export const minimumZoom = -5;
 export const maximumZoom = 8;
 
 export type MapView = { x: number; y: number; zoom: number };
+
+// Step back from a close view on a narrow screen until the surroundings of a
+// story fit beside it, in quarter steps and never past half the size.
+export function zoomAround(
+  [x]: number[],
+  zoom: number,
+  around: number[] | undefined,
+  screen: number,
+) {
+  if (!around) return zoom;
+  const reach = 2 * Math.max(x - around[0], around[2] - x);
+  const fit = atlas.nativeZoom + Math.log2(screen / reach);
+  return Math.min(zoom, Math.max(zoom - 1, Math.floor(fit * 4) / 4));
+}
 
 function inBounds(x: number, y: number, [west, north, east, south]: number[]) {
   return x >= west && x <= east && y >= north && y <= south;

@@ -54,7 +54,7 @@ function gate(pane: HTMLElement, { x, y, order, inward, away, length }: Gate, ro
     ctx.stroke();
   }
 
-  function paint(step: number, lit: boolean, density: number) {
+  function paint(step: number, lit: boolean, amber: boolean, density: number) {
     if (canvas.width !== width * density) {
       canvas.width = width * density;
       canvas.height = height * density;
@@ -114,14 +114,15 @@ function gate(pane: HTMLElement, { x, y, order, inward, away, length }: Gate, ro
     const [, lampY] = at(-0.2, mast, mastHeight - 1.05);
     ctx.fillStyle = "#23272b";
     ctx.fillRect(mx - 0.95, lampY - 1.35, 1.9, 2.7);
+    const light = amber ? "255, 178, 44" : "255, 64, 44";
     if (lit) {
       const glow = ctx.createRadialGradient(mx, lampY, 0.5, mx, lampY, 2.4);
-      glow.addColorStop(0, "rgba(255, 64, 44, 0.7)");
-      glow.addColorStop(1, "rgba(255, 64, 44, 0)");
+      glow.addColorStop(0, `rgba(${light}, 0.7)`);
+      glow.addColorStop(1, `rgba(${light}, 0)`);
       ctx.fillStyle = glow;
       ctx.fillRect(mx - 2.4, lampY - 2.4, 4.8, 4.8);
     }
-    ctx.fillStyle = lit ? "#ff3b28" : "#5b2420";
+    ctx.fillStyle = lit ? (amber ? "#ffb02c" : "#ff3b28") : "#5b2420";
     ctx.beginPath();
     ctx.arc(mx, lampY, 0.62, 0, 2 * Math.PI);
     ctx.fill();
@@ -134,16 +135,16 @@ function gate(pane: HTMLElement, { x, y, order, inward, away, length }: Gate, ro
       canvas.width = canvas.height = 1;
       painted = "";
     },
-    draw(lowered: number, lit: boolean, view: View) {
+    draw(lowered: number, lit: boolean, amber: boolean, view: View) {
       canvas.hidden = false;
       const density = Math.min(8, Math.max(2, Math.ceil(view.density ?? 1)));
       const step = Math.round(lowered * boomSteps);
-      const key = `${step}/${lit}/${density}`;
+      const key = `${step}/${lit && (amber ? "amber" : "red")}/${density}`;
       if (key === painted) return;
       painted = key;
       canvas.dataset.lowered = (step / boomSteps).toFixed(2);
       canvas.dataset.lit = String(lit);
-      paint(step, lit, density);
+      paint(step, lit, amber, density);
     },
   };
 }
@@ -163,8 +164,8 @@ export function levelCrossings(pane: HTMLElement): StreetScene {
           for (const entry of gates) entry.hide();
           continue;
         }
-        const { lowered, lit } = gateState(spans, elapsed);
-        for (const entry of gates) entry.draw(lowered, lit, view);
+        const { lowered, lit, amber } = gateState(spans, elapsed);
+        for (const entry of gates) entry.draw(lowered, lit, amber, view);
       }
     },
     {

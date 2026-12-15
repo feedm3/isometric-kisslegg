@@ -5,6 +5,7 @@ import dressing from "../src/data/scene-dressing.json";
 import { type LoopManifest, loopTrack } from "../src/lib/looping-scene";
 import { mapActivities } from "../src/lib/map-activities";
 import { WORLD_LOOP_SECONDS } from "../src/lib/map-clock";
+import { zoomAround } from "../src/lib/map-url";
 import { sceneBounds } from "../src/lib/scene-bounds";
 import { dressedScene } from "../src/lib/scene-dressing";
 import { hiddenChapters } from "../src/lib/scene-guide";
@@ -110,4 +111,19 @@ test("a companion cell that fails to load leaves the story and the other cells r
   expect(result.active?.()).toBe(others.length > 0);
   result.hide?.();
   expect(hidden).toEqual(painted);
+});
+
+test("a phone steps back until the dressing fits, a wide screen keeps the close view", () => {
+  for (const id of dressed) {
+    const view = activities.find((entry) => entry.id === id)?.view;
+    if (!view || !("point" in view) || !view.around) throw Error(`Missing view of ${id}`);
+    const { point, zoom, around } = view;
+    expect(zoomAround(point, zoom, around, 1600), id).toBe(zoom);
+    const phone = zoomAround(point, zoom, around, 390);
+    // Native pixels from the centre to either edge of the screen.
+    const half = 390 / 2 / 2 ** (phone - 3);
+    const fits = point[0] - half <= around[0] && point[0] + half >= around[2];
+    // The widest dressings stop at half the size, where the story stays legible.
+    expect(fits || phone === zoom - 1, id).toBe(true);
+  }
 });

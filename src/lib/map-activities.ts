@@ -43,7 +43,8 @@ export type MapActivity = {
   excludeFromSurprise?: boolean;
   activeSeconds?: string;
   group?: "rail" | "flight" | "residents";
-  view: { bounds: number[] } | { point: number[]; zoom: number };
+  // `around` is kept in view on a narrow screen, with the point in the centre.
+  view: { bounds: number[] } | { point: number[]; zoom: number; around?: number[] };
 };
 
 type StreetLayer = {
@@ -201,7 +202,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
     },
     {
       id: "pizza-express",
-      title: "Pizza Tour",
+      title: "Pizza-Tour",
       location: "Da Salvatore · Steinbeisstraße 7/1",
       zoom: 5.25,
       ambient: false,
@@ -504,7 +505,11 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       view:
         id === "wald-dinos"
           ? { bounds }
-          : { point, zoom: id === "torflore" ? 5 : id === "platsch-am-obersee" ? 5.75 : 6 },
+          : {
+              point,
+              zoom: id === "torflore" ? 5 : id === "platsch-am-obersee" ? 5.75 : 6,
+              around: dressed ? sceneryBounds : undefined,
+            },
       layer: {
         bounds: [sceneryBounds ?? bounds],
         minZoom: 2.5,

@@ -61,9 +61,7 @@ test("the first rolls open crowd-pullers that are on stage, then the round widen
   for (const id of strongest) {
     const scene = scenes.find((entry) => entry.id === id);
     // An opener is a scene from the public list, never a hidden or map-only one.
-    expect(scene && !scene.ambient && !scene.discovery && !scene.excludeFromSurprise, id).toBe(
-      true,
-    );
+    expect(scene && !scene.ambient && !scene.excludeFromSurprise, id).toBe(true);
   }
   let state = 7;
   const random = () => {

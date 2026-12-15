@@ -6,8 +6,8 @@ import { containsPoint } from "./map-footprint";
 export const openingScenes = [
   "parkfest",
   "ice",
-  "strandbad",
-  "bikepark-runden",
+  "ufo-landung",
+  "wald-dinos",
   "grundschule",
   "segelflug-ask-13",
 ];

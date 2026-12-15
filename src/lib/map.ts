@@ -17,7 +17,14 @@ import { containsPoint, limitToLand, needsClouds } from "./map-footprint";
 import { activateMarker } from "./map-marker";
 import { highlightDiameter, mapSelection, sceneCircle } from "./map-selection";
 import { AtlasTiles, maximumTileZoom } from "./map-tiles";
-import { type MapView, mapViewAt, maximumZoom, minimumZoom, replaceMapView } from "./map-url";
+import {
+  type MapView,
+  mapViewAt,
+  maximumZoom,
+  minimumZoom,
+  replaceMapView,
+  zoomAround,
+} from "./map-url";
 import { NetworkTracks } from "./network-tracks";
 import { type PlaceId, places, points } from "./places";
 import { type RouteState, routePreview } from "./route-preview";
@@ -334,7 +341,9 @@ export function createMap(node: HTMLElement, options: Options) {
         scene?.groupBounds,
       );
       if ("point" in view) {
-        const zoom = activity.picked ? Math.max(map.getZoom(), view.zoom) : view.zoom;
+        const zoom = activity.picked
+          ? Math.max(map.getZoom(), view.zoom)
+          : zoomAround(view.point, view.zoom, view.around, map.getSize().x);
         if (route && pointAt) {
           if (!interactive) map.setView(coord(view.point), zoom, { animate: false });
           else {

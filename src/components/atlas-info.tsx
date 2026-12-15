@@ -26,7 +26,7 @@ export function AtlasInfo({
         kannst du beim Parkfest im Schlosspark vorbeischauen oder die Züge am Bahnhof beobachten.
       </p>
       <p>
-        In unserer <a href="https://www.kisslegg.app/">Kißlegg App</a> findest du Veranstaltungen,
+        In der <a href="https://www.kisslegg.app/">Kißlegg-App</a> findest du Veranstaltungen,
         Restaurants und Neuigkeiten aus dem Ort.
       </p>
       <section className="map-feedback">

@@ -1128,8 +1128,9 @@ a pair of barriers. [level-crossing-state.ts](../src/lib/level-crossing-state.ts
 derives the closures from the train timetable exactly like
 `rail_crossings.py`: 8 samples a second, half the train length plus 8 m and
 3 s either side. The road bake reserves the same windows, so no scheduled
-car is between the booms. The lamp flashes at 1 Hz from 2.5 s before a
-closure, the boom takes 3 s each way and stays down when the next train is
+car is between the booms. The lamp flashes amber at 1 Hz from 2.5 s before a
+closure, when a car may still clear the crossing, and red from its start. The
+boom takes 3 s each way and stays down when the next train is
 due within 10 s. Six crossings inside the atlas have barriers. Each gate
 stands back along the road until the boom clears every rail axis by 3.2 m.
 A gate beyond the track sorts 24 native pixels behind its post and a gate

@@ -36,7 +36,7 @@ test("scene rows frame their activity and keep the guide ready for the next pick
   await expect(
     guide.getByText("Schau beim Heranzoomen auch in die Gärten, auf die Wiesen und ans Wasser."),
   ).toBeVisible();
-  await expect(scenes.getByText("Pizza Tour", { exact: true })).toBeVisible();
+  await expect(scenes.getByText("Pizza-Tour", { exact: true })).toBeVisible();
   await expect(scenes.getByText("Badetag", { exact: true })).toBeVisible();
   await expect(
     scenes.getByRole("list", { name: "Segelflug Wallmusried" }).getByRole("button"),
@@ -64,7 +64,7 @@ test("scene rows frame their activity and keep the guide ready for the next pick
   await page.getByRole("button", { name: "Ebenen" }).click();
   await expect(page.getByRole("switch", { name: "Leben auf der Karte" })).not.toBeChecked();
   await page.reload();
-  await expect(scenes.locator('[aria-current="location"] strong')).toHaveText("Pizza Tour");
+  await expect(scenes.locator('[aria-current="location"] strong')).toHaveText("Pizza-Tour");
 });
 
 test("choosing a scene on a phone reveals the map and preserves the scene list", async ({

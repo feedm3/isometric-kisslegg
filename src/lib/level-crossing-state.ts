@@ -79,12 +79,14 @@ const ease = (t: number) => {
 export function gateState(spans: number[][], seconds: number) {
   let lowered = 0;
   let warning = false;
+  let closed = false;
   for (const [from, to] of spans) {
     // The previous lap covers a warning that starts before the seam.
     for (const lap of [-WORLD_LOOP_SECONDS, 0, WORLD_LOOP_SECONDS]) {
       const time = seconds + lap;
       if (time < from - warningSeconds || time >= to) continue;
       warning = true;
+      closed ||= time >= from;
       lowered = Math.max(
         lowered,
         Math.min(ease((time - from) / boomSeconds), ease((to - time) / boomSeconds)),
@@ -92,7 +94,8 @@ export function gateState(spans: number[][], seconds: number) {
     }
   }
   const lit = warning && seconds % flashSeconds < flashSeconds / 2;
-  return { lowered, warning, lit };
+  // Cars may still clear the crossing on amber. Red starts with the closure.
+  return { lowered, warning, lit, amber: warning && !closed };
 }
 
 export type Gate = {

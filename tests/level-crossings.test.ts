@@ -91,6 +91,10 @@ test("the lamp warns before the boom moves and flashes on the world clock", () =
     warning: true,
     lowered: 0,
   });
+  // Amber while cars may still clear the crossing, red from the closure on.
+  expect(gateState(spans, 99.9).amber).toBe(true);
+  expect(gateState(spans, 100).amber).toBe(false);
+  expect(gateState(spans, 111.9).amber).toBe(false);
   // Lowering and raising are monotonic and finish inside the reserved span.
   let previous = 0;
   for (let time = 100; time <= 100 + boomSeconds; time += 0.05) {
@@ -104,7 +108,7 @@ test("the lamp warns before the boom moves and flashes on the world clock", () =
     expect(lowered).toBeLessThanOrEqual(previous + 1e-9);
     previous = lowered;
   }
-  expect(gateState(spans, 112)).toEqual({ lowered: 0, warning: false, lit: false });
+  expect(gateState(spans, 112)).toMatchObject({ lowered: 0, warning: false, lit: false });
   // A whole number of flashes fits the loop: half lit, half dark, never lit when open.
   expect(WORLD_LOOP_SECONDS % flashSeconds).toBe(0);
   expect(gateState(spans, 105 + flashSeconds * 0.25).lit).toBe(true);
@@ -131,7 +135,7 @@ test("a closure running through the end of the loop stays closed across the seam
   expect(after).toMatchObject({ lowered: 1, warning: true });
   expect(gateState(spans, 3.5).lowered).toBeGreaterThan(0);
   expect(gateState(spans, 3.5).lowered).toBeLessThan(0.1);
-  expect(gateState(spans, 4.01)).toEqual({ lowered: 0, warning: false, lit: false });
+  expect(gateState(spans, 4.01)).toMatchObject({ lowered: 0, warning: false, lit: false });
   // The surveyed crossings neither jump nor flash differently either side of it.
   for (const { spans: surveyedSpans } of levelCrossings) {
     const last = gateState(surveyedSpans, WORLD_LOOP_SECONDS - 1 / 240);
