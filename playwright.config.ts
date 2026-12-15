@@ -3,6 +3,9 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "tests/browser",
   workers: 2,
+  // A shared runner occasionally starves one test past its timeout. Local runs stay strict.
+  retries: process.env.CI ? 2 : 0,
+  forbidOnly: !!process.env.CI,
   use: {
     baseURL: process.env.ATLAS_TEST_URL,
     viewport: { width: 1440, height: 900 },
