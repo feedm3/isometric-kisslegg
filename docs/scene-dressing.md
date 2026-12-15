@@ -393,6 +393,47 @@ pixels south of the story's anchor.
 The dressing adds 38.8 KB: 0.7 KB and 2.3 KB of ground, 26.9 KB for the
 table and 8.9 KB for the pigeons.
 
+### `baerenexpress`
+
+[flea_market_dressing.py](../scripts/map/flea_market_dressing.py). The toy
+train becomes one blanket of the children's flea market that the
+Verkehrs- und Gewerbeverein holds in the Schlosspark. The paddle of the story
+is up from phase 0.49 to 0.62. Five cells:
+
+| Cell | Offset | What happens |
+| --- | --- | --- |
+| `kuscheltiere` | (0, −15) | The bear's relations on a blanket in front of a rail of children's clothes. Their seller lifts a rabbit and makes it dance while the paddle is up. A small boy hugs the bear he has just bought. |
+| `kuchen` | (24, −12.5) | Cake table under a string of pennants. The father pours juice and waves at the all clear. A boy on tiptoe holds up his coin, his sister is already chewing. |
+| `buecher` | (23.5, 5) | Books, comics and board games. The customer offers two, the seller shakes his head, three fingers go up and the two shake on it. |
+| `spielzeug` | (−22, 13) | A tin robot marches over the blanket and arrives as the train gets its signal. The younger seller hops, the customer claps and the older brother carries it back. |
+| `kinderwagen` | (2.5, 16.5) | A toddler with a balloon bounces and points at the engine. Mother rocks the pram and points as well, grandfather looks up from counting his coins. |
+
+The ground layer holds two emptied cartons, a scooter, three marbles, price
+leaflets and a few tufts. The lawn rises by 0.5 m towards the east, where the
+survey would cut flat marks: there everything belongs to a cell.
+
+**Survey.** All of it stands in the OSM park polygon, more than 10 m from
+every mapped way and 8 native pixels clear of every walker pose, east and
+south of the two crowns. The five cells bake fully visible.
+
+| Subject | Painted | Reference |
+| --- | --- | --- |
+| Children | 0.66 to 0.76 of the shared figure, toddler 0.58 | The story's children at 0.72 and 0.75, the wedding's toddler at 0.58 |
+| Blankets | 17 to 19 px, about 4.5 m corner to corner | The story's blanket, 20 px |
+| Pram | 1.2 m with its handle, 1.08 m tall | A pram's handle at 1.0 m to 1.1 m |
+| Clothes rail | 1.8 m long, 1.3 m tall | Chest of the shared figure |
+| Cake table | 2.5 m with its cloth, top at 0.8 m | A folding table of 2.2 m |
+| Pennant poles | 8.6 px, 2.9 m | Above the shared figure with a raised arm, 2.4 m |
+| Crates, games | 0.6 m wide | The market's crate |
+| Book | 0.33 m | A large picture book |
+| Robot, cuddly toys | 0.5 m and 0.3 m to 0.5 m | About twice the size in life. Kept in proportion with the story's bear, 0.9 m, to stay readable |
+| Bicycle | 0.8 of the market's, 1.35 m | A 20-inch child's bicycle |
+
+The dressing adds 176.4 KB: 0.9 KB and 3.2 KB of ground, and 22.2 KB to
+47.2 KB per cell over three tiers. The base tier takes two requests, the
+close tier two more. Base and close views: `baerenexpress-after-{z4,z6,phone}`
+in the review set.
+
 ### Station platform
 
 Not dressed yet. Waiting passengers around `endlich-da` must first be

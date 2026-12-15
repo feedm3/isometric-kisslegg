@@ -26,7 +26,7 @@ export const sceneShots = {
   },
   "baerenexpress": {
     selector: 'canvas[data-route="baerenexpress"]',
-    width: 204,
+    width: 320,
     captureTime: new Date(1750),
   },
   "strohhutdieb": {
