@@ -117,6 +117,12 @@ unnamed selections share the map view where you picked them.
 
 Select **ICE**, **Arverio** or **bodo-Regionalzug** under **Szenen** to follow that train. The links `#ice`, `#arverio` and `#bodo` open the same views; `#bahnhof` also opens the ICE. ICE and Arverio enter from Wangen via Wallmusried, stop on separate tracks and continue towards Leutkirch four minutes apart. The bodo arrives from Reute, changes ends in Kißlegg and returns towards Aulendorf. The regional overview shows each formation at map scale. Drag the map to release the camera.
 
+Cloud shadows drift east across the whole map, and moving cars and trains
+cast shadows in the direction of the painted ones. Half barriers close with
+blinking lamps before a train reaches one of six level crossings
+(`#bahnuebergang` opens the one on Schloßstraße). Three skeins of greylag
+geese cross the map in every twelve-minute loop (`#graugaense` follows one).
+
 Open **Szenen → Große Pause** or `#grundschule` for the climbing children in the primary school courtyard. **Leben auf der Karte** pauses their play.
 
 **Mein Standort** asks the browser for a single position and marks it on the

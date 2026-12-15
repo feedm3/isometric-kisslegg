@@ -10,6 +10,17 @@ import schoolyard from "../src/data/schoolyard.json";
 import shoppingTrip from "../src/data/venues/einkaufsfahrt.json";
 import walks from "../src/data/walks.json";
 import {
+  altitude,
+  beatSeconds,
+  flightHeading,
+  flightPoint,
+  flights,
+  flockView,
+  lift,
+  skeinFrame,
+} from "../src/lib/bird-flight";
+import { groundMetres, shadowReach } from "../src/lib/cast-shadow";
+import {
   cloudDrift,
   cloudLapSeconds,
   cloudPeriod,
@@ -19,6 +30,7 @@ import {
 } from "../src/lib/cloud-field";
 import { loopPosition, loopTrack } from "../src/lib/looping-scene";
 import { fitWorldPeriod, mapClock, WORLD_LOOP_SECONDS, worldPhase } from "../src/lib/map-clock";
+import { containsPoint, terrainCoverage } from "../src/lib/map-footprint";
 import { spritePoses } from "../src/lib/sprite-poses";
 import { walkerTrack } from "../src/lib/walkers";
 
@@ -271,4 +283,63 @@ test("every cloud raster covers its view for a whole lap and shades a field from
       expect(v).toBeCloseTo(wrap(lawn[1] / cloudPeriod), 9);
     }
   }
+});
+
+test("geese enter and leave beyond the terrain and hold a goose's pace across the seam", () => {
+  expect(Number.isInteger(WORLD_LOOP_SECONDS / beatSeconds)).toBe(true);
+  let overSeam = 0;
+  for (const flight of flights) {
+    const frame = skeinFrame(flightHeading(flight));
+    // Neither the geese nor their shadow may pop up over painted land.
+    for (const seconds of [flight.phase, flight.phase + flight.duration - 1e-6]) {
+      const point = flightPoint(flight, seconds);
+      if (!point) throw Error("The skein is missing at the end of its flight");
+      const left = point[0] - frame.left;
+      const top = point[1] - frame.top;
+      expect(terrainCoverage(left, top, left + frame.width, top + frame.height)).toBe("outside");
+    }
+    expect(flightPoint(flight, flight.phase + flight.duration + 1)).toBeUndefined();
+    expect(flight.duration).toBeLessThan(WORLD_LOOP_SECONDS);
+    // Greylag geese commute at 13 to 17 m/s.
+    const pace = (from: number, to: number) => {
+      const a = flightPoint(flight, from);
+      const b = flightPoint(flight, to);
+      if (!a || !b) return;
+      const [east, north] = groundMetres(b[0] - a[0], b[1] - a[1]);
+      return Math.hypot(east, north) / ((to - from + WORLD_LOOP_SECONDS) % WORLD_LOOP_SECONDS);
+    };
+    const cruising = pace(flight.phase + 1, flight.phase + 2);
+    expect(cruising).toBeGreaterThan(13);
+    expect(cruising).toBeLessThan(17);
+    const seam = pace(before, after);
+    if (seam === undefined) continue;
+    overSeam++;
+    expect(seam).toBeCloseTo(cruising ?? 0, 6);
+  }
+  // One skein is always in the air when the loop restarts.
+  expect(overSeam).toBeGreaterThan(0);
+});
+
+test("the camera stays with one skein until it has left the map", () => {
+  const step = 0.25;
+  let followed = 0;
+  let changes = 0;
+  for (let seconds = 0; seconds < WORLD_LOOP_SECONDS; seconds += step) {
+    const from = flockView(seconds);
+    const to = flockView(seconds + step);
+    if (!from || !to) continue;
+    followed += step;
+    // 15 m/s is about 11 native pixels in a quarter second.
+    if (Math.hypot(to[0] - from[0], to[1] - from[1]) < 20) continue;
+    changes++;
+    // Had the camera kept its course, the leader would now be beyond the map edge.
+    const earlier = flockView(seconds - step) ?? [0, 0];
+    const [dx, dy] = shadowReach(altitude);
+    const x = 2 * from[0] - earlier[0] - dx / 2;
+    const y = 2 * from[1] - earlier[1] - (dy - lift * altitude) / 2;
+    expect(containsPoint(x, y), `at ${seconds} s`).toBe(false);
+  }
+  expect(changes).toBe(flights.length);
+  // A link to the geese almost never opens on an empty sky.
+  expect(followed).toBeGreaterThan(WORLD_LOOP_SECONDS * 0.95);
 });

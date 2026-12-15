@@ -322,6 +322,26 @@ button svg {
   transform-origin: top left;
   pointer-events: none;
 }
+.bird-flock {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1000000;
+  overflow: hidden;
+  pointer-events: none;
+  will-change: transform;
+}
+.bird-flock canvas {
+  display: block;
+  will-change: transform;
+}
+.level-crossing {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: top left;
+  pointer-events: none;
+}
 .cloud-shadow-land {
   position: absolute;
   overflow: hidden;

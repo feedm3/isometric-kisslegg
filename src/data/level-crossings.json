@@ -1,0 +1,157 @@
+[
+  {
+    "road": "K 8008",
+    "bearing": 0.7,
+    "width": 7,
+    "tracks": [
+      {
+        "osm": 255328110,
+        "along": 0,
+        "distances": {
+          "ice": -5036.06,
+          "arverio": -5048.02
+        }
+      }
+    ]
+  },
+  {
+    "road": "Pfaffenweiler",
+    "bearing": 152.5,
+    "width": 5,
+    "tracks": [
+      {
+        "osm": 266288430,
+        "along": 0,
+        "distances": {
+          "ice": -1221.59,
+          "arverio": -1233.55
+        }
+      }
+    ]
+  },
+  {
+    "road": "K 7902",
+    "bearing": -62.6,
+    "width": 7,
+    "tracks": [
+      {
+        "osm": 286859524,
+        "along": 0,
+        "distances": {
+          "ice": 2884.49,
+          "arverio": 2868.8
+        }
+      }
+    ]
+  },
+  {
+    "road": "",
+    "bearing": -37.9,
+    "width": 5,
+    "tracks": [
+      {
+        "osm": 294199704,
+        "along": 0,
+        "distances": {
+          "ice": -7456.75,
+          "arverio": -7468.71
+        }
+      }
+    ]
+  },
+  {
+    "road": "Schloßstraße · L 265",
+    "bearing": -62.4,
+    "width": 7.5,
+    "tracks": [
+      {
+        "osm": 322788565,
+        "along": 0,
+        "distances": {
+          "bodo": 1091.63,
+          "arverio": -54.02
+        }
+      },
+      {
+        "osm": 2287200665,
+        "along": 5.64,
+        "distances": {
+          "ice": -40.12
+        }
+      }
+    ]
+  },
+  {
+    "road": "Le Pouliguen-Straße",
+    "bearing": 125.9,
+    "width": 5.3,
+    "tracks": [
+      {
+        "osm": 333129873,
+        "along": 0,
+        "distances": {
+          "ice": -648.06,
+          "arverio": -660.01
+        }
+      }
+    ]
+  },
+  {
+    "road": "K 8043",
+    "bearing": 11.9,
+    "width": 7,
+    "tracks": [
+      {
+        "osm": 333129908,
+        "along": 0,
+        "distances": {
+          "ice": -2354.09,
+          "arverio": -2366.05
+        }
+      }
+    ]
+  },
+  {
+    "road": "K 8008",
+    "bearing": -22.1,
+    "width": 7,
+    "tracks": [
+      {
+        "osm": 333217515,
+        "along": 0,
+        "distances": {
+          "ice": -6750.4,
+          "arverio": -6762.35
+        }
+      }
+    ]
+  },
+  {
+    "road": "Le Pouliguen-Straße",
+    "bearing": 111.1,
+    "width": 5.3,
+    "tracks": [
+      {
+        "osm": 712767563,
+        "along": 0,
+        "distances": {
+          "bodo": 1898.27
+        }
+      }
+    ]
+  },
+  {
+    "road": "Matzenweiler",
+    "bearing": -156.7,
+    "width": 2.5,
+    "tracks": [
+      {
+        "osm": 1061790137,
+        "along": 0,
+        "distances": {
+          "bodo": 4203.47
+        }
+      }
+    ]
+  }
+]

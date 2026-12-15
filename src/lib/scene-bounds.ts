@@ -5,6 +5,7 @@ import ducks from "../data/ducks.json";
 import parkfest from "../data/party.json";
 import schoolyard from "../data/schoolyard.json";
 import walks from "../data/walks.json";
+import { crossingMoments, levelCrossings } from "./level-crossing-state";
 import type { SceneBounds } from "./map-activities";
 import { roadBounds, trafficMoments } from "./road-assets";
 
@@ -12,7 +13,15 @@ import { roadBounds, trafficMoments } from "./road-assets";
 const bikePoints = bikepark.flat();
 const junction = atlas.points.junction;
 const zaisenhofen = [8229, 5323];
+// Both platform approaches cross Schloßstraße beside the station.
+const crossing = levelCrossings.find(({ road }) => road.startsWith("Schloßstraße"));
+if (!crossing) throw new Error("Missing the Schloßstraße level crossing");
 export const sceneBounds: SceneBounds = {
+  crossing: {
+    point: crossing.point,
+    activeSeconds: crossingMoments(crossing.spans),
+    bounds: levelCrossings.map(({ bounds }) => bounds),
+  },
   junction: { point: junction, activeSeconds: trafficMoments(junction, 54) },
   zaisenhofen: { point: zaisenhofen, activeSeconds: trafficMoments(zaisenhofen, 106) },
   parkfest: parkfest.bounds,

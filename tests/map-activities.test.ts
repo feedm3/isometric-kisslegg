@@ -43,7 +43,7 @@ test("the guide covers every hidden target once and ranks stories independently 
   expect(sorted[0].id).toBe("hochzeitsfoto");
   expect(sorted.at(-1)?.id).toBe("venue-parking");
   const animals = chapters.find((section) => section.id === "wildlife")?.groups;
-  expect(animals?.length).toBe(4);
-  expect(new Set(animals?.flat().map((a) => a.title)).size).toBe(4);
+  expect(animals?.length).toBe(5);
+  expect(new Set(animals?.flat().map((a) => a.title)).size).toBe(5);
   expect(animals?.flat().some((a) => a.title.includes("Fuchs"))).toBe(true);
 });
