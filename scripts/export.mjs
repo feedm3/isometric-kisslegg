@@ -2,6 +2,8 @@ import { spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { checkExport, measureExport, protectDocument } from "./export-checks.mjs";
+import { headersFile } from "./hosting.mjs";
 import { terrainCoverage } from "../src/lib/map-footprint.ts";
 import atlas from "../src/data/atlas.json" with { type: "json" };
 import footprint from "../src/data/footprint.json" with { type: "json" };
@@ -73,3 +75,14 @@ for (const name of groups) {
   else renameSync(source, target);
 }
 writeFileSync("out/atlas-release.json", JSON.stringify({ release }) + "\n");
+for (const name of readdirSync("out")) {
+  if (!name.endsWith(".html")) continue;
+  const path = join("out", name);
+  writeFileSync(path, protectDocument(readFileSync(path, "utf8")));
+}
+// Cloudflare and Netlify read their header rules from the published directory.
+writeFileSync("out/_headers", headersFile());
+const totals = checkExport(measureExport("out"));
+console.log(
+  `Export: ${totals.files} files, ${totals.bytes} bytes, largest ${totals.largest.path} (${totals.largest.bytes} bytes)`,
+);

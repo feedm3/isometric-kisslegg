@@ -1,0 +1,11 @@
+// Fallback host. See "Hosting" in README.md. Vercel ignores this file.
+{
+  "name": "isometric-kisslegg",
+  "compatibility_date": "2026-12-01",
+  "main": "scripts/cloudflare-miss.mjs",
+  "assets": {
+    "directory": "./out",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page"
+  }
+}
