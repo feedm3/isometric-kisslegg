@@ -285,9 +285,9 @@ test("the shared Bachmühle garden opens on two neighbours and their planted bed
     if (!pixels) throw Error("No garden");
     // Opaque coat colours to opposite sides of a timber planter in front.
     const areas = [
-      { rgb: [217, 96, 77], count: 0, x: 0, y: 0 },
-      { rgb: [121, 146, 179], count: 0, x: 0, y: 0 },
-      { rgb: [189, 121, 74], count: 0, x: 0, y: 0 },
+      { rgb: [212, 104, 85], count: 0, x: 0, y: 0 },
+      { rgb: [128, 147, 171], count: 0, x: 0, y: 0 },
+      { rgb: [187, 126, 82], count: 0, x: 0, y: 0 },
     ];
     for (let i = 0; i < pixels.length; i += 4) {
       if (pixels[i + 3] < 250) continue;

@@ -7,6 +7,7 @@ import numpy as np
 from PIL import Image
 from shapely import Point, Polygon
 from sources import OSM, ROOT
+from test_encounter_art import painted
 from venue_survey import world
 
 
@@ -50,7 +51,7 @@ class EncounterTests(unittest.TestCase):
         centres = []
         for row in rows:
             for frame in np.split(row, detail["columns"], axis=1):
-                y, x = np.where(np.all(frame[:, :, :3] == [252, 113, 66], axis=2))
+                y, x = np.where(painted(frame, (252, 113, 66)))
                 self.assertTrue(len(x))
                 centres.append([x.mean(), y.mean()])
         xy = np.array(centres) / density

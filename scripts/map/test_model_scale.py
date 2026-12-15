@@ -10,7 +10,7 @@ from lorry import truck
 from neighbourhood_art import AY, Paint, person
 from raster import AZIMUTH, SCALE, D
 from sources import ROOT
-from test_encounter_art import LOOPS, frames, sheet_frames
+from test_encounter_art import LOOPS, frames, painted, sheet_frames
 from traffic import car
 from train_models import render_carriage
 
@@ -99,8 +99,8 @@ class ModelScaleTests(unittest.TestCase):
         image = next(frames("huehnerzirkus"))
         loop = LOOPS["huehnerzirkus"]
         density = loop["density"] * loop["details"][-1]["scale"]
-        feet = np.where((image == (198, 119, 39)).all(axis=2))[0]
-        comb = np.where((image == (160, 45, 52)).all(axis=2))[0]
+        feet = np.where(painted(image, (198, 119, 39)))[0]
+        comb = np.where(painted(image, (160, 45, 52)))[0]
         height = (feet.max() - comb.min() + 1) / (density * SCALE * D)
         self.assertTrue(0.45 < height < 0.70, height)
 
@@ -123,7 +123,7 @@ class ModelScaleTests(unittest.TestCase):
                 loop = LOOPS[key]
                 density = loop["density"] * loop["details"][-1]["scale"]
                 image = next(frames(key))
-                x = np.where((image == tuple(bytes.fromhex(colour))).all(axis=2))[1]
+                x = np.where(painted(image, colour))[1]
                 width = (np.ptp(x) + 1) / (density * SCALE)
                 self.assertGreater(width, minimum)
                 self.assertLess(width, maximum)

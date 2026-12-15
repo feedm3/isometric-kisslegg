@@ -1,45 +1,48 @@
 import { expect, type Response, test } from "@playwright/test";
+import loops from "../../src/data/encounter-loops.json";
 import encounters from "../../src/data/encounters.json";
 import { painted } from "./neighbourhood-helpers";
 
+// Published colours: the painters' poster tones after the atlas light grade
+// (`sun.tones` in scripts/map/sun.py).
 const details = [
-  ["endlich-da", "Da bist du ja!", [219, 49, 79]], // heart balloon
-  ["baerenexpress", "Einmal um den Bären, bitte!", [200, 47, 41]], // locomotive
-  ["glanzparade", "Den hält doch keiner!", [255, 253, 249]], // football
-  ["strohhutdieb", "Wer hat meinen Strohhut?", [189, 100, 58]], // horse
-  ["gummistiefel", "Kuckuck, Mama!", [208, 55, 55]], // wellington
-  ["bienenbart", "Ein Bart aus Bienen", [22, 140, 132]], // hive
-  ["knapp-am-haken-vorbei", "Knapp am Haken vorbei", [173, 65, 53]], // boat
-  ["frosch-mit-vorsprung", "Ein Sprung Vorsprung", [128, 151, 163]], // wing
-  ["zwei-biber-ein-ast", "Zwei Biber, ein Ast", [117, 71, 47]], // beaver
-  ["notenflug", "Die fliegenden Noten", [225, 154, 48]], // tuba
-  ["eisnase", "Eine Nase voll Erdbeereis", [32, 141, 146]], // parasol
-  ["bluetenregen", "Opa blüht auf", [41, 66, 87]], // suit
-  ["schlossstoerche", "Klappern auf dem Schlossdach", [255, 253, 241]], // stork plumage
-  ["apfel-im-hut", "Ein Apfel im Hut", [190, 66, 81]], // striped awning
-  ["platsch-am-obersee", "Platsch! Eine Arschbombe im Obersee", [255, 202, 49]], // duck ring
-  ["handstand", "Papa, so geht das!", [34, 123, 130]], // father's jersey
-  ["hatschi", "Hatschi, kleines Kälbchen!", [171, 81, 48]], // chestnut flank
-  ["hochzeitsfoto", "Alle mal lächeln!", [45, 67, 87]], // groom's suit
-  ["fliegende-scheibe", "Fang die Scheibe!", [252, 113, 66]], // orange disc
-  ["doppelpass", "Doppelpass auf dem Bolzplatz", [247, 233, 201]], // ball and cone stripes
-  ["kaffeepause-am-see", "Kaffeepause am Zellersee", [84, 137, 174]], // bicycle frame
-  ["torflore", "Ein Maulwurf fährt mit", [197, 77, 53]],
-  ["heuballett", "Kater auf der Rolle", [239, 128, 56]],
-  ["entenlift", "Die Badeente fährt Riesenrad", [255, 218, 57]],
-  ["sockenkarussell", "Eine Maus im Schleudergang", [220, 66, 100]],
-  ["froschkoenig", "Krone auf Zungenspitze", [107, 177, 66]],
-  ["huehnerzirkus", "Seiltanz auf dem Frühstücksei", [208, 93, 51]],
-  ["maulwurfspost", "Liebesbrief per Maulwurfspost", [204, 61, 60]],
-  ["ufo-landung", "Einmal Allgäuer, bitte!", [169, 223, 97]],
-  ["schneckenrennen", "Boxenstopp im Schneckentempo", [220, 71, 51]],
-  ["sonnenblumenwunder", "Ein Tropfen zu viel", [37, 127, 137]],
-  ["zirkusschaf", "Wolle fliegt durch den Reifen", [255, 248, 220]],
-  ["seegespenst", "Wer trägt da das Papierschiff?", [214, 60, 67]],
-  ["flugschwein", "Schwein im Anflug", [72, 173, 187]],
-  ["zwergenstart", "Wasser marsch!", [22, 100, 145]],
-  ["zauberhase", "Und jetzt die Möhre!", [50, 54, 80]],
-  ["dackelflug", "Vier Pfoten über dem Boden", [177, 87, 50]],
+  ["endlich-da", "Da bist du ja!", [215, 64, 87]], // heart balloon
+  ["baerenexpress", "Einmal um den Bären, bitte!", [199, 63, 56]], // locomotive
+  ["glanzparade", "Den hält doch keiner!", [255, 249, 238]], // football
+  ["strohhutdieb", "Wer hat meinen Strohhut?", [187, 108, 69]], // horse
+  ["gummistiefel", "Kuckuck, Mama!", [205, 70, 67]], // wellington
+  ["bienenbart", "Ein Bart aus Bienen", [41, 143, 132]], // hive
+  ["knapp-am-haken-vorbei", "Knapp am Haken vorbei", [175, 79, 66]], // boat
+  ["frosch-mit-vorsprung", "Ein Sprung Vorsprung", [134, 152, 157]], // wing
+  ["zwei-biber-ein-ast", "Zwei Biber, ein Ast", [127, 85, 63]], // beaver
+  ["notenflug", "Die fliegenden Noten", [220, 155, 61]], // tuba
+  ["eisnase", "Eine Nase voll Erdbeereis", [50, 144, 143]], // parasol
+  ["bluetenregen", "Opa blüht auf", [64, 84, 99]], // suit
+  ["schlossstoerche", "Klappern auf dem Schlossdach", [255, 249, 231]], // stork plumage
+  ["apfel-im-hut", "Ein Apfel im Hut", [189, 79, 89]], // striped awning
+  ["platsch-am-obersee", "Platsch! Eine Arschbombe im Obersee", [249, 199, 65]], // duck ring
+  ["handstand", "Papa, so geht das!", [52, 129, 131]], // father's jersey
+  ["hatschi", "Hatschi, kleines Kälbchen!", [172, 92, 61]], // chestnut flank
+  ["hochzeitsfoto", "Alle mal lächeln!", [67, 85, 99]], // groom's suit
+  ["fliegende-scheibe", "Fang die Scheibe!", [243, 119, 76]], // orange disc
+  ["doppelpass", "Doppelpass auf dem Bolzplatz", [245, 230, 196]], // ball and cone stripes
+  ["kaffeepause-am-see", "Kaffeepause am Zellersee", [95, 140, 166]], // bicycle frame
+  ["torflore", "Ein Maulwurf fährt mit", [195, 88, 65]],
+  ["heuballett", "Kater auf der Rolle", [232, 132, 67]],
+  ["entenlift", "Die Badeente fährt Riesenrad", [250, 214, 72]],
+  ["sockenkarussell", "Eine Maus im Schleudergang", [215, 78, 104]],
+  ["froschkoenig", "Krone auf Zungenspitze", [115, 174, 76]],
+  ["huehnerzirkus", "Seiltanz auf dem Frühstücksei", [204, 101, 63]],
+  ["maulwurfspost", "Liebesbrief per Maulwurfspost", [202, 75, 71]],
+  ["ufo-landung", "Einmal Allgäuer, bitte!", [172, 217, 104]],
+  ["schneckenrennen", "Boxenstopp im Schneckentempo", [215, 83, 63]],
+  ["sonnenblumenwunder", "Ein Tropfen zu viel", [55, 132, 136]],
+  ["zirkusschaf", "Wolle fliegt durch den Reifen", [254, 244, 213]],
+  ["seegespenst", "Wer trägt da das Papierschiff?", [210, 74, 77]],
+  ["flugschwein", "Schwein im Anflug", [84, 171, 177]],
+  ["zwergenstart", "Wasser marsch!", [44, 111, 145]],
+  ["zauberhase", "Und jetzt die Möhre!", [73, 75, 95]],
+  ["dackelflug", "Vier Pfoten über dem Boden", [177, 97, 63]],
 ] as const;
 
 test("the airfield does not request distant encounters", async ({ page }) => {
@@ -127,7 +130,7 @@ for (const [id, title, colour] of details) {
         0,
       );
       expect(scenery).toBeLessThan(1_000_000);
-      // 48 poses of the loaded trolley each carry their own sun shadow: 71.9 KB.
+      // 48 poses of the loaded trolley each carry their own sun shadow: 72.0 KB.
       expect(bytes - scenery).toBeLessThan(73_000);
     } else {
       const waterScene = id === "platsch-am-obersee" || id === "knapp-am-haken-vorbei";
@@ -174,7 +177,7 @@ test("the base dog scene works without the close-up sheet and comes back on a la
   const dog = page.locator('canvas[data-map-activity="fliegende-scheibe"]');
   await expect.poll(() => painted(dog)).toBe(true);
   // The base crop, which includes the thrown disc and the sun shadows.
-  await expect(dog).toHaveJSProperty("width", 46);
+  await expect(dog).toHaveJSProperty("width", loops["fliegende-scheibe"].frame.width);
   await page.unroute(detail);
   await page.goto("/#segelflug");
   await expect(dog).toBeHidden();

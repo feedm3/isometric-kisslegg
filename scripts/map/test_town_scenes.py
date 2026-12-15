@@ -6,7 +6,7 @@ import unittest
 import numpy as np
 from shapely import LineString, Point, Polygon
 from sources import OSM
-from test_encounter_art import frames
+from test_encounter_art import frames, painted
 from town_scenes import PARK, PITCH, STATION
 
 
@@ -15,7 +15,7 @@ def trajectories(key, *colours):
     for frame in frames(key):
         paths.append(
             [
-                np.argwhere((frame == rgb).all(axis=2)).mean(axis=0)[::-1]
+                np.argwhere(painted(frame, rgb)).mean(axis=0)[::-1]
                 for rgb in colours
             ]
         )

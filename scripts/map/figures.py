@@ -3,9 +3,8 @@
 import math
 
 import numpy as np
-from PIL import Image
-
 from lossless_webp import save_lossless_webp
+from PIL import Image
 from raster import SCALE, A, B, C, D
 from sun import EAST, NORTH, TONE
 

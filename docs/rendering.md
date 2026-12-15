@@ -668,7 +668,7 @@ screen that is 0.445 native pixels to the right and 0.43 up the ground for
 every native pixel of height. The terrain baker reads the vector and the two
 ground tones (67/255 under roofs, 56/255 under crowns) from there. Actor
 shadows are black at 60/255, between the two, with an edge a quarter of a
-native pixel soft, stored in four alpha levels to keep lossless sheets small.
+native pixel soft, stored in three alpha levels to keep lossless sheets small.
 
 Flat painters (`Paint`, the peat `Clearing` and the trail `Patch`) record with
 each painted sample where it meets the ground, in a third channel next to
@@ -696,6 +696,17 @@ the peat workings and the trail fixtures. A shadow that reaches the edge of the
 work area is an error. Move the prop or enlarge the area instead of clipping
 it. Published `bounds`, anchors and scale measurements describe the artwork
 without its shadow. Do not paint a second shadow by hand on dry ground.
+
+The same two bake points grade the flat painters with `sun.graded`. Poster
+colours stay in the painters. The grade lifts dark ink to the darkest tones
+of the baked town (`#413c39` becomes `#554f4a`), takes 12% off the saturation
+and warms white to cream. Upright parts at least three tenths of a native
+pixel thick get a 12% darker edge on the side away from the sun, a tenth of
+a native pixel wide. Hairline cues and flat ground cover keep one tone.
+Ground decor that continues the baked terrain (the peat clearing and the
+trail fixtures) passes `grade=False`. Tests and browser checks that look for
+a painter's colour in a published sheet translate it with `sun.tones`, which
+returns the sunlit and the shaded tone.
 
 Ellipsoid figures (`figures.figure`: walkers, hikers, party guests, pupils,
 young cyclists and the concrete crew) test a ray from every ground sample

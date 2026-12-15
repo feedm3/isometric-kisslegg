@@ -862,7 +862,7 @@ def artwork(point):
     woodland(p, point)
     # The stacks and the two cutters shade the peat like the shelter does.
     # Only painted peat darkens: the gaps belong to the surveyed tree crowns.
-    image = p.lit()
+    image = p.lit(grade=False)
     image.putalpha(p.image.getchannel("A"))
     image = image.resize((WIDTH * DENSITY, HEIGHT * DENSITY), Image.Resampling.LANCZOS)
     # Feather only the outer wash. Leave the trail west of the clearing free.

@@ -8,9 +8,16 @@ from meadow_scene import SITE
 from PIL import Image
 from shapely import Point, Polygon
 from sources import OSM, ROOT
+from sun import tones
 from venue_survey import SPAN, cell
 
 LOOPS = json.loads((ROOT / "src/data/encounter-loops.json").read_text())
+
+
+def painted(image, colour):
+    """Samples of a painter's colour in a published sheet, lit or shaded."""
+    rgb = image[:, :, :3]
+    return np.any([(rgb == tone).all(axis=2) for tone in tones(colour)], axis=0)
 
 
 def frames(key):
@@ -66,7 +73,7 @@ class IllustratedScenes(unittest.TestCase):
         bills = []
         for image in frames("schlossstoerche"):
             # The darker lower bill remains visible even when the bill closes.
-            y, _ = np.where((image == [156, 53, 39]).all(axis=2))
+            y, _ = np.where(painted(image, (156, 53, 39)))
             bills.append(y.mean())
         # Starts level, rises above the adult's head, then dips to the chicks.
         self.assertLess(min(bills[:24]), bills[0] - 12)
@@ -83,9 +90,9 @@ class IllustratedScenes(unittest.TestCase):
         contacts = []
         for image in frames("handstand"):
             child = image[:, : image.shape[1] // 2]
-            shoes, _ = np.where((child == [247, 233, 201]).all(axis=2))
+            shoes, _ = np.where(painted(child, (247, 233, 201)))
             if shoes.mean() < 30:
-                y, x = np.where((child == [184, 119, 80]).all(axis=2))
+                y, x = np.where(painted(child, (184, 119, 80)))
                 hands = x[y >= y.max() - 2]
                 self.assertGreater(np.ptp(hands), 10)
                 contacts.append([hands.min(), hands.max(), y.max()])
@@ -95,9 +102,9 @@ class IllustratedScenes(unittest.TestCase):
     def test_dog_crosses_the_camera_axis_at_the_flash(self):
         positions = []
         for image in frames("hochzeitsfoto"):
-            y, x = np.where((image == [170, 83, 43]).all(axis=2))
+            y, x = np.where(painted(image, (170, 83, 43)))
             positions.append(
-                [x.mean(), y.mean(), (image == [255, 246, 184]).all(axis=2).sum()]
+                [x.mean(), y.mean(), painted(image, (255, 246, 184)).sum()]
             )
         x, y, glint = np.array(positions).T
         shutter = np.argmax(glint)

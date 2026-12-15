@@ -373,7 +373,8 @@ def bake(destination):
                 p = Paint(density)
                 p.image = fine.image.reduce(2)
                 p.height = fine.height.reduce(2)
-                flat = np.asarray(fine.stand)[::2, ::2] == 0
+                p.stand = Image.fromarray(np.asarray(fine.stand)[::2, ::2])
+                flat = np.asarray(p.stand) == 0
                 p.cast = sun.feather(fine.outline().reduce(2), density), flat
                 return p
             p = Paint(density)

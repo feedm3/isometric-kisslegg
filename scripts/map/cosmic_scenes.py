@@ -96,7 +96,8 @@ def saucer(p, x, y, lift, t):
             z,
         )
     # Transparent-looking bubble with a curious passenger behind the rim.
-    p.ground(y + 2.91 + lift)
+    # It rides on the disc: its shadow is a bump beyond the disc's ellipse.
+    p.ground(0, rise=4.85 + lift)
     p.oval(x, y - 2.25, 3.54, 3.13, SPACE, z + 0.6)
     p.oval(x, y - 2.33, 3.36, 2.88, GLASS, z + 0.72)
     p.oval(x + 0.36, y - 2.06, 2.94, 2.4, "#399aa9", z + 0.7)

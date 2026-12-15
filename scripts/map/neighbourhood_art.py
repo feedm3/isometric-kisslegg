@@ -127,9 +127,13 @@ class Paint:
             self.cast = sun.feather(self.outline(), self.d), flat
         return self.cast
 
-    def lit(self):
-        """Artwork over its shadow, for sites without a foreground survey."""
-        return sun.shaded(self.image, *self.shade())
+    def lit(self, *, grade=True):
+        """Artwork over its shadow, for sites without a foreground survey.
+
+        Ground decor that continues the baked terrain keeps its own colours.
+        """
+        image = sun.graded(self.image, self.stand, self.d) if grade else self.image
+        return sun.shaded(image, *self.shade())
 
 
 def person(

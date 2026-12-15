@@ -166,9 +166,8 @@ def baked_frames(
         )
         extent.append(Image.fromarray(rgba).getbbox())
         # The shadow lies on the site's ground and stops at roofs and crowns.
-        result.append(
-            sun.shaded(Image.fromarray(rgba), *a.shade(), foreground <= z + 0.20)
-        )
+        art = sun.graded(Image.fromarray(rgba), a.stand, CLOSE)
+        result.append(sun.shaded(art, *a.shade(), foreground <= z + 0.20))
     if min(fractions) < 0.62:
         raise ValueError(
             f"{kind} garden at {garden} has only {min(fractions):.1%} visible art"

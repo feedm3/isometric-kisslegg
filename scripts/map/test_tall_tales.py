@@ -6,13 +6,13 @@ import countryside
 import numpy as np
 import wetlands
 from shapely import Point
-from test_encounter_art import frames
+from test_encounter_art import frames, painted
 
 
 def centres(key, colour):
     xy = []
     for frame in frames(key):
-        y, x = np.where((frame == colour).all(axis=2))
+        y, x = np.where(painted(frame, colour))
         if not len(x):
             raise AssertionError(f"Missing {colour} in frame {len(xy)} of {key}")
         xy.append((x.mean(), y.mean()))
@@ -36,7 +36,7 @@ class TaleTests(unittest.TestCase):
         # Brown and cream are shared with the pilot. Isolate the pole at right.
         pole = []
         for image in frames("flugschwein"):
-            y, x = np.where((image == [116, 82, 60]).all(axis=2))
+            y, x = np.where(painted(image, (116, 82, 60)))
             pole.append(y[x > x.max() - 2 * 12].max())
         self.assertEqual(np.ptp(pole), 0)
 
@@ -52,7 +52,7 @@ class TaleTests(unittest.TestCase):
     def test_carrot_only_appears_after_the_rabbit_emerges(self):
         carrot = np.array(
             [
-                np.sum((frame == [239, 112, 36]).all(axis=2))
+                np.sum(painted(frame, (239, 112, 36)))
                 for frame in frames("zauberhase")
             ]
         )
@@ -62,11 +62,11 @@ class TaleTests(unittest.TestCase):
 
     def test_gnome_stays_smaller_than_the_gardener_throughout_the_flight(self):
         for image in frames("zwergenstart"):
-            boots, x = np.where((image == [50, 54, 80]).all(axis=2))
-            red, u = np.where((image == [214, 60, 67]).all(axis=2))
+            boots, x = np.where(painted(image, (50, 54, 80)))
+            red, u = np.where(painted(image, (214, 60, 67)))
             # The lever is also red. Only the hat is above the boots.
             hat = red[(u >= x.min()) & (u <= x.max())]
-            shoes, _ = np.where((image == [65, 60, 57]).all(axis=2))
-            hair, _ = np.where((image == [135, 90, 55]).all(axis=2))
+            shoes, _ = np.where(painted(image, (65, 60, 57)))
+            hair, _ = np.where(painted(image, (135, 90, 55)))
             ratio = (boots.max() - hat.min()) / (shoes.max() - hair.min())
             self.assertTrue(0.30 < ratio < 0.45, ratio)

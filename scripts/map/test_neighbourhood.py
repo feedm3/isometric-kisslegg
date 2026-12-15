@@ -5,8 +5,9 @@ import unittest
 import numpy as np
 from neighbourhood import CLOSE, COLS, DIRECTORY, FRAMES
 from neighbourhood_art import CORAL, INK, LINEN, rally, tabletop
-from PIL import Image, ImageColor
+from PIL import Image
 from region_sources import inverse
+from test_encounter_art import painted
 
 
 def frames(key):
@@ -17,7 +18,7 @@ def frames(key):
 
 
 def pixels(frame, colour):
-    return np.where(np.all(frame[:, :, :3] == ImageColor.getrgb(colour), axis=2))
+    return np.where(painted(frame, colour))
 
 
 class NeighbourhoodTests(unittest.TestCase):

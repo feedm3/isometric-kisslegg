@@ -7,7 +7,6 @@ figures all read that vector here.
 
 import numpy as np
 from PIL import Image, ImageFilter
-
 from raster import SCALE, A, B, C, D
 
 EAST, NORTH = 0.55, 0.35  # metres of shadow per metre of height
@@ -16,7 +15,15 @@ BUILDING, TREE = 67, 56  # darkening of the baked ground, out of 255
 # is a tenth as soft because the caster stands so much closer to the ground.
 TONE = (0, 0, 0, 60)
 FEATHER = 1 / 4  # native pixels
-STEPS = 4  # alpha levels: a smooth ramp would triple the lossless sheets
+STEPS = 3  # alpha levels: a smooth ramp would triple the lossless sheets
+
+# Flat painters use poster colours. The grade lifts their ink towards the
+# darkest tones of the baked town, eases the saturation and warms the whites.
+SATURATION, TOE, WARM = 0.88, 0.18, (1.0, 0.985, 0.955)
+# The sun stands to the left. Upright parts get a shaded right edge, a tenth
+# of a native pixel wide, where they are at least three times as thick.
+SIDE, SIDE_SHADE = 1 / 10, 0.88
+LUMA = (0.299, 0.587, 0.114)
 
 # Native pixels on screen per metre of height: across, up the ground, and the
 # rise of the casting point itself.
@@ -66,6 +73,45 @@ def feather(cover, density):
     """Soften a hard shadow outline into a few alpha levels."""
     cover = cover.filter(ImageFilter.GaussianBlur(density * FEATHER))
     return cover.point(lambda v: round(v * STEPS / 255) * 255 // STEPS)
+
+
+def toned(rgb):
+    """Grade straight RGB samples in the range 0 to 1."""
+    luma = (rgb @ np.array(LUMA, np.float32))[..., None]
+    rgb = luma + (rgb - luma) * SATURATION
+    return ((rgb + TOE * (1 - luma) ** 3) * np.array(WARM, np.float32)).clip(0, 1)
+
+
+def tones(colour):
+    """Both published tones of a source colour: sunlit and on the shaded side."""
+    if isinstance(colour, str):
+        colour = tuple(bytes.fromhex(colour.lstrip("#")))
+    rgb = toned(np.array(colour[:3], np.float32) / 255)
+    return tuple(
+        tuple(int(v) for v in np.rint(rgb * side * 255)) for side in (1, SIDE_SHADE)
+    )
+
+
+def graded(image, stand, density):
+    """Grade flat artwork and shade the side of upright parts facing away."""
+    rgba = np.asarray(image).astype(np.float32) / 255
+    rgb = toned(rgba[..., :3])
+    solid = (rgba[..., 3] > 0.5) & (np.asarray(stand) != 0)
+    k = max(1, round(density * SIDE))
+
+    def shifted(mask, n):
+        """The mask moved n samples to the right, or to the left if negative."""
+        out = np.zeros_like(mask)
+        if n > 0:
+            out[:, n:] = mask[:, :-n]
+        else:
+            out[:, :n] = mask[:, -n:]
+        return out
+
+    shade = solid & ~shifted(solid, -k) & shifted(solid, k) & shifted(solid, 2 * k)
+    rgb[shade] *= SIDE_SHADE
+    out = np.dstack((rgb, rgba[..., 3]))
+    return Image.fromarray(np.uint8(np.rint(out * 255)))
 
 
 def shaded(image, cover, flat, visible=None):

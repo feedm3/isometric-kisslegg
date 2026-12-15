@@ -4,17 +4,19 @@ test.use({ ...devices["Pixel 7"], reducedMotion: "reduce" });
 
 // Ground anchors reviewed against DOP20, in native atlas pixels. Check the
 // browser's alignment and an identifying prop on each high-detail figure.
+// Prop colours are the painters' tones after the atlas light grade
+// (`sun.tones` in scripts/map/sun.py).
 const venues = [
-  ["bahnsteig-wartezeit", "Mit Rollkoffer und Fahrkarte am Bahnsteig", 943, -84.5, 0x568d87],
-  ["musikheim-probenpause", "Mit dem Instrumentenkoffer zur Probe", 7768.75, 3257.75, 0x354755],
+  ["bahnsteig-wartezeit", "Mit Rollkoffer und Fahrkarte am Bahnsteig", 943, -84.5, 0x618f86],
+  ["musikheim-probenpause", "Mit dem Instrumentenkoffer zur Probe", 7768.75, 3257.75, 0x495861],
   [
     "seniorenzentrum-lesepause",
     "Eine Zeitungspause im Garten des Seniorenzentrums",
     3031.75,
     2099,
-    0xe2d5ba,
+    0xe1d2b5,
   ],
-  ["ulrichspark-gartenrunde", "Eine Plauderpause am Ulrichspark", 2539.75, 968.5, 0x895748],
+  ["ulrichspark-gartenrunde", "Eine Plauderpause am Ulrichspark", 2539.75, 968.5, 0x8f6152],
 ] as const;
 
 test("travellers, musicians and care-home residents can be found on their surveyed grounds", async ({

@@ -61,7 +61,7 @@ class Patch(Paint):
         return round((x - self.left) * self.d), round((y - self.top) * self.d)
 
     def save(self, out, key):
-        lit = self.lit()
+        lit = self.lit(grade=False)
         crop = lit.getbbox()
         if not crop:
             return

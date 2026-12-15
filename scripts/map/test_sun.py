@@ -3,10 +3,10 @@
 import unittest
 
 import numpy as np
-
 import sun
 from figures import figure
 from neighbourhood_art import AX, AY, CORAL, INK, LINEN, SIZE, Paint
+from PIL import ImageColor
 from raster import SCALE, A, B, C, project
 from venue_models import artwork
 
@@ -96,7 +96,7 @@ class Sun(unittest.TestCase):
         p.ground(-1)
         p.line([(2, -1), (2, -5)], LINEN, 0.5)
         self.assertFalse(np.asarray(self.rug().outline()).any())
-        lit = np.asarray(p.lit()).astype(int)
+        lit = np.asarray(p.lit(grade=False)).astype(int)
         cover = np.asarray(p.shade()[0])
         plain = np.asarray(p.image)
         rug = (plain[:, :, :3] == RUG).all(axis=2)
@@ -117,6 +117,40 @@ class Sun(unittest.TestCase):
         linen = (plain[:, :, :3] == (247, 233, 201)).all(axis=2)
         self.assertGreater((linen & (cover == 255)).sum(), DENSITY)
         np.testing.assert_array_equal(lit[linen], plain[linen])
+
+    def test_grade_softens_ink_and_shades_the_side_away_from_the_sun(self):
+        p = Paint(DENSITY)
+        p.ground()
+        p.poly([(-8, 2), (-2, 2), (-2, 4), (-8, 4)], RUG)
+        p.ground(0)
+        p.poly([(0, 0), (2, 0), (2, -6), (0, -6)], CORAL)
+        p.line([(5, 0), (5, -6)], INK, 1 / DENSITY)
+        plain = np.asarray(p.image)
+        art = np.asarray(sun.graded(p.image, p.stand, DENSITY))
+        np.testing.assert_array_equal(art[:, :, 3], plain[:, :, 3])
+        coral = (plain[:, :, :3] == ImageColor.getrgb(CORAL)).all(axis=2)
+        lit, shaded = sun.tones(CORAL)
+        columns = np.nonzero(coral.any(axis=0))[0]
+        rim = max(1, round(DENSITY * sun.SIDE))
+        slab = art[coral.any(axis=1)][:, :, :3]
+        self.assertTrue((slab[:, columns[:-rim]] == lit).all())
+        self.assertTrue((slab[:, columns[-rim:]] == shaded).all())
+        self.assertLess(sum(shaded), 0.9 * sum(lit))
+        # A hairline cue and flat ground cover keep one tone.
+        for colour in (INK, "#%02x%02x%02x" % RUG):
+            mask = (plain[:, :, :3] == ImageColor.getrgb(colour)).all(axis=2)
+            self.assertGreater(mask.sum(), 5 * DENSITY)
+            self.assertEqual(
+                {tuple(v) for v in art[mask][:, :3]}, {sun.tones(colour)[0]}
+            )
+        # Poster ink moves up to the darkest tones of the baked town, white
+        # warms, and strong colour loses a little saturation.
+        ink, white = sun.tones(INK)[0], sun.tones("#ffffff")[0]
+        self.assertGreater(min(ink), max(ImageColor.getrgb(INK)) + 8)
+        self.assertLess(max(ink), 100)
+        self.assertTrue(white[0] > white[1] > white[2] > 235)
+        self.assertLess(np.ptp(lit), 0.95 * np.ptp(ImageColor.getrgb(CORAL)))
+        self.assertGreater(np.ptp(lit), 0.75 * np.ptp(ImageColor.getrgb(CORAL)))
 
     def rug(self):
         p = Paint(DENSITY)

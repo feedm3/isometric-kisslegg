@@ -5,7 +5,6 @@ import math
 from functools import lru_cache
 
 import numpy as np
-
 import sun
 from raster import SCALE, A, B, C, D, triangle
 from traffic import car
