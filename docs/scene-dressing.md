@@ -137,3 +137,69 @@ Base and close views: `apfel-im-hut-after-{town,close,phone}` in the review
 set show the market at zoom 4.25 and 6.5 and in a 390 px viewport. The
 dressing adds 135.1 KB: 2.0 KB and 8.4 KB of ground, and 14.1 KB to 42.5 KB
 per cell over three tiers.
+
+### `glanzparade`
+
+[keeper_dressing.py](../scripts/map/keeper_dressing.py). The training goal
+is now the centre of a shooting practice. The shot leaves the foot at pose 9
+and the keeper holds the ball from pose 17 to 30 of 48.
+
+| Cell | Offset | What happens |
+| --- | --- | --- |
+| `bank` | (−17, −9.5) | Two substitutes in bibs on a folding bench, a kit bag, two bottles and the coach with whistle and clipboard. At the save one substitute throws both arms up and bounces, the other claps and the coach raises a fist. |
+| `reihe` | (−25, 10.5) | Three team-mates wait behind the shooter. The next in line has a ball under his foot and clutches his head at the save, the second lets his shoulders drop. The youngest keeps a ball in the air five times a loop and sees none of it. |
+
+The ground layer wears the grass bare in the goal mouth, at the spot the
+ball is struck from and along the run-up. It adds four marker discs for the
+waiting line, three balls that missed the goal, a half-empty ball sack, a
+kit bag and two tracksuit tops.
+
+**Survey.** The goal stands in the middle of the OSM pitch (`leisure=pitch`
+at the Rötenbacher Straße), 15.5 m from the nearest touchline. The surveyed
+ground shows no markings there. Corner flags and touchline spectators would
+stand 60 native pixels from the story, so the dressing is a training
+session instead.
+
+| Subject | Painted | Reference |
+| --- | --- | --- |
+| Squad | 0.84 and 0.86 of the shared figure, 5.1 px | The story's shooter at 0.84 and keeper at 0.87 |
+| Youngest | 0.74, 4.5 px | The child-to-adult ratio of the market's children, 0.70 to 0.76 |
+| Coach | the shared adult figure, 6.1 px | A standing street walker at 5.8 px |
+| Bench | 8.4 px, 2.2 m long, board 0.45 m up | A folding beer bench of 2.2 m |
+| Ball | 1.0 px, 0.27 m | The story's own ball at 1.0 px. A size 5 ball is 0.22 m: kept as large as the story's so that it covers a pixel at the base tier |
+| Kit bag | 2.6 px, 0.68 m long, 0.32 m tall | A sports bag of 60 to 70 cm |
+| Bottle | the story's bottle, 0.9 px | Unchanged |
+| Marker disc | 0.9 px, 0.24 m | A training disc of 20 cm |
+
+The dressing adds 79.7 KB: 1.2 KB and 4.6 KB of ground, 32.1 KB and 41.8 KB
+for the cells over three tiers.
+
+### `doppelpass`
+
+[kickabout_dressing.py](../scripts/map/kickabout_dressing.py). The ball
+leaves the right foot at phase 0 and the left one at 0.5.
+
+| Cell | Offset | What happens |
+| --- | --- | --- |
+| `zaungast` | (−3, −10.5) | A little sister sits on a spare ball beside a dog. Both turn their heads after every pass, and she bounces on the ball when one is struck. |
+| `pause` | (−24.5, 7) | Two friends wait for their turn beside a bicycle on its stand. One sits on a kit bag and drinks, the other holds a ball under the arm, follows the passes and waves at the second one. |
+
+The ground layer has bare patches where the two players plant their feet
+and a worn strip between them, two children's bicycles dropped flat in the
+grass, a kit bag, a school satchel and daisies.
+
+**Survey.** Everything stands on the OSM pitch (`leisure=pitch`,
+`surface=grass`), at least 5.3 m from its edge and west of the crowns that
+cover its eastern end. The bake fails if a cell is less than 99% visible.
+
+| Subject | Painted | Reference |
+| --- | --- | --- |
+| Friends | 0.82 and 0.84 of the shared figure | The story's players at 0.82 |
+| Little sister | 0.68, 4.2 px | Below the story's players, like the market's children at 0.70 |
+| Dog, sitting | 2.2 px, 0.73 m to the ears | 0.36 of the shared adult: a mongrel of medium size on its haunches |
+| Bicycle on its stand | the market's bicycle, 1.7 m | Unchanged |
+| Bicycle in the grass | 5.3 px, 1.4 m | A 20-inch child's bicycle |
+| Satchel | 1.2 px, 0.4 m tall | A school satchel |
+
+The dressing adds 44.6 KB: 1.1 KB and 4.1 KB of ground, 18.9 KB and 20.5 KB
+for the cells.

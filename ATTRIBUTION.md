@@ -304,10 +304,13 @@ cows. On the Rathausplatz the bread, cheese, vegetable, honey, sausage,
 herb and hat stalls, their traders and customers, the accordion player and
 the gear on the paving are invented. The municipal market guide cited for
 the story confirms only that a Saturday food market is held there. No
-trader, stand layout or product range is documented. The dressing uses the
-same OSM, LGL terrain and survey sources as its story for positioning and
-foreground masks, and the walker poses of the atlas to keep clear of their
-routes. No further source was added.
+trader, stand layout or product range is documented. At the Rötenbacher
+Straße pitch the squad on the bench and in the waiting line, the coach and
+their kit are invented, as are the onlookers, the dog and the bicycles at
+the Bolzplatz Am Sonnenbühl. The dressing uses the same OSM, LGL terrain
+and survey sources as its story for positioning and foreground masks, and
+the walker poses of the atlas to keep clear of their routes. No further
+source was added.
 
 ### Walking parties and the Burgermoos trail
 
