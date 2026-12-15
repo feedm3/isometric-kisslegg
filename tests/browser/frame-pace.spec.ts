@@ -29,7 +29,7 @@ test("a slow drag on a device that keeps up stays at the display rate", async ({
   });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   // Only display-rate scenes are in view here, so their own frames cull a drag.
-  await page.goto(`/?view=${actor.x},${actor.y},1.5`);
+  await page.goto(`/?view=${actor.x},${actor.y},0`);
   const pane = page.locator(".leaflet-traffic-pane");
   await expect(pane.locator("canvas:visible").first()).toBeAttached();
   await expect(pane).toHaveAttribute("data-pace", "display");
