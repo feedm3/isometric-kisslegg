@@ -11,10 +11,11 @@ from raster import project
 from schoolyard import Schoolyard
 from shapely import Point, Polygon
 from sources import ROOT
+from sun import BACK, RISE
 
 
 class PlaygroundTest(unittest.TestCase):
-    def test_hopping_feet_clear_the_ground_while_their_shadow_remains(self):
+    def test_hopping_feet_clear_the_ground_while_their_shadow_stays_on_it(self):
         manifest = json.loads((ROOT / "src/data/schoolyard.json").read_text())
         poses = read_poses(ROOT / "public/map/schoolyard.bin", "<i2")
         detail = manifest["details"][-1]
@@ -40,9 +41,13 @@ class PlaygroundTest(unittest.TestCase):
                 shadows.append(
                     y + np.where((alpha > 0) & (alpha < 255))[0].max() / density
                 )
-            self.assertLess(np.ptp(shadows), 0.05)
             self.assertGreater(np.ptp(feet), 0.40)
             self.assertLess(np.ptp(feet), 0.9)
+            # The near end of the shadow slides along the sun's ground
+            # offset, which is less than half of the rise on screen.
+            self.assertAlmostEqual(
+                np.ptp(shadows), np.ptp(feet) * BACK / RISE, delta=0.05
+            )
 
 
 class EntranceTest(unittest.TestCase):

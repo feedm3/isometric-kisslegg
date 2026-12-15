@@ -384,6 +384,13 @@ def main():
     OUT.mkdir(exist_ok=True)
     survey = local_survey()
     base, depth = scenery(*survey, BASE, (LEFT, TOP, WIDTH, HEIGHT))
+    manifest = ROOT / "src/data/concrete-works.json"
+    if "--actors-only" in sys.argv:
+        # Repaint the crew and mixers against the scenery already published.
+        data = json.loads(manifest.read_text())
+        data["routes"] = bake_actors(survey[0], depth)
+        manifest.write_text(json.dumps(data, indent=2) + "\n")
+        return
     x, y, r, b = base.getbbox()
     save_lossless_webp(base.crop((x, y, r, b)), OUT / "plant-decor.webp")
     decor = {
@@ -412,9 +419,7 @@ def main():
         "routes": routes,
         "models": {"folder": "concrete-works/models", "columns": 1, "density": DETAIL},
     }
-    (ROOT / "src/data/concrete-works.json").write_text(
-        json.dumps(data, indent=2) + "\n"
-    )
+    manifest.write_text(json.dumps(data, indent=2) + "\n")
     camera = {
         # Frame the tower and the office together. Keep the loading bay accessible on phones.
         "point": [720, -300],

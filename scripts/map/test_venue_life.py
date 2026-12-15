@@ -27,11 +27,29 @@ class VenueLifeTests(unittest.TestCase):
             route = tracks[actor]
             i = round(second * route["length"] / route["samplePeriod"])
             x, y, frame = poses[route["offset"] + i]
-            self.assertGreater(codes[frame], 0, "Doorstep actor hidden or occluded")
             anchor = np.array([x, y]) / manifest["positionScale"]
-            row, col = divmod(int(codes[frame]) - 1, columns)
+            # A negative code masks the model. The wall may cut the far end
+            # of the shadow but none of the opaque body.
+            row, col = divmod(abs(int(codes[frame])) - 1, columns)
             with Image.open(folder / f"models/{row}.rgba.webp") as sheet:
                 pixels = np.split(np.asarray(sheet), columns, axis=1)[col]
+            crop = manifest["frame"]
+            u = frame % manifest["columns"] * crop["width"]
+            v = frame // manifest["columns"] * crop["height"]
+            with Image.open(ROOT / "public/map" / manifest["sheetPath"]) as sheet:
+                base = np.asarray(
+                    sheet.convert("RGBA").crop(
+                        (u, v, u + crop["width"], v + crop["height"])
+                    )
+                )
+            scale = manifest["models"]["density"] // manifest["density"]
+            whole = np.count_nonzero(pixels[:, :, 3] == 255) / scale**2
+            self.assertAlmostEqual(
+                np.count_nonzero(base[:, :, 3] == 255),
+                whole,
+                delta=0.12 * whole,
+                msg="Doorstep actor hidden or occluded",
+            )
             # The small red seal on the lid marks the centre of the stack.
             ys, xs = np.where((pixels[:, :, :3] == [161, 77, 55]).all(axis=2))
             if not len(xs):

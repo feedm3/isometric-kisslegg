@@ -3,15 +3,21 @@
 import math
 
 import numpy as np
-from lossless_webp import save_lossless_webp
 from PIL import Image
+
+from lossless_webp import save_lossless_webp
 from raster import SCALE, A, B, C, D
+from sun import EAST, NORTH, TONE
 
 SHADES = np.linspace(0.63, 1.05, 7)
 
 
 def figure(heading, cell, density, anchor_x, anchor_y, materials, *, shadow=True):
-    """Return indexed colour, world height and an oriented ellipsoid brush."""
+    """Return indexed colour, world height and an oriented ellipsoid brush.
+
+    Each ellipsoid also darkens the ground it hides from the sun, so a raised
+    foot or a jumping child leaves its shadow on the ground.
+    """
     co, si = math.cos(heading), math.sin(heading)
     y, x = np.indices((cell, cell), dtype=float)
     u = (x + 0.5 - anchor_x) / (density * SCALE)
@@ -23,15 +29,32 @@ def figure(heading, cell, density, anchor_x, anchor_y, materials, *, shadow=True
     db = -D / C * (-B * si + A * co)
     pixels = np.zeros((cell, cell), dtype=np.uint8)
     depth = np.full((cell, cell), -100.0)
-    if shadow:
-        shadow_mask = ((east - 0.28) / 0.66) ** 2 + ((north - 0.19) / 0.46) ** 2
-        pixels[shadow_mask < 1] = 1
-        depth[shadow_mask < 1] = 0.03
+    # From a ground sample towards the sun, in the same local coordinates.
+    sa = -(co * EAST + si * NORTH)
+    sb = si * EAST - co * NORTH
+    # Half a sample of margin keeps thin limbs connected at base density.
+    margin = 0.5 / (density * SCALE)
 
     def oval(center, radius, colour, lean=0.0, sideways=0.0):
         # Shear in the forward direction so knees/elbows can swing.
         a, b, z = center
         ra, rb, rz = radius
+        if shadow:
+            qa, qb, qz = ra + margin, rb + margin, rz + margin
+            sx, sy, sz = (sa - lean) / qa, (sb - sideways) / qb, 1 / qz
+            ox, oy, oz = (
+                (along - a + lean * z) / qa,
+                (across - b + sideways * z) / qb,
+                -z / qz,
+            )
+            aa = sx * sx + sy * sy + sz * sz
+            half_b = ox * sx + oy * sy + oz * sz
+            disc = half_b * half_b - aa * (ox * ox + oy * oy + oz * oz - 1)
+            # The ray must meet the far side above the ground.
+            shaded = (disc >= 0) & (np.sqrt(np.maximum(disc, 0)) > half_b)
+            shaded &= depth < 0.03
+            pixels[shaded] = 1
+            depth[shaded] = 0.03
         dx, dy, dz = (da - lean) / ra, (db - sideways) / rb, 1 / rz
         px, py, pz = (
             (along - a + lean * z) / ra,
@@ -57,9 +80,7 @@ def figure(heading, cell, density, anchor_x, anchor_y, materials, *, shadow=True
     return pixels, depth, oval
 
 
-def save_figure_sheet(
-    frames, path, cell, columns, materials, underlay=(65, 58, 48, 60)
-):
+def save_figure_sheet(frames, path, cell, columns, materials, underlay=TONE):
     # All frames share one rectangle. The transparent padding needed by the
     # foot anchor costs no decoded texture memory.
     used = np.zeros((cell, cell), dtype=bool)
@@ -80,7 +101,7 @@ def save_figure_sheet(
     return {"left": crop[0], "top": crop[1], "width": width, "height": tall}
 
 
-def save_palette(sheet, path, materials, underlay=(65, 58, 48, 60)):
+def save_palette(sheet, path, materials, underlay=TONE):
     palette = [0, 0, 0, *underlay[:3]]
     for colour in materials:
         for shade in SHADES:
@@ -94,7 +115,7 @@ def save_palette(sheet, path, materials, underlay=(65, 58, 48, 60)):
     save_lossless_webp(sheet, path)
 
 
-def save_model_strip(frames, columns, path, materials, underlay=(65, 58, 48, 60)):
+def save_model_strip(frames, columns, path, materials, underlay=TONE):
     # Symmetric padding around the base cell centre preserves every ground anchor.
     cell = len(frames[0])
     y, x = np.where(np.any(frames, axis=0))

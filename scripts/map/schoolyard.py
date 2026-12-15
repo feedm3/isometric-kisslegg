@@ -516,7 +516,7 @@ def pupil(role, index, heading, beat, scale=1):
     unit = 1.0 if adult else 0.79
     climbing = role == "climb"
     hopping = role == "hop"
-    # Keep the ray-cast ground shadow still during a jump.
+    # The ray-cast shadow stays on the ground during a jump.
     lift = max(0, beat) / unit if hopping else 0
     bend = max(0, -beat) / unit if hopping else 0
     if climbing:

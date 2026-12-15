@@ -696,8 +696,24 @@ the peat workings and the trail fixtures. A shadow that reaches the edge of the
 work area is an error. Move the prop or enlarge the area instead of clipping
 it. Published `bounds`, anchors and scale measurements describe the artwork
 without its shadow. Do not paint a second shadow by hand on dry ground.
+
+Ellipsoid figures (`figures.figure`: walkers, hikers, party guests, pupils,
+young cyclists and the concrete crew) test a ray from every ground sample
+towards the sun against each oval they draw. A raised foot, a bicycle frame
+or a jumping child therefore leaves its own shadow on the ground. Pass
+`shadow=False` for a figure on water or on a climbing net. The palette's
+second entry holds the shared shadow tone. Venue miniatures
+(`venue_models.artwork`: runners, shoppers, playground, beach and parked cars)
+cast every opaque sample by its own height. Cover below 8 cm, such as sand
+and towels, darkens with the ground instead of casting.
+
+Repaint these actors without baking terrain: `walkers.py`, `party.py`,
+`schoolyard.py`, `cycling_school.py`, `hikers.py`, `venue_life.py`,
+`shopping.py` and `runners.py` run on the cached town survey, and
+`concrete_yard.py --actors-only` keeps the published plant scenery.
+
 `test_sun.py` measures direction, length per metre and the detached shadow of
-a raised part on painted pixels.
+a raised part on painted pixels for all three painters.
 
 ## The 12-minute world loop
 

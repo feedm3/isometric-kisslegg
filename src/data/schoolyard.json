@@ -266,10 +266,10 @@
           ],
           "art": "schoolyard-close/actor-4.rgba.webp",
           "frame": {
-            "left": 86,
+            "left": 92,
             "top": 52,
-            "width": 115,
-            "height": 156
+            "width": 139,
+            "height": 151
           }
         },
         {
@@ -285,8 +285,8 @@
           "frame": {
             "left": 76,
             "top": 68,
-            "width": 125,
-            "height": 140
+            "width": 128,
+            "height": 138
           }
         },
         {
@@ -300,10 +300,10 @@
           ],
           "art": "schoolyard-close/actor-6.rgba.webp",
           "frame": {
-            "left": 86,
+            "left": 108,
             "top": 84,
-            "width": 115,
-            "height": 124
+            "width": 97,
+            "height": 119
           }
         },
         {
@@ -317,10 +317,10 @@
           ],
           "art": "schoolyard-close/actor-7.rgba.webp",
           "frame": {
-            "left": 86,
+            "left": 88,
             "top": 83,
-            "width": 115,
-            "height": 125
+            "width": 101,
+            "height": 123
           }
         },
         {
@@ -334,9 +334,9 @@
           ],
           "art": "schoolyard-close/actor-8.rgba.webp",
           "frame": {
-            "left": 86,
+            "left": 106,
             "top": 53,
-            "width": 115,
+            "width": 100,
             "height": 155
           }
         },
@@ -351,10 +351,10 @@
           ],
           "art": "schoolyard-close/actor-9.rgba.webp",
           "frame": {
-            "left": 86,
+            "left": 106,
             "top": 54,
-            "width": 115,
-            "height": 154
+            "width": 98,
+            "height": 153
           }
         },
         {
@@ -368,9 +368,9 @@
           ],
           "art": "schoolyard-close/actor-10.rgba.webp",
           "frame": {
-            "left": 86,
+            "left": 107,
             "top": 53,
-            "width": 115,
+            "width": 97,
             "height": 155
           }
         }
@@ -395,7 +395,7 @@
   "frame": {
     "left": 16,
     "top": 13,
-    "width": 34,
+    "width": 42,
     "height": 39
   },
   "anchorX": 32,

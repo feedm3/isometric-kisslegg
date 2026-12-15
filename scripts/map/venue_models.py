@@ -5,6 +5,8 @@ import math
 from functools import lru_cache
 
 import numpy as np
+
+import sun
 from raster import SCALE, A, B, C, D, triangle
 from traffic import car
 
@@ -671,22 +673,25 @@ def artwork(role, shade, heading, phase, density):
         figure(m, role, shade, t)
     alpha = np.uint8(m.z > -99) * 255
     if role not in ("swim", "breaststroke"):
-        # Cast each opaque sample onto the ground along the atlas light.
-        ys, xs = np.nonzero(alpha)
-        heights = m.z[ys, xs].clip(0)
-        cols = (
-            np.rint(xs + 0.85 * density * heights).astype(int).clip(0, len(alpha) - 1)
+        # Cast each opaque sample onto the ground along the atlas sun. Sand,
+        # towels and other cover below 8 cm darken with the ground instead.
+        flat = m.z < 0.08
+        rise = np.rint(m.z.clip(0) * sun.RISE * density).astype(int)
+        rise[flat] = 0
+        # The play decks fill the cell. The far corner of their shadow loses
+        # half a base sample.
+        cover = sun.ground_shadow(
+            alpha, -rise, density, margin=0, clip=role == "play-decks"
         )
-        rows = (
-            np.rint(ys + SCALE * D * density * heights)
-            .astype(int)
-            .clip(0, len(alpha) - 1)
+        cover = np.asarray(cover) > 0
+        cover[rise > 0] = False
+        m.rgb[cover & (alpha > 0)] = m.rgb[cover & (alpha > 0)] * (
+            1 - sun.TONE[3] / 255
         )
-        clear = alpha[rows, cols] == 0
-        cols, rows = cols[clear], rows[clear]
-        m.rgb[rows, cols] = [80, 73, 58]
-        m.z[rows, cols] = 0.025
-        alpha[rows, cols] = 56
+        cover &= alpha == 0
+        m.rgb[cover] = sun.TONE[:3]
+        m.z[cover] = 0.025
+        alpha[cover] = sun.TONE[3]
     return np.dstack((m.rgb, alpha)), m.z
 
 

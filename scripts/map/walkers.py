@@ -324,3 +324,29 @@ def bake_walks(features, height, world, world_density, models, out):
         "routes": routes,
     }
     (ROOT / "src/data/walks.json").write_text(json.dumps(manifest, indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    # Repaint the walkers from the cached town survey without the tile bake.
+    from building_supplement import models as supplementary_models
+    from landscape import buildings
+    from sources import CACHE, OSM
+
+    height = np.load(CACHE / "town-height.npy", mmap_mode="r")
+    models = buildings()
+    models.extend(
+        supplementary_models(
+            (565, 5292),
+            lambda x, y: height[int(y + 1000), int(x + 1000)],
+            (0, 0, WIDTH, HEIGHT),
+        )
+    )
+    depth = np.load(CACHE / "town-depth.npy", mmap_mode="r")
+    bake_walks(
+        json.loads(OSM.read_text()),
+        height,
+        depth,
+        depth.shape[1] // WIDTH,
+        models,
+        ROOT / "public/map",
+    )

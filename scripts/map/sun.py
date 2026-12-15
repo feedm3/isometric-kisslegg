@@ -7,6 +7,7 @@ figures all read that vector here.
 
 import numpy as np
 from PIL import Image, ImageFilter
+
 from raster import SCALE, A, B, C, D
 
 EAST, NORTH = 0.55, 0.35  # metres of shadow per metre of height
@@ -24,13 +25,15 @@ BACK = SCALE * C * (B * EAST + A * NORTH)
 RISE = SCALE * D
 
 
-def ground_shadow(alpha, stand, density):
+def ground_shadow(alpha, stand, density, *, margin=1, clip=False):
     """Project opaque samples along the sun onto the ground beneath them.
 
     `stand` holds, per sample, one more than the canvas row where an upright
     part meets the ground, or the negative height in samples of a level part.
     Zero casts nothing. Returns the hard coverage as an 8-bit image,
-    including the samples that the artwork itself will cover.
+    including the samples that the artwork itself will cover. A shadow that
+    comes within `margin` samples of the edge, the room that feathering
+    needs, is an error unless `clip` accepts the loss.
     """
     stand = np.asarray(stand, dtype=np.int32)
     rows, cols = np.nonzero((stand != 0) & (np.asarray(alpha) >= 128))
@@ -40,8 +43,13 @@ def ground_shadow(alpha, stand, density):
     y = np.rint(rows + rise * (1 - BACK / RISE)).astype(int)
     x = np.rint(cols + rise * (RIGHT / RISE)).astype(int)
     height, width = stand.shape
-    if len(x) and (
-        min(x.min(), y.min()) < 1 or x.max() > width - 2 or y.max() > height - 2
+    if clip:
+        inside = (x >= 0) & (y >= 0) & (x < width) & (y < height)
+        x, y = x[inside], y[inside]
+    elif len(x) and (
+        min(x.min(), y.min()) < margin
+        or x.max() > width - 1 - margin
+        or y.max() > height - 1 - margin
     ):
         raise ValueError("A shadow leaves the work area")
     mask = np.zeros(stand.shape, dtype=bool)

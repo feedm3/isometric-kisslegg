@@ -16,8 +16,8 @@
   "frame": {
     "left": 11,
     "top": 2,
-    "width": 35,
-    "height": 50
+    "width": 47,
+    "height": 51
   },
   "anchorX": 28,
   "anchorY": 47,
@@ -449,7 +449,7 @@
           "frame": {
             "left": 22,
             "top": 11,
-            "width": 71,
+            "width": 74,
             "height": 89
           }
         },
@@ -466,8 +466,8 @@
           "frame": {
             "left": 35,
             "top": 19,
-            "width": 58,
-            "height": 83
+            "width": 76,
+            "height": 85
           }
         },
         {
@@ -481,10 +481,10 @@
           ],
           "art": "party-detail/8-2.rgba.webp",
           "frame": {
-            "left": 35,
+            "left": 38,
             "top": 9,
-            "width": 58,
-            "height": 95
+            "width": 75,
+            "height": 97
           }
         },
         {
@@ -500,8 +500,8 @@
           "frame": {
             "left": 35,
             "top": 12,
-            "width": 58,
-            "height": 92
+            "width": 80,
+            "height": 94
           }
         },
         {
@@ -517,8 +517,8 @@
           "frame": {
             "left": 35,
             "top": 18,
-            "width": 58,
-            "height": 83
+            "width": 75,
+            "height": 85
           }
         },
         {
@@ -534,8 +534,8 @@
           "frame": {
             "left": 35,
             "top": 19,
-            "width": 58,
-            "height": 84
+            "width": 76,
+            "height": 86
           }
         },
         {
@@ -549,10 +549,10 @@
           ],
           "art": "party-detail/24-2.rgba.webp",
           "frame": {
-            "left": 35,
+            "left": 36,
             "top": 9,
-            "width": 58,
-            "height": 95
+            "width": 77,
+            "height": 97
           }
         },
         {
@@ -566,10 +566,10 @@
           ],
           "art": "party-detail/28-2.rgba.webp",
           "frame": {
-            "left": 35,
+            "left": 38,
             "top": 19,
-            "width": 58,
-            "height": 85
+            "width": 71,
+            "height": 87
           }
         },
         {
@@ -585,8 +585,8 @@
           "frame": {
             "left": 32,
             "top": 16,
-            "width": 61,
-            "height": 88
+            "width": 83,
+            "height": 90
           }
         },
         {
@@ -602,8 +602,8 @@
           "frame": {
             "left": 35,
             "top": 4,
-            "width": 58,
-            "height": 98
+            "width": 76,
+            "height": 100
           }
         },
         {
@@ -617,9 +617,9 @@
           ],
           "art": "party-detail/40-2.rgba.webp",
           "frame": {
-            "left": 35,
+            "left": 37,
             "top": 11,
-            "width": 58,
+            "width": 77,
             "height": 89
           }
         },
@@ -634,10 +634,10 @@
           ],
           "art": "party-detail/44-2.rgba.webp",
           "frame": {
-            "left": 35,
+            "left": 37,
             "top": 19,
-            "width": 58,
-            "height": 85
+            "width": 74,
+            "height": 87
           }
         },
         {
@@ -651,10 +651,10 @@
           ],
           "art": "party-detail/48-2.rgba.webp",
           "frame": {
-            "left": 35,
+            "left": 36,
             "top": 12,
-            "width": 58,
-            "height": 88
+            "width": 79,
+            "height": 87
           }
         }
       ]
@@ -677,8 +677,8 @@
           "frame": {
             "left": 43,
             "top": 23,
-            "width": 142,
-            "height": 177
+            "width": 149,
+            "height": 176
           }
         },
         {
@@ -694,8 +694,8 @@
           "frame": {
             "left": 70,
             "top": 38,
-            "width": 115,
-            "height": 166
+            "width": 151,
+            "height": 169
           }
         },
         {
@@ -709,10 +709,10 @@
           ],
           "art": "party-detail/8-4.rgba.webp",
           "frame": {
-            "left": 70,
+            "left": 75,
             "top": 18,
-            "width": 115,
-            "height": 190
+            "width": 151,
+            "height": 193
           }
         },
         {
@@ -726,10 +726,10 @@
           ],
           "art": "party-detail/12-4.rgba.webp",
           "frame": {
-            "left": 70,
+            "left": 71,
             "top": 25,
-            "width": 115,
-            "height": 182
+            "width": 158,
+            "height": 186
           }
         },
         {
@@ -745,8 +745,8 @@
           "frame": {
             "left": 70,
             "top": 37,
-            "width": 115,
-            "height": 165
+            "width": 149,
+            "height": 168
           }
         },
         {
@@ -762,8 +762,8 @@
           "frame": {
             "left": 70,
             "top": 38,
-            "width": 115,
-            "height": 168
+            "width": 152,
+            "height": 171
           }
         },
         {
@@ -777,10 +777,10 @@
           ],
           "art": "party-detail/24-4.rgba.webp",
           "frame": {
-            "left": 70,
+            "left": 71,
             "top": 18,
-            "width": 115,
-            "height": 190
+            "width": 155,
+            "height": 193
           }
         },
         {
@@ -794,10 +794,10 @@
           ],
           "art": "party-detail/28-4.rgba.webp",
           "frame": {
-            "left": 70,
+            "left": 76,
             "top": 38,
-            "width": 115,
-            "height": 170
+            "width": 141,
+            "height": 173
           }
         },
         {
@@ -813,8 +813,8 @@
           "frame": {
             "left": 63,
             "top": 32,
-            "width": 122,
-            "height": 176
+            "width": 166,
+            "height": 179
           }
         },
         {
@@ -830,8 +830,8 @@
           "frame": {
             "left": 70,
             "top": 9,
-            "width": 115,
-            "height": 195
+            "width": 152,
+            "height": 198
           }
         },
         {
@@ -845,9 +845,9 @@
           ],
           "art": "party-detail/40-4.rgba.webp",
           "frame": {
-            "left": 70,
+            "left": 74,
             "top": 22,
-            "width": 115,
+            "width": 154,
             "height": 178
           }
         },
@@ -862,10 +862,10 @@
           ],
           "art": "party-detail/44-4.rgba.webp",
           "frame": {
-            "left": 70,
+            "left": 74,
             "top": 38,
-            "width": 115,
-            "height": 170
+            "width": 147,
+            "height": 173
           }
         },
         {
@@ -879,10 +879,10 @@
           ],
           "art": "party-detail/48-4.rgba.webp",
           "frame": {
-            "left": 70,
+            "left": 71,
             "top": 24,
-            "width": 115,
-            "height": 176
+            "width": 158,
+            "height": 174
           }
         }
       ]

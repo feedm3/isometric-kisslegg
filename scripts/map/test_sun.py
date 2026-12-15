@@ -3,9 +3,12 @@
 import unittest
 
 import numpy as np
+
 import sun
+from figures import figure
 from neighbourhood_art import AX, AY, CORAL, INK, LINEN, SIZE, Paint
 from raster import SCALE, A, B, C, project
+from venue_models import artwork
 
 DENSITY = 12
 RUG = (200, 150, 100)
@@ -160,6 +163,68 @@ class Sun(unittest.TestCase):
         p.line([(SIZE - AX - 2, 0), (SIZE - AX - 2, -12)], INK)
         with self.assertRaisesRegex(ValueError, "leaves the work area"):
             p.outline()
+
+    def test_ellipsoid_figures_cast_along_the_same_sun_at_any_heading(self):
+        cell, anchor = 20 * DENSITY, 8 * DENSITY
+        for heading in (0, 1.1, 4):
+            centres = []
+            for height in (1, 2, 3):
+                pixels, depth, oval = figure(
+                    heading, cell, DENSITY, anchor, anchor + 4 * DENSITY, ["808080"]
+                )
+                oval((0, 0, height), (0.2, 0.2, 0.2), "808080")
+                rows, cols = np.nonzero(pixels == 1)
+                # The ball is in the air: its shadow is a separate patch.
+                body = np.nonzero(pixels > 1)
+                self.assertGreater(rows.min(), body[0].max())
+                self.assertTrue(np.all(depth[rows, cols] < 0.05))
+                centres.append(
+                    metres(
+                        cols.mean() + 0.5 - anchor,
+                        rows.mean() + 0.5 - anchor - 4 * DENSITY,
+                    )
+                )
+            np.testing.assert_allclose(
+                centres,
+                [(h * sun.EAST, h * sun.NORTH) for h in (1, 2, 3)],
+                atol=0.03,
+                err_msg=f"heading {heading}",
+            )
+
+    def test_standing_figure_keeps_its_shadow_at_the_feet_and_can_opt_out(self):
+        cell, anchor = 20 * DENSITY, 8 * DENSITY
+        for cast in (True, False):
+            pixels, _, oval = figure(
+                0, cell, DENSITY, anchor, anchor + 4 * DENSITY, ["808080"], shadow=cast
+            )
+            oval((0, 0, 0.9), (0.2, 0.2, 0.9), "808080")
+            rows, cols = np.nonzero(pixels == 1)
+            self.assertEqual(len(rows) > 0, cast)
+            if cast:
+                tip = np.argmin(rows)
+                east, north = metres(
+                    cols[tip] + 0.5 - anchor, rows[tip] + 0.5 - anchor - 4 * DENSITY
+                )
+                self.assertAlmostEqual(east, 1.8 * sun.EAST, delta=0.12)
+                self.assertAlmostEqual(north, 1.8 * sun.NORTH, delta=0.12)
+                # Body and shadow meet at the ground contact.
+                body = np.nonzero(pixels > 1)
+                self.assertLess(rows.max() - body[0].max(), 2)
+                self.assertGreater(rows.max() - body[0].max(), -DENSITY)
+
+    def test_venue_miniatures_use_the_same_offset_and_tone(self):
+        density = 8
+        rgba, z = artwork("parasol", 0, 0, 0, density)
+        alpha = rgba[:, :, 3]
+        shade = alpha == sun.TONE[3]
+        self.assertTrue(np.all(rgba[shade][:, :3] == 0))
+        self.assertEqual(set(np.unique(alpha)), {0, sun.TONE[3], 255})
+        canopy = np.nonzero(z > 1.9)
+        # The rim is 1.97 m above the ground and nothing else is that wide.
+        reach = np.nonzero(shade)[1].max() - canopy[1].max()
+        self.assertAlmostEqual(reach, 1.97 * sun.RIGHT * density, delta=1.5)
+        drop = np.nonzero(shade)[0].max() - canopy[0].max()
+        self.assertAlmostEqual(drop, 1.97 * (sun.RISE - sun.BACK) * density, delta=2.5)
 
 
 if __name__ == "__main__":
