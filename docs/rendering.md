@@ -325,6 +325,14 @@ interactive map loads. Shared links start directly at their destination. From
 zoom 3, the half-tile drag margin starts on map contact or keyboard interaction.
 Regional overviews warm their margin once visible tiles have loaded.
 
+On touch WebKit, keep the scene pane out of Leaflet's CSS zoom transition.
+It can disappear for the duration of the transition on iPhone. Pinch releases,
+zoom buttons and double taps use live pinch transforms for up to 140 ms.
+A new touch finishes the correction before Leaflet reads the next anchor.
+Reduced motion and exact snaps settle immediately. Always send the final
+zoom and move events, including `zoomend` at a zoom limit. The follow camera
+resumes on `zoomend` and street life paints the settled view on `moveend`.
+
 | View | Scenery | Display and storage |
 | --- | --- | --- |
 | Regional and town overview through zoom 3 | Pre-rendered WebP pyramid with an illustrated overview behind it | 512 samples across a 256 CSS px tile. The countryside uses the closest available regional parent. |
@@ -603,6 +611,12 @@ cross section. A geometry test checks road-traffic clearance along all three rou
 the yard or traffic lanes. Foreground roofs and trees clip individual coaches
 inside each formation. Only views intersecting the station at zoom 0 and above load its artwork and pose pack. The pack delta-codes six-byte poses and groups visibility masks by carriage heading. Within a group it stores each mask byte across all variants consecutively, so the painter can read one column directly from the decompressed bytes. Below zoom 0, the regional renderer draws the same carriages at map scale everywhere and skips the foreground mask downloads. Lightweight camera anchors every 16 metres allow the
 guide to locate a train before loading its sprites.
+
+At close range, the station keeps small coach previews and middle-resolution
+track strips in the outer buffer. Full detail starts 32 CSS pixels before
+the screen edge. Test the coach footprint and shadow in its current heading,
+including room for the roof, since the transparent cell can be much wider.
+During a pinch out, keep the original detail until the camera settles.
 
 The train renderers and follow camera sample the same phase of the 720-second UTC clock. Panning, zooming and tab visibility control painting. The motion switch freezes the local view and rejoins the current phase when resumed.
 

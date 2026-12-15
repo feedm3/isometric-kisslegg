@@ -1,7 +1,8 @@
-import { devices, expect, type Page, test } from "@playwright/test";
+import { devices, expect, test } from "@playwright/test";
 import roads from "../../public/map/road-life/index.json";
 import station from "../../public/map/station/index.json";
 import party from "../../src/data/party.json";
+import { touch } from "./pinch";
 
 const { viewport, deviceScaleFactor, isMobile, hasTouch, userAgent } = devices["iPhone 13"];
 test.use({
@@ -13,30 +14,6 @@ test.use({
   hasTouch,
   userAgent,
 });
-
-async function touch(page: Page, type: string, radius: number) {
-  await page.locator(".map-canvas").evaluate(
-    (map, { type, radius }) => {
-      const rect = map.getBoundingClientRect();
-      const touches = radius
-        ? [-1, 1].map((side, identifier) => ({
-            target: map,
-            identifier,
-            clientX: rect.x + rect.width / 2 + side * radius,
-            clientY: rect.y + rect.height / 2,
-          }))
-        : [];
-      map.dispatchEvent(
-        Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
-          touches,
-          targetTouches: touches,
-          changedTouches: touches,
-        }),
-      );
-    },
-    { type, radius },
-  );
-}
 
 for (const [view, selector, cell, radius] of [
   ["1941,1051,5.5", ".party-guest", party.cell, 75],
@@ -250,4 +227,36 @@ test("fingers hovering near two samples per pixel keep the existing rail layout"
   );
   await expect(middle).toBeInViewport();
   await touch(page, "touchend", 0);
+});
+
+test("station margins retain previews and sharpen as they enter the screen", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(0));
+  await page.goto("/?view=1046,-89,6");
+  const middle = page.locator('.station-track[src$="/track-mid-1088.webp"]');
+  const close = page.locator('.station-track[src$="/track-detail-1088.webp"]');
+  const coaches = page.locator('.train-car[data-route="arverio"]:visible');
+  await expect(coaches).toHaveCount(3);
+  await page.waitForLoadState("networkidle");
+  const west = coaches.first();
+  const pixels = () =>
+    west.evaluate((node: HTMLCanvasElement) => {
+      const data = node.getContext("2d")?.getImageData(0, 0, node.width, node.height).data;
+      return data?.some((value, i) => i % 4 === 3 && value > 200) ? node.width : 0;
+    });
+  await expect.poll(pixels).toBe(station.cell);
+  await expect(middle).toBeAttached();
+  await expect(close).toHaveCount(0);
+  await expect(page.locator('.station-track[src$="/track-detail-1024.webp"]')).toBeInViewport();
+  // Pan west with two fingers at constant distance, then east across the platform.
+  for (const offset of [160, -170, -170]) {
+    await touch(page, "touchstart", 80, -offset / 2);
+    await touch(page, "touchmove", 80, offset / 2);
+    await touch(page, "touchend", 0);
+    if (offset > 0) {
+      await expect.poll(pixels).toBeGreaterThan(station.cell);
+      await expect(west).toBeInViewport();
+    }
+  }
+  await expect(close).toBeInViewport();
+  await expect.poll(() => close.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1024);
 });

@@ -1,5 +1,6 @@
 import { devices, expect, test } from "@playwright/test";
 import venues from "../../src/data/venues/venue-views.json";
+import { touch } from "./pinch";
 
 const { viewport, deviceScaleFactor, isMobile, hasTouch, userAgent } = devices["iPhone 13"];
 test.use({
@@ -12,67 +13,91 @@ test.use({
   userAgent,
 });
 
-test("the playground settles on the first frame after each iPhone pinch", async ({ page }) => {
-  await page.goto(`/?view=${venues["schlosspark-spielplatz"].point.join(",")},6`);
+const playground = venues["schlosspark-spielplatz"].point.join(",");
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.install({ time: new Date(-1000) });
+  await page.clock.pauseAt(new Date(0));
+});
+
+test("the playground eases with the map and accepts a second pinch during release", async ({
+  page,
+}) => {
+  await page.goto(`/?view=${playground},6`);
   const decks = page.locator('[data-route="decks"]');
   await expect(decks).toBeInViewport();
   await page.waitForLoadState("networkidle");
-
-  // Both gestures finish between quarter levels. A second pinch must work
-  // immediately, even during the first 250 ms after lifting the fingers.
-  const widths = await decks.evaluate(async (node: HTMLCanvasElement) => {
-    const map = node.closest(".map-canvas");
-    const pane = node.closest(".leaflet-traffic-pane");
-    if (!map || !pane) throw Error("Missing playground layer");
-    const box = map.getBoundingClientRect();
-    const touch = (type: string, radius: number) => {
-      const touches = radius
-        ? [-1, 1].map((side, identifier) => ({
-            target: map,
-            identifier,
-            clientX: box.x + box.width / 2 + side * radius,
-            clientY: box.y + box.height / 2,
-          }))
-        : [];
-      map.dispatchEvent(
-        Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
-          touches,
-          targetTouches: touches,
-          changedTouches: touches,
-        }),
-      );
-    };
-    const width = () => node.getBoundingClientRect().width;
-    const initial = width();
-    const frames = [];
-    for (const [from, to] of [
-      [60, 130],
-      [135, 65],
-    ]) {
-      touch("touchstart", from);
-      touch("touchmove", to);
-      await new Promise(requestAnimationFrame);
-      const held = width() / initial;
-      touch("touchend", 0);
-      await new Promise(requestAnimationFrame);
+  const width = () =>
+    decks.evaluate((node: HTMLCanvasElement) => {
+      const pane = node.closest(".leaflet-traffic-pane");
       const pixels = node.getContext("2d")?.getImageData(0, 0, node.width, node.height).data;
-      const painted =
-        node.checkVisibility({ visibilityProperty: true }) &&
-        pixels?.some((value, i) => i % 4 === 3 && value > 200);
-      frames.push({
-        held,
-        released: width() / initial,
-        painted,
-        transitions: pane.getAnimations().length,
-      });
-    }
-    return frames;
-  });
-  expect(widths[0].held).toBeCloseTo(130 / 60, 2);
-  expect(widths[0].released).toBeCloseTo(2, 2);
-  expect(widths[1].held).toBeCloseTo((2 * 65) / 135, 2);
-  expect(widths[1].released).toBeCloseTo(1, 2);
-  expect(widths.map((frame) => frame.transitions)).toEqual([0, 0]);
-  expect(widths.every((frame) => frame.painted)).toBe(true);
+      if (
+        !pane ||
+        pane.getAnimations().length ||
+        !node.checkVisibility({ visibilityProperty: true }) ||
+        !pixels?.some((value, i) => i % 4 === 3 && value > 200)
+      )
+        return 0;
+      return node.getBoundingClientRect().width;
+    });
+  const initial = await width();
+  expect(initial).toBeGreaterThan(0);
+  // Interrupt the first correction. Let the second one run to completion.
+  for (const [from, to, start, target] of [
+    [60, 130, 1, 2],
+    [135, 65, 2, 1],
+  ]) {
+    await touch(page, "touchstart", from);
+    await touch(page, "touchmove", to);
+    await page.clock.runFor(32);
+    const held = (await width()) / initial;
+    expect(held).toBeCloseTo((start * to) / from, 2);
+    await touch(page, "touchend", 0);
+    await page.clock.runFor(32);
+    const released = (await width()) / initial;
+    expect(released).toBeGreaterThan(Math.min(held, target));
+    expect(released).toBeLessThan(Math.max(held, target));
+  }
+  await page.clock.runFor(160);
+  expect((await width()) / initial).toBeCloseTo(1, 2);
   await expect(decks).toBeInViewport();
+});
+
+test("two rapid zoom taps ease in order without a CSS transition", async ({ page }) => {
+  await page.goto(`/?view=${playground},6`);
+  const decks = page.locator('[data-route="decks"]');
+  await expect(decks).toBeInViewport();
+  const width = () => decks.evaluate((node) => node.getBoundingClientRect().width);
+  const initial = await width();
+  const zoomIn = page.getByRole("button", { name: "Vergrößern" });
+  await zoomIn.tap();
+  await zoomIn.tap();
+  await page.clock.runFor(80);
+  const ratio = (await width()) / initial;
+  expect(ratio).toBeGreaterThan(1);
+  expect(ratio).toBeLessThan(Math.SQRT2);
+  await expect(page.locator(".leaflet-zoom-anim")).toHaveCount(0);
+  await page.clock.runFor(450);
+  expect((await width()) / initial).toBeCloseTo(2, 2);
+  await expect(page).toHaveURL((url) => url.searchParams.get("view")?.endsWith(",7") === true);
+});
+
+test("an exact pinch at maximum zoom updates the controls with reduced motion", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(`/?view=${playground},7`);
+  const zoomIn = page.getByRole("button", { name: "Vergrößern" });
+  await expect(zoomIn).toBeEnabled();
+  const decks = page.locator('[data-route="decks"]');
+  await expect(decks).toBeInViewport();
+  const width = () => decks.evaluate((node) => node.getBoundingClientRect().width);
+  const initial = await width();
+  await touch(page, "touchstart", 50);
+  await touch(page, "touchmove", 150);
+  await page.clock.runFor(32);
+  await expect.poll(width).toBeCloseTo(2 * initial);
+  await touch(page, "touchend", 0);
+  await expect(zoomIn).toBeDisabled();
+  await expect(page.locator(".leaflet-traffic-pane")).toHaveCSS("zoom", "32");
 });

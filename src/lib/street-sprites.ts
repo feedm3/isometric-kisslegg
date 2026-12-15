@@ -105,6 +105,7 @@ export function streetSprite(
   book: Awaited<ReturnType<typeof loadSprites>> & {
     paintFrame?: (ctx: CanvasRenderingContext2D, frame: number) => void;
     model?: (frame: number, pose: number) => DetailModel | undefined;
+    needsDetail?: (frame: number, x: number, y: number, view: View) => boolean;
     cleanFrame?: (ctx: CanvasRenderingContext2D, frame: number) => void;
     shadow?: (frame: number, pose: number) => CastShadow | undefined;
     // Paints a clipped vehicle together with its shadow and returns true.
@@ -227,7 +228,7 @@ export function streetSprite(
     const sampled = mix < 0.5 ? pose : next;
     const frame = fixedPoint ? sampled : data.getUint16(sampled * 6 + 4, true);
     if (detail) {
-      if (!view.deferDetail) detailActive = true;
+      if (!view.deferDetail) detailActive = book.needsDetail?.(frame, x, y, view) ?? true;
       detail(frame, detailActive ? (view.density ?? density) : density, sampled);
       return;
     }

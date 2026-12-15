@@ -1,4 +1,4 @@
-import { type CastShadow, coachShadow } from "./cast-shadow";
+import { type CastShadow, coachShadow, shadowBounds } from "./cast-shadow";
 import { bindActor } from "./map-actor";
 import { fetchMapAsset, mapAsset, mapImage } from "./map-asset";
 import { maskedSprites } from "./masked-sprites";
@@ -26,6 +26,18 @@ type Index = {
     height: number;
   }[];
 };
+
+// Keep previews throughout the scene buffer. Full resolution only needs
+// the 32 CSS pixels of lead-in beyond the viewport, even at maximum zoom.
+function nearScreen(view: View, left: number, top: number, right: number, bottom: number) {
+  const inset = Math.min(16, view.padding ?? 0);
+  return (
+    left <= view.right - inset &&
+    right >= view.left + inset &&
+    top <= view.bottom - inset &&
+    bottom >= view.top + inset
+  );
+}
 
 async function asset(name: string, signal: AbortSignal) {
   const response = await fetchMapAsset(`station/${name}`, { signal });
@@ -106,10 +118,20 @@ export async function stationTrains(
     const cast = coachShadow(length, Number(heading), true, cab !== "1");
     return [cast, { ...cast, clipped: true }];
   });
+  // The cast includes the footprint of this heading. Allow for the nose,
+  // antialiasing and the full height of the roof above the ground anchor.
+  const bounds = shadows.map((pair) => pair && shadowBounds(pair[0]));
+  const roof = (index.cell / 2 - frame.top) / index.density;
   const book = {
     ...index,
     data,
     sheet,
+    needsDetail(i: number, x: number, y: number, view: View) {
+      const box = bounds[variants[i].base];
+      return (
+        !box || nearScreen(view, x + box.left - 2, y - roof, x + box.right + 2, y + box.bottom + 2)
+      );
+    },
     shadow(i: number) {
       const { base, mask } = variants[i];
       return shadows[base]?.[mask ? 1 : 0];
@@ -189,7 +211,11 @@ export async function stationTrains(
       // hysteresis prevents repeated 16× decodes as fingers hover around 4×.
       const lastSource = img?.dataset.source;
       const middleLimit = lastSource ? (lastSource === file ? 3.75 : 4.25) : 4;
-      const useMiddle = density <= middleLimit || (view.deferDetail && lastSource !== file);
+      const useMiddle =
+        density <= middleLimit ||
+        (view.deferDetail
+          ? lastSource !== file
+          : !nearScreen(view, left, top, left + width, top + height));
       const source =
         middle && !failed.has(middle) && (useMiddle || failed.has(file)) ? middle : file;
       if (lastSource === source) continue;

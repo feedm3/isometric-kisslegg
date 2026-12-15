@@ -84,9 +84,9 @@ for (const [wideView, x, y, from, to, endRadius] of [
       const hold = performance.now();
       while (performance.now() - hold < 120) await sample();
       touch("touchend", 0);
-      do {
-        await sample();
-      } while (map.querySelector(".leaflet-zoom-anim"));
+      // Sample the whole release, including a non-CSS camera correction.
+      const release = performance.now();
+      while (performance.now() - release < 300) await sample();
       return samples;
     }, endRadius);
     await expect(page).toHaveURL(

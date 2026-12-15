@@ -45,7 +45,33 @@ const leafletMap = L.Map.prototype as L.Map & {
   _move(center: L.LatLng, zoom?: number, data?: { pinch?: boolean }, silent?: boolean): L.Map;
   _moveEnd(zoomChanged: boolean): L.Map;
 };
+function touchWebKit() {
+  return (
+    L.Browser.webkit && !L.Browser.chrome && window.matchMedia("(any-pointer: coarse)").matches
+  );
+}
+
+function reducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 class AtlasViewport extends L.Map {
+  private correction?: { frame: number; finish: () => void };
+
+  zoomInProgress() {
+    return !!this.correction || this.getPane("mapPane")?.classList.contains("leaflet-zoom-anim");
+  }
+
+  finishZoom() {
+    this.correction?.finish();
+  }
+
+  override remove() {
+    if (this.correction) cancelAnimationFrame(this.correction.frame);
+    this.correction = undefined;
+    return super.remove();
+  }
+
   private landOffset(center: L.Point, zoom: number) {
     const scale = this.getZoomScale(zoom, atlas.nativeZoom);
     const target = limitToLand(center.x / scale, center.y / scale);
@@ -67,26 +93,51 @@ class AtlasViewport extends L.Map {
   }
 
   _animateZoom(center: L.LatLng, zoom: number, startAnim?: boolean, noUpdate?: boolean) {
-    // On iOS the entire scene pane can disappear for Leaflet's 250 ms CSS
-    // transition. Keep live pinch frames, then settle all layers together.
-    // TouchZoom already fired zoomstart. Even an exact snap needs zoomend
-    // to restore detail and resume the follow camera.
-    if (
-      L.Browser.webkit &&
-      !L.Browser.chrome &&
-      window.matchMedia("(any-pointer: coarse)").matches
-    ) {
-      // The last touchmove may have shifted the center without changing
-      // zoom. Reproject the tile grid and overlays in that case too.
+    // A document touchend or a queued button zoom can outlive the map.
+    if (!this.getPane("mapPane")) return;
+    if (!touchWebKit()) {
+      leafletMap._animateZoom.call(this, this.landCenter(center), zoom, startAnim, noUpdate);
+      return;
+    }
+
+    // On iOS Leaflet's CSS transition can blank the whole scene pane. Use
+    // the live pinch path for releases, buttons and double taps alike.
+    this.finishZoom();
+    const from = this.getCenter();
+    const initial = this.getZoom();
+    const finish = () => {
+      if (this.correction) cancelAnimationFrame(this.correction.frame);
+      this.correction = undefined;
+      // Even at an exact snap, reproject the final center, restore Retina
+      // detail and pair zoomstart with zoomend so following can resume.
       this._move(center, zoom, undefined, true);
       this.fire("zoom").fire("move");
       leafletMap._moveEnd.call(this, true);
-      return;
-    }
-    leafletMap._animateZoom.call(this, this.landCenter(center), zoom, startAnim, noUpdate);
+    };
+    if (initial === zoom || reducedMotion()) return finish();
+
+    const start = performance.now();
+    const ratio = this.getZoomScale(zoom, initial);
+    const step = () => {
+      const t = (performance.now() - start) / 140;
+      if (t >= 1) return finish();
+      const progress = 1 - (1 - t) ** 3;
+      const scale = 1 + (ratio - 1) * progress;
+      // Interpolate in screen space to keep a double tap's anchor fixed.
+      const mix = (progress * ratio) / scale;
+      const at = L.latLng(
+        from.lat + (center.lat - from.lat) * mix,
+        from.lng + (center.lng - from.lng) * mix,
+      );
+      correction.frame = requestAnimationFrame(step);
+      this._move(at, this.getScaleZoom(scale, initial), { pinch: true });
+    };
+    const correction = { frame: requestAnimationFrame(step), finish };
+    this.correction = correction;
   }
 
   _move(center: L.LatLng, zoom = this.getZoom(), data?: { pinch?: boolean }, silent?: boolean) {
+    if (!this.getPane("mapPane")) return this;
     return leafletMap._move.call(this, this.landCenter(center), zoom, data, silent);
   }
 
@@ -137,6 +188,7 @@ class AtlasViewport extends L.Map {
   }
 
   override setView(center: L.LatLngExpression, zoom?: number, options?: L.ZoomPanOptions) {
+    this.finishZoom();
     if (this.sharedView && zoom !== undefined) {
       const target = Math.max(this.getMinZoom(), Math.min(this.getMaxZoom(), zoom));
       this.allowSharedFrame(target, this.getSize());
@@ -174,10 +226,18 @@ export function createMap(node: HTMLElement, options: Options) {
     bounceAtZoomLimits: false,
     zoomSnap: 0.25,
     zoomDelta: 0.5,
-    zoomAnimation: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    // Route exact snaps through _animateZoom even with reduced motion.
+    // Leaflet's _resetView skips zoomend when the last live zoom matches.
+    zoomAnimation: touchWebKit() || !reducedMotion(),
     fadeAnimation: false,
     maxBoundsViscosity: 1,
     keyboard: true,
+  });
+  // Finish before Leaflet reads the starting scale and anchor of a new gesture.
+  node.addEventListener("touchstart", () => map.finishZoom(), {
+    capture: true,
+    passive: true,
+    signal: abort.signal,
   });
   map.constrainDrag();
   const coord = (pixel: number[]) => map.unproject(L.point(pixel[0], pixel[1]), atlas.nativeZoom);
@@ -233,7 +293,7 @@ export function createMap(node: HTMLElement, options: Options) {
     if ((!destination && !cameraActions.length) || cameraFrame) return;
     cameraFrame = requestAnimationFrame(() => {
       cameraFrame = 0;
-      if (map.getPane("mapPane")?.classList.contains("leaflet-zoom-anim")) return;
+      if (map.zoomInProgress()) return;
       const action = destination ?? cameraActions.shift();
       destination = undefined;
       action?.();

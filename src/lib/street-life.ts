@@ -161,13 +161,12 @@ export function streetLife(
   function zoomed() {
     startingDensity = 0;
     transition = undefined;
-    sync();
+    // Leaflet immediately emits moveend, which paints the settled view once.
   }
-  // Nearby sheets can finish together. Share their next scheduling pass.
+  // Share one pass for nearby sheets and camera moves. When paused,
+  // a synchronous moveend cancels the queued move before it can draw twice.
   function requestSync() {
-    if (signal.aborted) return;
-    if (!playing) sync();
-    else if (!cameraFrame) cameraFrame = requestAnimationFrame(sync);
+    if (!signal.aborted && !cameraFrame) cameraFrame = requestAnimationFrame(sync);
   }
   function artworkReady(scene: Scene) {
     if (!scene.paint || !scene.visible || document.hidden || signal.aborted) return;
