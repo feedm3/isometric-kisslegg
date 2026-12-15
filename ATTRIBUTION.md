@@ -180,8 +180,10 @@ and checksums for nine scenes. The remaining three use the following evidence.
 
 - **Da bist du ja!** [DB](https://db.info/kisslegg) and the [station plan](docs/place-context.md)
   establish the passenger setting. The family stands on the asphalt approach
-  east of the building, near the Bahnhofstraße crossing. The mapped beer
-  garden and platform are clear.
+  east of the building, near the Bahnhofstraße crossing. The yard beside
+  them is mapped as a beer garden in the credited
+  OpenStreetMap extract. Its furniture, guests and waitress are imaginary. The
+  platform is clear.
 - **Einmal um den Bären, bitte!** The [Verkehrs- und Gewerbeverein](https://vgv-kisslegg.de/service)
   places the children's flea market in the Schlosspark. The blanket occupies
   a patch of open grass east of a tree, inside the park polygon. Individual

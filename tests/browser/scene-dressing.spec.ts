@@ -322,11 +322,13 @@ test("the herd and the farm dog react on the beat of their stories", async ({ pa
       });
   // Loop seconds of the calm pose and of the reaction: the calf sneezes
   // 3.4 s into its 6 s, the cat leaps 2.5 s into its 5 s. At the flea market
-  // the younger brother hops when the robot arrives, 3 s into the 6 s.
+  // the younger brother hops when the robot arrives, 3 s into the 6 s. The
+  // station's regulars raise their mugs while the child is up, from 1.8 s.
   for (const [id, name, calm, beat, rise] of [
     ["hatschi", "kuh-schreck", 500, 4000, 1.2],
     ["heuballett", "hund", 500, 2500, 0.4],
     ["baerenexpress", "spielzeug", 500, 3250, 0.3],
+    ["endlich-da", "stammtisch", 0, 2500, 0.5],
   ] as const) {
     const site = encounters.find((entry) => entry.id === id);
     if (!site) throw Error(`Missing ${id}`);

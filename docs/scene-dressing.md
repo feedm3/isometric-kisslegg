@@ -459,7 +459,36 @@ The dressing adds 176.4 KB: 0.9 KB and 3.2 KB of ground, and 22.2 KB to
 close tier two more. Base and close views: `baerenexpress-after-{z4,z6,phone}`
 in the review set.
 
-### Station platform
+### `endlich-da`
 
-Not dressed yet. Waiting passengers around `endlich-da` must first be
-checked against the train schedule and the station's masks.
+[beer_garden_dressing.py](../scripts/map/beer_garden_dressing.py). The
+reunion happens beside the station's beer garden, which used to be an empty
+yard. The child is up in the air from pose 14 to 34 of 48. Four cells:
+
+| Cell | Offset | What happens |
+| --- | --- | --- |
+| `stammtisch` | (26, −12.5) | Three regulars raise their mugs to the two. The fourth sits with his back to them and turns round. Their dog hops along. |
+| `familie` | (47, −21) | Grandmother claps under the parasol. The boy hops and points at the heart balloon. |
+| `bedienung` | (13, −13) | The waitress stops with four full mugs, looks over her shoulder and waves. |
+| `lichter` | (30, −29) | A free table under a string of lights. It stands still. |
+
+The ground layer holds four hedge troughs along the garden's front, the menu
+board and two tubs of flowers. The furniture is laid out in metres along
+that front, so it runs parallel to Bahnhofstraße.
+
+**Survey.** Everything stands in the OSM beer garden (`amenity=biergarten`),
+its troughs on the front edge. No walker pose crosses a cell. All four cells
+bake fully visible. The platform is not part of the scene.
+
+| Subject | Painted | Reference |
+| --- | --- | --- |
+| Table and benches | 2.2 m long, 0.77 m and 0.45 m tall | A folding beer table set |
+| Guests | the shared adult figure | The story's parent at 1.0 |
+| Boy | 0.66 of the shared figure | The story's child at 0.63 |
+| Parasol | 2.0 m across, 3.4 m tall | The market's parasol. Its rim clears the seated guests |
+| String of lights | 3 m up | Above the shared figure with a raised arm, 2.4 m |
+| Hedge trough | 1.5 m long, 0.95 m tall | A planter that closes off a terrace |
+| Mug | 0.95 px with its foam, 0.3 m | A half-litre mug is 0.16 m. Enlarged so that the toast reads |
+
+The dressing adds 89.9 KB: 1.4 KB and 5.5 KB of ground and 83.0 KB for the
+cells over three tiers.

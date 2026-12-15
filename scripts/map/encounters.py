@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import beer_garden_dressing
 import cafe_dressing
 import cosmic_dressing
 import cosmic_scenes
@@ -353,7 +354,7 @@ DRESSINGS |= paddock_dressing.DRESSING | pasture_dressing.DRESSING
 DRESSINGS |= haymaking_dressing.DRESSING
 DRESSINGS |= keeper_dressing.DRESSING | kickabout_dressing.DRESSING
 DRESSINGS |= wedding_dressing.DRESSING | cafe_dressing.DRESSING
-DRESSINGS |= flea_market_dressing.DRESSING
+DRESSINGS |= flea_market_dressing.DRESSING | beer_garden_dressing.DRESSING
 
 
 def bake(destination, only=()):
