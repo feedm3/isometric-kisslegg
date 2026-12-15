@@ -20,8 +20,10 @@ const bounds = (points: number[][]) => ({
 });
 
 test("vehicles use the sun and the camera of the baked scenery", () => {
-  const landscape = readFileSync("scripts/map/landscape.py", "utf8");
-  const baked = /x \+ \(z - z0\) \* ([\d.]+), y \+ \(z - z0\) \* ([\d.]+)/.exec(landscape);
+  // The bakers share one sun: scripts/map/sun.py feeds the terrain, the painters and the figures.
+  const baked = /^EAST, NORTH = ([\d.]+), ([\d.]+)/m.exec(
+    readFileSync("scripts/map/sun.py", "utf8"),
+  );
   expect(baked?.slice(1).map(Number)).toEqual([sun.east, sun.north]);
 
   const raster = readFileSync("scripts/map/raster.py", "utf8");
