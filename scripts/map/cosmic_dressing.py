@@ -81,7 +81,18 @@ def meadow(p):
     for x, y in ((-27, 8.5), (27, -2.5), (6, 14.5), (-27, -10.5)):
         cowpat(p, x, y)
     for i, (x, y) in enumerate(
-        ((-33, 9), (-30, -3), (-20, -17), (-8, 16), (3, -16), (22, 15), (31, 5), (34, -12), (12, -19), (-36, -9))
+        (
+            (-33, 9),
+            (-30, -3),
+            (-20, -17),
+            (-8, 16),
+            (3, -16),
+            (22, 15),
+            (31, 5),
+            (34, -12),
+            (12, -19),
+            (-36, -9),
+        )
     ):
         tuft(p, x, y, (GOLD, LINEN, PINK)[i % 3])
 
@@ -131,8 +142,10 @@ def unimpressed(p, t):
 
 def retreat(t):
     """Steps back from the descending saucer and creeps closer again."""
-    return ease(t, 0.04, 0.2) - ease(t, 0.42, 0.7) + 0.55 * (
-        ease(t, 0.8, 0.88) - ease(t, 0.9, 1)
+    return (
+        ease(t, 0.04, 0.2)
+        - ease(t, 0.42, 0.7)
+        + 0.55 * (ease(t, 0.8, 0.88) - ease(t, 0.9, 1))
     )
 
 

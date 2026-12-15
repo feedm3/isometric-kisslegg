@@ -49,6 +49,8 @@ can be picked like any actor and shows the story's title.
   tiers. `pack_motion` stores the still part once, so keep the moving parts
   of a cell close together and let the rest stand still.
 - Nothing is requested until the camera reaches the story at zoom 2.5.
+  The market is the one dressing in the opening view of the town: it costs
+  that view six requests and 19.0 KB of base tier.
   [The browser check](../tests/browser/scene-dressing.spec.ts) visits an
   unrelated area first, then measures every response and the position of
   the ground layer and each cell against the story's canvas.
@@ -79,3 +81,59 @@ The cow is the pasture scene's animal with a movable head: 2.4 m from tail
 to muzzle and 1.53 m at the withers, against about 1.45 m for a grown
 Fleckvieh cow. The ears and poll reach 1.7 m. The whole dressing lies in the
 OSM meadow of the story, more than 20 m from the nearest lane.
+
+### `apfel-im-hut`
+
+[market_dressing.py](../scripts/map/market_dressing.py). The apple and
+flower stalls of the story now stand in a Saturday market that follows the
+square up to the pavement of Schlossstraße. Five cells:
+
+| Cell | Offset | What happens |
+| --- | --- | --- |
+| `hutstand` | (−18, −5) | A hat seller with a stand and a table of straw hats. A shopper puts one on, looks left and right and takes it off again. |
+| `baecker` | (31, −9) | Bread stall and a cheese trailer. The baker hands a paper bag over the counter and the shopper lowers it into her basket. A child points at the cheese. |
+| `gemuese` | (22, −22.5) | Greengrocer, a honey table under a yellow parasol, two neighbours comparing baskets and a child whose balloon tugs at its string. |
+| `wurst` | (57, −12) | Butcher and a herb stand. A terrier on a slack lead jumps twice for the sausages on the rail and stays a metre short. |
+| `musik` | (49, −26) | An accordion player on a folding stool, an open case, a dancing child, a listener clapping in time and two pecking pigeons. Four bars fill the loop. |
+
+The ground layer carries what stands still and what a market leaves behind:
+wet paving round the flower buckets with a trickle to a drain, a cable ramp
+from the trailer to a supply pillar, cabbage leaves and paper scraps, stacks
+of empty crates, a sack truck, two parked bicycles and an A-board.
+
+Two props come from other stories. The hats are the straw hat with the blue
+ribbon that the helper at the apple stall wears. The wedge on the cheese
+trailer's shelf is `cosmic_scenes.emmental`, the cheese that
+[the saucer](cosmic-scenes.md) buys at Hagwies.
+
+**Survey.** Every stall, shopper and prop stands inside the OSM
+`amenity=marketplace` polygon, on the DOP20-derived paving of the
+Rathausplatz. The hats hanging from the stand overhang its foot by 0.23 m.
+The walkers' footpath ends 14 native pixels south of the story and the
+pavement of Schlossstraße passes behind the musicians: no walker's body
+overlaps a cell in any pose, and the nearest head is 2.3 native pixels in
+front of a walker's feet. Rows are 12 to 14 native pixels apart, about
+5.5 m, so that the shadow of one row ends before the next.
+
+**Scale.** Shoppers and traders are the shared figure of the story's own
+seller. Children are drawn at 0.70 and 0.72 of it, against 0.76 for the
+story's helper.
+
+| Subject | Painted | Reference |
+| --- | --- | --- |
+| Stall, post to post | 9.0 px, 2.4 m | The apple stall's awning: 10.7 px against 11.1 px here |
+| Eave and valance | 2.5 m and 2.4 m | Below the apple stall's 2.8 m, a common folding stall |
+| Counter board | 0.87 m | Apple stall 0.99 m, a trestle table 0.75 m to 0.9 m |
+| Cheese trailer | 3.0 m long, 2.9 m to the roof | A single-axle sales trailer |
+| Parasols | pole 3.1 m and 3.2 m, canopy 1.9 m and 2.1 m across | The story's flower parasol, pole 2.9 m |
+| Bicycle | 1.7 m long, handlebar 1.07 m, tyres 0.66 m | A 28-inch touring bicycle |
+| Sack truck | 1.2 m to the handle | A hand at 0.95 m on the shared figure |
+| A-board | 0.9 m | Hip of the shared figure |
+| Supply pillar | 1.1 m, 1.25 m with its cap | A market power pillar |
+| Terrier, begging upright | 2.4 px, 0.8 m to the ears | 0.38 of the shared figure, against about 0.35 for a fox terrier on its haunches beside an adult |
+| Pigeon | 1.5 px, 0.4 m with tail | 0.33 m in life. Kept a fifth larger so that the body covers a pixel at the base tier |
+
+Base and close views: `apfel-im-hut-after-{town,close,phone}` in the review
+set show the market at zoom 4.25 and 6.5 and in a 390 px viewport. The
+dressing adds 135.1 KB: 2.0 KB and 8.4 KB of ground, and 14.1 KB to 42.5 KB
+per cell over three tiers.

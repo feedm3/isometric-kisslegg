@@ -11,17 +11,25 @@ const folder = "/map/scene-dressing/";
 
 test("an unrelated area requests no scene dressing", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const requests: string[] = [];
-  page.on("request", (request) => {
-    if (request.url().includes(folder)) requests.push(request.url());
+  const responses: Response[] = [];
+  page.on("response", (response) => {
+    if (response.url().includes(folder)) responses.push(response);
   });
   await page.goto("/#segelflug");
   await expect(page.locator(".sailplane").first()).toBeAttached();
   await page.waitForLoadState("networkidle");
-  // The town centre at its opening zoom is too far out for any dressing.
+  expect(responses.map((response) => response.url())).toEqual([]);
+  // The opening view shows the Rathausplatz from afar. It may fetch the base
+  // tier of the market around it, and nothing of a scene outside the town.
   await page.goto("/");
   await page.waitForLoadState("networkidle");
-  expect(requests).toEqual([]);
+  let bytes = 0;
+  for (const response of responses) {
+    const path = response.url().split(folder)[1];
+    expect(path).toMatch(/^apfel-im-hut\/(ground|[a-z]+\/actors\.rgba)\.webp$/);
+    bytes += (await response.body()).length;
+  }
+  expect(bytes).toBeLessThan(25_000);
 });
 
 for (const [id, around] of Object.entries(cells)) {
@@ -142,4 +150,43 @@ test("the cows around the saucer move with it and open its story", async ({ page
   });
   await page.mouse.click(flank.x, flank.y);
   await expect(page.locator(".discovery-caption")).toContainText("Einmal Allgäuer, bitte!");
+});
+
+test("the market rows stand behind the apple stall and open its story", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const site = encounters.find((entry) => entry.id === "apfel-im-hut");
+  if (!site) throw Error("Missing market");
+  await page.clock.setFixedTime(new Date(0));
+  await page.goto(`/?view=${site.point.join(",")},6`);
+  const story = page.locator('canvas[data-map-activity="apfel-im-hut"]');
+  const cell = (name: string) =>
+    page.locator(`canvas[data-actor^="scene-dressing/apfel-im-hut/${name}/"]`);
+  const order = (canvas: typeof story) =>
+    canvas.evaluate((node) => Number(getComputedStyle(node).zIndex));
+  await expect.poll(() => painted(cell("baecker"))).toBe(true);
+  await page.waitForLoadState("networkidle");
+  // Every row lies north of the story, so the apple stall is drawn over them.
+  const front = await order(story);
+  for (const name of Object.keys(cells["apfel-im-hut"]))
+    expect(await order(cell(name)), name).toBeLessThan(front);
+  // The musicians play behind the butcher's row.
+  expect(await order(cell("musik"))).toBeLessThan(await order(cell("wurst")));
+  // Ochre awning stripe of the bread stall: sunlit tone of #d99a3a.
+  const stripe = await cell("baecker").evaluate((canvas: HTMLCanvasElement) => {
+    const box = canvas.getBoundingClientRect();
+    const pixels = canvas.getContext("2d")?.getImageData(0, 0, canvas.width, canvas.height).data;
+    if (!pixels) throw Error("No canvas");
+    for (let i = 0; i < pixels.length; i += 4) {
+      const [r, g, b, a] = pixels.subarray(i, i + 4);
+      if (a !== 255 || r < 200 || g < 130 || g > 175 || b > 90) continue;
+      const pixel = i / 4;
+      return {
+        x: box.x + (((pixel % canvas.width) + 2.5) * box.width) / canvas.width,
+        y: box.y + ((Math.floor(pixel / canvas.width) + 2.5) * box.height) / canvas.height,
+      };
+    }
+    throw Error("Awning missing");
+  });
+  await page.mouse.click(stripe.x, stripe.y);
+  await expect(page.locator(".discovery-caption")).toContainText("Ein Apfel im Hut");
 });

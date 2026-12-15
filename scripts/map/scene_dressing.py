@@ -8,8 +8,8 @@ sun and survey masks. `encounters.py` bakes the entries registered there.
 """
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable
 
 import numpy as np
 import sun
@@ -116,7 +116,10 @@ class Ground(Paint):
 
     def ring(self, x, y, rx, ry, steps=40):
         return [
-            (x + rx * math.cos(math.tau * i / steps), y + ry * math.sin(math.tau * i / steps))
+            (
+                x + rx * math.cos(math.tau * i / steps),
+                y + ry * math.sin(math.tau * i / steps),
+            )
             for i in range(steps)
         ]
 
@@ -140,7 +143,12 @@ def survey(point, site, terrain, depth, xs, ys):
     density = depth.shape[1] / WIDTH
     xx = np.floor(xs * density).astype(int)
     yy = np.floor(ys * density).astype(int)
-    if xx[0] >= 0 and yy[0] >= 0 and xx[-1] < depth.shape[1] and yy[-1] < depth.shape[0]:
+    if (
+        xx[0] >= 0
+        and yy[0] >= 0
+        and xx[-1] < depth.shape[1]
+        and yy[-1] < depth.shape[0]
+    ):
         return ground(terrain, *site), depth[np.ix_(yy, xx)]
     from venue_survey import elevation, foreground
 
@@ -271,8 +279,7 @@ def tiers(folder, prefix, key, point, high, art, seconds):
 
 def union(boxes):
     return [
-        pick(edge)
-        for pick, edge in zip((min, min, max, max), zip(*boxes), strict=True)
+        pick(edge) for pick, edge in zip((min, min, max, max), zip(*boxes), strict=True)
     ]
 
 

@@ -158,7 +158,12 @@ def cow(
         ex = hx + 0.53 * side + 0.08 + 0.12 * raise_head
         ey = hy - 0.22 - 0.3 * lift
         if blink:
-            line([(ex - 0.2, ey), (ex, ey - 0.09), (ex + 0.18, ey + 0.02)], INK, 0.13, 1.27)
+            line(
+                [(ex - 0.2, ey), (ex, ey - 0.09), (ex + 0.18, ey + 0.02)],
+                INK,
+                0.13,
+                1.27,
+            )
         else:
             # Wide eyes show a rim of white when the animal stares upwards.
             if ears > 0.5:
@@ -204,9 +209,7 @@ def fence(p, a, b, *, posts=None, rails=(1.5, 2.9), height=3.6):
         p.ground((y0 + y1) / 2)
         for rail in rails:
             p.line([(x0, y0 - rail), (x1, y1 - rail)], RAIL_DARK, 0.42, rail / 3)
-            p.line(
-                [(x0, y0 - rail - 0.1), (x1, y1 - rail - 0.1)], RAIL, 0.22, rail / 3
-            )
+            p.line([(x0, y0 - rail - 0.1), (x1, y1 - rail - 0.1)], RAIL, 0.22, rail / 3)
     for x, y in points:
         p.ground(y)
         p.line([(x, y), (x, y - height)], RAIL_DARK, 0.62, height / 3)
@@ -219,7 +222,12 @@ def trough(p, x, y, *, water="#7fb7c9", length=5.2):
     half = length / 2
     p.ground(y)
     for side in (-1, 1):
-        p.line([(x + side * (half - 0.6), y), (x + side * (half - 0.6), y - 0.9)], INK, 0.3, 0.2)
+        p.line(
+            [(x + side * (half - 0.6), y), (x + side * (half - 0.6), y - 0.9)],
+            INK,
+            0.3,
+            0.2,
+        )
     p.poly(
         [
             (x - half, y - 1.9),
@@ -239,9 +247,7 @@ def trough(p, x, y, *, water="#7fb7c9", length=5.2):
 def crate(p, x, y, tone=HONEY, fill=None, width=2.4):
     """A slatted crate, 0.6 m wide, with optional produce heaped inside."""
     p.ground(y)
-    p.poly(
-        [(x, y - 1.1), (x + width, y - 1.1), (x + width, y), (x, y)], WOOD, 0.2
-    )
+    p.poly([(x, y - 1.1), (x + width, y - 1.1), (x + width, y), (x, y)], WOOD, 0.2)
     for dy in (-0.82, -0.3):
         p.line([(x + 0.05, y + dy), (x + width - 0.05, y + dy)], tone, 0.26, 0.22)
     if fill:

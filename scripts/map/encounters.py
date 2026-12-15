@@ -21,6 +21,7 @@ import dinosaurs
 import farm_scenes
 import forest_scenes
 import lakeside_scene
+import market_dressing
 import market_scene
 import meadow_scene
 import moor_scenes
@@ -339,7 +340,7 @@ SCENES = [
 ]
 FRAMES = 48
 # What stands and lives around a story scene: see scene_dressing.py.
-DRESSINGS = {**cosmic_dressing.DRESSING}
+DRESSINGS = {**cosmic_dressing.DRESSING, **market_dressing.DRESSING}
 
 
 def bake(destination, only=()):
