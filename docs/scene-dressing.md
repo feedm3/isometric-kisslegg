@@ -203,3 +203,38 @@ cover its eastern end. The bake fails if a cell is less than 99% visible.
 
 The dressing adds 44.6 KB: 1.1 KB and 4.1 KB of ground, 18.9 KB and 20.5 KB
 for the cells.
+
+### `hochzeitsfoto` and `bluetenregen`
+
+[wedding_dressing.py](../scripts/map/wedding_dressing.py). The two stories
+run at the same time on one lawn, 11 m apart, on the same six-second clock.
+The site is dressed once. The photograph carries the ground layer, the
+guests and the car. The petal shower gains one cell and no ground layer, so
+nothing is drawn twice and no box of one dressing overlaps the other story.
+
+| Story | Cell | Offset | What happens |
+| --- | --- | --- | --- |
+| `hochzeitsfoto` | `gaeste` | (−15, 11.5) | Four guests and a bar table behind the photographer. When the dog is in the air at phase 0.5 the woman in the hat covers her mouth, her neighbour lowers his phone, a third points and the boy hops twice with his arms up. |
+| `hochzeitsfoto` | `auto` | (22, 9.5) | A cream small car, one pose: a bouquet on the bonnet, ribbons to the windscreen, a heart on the door and three tins on strings. |
+| `bluetenregen` | `petalkind` | (6, 7) | A toddler in a sun hat sets off after the petals are thrown at 0.24, hops for them twice and trots back. Three petals tumble ahead of the child. |
+
+The ground layer scatters 46 petals in the grass before the arch and puts
+the photographer's open camera bag and a spare lens behind the tripod.
+
+**Survey.** All of it stands on the OSM meadow of the stories, in front of
+the surveyed forecourt. The service lane Bärenweiler passes south of the
+lawn: the car's tins are 3.6 m from its centre line and the toddler 7.8 m.
+The forecourt is a strip 9 native pixels deep along the wall, too narrow for
+a car, so the car stands on the lawn as it would for the photographs.
+
+| Subject | Painted | Reference |
+| --- | --- | --- |
+| Guests | 0.95 to 1.0 of the shared figure | The story's photographer at 1.0 |
+| Boy | 0.66, 4.0 px | The petal shower's flower child at 0.73 |
+| Toddler | 0.58, 3.6 px with the hat | About 1.0 m beside an adult of 1.75 m |
+| Car | 15.7 px, 4.1 m long, 1.45 m to the roof edge | The atlas passenger car is 4.41 m. A small car of the sixties is 3.9 m to 4.2 m |
+| Bar table | 3.3 px, 1.1 m, top 0.76 m across | An adult's elbow at 1.1 m |
+| Camera bag | 2.4 px, 0.63 m wide | A photographer's shoulder bag |
+
+The dressing adds 45.8 KB to the photograph (0.8 KB and 2.3 KB of ground,
+38.9 KB for the guests, 3.8 KB for the car) and 22.4 KB to the petal shower.

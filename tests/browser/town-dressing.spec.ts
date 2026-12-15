@@ -7,6 +7,8 @@ import { painted } from "./neighbourhood-helpers";
 const scenes = [
   ["glanzparade", "reihe", "Den hält doch keiner!", 2500],
   ["doppelpass", "zaungast", "Doppelpass auf dem Bolzplatz", 2500],
+  ["hochzeitsfoto", "gaeste", "Alle mal lächeln!", 3000],
+  ["bluetenregen", "petalkind", "Opa blüht auf", 3000],
 ] as const;
 
 const view = (id: string) => {
@@ -56,3 +58,29 @@ for (const [id, name, title, moment] of scenes) {
     await expect(page.locator(".discovery-caption")).toContainText(title);
   });
 }
+
+test("one wedding party serves both stories on the green", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(new Date(3000));
+  await page.goto(view("hochzeitsfoto"));
+  const car = cell(page, "hochzeitsfoto", "auto");
+  const guests = cell(page, "hochzeitsfoto", "gaeste");
+  const toddler = cell(page, "bluetenregen", "petalkind");
+  for (const canvas of [car, guests, toddler]) await expect.poll(() => painted(canvas)).toBe(true);
+  // Only the photograph carries a ground layer. The petal shower adds none.
+  await expect(
+    page.locator('img.scene-decor-tile[src*="/scene-dressing/hochzeitsfoto/"]'),
+  ).toBeVisible();
+  await expect(page.locator('img[src*="/scene-dressing/bluetenregen/"]')).toHaveCount(0);
+  // Cream body of the parked car: sunlit tone of #f2e8cf.
+  const cream = await car.evaluate((node: HTMLCanvasElement) => {
+    const pixels = node.getContext("2d")?.getImageData(0, 0, node.width, node.height).data;
+    if (!pixels) throw Error("No canvas");
+    let count = 0;
+    for (let i = 0; i < pixels.length; i += 4)
+      if (pixels[i + 3] === 255 && pixels[i] > 215 && pixels[i + 1] > 205 && pixels[i + 2] > 170)
+        count++;
+    return count / (node.width * node.height);
+  });
+  expect(cream).toBeGreaterThan(0.1);
+});

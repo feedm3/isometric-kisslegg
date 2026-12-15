@@ -307,10 +307,12 @@ the story confirms only that a Saturday food market is held there. No
 trader, stand layout or product range is documented. At the Rötenbacher
 Straße pitch the squad on the bench and in the waiting line, the coach and
 their kit are invented, as are the onlookers, the dog and the bicycles at
-the Bolzplatz Am Sonnenbühl. The dressing uses the same OSM, LGL terrain
-and survey sources as its story for positioning and foreground masks, and
-the walker poses of the atlas to keep clear of their routes. No further
-source was added.
+the Bolzplatz Am Sonnenbühl. At Bärenweiler the guests, the bar table, the
+decorated car and the toddler are imagined. No real wedding, vehicle or
+guest is shown. The dressing uses the same OSM, LGL terrain and survey
+sources as its story for positioning and foreground masks, and the walker
+poses of the atlas to keep clear of their routes. No further source was
+added.
 
 ### Walking parties and the Burgermoos trail
 

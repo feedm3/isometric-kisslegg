@@ -37,6 +37,7 @@ import tall_tales
 import town_scenes
 import village_scenes
 import waterside_scenes
+import wedding_dressing
 import wedding_scene
 from neighbourhood import baked_frames, write_json
 from neighbourhood_art import (
@@ -344,6 +345,7 @@ FRAMES = 48
 # What stands and lives around a story scene: see scene_dressing.py.
 DRESSINGS = {**cosmic_dressing.DRESSING, **market_dressing.DRESSING}
 DRESSINGS |= keeper_dressing.DRESSING | kickabout_dressing.DRESSING
+DRESSINGS |= wedding_dressing.DRESSING
 
 
 def bake(destination, only=()):
