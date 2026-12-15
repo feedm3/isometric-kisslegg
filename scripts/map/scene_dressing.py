@@ -75,6 +75,8 @@ class Ground(Paint):
         self.cast = None
 
     def xy(self, x, y):
+        if self.mirror is not None:
+            x = 2 * self.mirror - x
         ox, oy, _ = self.origin
         return (
             round((ox + x * self.scale - self.left) * self.d),

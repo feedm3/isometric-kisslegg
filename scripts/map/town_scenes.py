@@ -6,7 +6,9 @@ from neighbourhood_art import BLUE, CORAL, GOLD, HONEY, INK, LINEN, WOOD, person
 
 STATION = (65.5, 705.5)
 PARK = (100, 492)
-PITCH = (-661, 905)
+# The keeper stands 0.45 m before the middle of the northern goal line.
+PITCH = (-664.36, 926.27)
+GOAL_SLOPE = 0.389  # native pixels up the map per pixel along that line
 
 
 def progress(t, start, end):
@@ -257,56 +259,26 @@ def flea_market(p, phase):
                 p.oval(*at(offset, 0.64), 0.106, 0.108, LINEN, 0.23)
 
 
-def training_goal(p):
-    # The pitch is long enough for a separate, portable three-metre goal.
-    def net(u, v):
-        return 2.45 + 10.74 * u + 1.33 * v, -6.48 + 2.74 * u + 3.27 * v
-
-    for side in (0, 1):
-        x, y = net(side, 0)
-        p.line(
-            [(x, y + 5.25), (x + 2.41, y + 3.99), (x + 1.33, y + 3.27)],
-            "#a1a391",
-            0.19,
-            0.12,
-        )
-    for i in range(13):
-        u = i / 12
-        x, y = net(u, 0)
-        p.ground(y + 5.25)
-        p.line([net(u, 0), net(u, 1), (x + 2.41, y + 3.99)], "#d1dbb9", 0.08, 0.72)
-    p.ground()
-    p.line([(4.86, -2.49), (15.6, 0.25)], "#b4b99e", 0.18, 0.05)
-    p.ground(-2.2)
-    # A red practice bib hanging from the back corner.
-    p.poly(
-        [(3.78, -3.26), (4.2, -3.4), (4.85, -3.2), (5.16, -2.2), (4.17, -2.21)],
-        "#a74344",
-        0.25,
-    )
-    p.line([(3.88, -3.38), (4.61, -3.22), (4.88, -2.25)], "#f58b57", 0.24, 0.27)
+def keeper_kit(p):
+    """Two drinking bottles in the net, 0.3 m tall."""
     for x, y in [(15.08, 1.71), (15.86, 1.56)]:
         p.ground(y)
         p.line([(x, y), (x, y - 0.88)], "#1f728e", 0.47, 0.16)
         p.line([(x, y - 0.2), (x, y - 0.49)], "#82c8c0", 0.39, 0.19)
         p.oval(x, y - 0.88, 0.22, 0.11, LINEN, 0.27)
         p.oval(x, y - 1.03, 0.095, 0.1, INK, 0.33)
-    # The net falls from the bar, 5.25 px up, to the frame on the grass.
-    for i in range(6):
-        p.ground(0, rise=5.25 - 0.85 * i)
-        p.line([net(0, i / 5), net(1, i / 5)], "#d1dbb9", 0.08, 0.77)
-    for side in (0, 1):
-        x, y = net(side, 0)
-        p.ground(y + 5.25)
-        p.line([(x, y), (x, y + 5.25)], "#d7cfb6", 0.39, 0.83)
-        p.line([(x - 0.09, y), (x - 0.09, y + 5.25)], "#fff6e2", 0.21, 0.86)
-    p.ground(0, rise=5.25)
-    p.line([net(0, 0), net(1, 0)], "#fff9e7", 0.35, 1.75)
 
 
 def keeper(p, phase):
+    """A save on the line of the pitch's northern goal.
+
+    The goal, its worn mouth and the chalk belong to the baked ground: see
+    `ground_marks.pitch`. The story is painted from left to right and shown
+    mirrored, because that goal opens to the lower right.
+    """
     t = phase * 48
-    training_goal(p)
+    p = p.mirrored(0)
+    keeper_kit(p)
     # The shooter takes two steps, follows through and waits for the return.
     run = ease(t, 1, 8) - ease(t, 39, 47)
     strike = ease(t, 6, 9) - ease(t, 9, 13)
@@ -342,7 +314,8 @@ def keeper(p, phase):
     roll = ease(t, 25, 30) - ease(t, 30, 35)
     home = ease(t, 25, 30) - ease(t, 30, 37)
     gx = 5.75 + 3.56 * side
-    gy = 1.23 + 0.82 * side
+    # He dives along the goal line, which rises 0.39 pixels per pixel.
+    gy = 1.23 + GOAL_SLOPE * 3.56 * side
     high = 1.59 * jump
     # Coordinates in the player's local frame, facing the shooter.
     cx = 1.03 - 1.21 * reach + 1.07 * roll
@@ -377,7 +350,7 @@ def keeper(p, phase):
     elif t < 17:
         flight = progress(t, 9, 17)
         bx = start[0] + (9.26 - start[0]) * flight
-        by = start[1] + (2 - start[1]) * flight
+        by = start[1] + (2.12 - start[1]) * flight
         lift = 6.74 * flight + 2.2 * 4 * flight * (1 - flight)
     elif t <= 30:
         bx, sy = palm(cx, cy)

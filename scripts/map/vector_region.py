@@ -5,8 +5,8 @@ import base64
 import gzip
 import json
 from math import ceil, floor
-from shutil import copyfile
 
+import ground_marks
 import numpy as np
 from bikepark import park_geometry
 from landscape import PALETTE, draw_buildings
@@ -183,13 +183,23 @@ def publish():
         raise ValueError(
             f"Missing cached survey cell {missing}. Run vector_region.py to rebuild the regional geometry."
         )
-    for path in sorted(wanted):
+
+    def write(path, data):
         target = OUT / path
-        if not target.exists() or target.read_bytes() != (STORE / path).read_bytes():
+        if not target.exists() or target.read_bytes() != data:
             target.parent.mkdir(parents=True, exist_ok=True)
             temporary = target.with_suffix(".tmp")
-            copyfile(STORE / path, temporary)
+            temporary.write_bytes(data)
             temporary.replace(target)
+
+    # The authored marks stand on the published terrain. They are added to
+    # the survey's cells here, so the cache keeps the survey alone.
+    touched = {f"{x}/{y}.pack": (x, y) for x, y in ground_marks.cells(SPAN)}
+    for path in sorted(wanted):
+        if path not in touched:
+            write(path, (STORE / path).read_bytes())
+    for path in sorted(wanted & touched.keys()):
+        write(path, ground_marks.marked((STORE / path).read_bytes(), *touched[path], SPAN, paths))
     for public in OUT.glob("*/*.pack"):
         relative = public.relative_to(OUT)
         if relative.as_posix() not in wanted:
@@ -302,7 +312,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--publish",
         action="store_true",
-        help="Use the cached survey cells after a footprint-only change",
+        help="Use the cached survey cells after a change of footprint or ground marks",
     )
     if not parser.parse_args().publish:
         main()

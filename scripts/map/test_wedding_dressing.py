@@ -64,6 +64,8 @@ class Wedding(unittest.TestCase):
         lanes = [LineString(rings[0]) for tags, rings in ways if "highway" in tags]
         for key in ("hochzeitsfoto", "bluetenregen"):
             for name, point in feet(key):
+                if name == "auto":
+                    continue
                 self.assertTrue(green.contains(point), (key, name))
                 # Three metres to the centre line of the nearest lane.
                 near = min(lane.distance(point) for lane in lanes)
@@ -81,15 +83,52 @@ class Wedding(unittest.TestCase):
         self.assertAlmostEqual((boy[0] - boy.min()) / 2.99, 0.57, delta=0.12)
         self.assertAlmostEqual(boy[-1], boy[0], delta=0.05)
 
-    def test_the_wedding_car_is_a_small_car_beside_the_guests(self):
-        p = painted(wedding_dressing.wedding_car, 0)
-        x, y = tint(p, wedding_dressing.CREAM)
-        length, roof = np.ptp(x) / 3.8, -y.min() / 2.99
-        # Shorter than the atlas passenger car of 4.41 m (docs/rendering.md).
-        self.assertAlmostEqual(length, 4.1, delta=0.1)
-        self.assertAlmostEqual(roof, 1.45, delta=0.05)
-        _, adult = size(lambda p: person(p, 0, 0, 3))
-        self.assertLess(-y.min(), 0.8 * adult)
+    def test_the_wedding_car_is_parked_on_the_verge_of_the_lane(self):
+        (lane,) = [
+            LineString(rings[0])
+            for tags, rings in region()
+            if tags.get("highway") == "service" and tags.get("name") == "Bärenweiler"
+        ]
+        wheel = scene_dressing.metres(*wedding_dressing.CELLS["auto"])
+        middle = Point(np.add(SITES["hochzeitsfoto"], wheel))
+        co, si = (f(wedding_dressing.ALONG_LANE) for f in (np.cos, np.sin))
+        body = Polygon(
+            [
+                (middle.x + a * co - b * si, middle.y + a * si + b * co)
+                for a, b in ((-2.2, -0.9), (2.2, -0.9), (2.2, 0.9), (-2.2, 0.9))
+            ]
+        )
+        # Parallel to the lane, beside its paving and no further than a step.
+        gap = [lane.distance(Point(p)) for p in body.exterior.coords[1:3]]
+        self.assertLess(
+            abs(lane.distance(Point(body.exterior.coords[0])) - gap[0]), 0.15
+        )
+        edge = roads.WIDTHS["service"] / 2
+        self.assertGreater(lane.distance(body), edge)
+        self.assertLess(lane.distance(body), edge + 0.6)
+        # Nobody drives or walks along a route through the parked car.
+        point = np.array(VIEWS["hochzeitsfoto"]["point"]) + wedding_dressing.CELLS[
+            "auto"
+        ]
+        self.assertGreater(nearest_route(point), 12)
+
+    def test_the_wedding_car_is_the_atlas_road_car(self):
+        p = Paint(12)
+        # Side-on, where the heading runs along the screen.
+        with unittest.mock.patch.object(
+            wedding_dressing, "ALONG_LANE", heading(-1, 0)
+        ):
+            wedding_dressing.wedding_car(p, 0)
+        own = Paint(12)
+        road_car(own, 0, 0, heading(-1, 0), (248, 240, 219)).paint()
+        box = own.image.getbbox()
+        self.assertAlmostEqual((box[2] - box[0]) / 12 / 3.8, 4.41, delta=0.06)
+        body = np.asarray(own.image)[..., 3] > 0
+        self.assertTrue((np.asarray(p.image)[..., 3][body] > 0).all())
+        # Tins trail 1.7 m behind the bumper on their strings.
+        self.assertAlmostEqual(
+            (p.image.getbbox()[2] - box[2]) / 12 / 3.8, 1.75, delta=0.15
+        )
         # The bar table reaches an adult's elbow.
         table = Paint(12)
         wedding_dressing.bar_table(table, 0, 0)

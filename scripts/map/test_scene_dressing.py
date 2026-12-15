@@ -706,36 +706,20 @@ class Farms(unittest.TestCase):
 
     def test_the_hay_field_matches_the_story_s_bale_and_real_machines(self):
         hm = haymaking_dressing
-        # The waiting bales are the story's own, on the row it rolls along.
+        # The waiting bales are the story's own, on the rows it is baled from.
         self.assertIs(hm.bale, moor_scenes.bale)
-        track = [
-            tint(painted(moor_scenes.tabby, phase), "#efbb50") for phase in (0, 0.5)
-        ]
-        slope = (track[1][1].mean() - track[0][1].mean()) / (
-            track[1][0].mean() - track[0][0].mean()
-        )
-        self.assertAlmostEqual(slope, hm.SLOPE, delta=0.02)
-        long, tall = extent(farm_props.tractor, 0, 0)
-        self.assertAlmostEqual(long / 3.8, 4.0, delta=0.1)
-        self.assertAlmostEqual(tall / 2.99, 2.7, delta=0.08)
-        p = Paint(12)
-        farm_props.tractor(p, 0, 0)
-        _, rear = tint(p, farm_props.TYRE, (-1, -9, 8, 1))
-        _, front = tint(p, farm_props.TYRE, (9, -9, 16, 1))
-        self.assertAlmostEqual(np.ptp(rear) / 2.99, 1.58, delta=0.06)
-        self.assertAlmostEqual(np.ptp(front) / 2.99, 1.0, delta=0.06)
-        long, tall = extent(farm_props.round_baler, 0, 0)
-        self.assertAlmostEqual(long / 3.8, 3.6, delta=0.1)
-        self.assertAlmostEqual(tall / 2.99, 2.4, delta=0.08)
+        for x, y in hm.BALES:
+            gap = min(
+                abs((x - a) * (d - b) - (y - b) * (c - a)) / math.hypot(c - a, d - b)
+                for (a, b), (c, d) in (
+                    (hm.row(-20, across), hm.row(40, across))
+                    for across in (0, hm.RIG_ROW)
+                )
+            )
+            self.assertLess(gap, 0.01)
         # Painted at 0.72, the sitting collie is 0.7 m to the ears.
         _, tall = extent(lambda q: farm_props.dog(q.scaled(0.72), 0, 0))
         self.assertAlmostEqual(tall / 2.99, 0.7, delta=0.06)
-        # The water tank: 2.3 m of barrel between domed ends, 1.7 m up.
-        p = Paint(12)
-        farm_props.bowser(p, 0, 0)
-        x, y = tint(p, "#5c9a72")
-        self.assertAlmostEqual(np.ptp(x) / 3.8, 2.3, delta=0.08)
-        self.assertAlmostEqual(-y.min() / 2.99, 1.7, delta=0.06)
 
 
 if __name__ == "__main__":

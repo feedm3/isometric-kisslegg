@@ -5,7 +5,7 @@ from copy import copy
 
 import numpy as np
 import sun
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw
 from resident_reactions import noticing
 
 SIZE = 40  # anchor to the right edge leaves room for the shadow of a tall prop
@@ -32,6 +32,8 @@ SKINS = [
 
 
 class Paint:
+    covers = None  # shadows of rendered models, projected face by face
+
     def __init__(self, density):
         self.d = density
         self.scale = 1.0
@@ -137,7 +139,18 @@ class Paint:
 
     def outline(self):
         """Hard coverage of the ground shadow that the painted parts cast."""
-        return sun.ground_shadow(self.image.getchannel("A"), self.stand, self.d)
+        cast = sun.ground_shadow(self.image.getchannel("A"), self.stand, self.d)
+        return ImageChops.lighter(cast, self.covers) if self.covers else cast
+
+    def cover(self, shadow):
+        """Add the ground that a depth-tested model darkens.
+
+        A painted sample only casts for the side that faces the camera.
+        """
+        box = shadow.getbbox()
+        if box and (min(box[:2]) < 1 or box[2] >= self.image.width or box[3] >= self.image.height):
+            raise ValueError("A shadow leaves the work area")
+        self.covers = ImageChops.lighter(self.covers, shadow) if self.covers else shadow
 
     def shade(self):
         """Feathered shadow coverage, and the painted ground cover it darkens."""
