@@ -51,9 +51,12 @@ class Scene:
                 if clipped.any():
                     sprite = rgba.copy()
                     sprite[clipped] = 0
-                if sprite[:, :, 3].any():
+                if (sprite[:, :, 3] == 255).any():
                     code = self.models.setdefault(model, len(self.models)) + 1
                     mask_code = -code if clipped.any() else code
+                else:
+                    # Never leave a few shadow samples of a hidden figure.
+                    sprite = np.zeros_like(sprite)
             frame = (sprite.tobytes(), mask_code)
             if frame not in self.frames:
                 self.frames[frame] = len(self.frames)
