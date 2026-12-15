@@ -9,6 +9,7 @@ const scenes = [
   ["doppelpass", "zaungast", "Doppelpass auf dem Bolzplatz", 2500],
   ["hochzeitsfoto", "gaeste", "Alle mal lächeln!", 3000],
   ["bluetenregen", "petalkind", "Opa blüht auf", 3000],
+  ["eisnase", "tisch", "Eine Nase voll Erdbeereis", 3000],
 ] as const;
 
 const view = (id: string) => {
@@ -18,6 +19,7 @@ const view = (id: string) => {
 };
 const cell = (page: { locator(selector: string): Locator }, id: string, name: string) =>
   page.locator(`canvas[data-actor^="scene-dressing/${id}/${name}/"]`);
+const order = (canvas: Locator) => canvas.evaluate((node) => Number(getComputedStyle(node).zIndex));
 
 for (const [id, name, title, moment] of scenes) {
   test(`${name} moves with ${id} and opens its story`, async ({ page }) => {
@@ -58,6 +60,26 @@ for (const [id, name, title, moment] of scenes) {
     await expect(page.locator(".discovery-caption")).toContainText(title);
   });
 }
+
+test("the second café table and the pigeons stand in front of the ice-cream story", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(new Date(0));
+  await page.goto(view("eisnase"));
+  const story = page.locator('canvas[data-map-activity="eisnase"]');
+  const table = cell(page, "eisnase", "tisch");
+  const pigeons = cell(page, "eisnase", "tauben");
+  await expect.poll(() => painted(table)).toBe(true);
+  await expect.poll(() => painted(pigeons)).toBe(true);
+  // Both lie south of the story, so they are drawn over it, the table last.
+  expect(await order(pigeons)).toBeGreaterThan(await order(story));
+  expect(await order(table)).toBeGreaterThan(await order(pigeons));
+  // The second parasol begins below the story's canvas and leaves it readable.
+  const [above, below] = await Promise.all([story.boundingBox(), table.boundingBox()]);
+  if (!above || !below) throw Error("Missing café canvases");
+  expect(below.y).toBeGreaterThanOrEqual(above.y + above.height - 8);
+});
 
 test("one wedding party serves both stories on the green", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });

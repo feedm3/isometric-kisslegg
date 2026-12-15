@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import cafe_dressing
 import cosmic_dressing
 import cosmic_scenes
 import dinosaurs
@@ -345,7 +346,7 @@ FRAMES = 48
 # What stands and lives around a story scene: see scene_dressing.py.
 DRESSINGS = {**cosmic_dressing.DRESSING, **market_dressing.DRESSING}
 DRESSINGS |= keeper_dressing.DRESSING | kickabout_dressing.DRESSING
-DRESSINGS |= wedding_dressing.DRESSING
+DRESSINGS |= wedding_dressing.DRESSING | cafe_dressing.DRESSING
 
 
 def bake(destination, only=()):

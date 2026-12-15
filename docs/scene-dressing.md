@@ -49,8 +49,9 @@ can be picked like any actor and shows the story's title.
   tiers. `pack_motion` stores the still part once, so keep the moving parts
   of a cell close together and let the rest stand still.
 - Nothing is requested until the camera reaches the story at zoom 2.5.
-  The market is the one dressing in the opening view of the town: it costs
-  that view six requests and 19.0 KB of base tier.
+  Two dressings lie in the opening view of the town. The market costs that
+  view six requests and 19.0 KB of base tier, the ice-cream terrace beside
+  it three requests and 5.8 KB.
   [The browser check](../tests/browser/scene-dressing.spec.ts) visits an
   unrelated area first, then measures every response and the position of
   the ground layer and each cell against the story's canvas.
@@ -238,3 +239,42 @@ a car, so the car stands on the lawn as it would for the photographs.
 
 The dressing adds 45.8 KB to the photograph (0.8 KB and 2.3 KB of ground,
 38.9 KB for the guests, 3.8 KB for the car) and 22.4 KB to the petal shower.
+
+### `eisnase`
+
+[cafe_dressing.py](../scripts/map/cafe_dressing.py). The story's single
+table becomes a terrace. The scoop meets the nose at phase 0.29.
+
+| Cell | Offset | What happens |
+| --- | --- | --- |
+| `tisch` | (1, 16.5) | The story's table, chairs and parasol a second time (`village_scenes.terrace`). A guest lowers his newspaper and laughs. The waitress looks over her shoulder, her tray dips and the sundae slides. The dog before the table hops for it and licks its lips afterwards. |
+| `tauben` | (−3, 5) | Two pigeons peck at a dropped cone. One flutters back a metre at the squeal and returns. |
+
+The ground layer has the scoop that did not make it, with a melted puddle
+and a trickle towards the street, crumbs, a paper napkin, a menu board and
+two tubs of summer flowers.
+
+**Survey.** The cells stand on the paved forecourt between
+Dr.-Franz-Reich-Straße and the house: at least 2.6 m from the centre line of
+the pedestrian street, with no walker pose within 35 native pixels, and
+west of the house corner, which would otherwise mask them. The second
+parasol's rim ends south of the story's canvas. Its pole stands 16.5 native
+pixels south of the story's anchor.
+
+| Subject | Painted | Reference |
+| --- | --- | --- |
+| Table, chairs, parasol | the story's own | Unchanged |
+| Waitress | 0.97 of the shared figure | The seated mother at 1.0 |
+| Dog, sitting | 2.2 px, 0.73 m | As at the Bolzplatz |
+| Pigeon | the market's pigeon, 0.4 m | Unchanged |
+| Menu board | 3.0 px, 1.0 m tall, 0.55 m wide | The market's A-board at 0.9 m |
+| Flower tub | 2.0 px, 0.5 m across, 0.4 m tall with its rim | A terracotta tub |
+| Sundae | 1.25 px, 0.42 m with scoop | A real sundae is about 0.18 m. Enlarged like the story's cone of 0.5 m, to stay readable |
+
+The dressing adds 38.8 KB: 0.7 KB and 2.3 KB of ground, 26.9 KB for the
+table and 8.9 KB for the pigeons.
+
+### Station platform
+
+Not dressed yet. Waiting passengers around `endlich-da` must first be
+checked against the train schedule and the station's masks.
