@@ -1,6 +1,7 @@
 import type * as L from "leaflet";
 import atlas from "../data/atlas.json";
 import { atlasPane } from "./atlas-pane";
+import { framePace, lowEndDevice } from "./frame-pace";
 import type { RegisteredActivity } from "./map-activities";
 import type { MapClock } from "./map-clock";
 import { checkMapRelease } from "./map-release";
@@ -98,15 +99,22 @@ export function streetLife(
     for (const scene of animatedScenes) draw(scene, elapsed);
     timer = setTimeout(tick, 1000 / 24);
   }
-  function tickTraffic() {
+  // A struggling phone steps display-rate scenes at 30 Hz. See frame-pace.ts.
+  const pace = framePace(lowEndDevice(navigator), (reduced) => {
+    pane.dataset.pace = reduced ? "reduced" : "display";
+  });
+  pane.dataset.pace = pace.reduced() ? "reduced" : "display";
+  function tickTraffic(now: number) {
     // When other scenes are active, their 24 Hz tick owns camera culling during a drag.
     if (cameraDirty && timer === undefined) {
       trafficFrame = 0;
       sync();
       return;
     }
-    const elapsed = clock.seconds();
-    for (const scene of trafficScenes) draw(scene, elapsed);
+    if (pace.step(now)) {
+      const elapsed = clock.seconds();
+      for (const scene of trafficScenes) draw(scene, elapsed);
+    }
     trafficFrame = requestAnimationFrame(tickTraffic);
   }
   function viewport(center: L.LatLng, zoom: number): View {
