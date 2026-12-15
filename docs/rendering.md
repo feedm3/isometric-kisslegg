@@ -314,7 +314,7 @@ views `?view=2106,1530,6` (K 8043), `?view=2922,1504,6` (Espanweg) and
 
 ## Close zoom
 
-The map opens at zoom 3.75 near the Neues Schloss. Pinch, wheel, buttons,
+The map opens at zoom 3.5 near the Neues Schloss. Pinch, wheel, buttons,
 keyboard controls and shared `?view=x,y,8` links reach zoom 8. One native
 town pixel spans eight CSS pixels at zoom 6 and 32 at zoom 8. Above zoom 6,
 Leaflet enlarges the last terrain grid and keeps the track overlay on its
@@ -1064,3 +1064,16 @@ plane and ignore roofs and tree crowns. Run
 the artwork. [ambient-life.spec.ts](../tests/browser/ambient-life.spec.ts)
 checks the barriers against a passing train and the geese against the clock,
 pause, resume and the seam.
+
+### The first minute
+
+[home-view.ts](../src/lib/home-view.ts) frames the Neues Schloss, the park
+party, the street in front of it and the weekly market on a 390 × 780 phone.
+The static opening and Leaflet share that camera, so keep the centre on a
+whole screen pixel at the opening zoom. A followed actor that leaves the map
+reports the seconds until the camera can pick it up again through
+[arrival.ts](../src/lib/arrival.ts). The caption counts down on the map
+clock. A link opened up to 45 seconds before the return waits at the pick-up
+point. The dice draw their first three rolls from `openingScenes` in
+[surprise.ts](../src/lib/surprise.ts), subject to the usual presence checks.
+[first-minute.spec.ts](../tests/browser/first-minute.spec.ts) covers all three.

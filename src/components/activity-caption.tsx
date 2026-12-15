@@ -18,9 +18,10 @@ export function ActivityCaption({
   if (!activity.picked && !activity.discovery && !activity.ambient && !following) return null;
   const Icon = activity.drive ? CarFront : following ? LocateFixed : MapPin;
   const close = following ? "Verfolgung beenden" : "Szenentitel schließen";
+  // A train or skein beyond the map counts down to its return.
   const status =
     tracking === "waiting"
-      ? "Wartet auf Rückkehr"
+      ? (activity.arrival && driveStatus) || "Wartet auf Rückkehr"
       : driveStatus || activity.location || "Unterwegs";
   return (
     <div className={following ? "drive-follow" : "discovery-caption"}>

@@ -3,7 +3,7 @@ import atlas from "../../src/data/atlas.json";
 import footprint from "../../src/data/footprint.json";
 import { expectSameView, renderedView } from "./map-view";
 
-const homeView = { x: 1838.51, y: 1016.47, scale: 2 ** (3.75 - atlas.nativeZoom) };
+const homeView = { x: 1871.71, y: 1100.26, scale: 2 ** (3.5 - atlas.nativeZoom) };
 
 test("Back restores a shared northern view after following a place link", async ({ page }) => {
   await page.goto("/?view=1086,-42,3.5");

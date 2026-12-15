@@ -1,10 +1,27 @@
 import type { MapActivity } from "./map-activities";
 import { containsPoint } from "./map-footprint";
 
+// The first rolls show the atlas at its best: crowd-pullers from the public
+// scene list, as long as their actors are on stage.
+export const openingScenes = [
+  "parkfest",
+  "ice",
+  "strandbad",
+  "bikepark-runden",
+  "grundschule",
+  "segelflug-ask-13",
+];
+export const openingRolls = 3;
+
 // Give a garden routine the same chance as a train, even if it is performed
 // at dozens of houses. Choose a fresh location each time its turn comes up.
-export function surprisePicker(activities: MapActivity[], random = Math.random) {
+export function surprisePicker(
+  activities: MapActivity[],
+  random = Math.random,
+  openers = openingScenes,
+) {
   const seen = new Set<string>();
+  let rolls = 0;
   const choose = <T>(items: T[]) => items[Math.floor(random() * items.length)];
   let previous: string | undefined;
   return (elapsed: number, current?: string) => {
@@ -30,6 +47,12 @@ export function surprisePicker(activities: MapActivity[], random = Math.random) 
     if (!pool.length) {
       seen.clear();
       pool = titles.length > 1 ? titles.filter((title) => title !== previous) : titles;
+    }
+    if (rolls++ < openingRolls) {
+      const strong = pool.filter((title) =>
+        groups.get(title)?.some(({ id }) => openers.includes(id)),
+      );
+      if (strong.length) pool = strong;
     }
     const title = choose(pool);
     seen.add(title);

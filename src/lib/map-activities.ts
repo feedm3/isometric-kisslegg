@@ -10,6 +10,7 @@ import runs from "../data/runs.json";
 import shopping from "../data/shopping.json";
 import station from "../data/station.json";
 import venues from "../data/venues/venue-views.json";
+import { arrival } from "./arrival";
 import { flockBounds, flockView } from "./bird-flight";
 import { flightSample } from "./glider-flight";
 import { residentJourney, type StoryAt, venueJourney } from "./journey";
@@ -26,6 +27,8 @@ export type MapActivity = {
   title: string;
   location: string;
   pointAt?: FollowPoint;
+  // Seconds until a followed actor is back on the map, for the countdown.
+  arrival?: (elapsed: number) => number;
   storyAt?: StoryAt;
   picked?: {
     repeatDistance?: number;
@@ -336,6 +339,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       title: train.title,
       location: train.id === "bodo" ? "Reute · Bahnhof Kißlegg" : "Wallmusried · Bahnhof Kißlegg",
       pointAt: train.followPoint,
+      arrival: arrival(train.followPoint),
       view: { point: station.point, zoom: followZoom },
       layer: stationLayer,
       routeLayer: railwayLayer,
@@ -578,6 +582,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       title: "Graugänse im Formationsflug",
       location: "Zellersee · Schlosspark",
       pointAt: flockView,
+      arrival: arrival(flockView),
       view: { point: region.points.palace, zoom: followZoom },
       layer: {
         load: async (pane) => (await import("./bird-flock")).birdFlock(pane),
