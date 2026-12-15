@@ -217,7 +217,9 @@ export default function Atlas({
           <span className="brand-name">Kißlegg</span>
         </button>
         <span className="mast-divider" />
-        <span className="atlas-title">Isometrischer Ortsatlas</span>
+        <h1 className="atlas-title">
+          <span>Kißlegg · </span>Isometrischer Ortsatlas
+        </h1>
         {!editor && (
           <button
             type="button"
@@ -384,9 +386,9 @@ export default function Atlas({
           aria-labelledby="discover-heading"
         >
           <div className="guide-top">
-            <h1 id="discover-heading" ref={guideHeading} tabIndex={-1}>
+            <h2 id="discover-heading" ref={guideHeading} tabIndex={-1}>
               {editor ? "Szenenideen" : selected ? "Entdecken" : "Szenen"}
-            </h1>
+            </h2>
             <button
               type="button"
               className="close-guide"

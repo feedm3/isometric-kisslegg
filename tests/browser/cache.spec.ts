@@ -18,8 +18,9 @@ test("the export revalidates HTML, caches versioned artwork and never caches mis
   const conditional = await request.get("/", { headers: { "If-None-Match": etag } });
   expect(conditional.status()).toBe(304);
 
+  // The opening tiles cover this painting until the camera first moves.
   const image = page.locator('img[src$="/map/overview.webp"]');
-  await expect(image).toBeVisible();
+  await expect(image).toBeAttached();
   const url = await image.evaluate((node: HTMLImageElement) => node.src);
   expect(new URL(url).pathname).toMatch(/^\/_atlas\/[a-f0-9]+\/map\//);
   const artwork = await request.head(url);

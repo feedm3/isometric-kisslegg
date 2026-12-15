@@ -212,7 +212,17 @@ button svg {
 }
 .atlas-title {
   font-size: 15px;
+  font-weight: 400;
   color: #4f6257;
+}
+/* The emblem beside it already shows the town's name. */
+.atlas-title span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .info-button {
   margin-left: auto;
@@ -539,7 +549,7 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
 .place-detail {
   padding: 10px 21px 22px;
 }
-.guide h1,
+.guide-top h2,
 .place-detail h2,
 .info-dialog h2 {
   font: normal clamp(27px, 2.4vw, 36px) / 1.07 var(--serif);
@@ -1766,8 +1776,14 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
   }
 }
 @media (max-width: 364px) {
+  /* Out of sight, still the page heading for screen readers. */
   .atlas-title {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .masthead {
     gap: 6px;

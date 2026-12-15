@@ -748,6 +748,10 @@ Pausing freezes the local view. Resuming rejoins the current UTC phase.
   Extend [the clock tests](../tests/world-loop.test.ts) or the relevant
   scene test. The [browser check](../tests/browser/world-loop.spec.ts)
   covers two tabs, reload, pause and resume across the boundary.
+- A phone that keeps missing frames repaints display-rate scenes on every
+  second frame ([frame-pace.ts](../src/lib/frame-pace.ts)). The pace only
+  chooses which frames paint. Each painted pose still reads the shared time,
+  so never derive a position from the number of paints.
 
 ## Checking model scale
 

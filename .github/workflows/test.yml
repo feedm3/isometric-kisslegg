@@ -15,16 +15,35 @@ jobs:
   atlas:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # Two runners halve the browser suite. Each keeps the two workers its two cores can carry.
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test:lint
-      - run: pnpm test:types
-      - run: pnpm test
+      - if: matrix.shard == 1
+        run: pnpm test:lint
+      - if: matrix.shard == 1
+        run: pnpm test:types
+      - if: matrix.shard == 1
+        run: pnpm test
       - run: pnpm build
-      - run: pnpm exec playwright install --with-deps --only-shell chromium webkit
-      - run: pnpm test:e2e
+      - id: playwright
+        run: echo "version=$(pnpm exec playwright --version | cut -d ' ' -f 2)" >> "$GITHUB_OUTPUT"
+      - id: browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-shell-chromium-webkit
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps --only-shell chromium webkit
+      # The cached browsers still need their system libraries on a fresh runner.
+      - if: steps.browsers.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium webkit
+      - run: pnpm test:e2e --shard=${{ matrix.shard }}/2
   geometry:
     runs-on: ubuntu-latest
     timeout-minutes: 10

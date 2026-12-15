@@ -1,10 +1,12 @@
 import type * as L from "leaflet";
 import atlas from "../data/atlas.json";
 import { atlasPane } from "./atlas-pane";
+import { framePace, lowEndDevice } from "./frame-pace";
 import type { RegisteredActivity } from "./map-activities";
 import type { MapClock } from "./map-clock";
 import { checkMapRelease } from "./map-release";
 import type { StreetScene, View } from "./street-sprites";
+import { shareStreetView } from "./street-view";
 
 export function streetLife(
   map: L.Map,
@@ -12,6 +14,7 @@ export function streetLife(
   signal: AbortSignal,
   reportFailure: (message: string, failed: boolean) => void,
   clock: MapClock,
+  ready?: () => void,
 ) {
   const pane = atlasPane(map, "traffic", 450, signal);
   // The three train scenes share one station renderer and one countryside renderer.
@@ -45,6 +48,15 @@ export function streetLife(
   let view: View;
   let transition: { view: View; zoom: number } | undefined;
   let startingDensity = 0;
+
+  // Tell the map once the first visible scenes have their artwork or have failed.
+  let loading = 0;
+  function settle() {
+    if (loading || !ready) return;
+    const done = ready;
+    ready = undefined;
+    done();
+  }
 
   type Scene = (typeof scenes)[number];
   const animatedScenes: Scene[] = [];
@@ -87,15 +99,22 @@ export function streetLife(
     for (const scene of animatedScenes) draw(scene, elapsed);
     timer = setTimeout(tick, 1000 / 24);
   }
-  function tickTraffic() {
+  // A struggling phone steps display-rate scenes at 30 Hz. See frame-pace.ts.
+  const pace = framePace(lowEndDevice(navigator), (reduced) => {
+    pane.dataset.pace = reduced ? "reduced" : "display";
+  });
+  pane.dataset.pace = pace.reduced() ? "reduced" : "display";
+  function tickTraffic(now: number) {
     // When other scenes are active, their 24 Hz tick owns camera culling during a drag.
     if (cameraDirty && timer === undefined) {
       trafficFrame = 0;
       sync();
       return;
     }
-    const elapsed = clock.seconds();
-    for (const scene of trafficScenes) draw(scene, elapsed);
+    if (pace.step(now)) {
+      const elapsed = clock.seconds();
+      for (const scene of trafficScenes) draw(scene, elapsed);
+    }
     trafficFrame = requestAnimationFrame(tickTraffic);
   }
   function viewport(center: L.LatLng, zoom: number): View {
@@ -177,6 +196,7 @@ export function streetLife(
     const level = transition?.zoom ?? zoom;
     const visibleZoom = snap ? Math.round(level / snap) * snap : level;
     view.scale = 2 ** (visibleZoom - atlas.nativeZoom);
+    shareStreetView(view);
     const elapsed = clock.seconds();
     animatedScenes.length = trafficScenes.length = 0;
     for (const scene of scenes) {
@@ -201,6 +221,7 @@ export function streetLife(
       scene.requested = true;
       clearTimeout(scene.retry);
       scene.retry = undefined;
+      loading++;
       scene
         .load(
           scene.container,
@@ -221,8 +242,13 @@ export function streetLife(
             checkMapRelease();
             loadFailed(scene);
           }
+        })
+        .finally(() => {
+          loading--;
+          settle();
         });
     }
+    settle();
     pane.style.visibility = scenes.some((scene) => scene.visible) ? "visible" : "hidden";
     if (playing && trafficScenes.length) {
       if (!trafficFrame) trafficFrame = requestAnimationFrame(tickTraffic);
@@ -260,6 +286,7 @@ export function streetLife(
       cancelAnimationFrame(cameraFrame);
       cancelAnimationFrame(trafficFrame);
       for (const scene of scenes) clearTimeout(scene.retry);
+      shareStreetView(undefined);
       map
         .off("move", cameraMoved)
         .off("moveend resize", sync)
