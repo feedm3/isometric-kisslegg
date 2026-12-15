@@ -371,7 +371,8 @@ radii and a model index. The packer reads the
 same survey visitor as the raster generator. Rebuild the packs whenever the
 terrain, survey or regional artwork changes. For a footprint-only change,
 `.venv/bin/python scripts/map/vector_region.py --publish` selects the visible
-cells from the complete survey cache in `.cache/regional-geometry/`.
+cells from the complete survey cache in `.cache/regional-geometry/`. Both
+commands add the [authored ground marks](scene-dressing.md#marks-on-the-regional-ground).
 
 [The regional painter](../src/lib/regional-geometry.ts) draws ground with
 Canvas 2D and depth-tests buildings and trees in one reusable WebGL context.

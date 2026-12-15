@@ -73,6 +73,32 @@ pixels above or below the marks painted for it. Keep ground marks that must
 register with a cell, such as a pad under an animal, out of sloping sites. Keep rows of tall props at least 12 native pixels apart: a shadow
 is painted with its own cell and would otherwise lie across the prop behind.
 
+## Marks on the regional ground
+
+A field, a pitch or a track runs on past the box of a scene. Such marks
+belong to the map itself: [ground_marks.py](../scripts/map/ground_marks.py)
+draws them in metres in the survey's plane and clips them to the mapped
+outline they belong to.
+
+| Site | Marks |
+| --- | --- |
+| `glanzparade` | Chalk of a 105 m by 68 m field, mowing stripes, two goals with nets, worn goal mouths |
+| `doppelpass` | Chalk of a 44.6 m by 23.4 m field with two youth goals of 3 m by 2 m |
+| `heuballett` | A mown strip, five rows of hay and the wheel tracks to the yard |
+| `hatschi` | The tracks of the water trailer |
+| `strohhutdieb` | A trodden path from the gate to the farm track |
+
+`.venv/bin/python scripts/map/vector_region.py --publish` adds them to the
+published geometry packs, above the land cover and below the terrain light.
+The survey cache stays free of them. Run it after a change of a mark or of
+the scene site it starts from. The markings and the youth goals are
+authored, not surveyed.
+
+Vehicles come from [dressing_models.py](../scripts/map/dressing_models.py):
+depth-tested meshes in the map's own projection, for any heading. Use it for
+anything with a front and a side. The flat painter suits people and small
+props.
+
 ## Dressed scenes
 
 Offsets are native pixels about the story's anchor unless stated. Sizes
@@ -196,7 +222,7 @@ the story's 6 s. Four cells:
 
 | Cell | Offset | What happens |
 | --- | --- | --- |
-| `wasserfass` | (−21, −13) | A green water tank on one axle with a drinking bowl. It stands still. |
+| `wasserfass` | (−21, −13) | A green water tank on one axle with a drinking bowl at its rear, its drawbar pointing back along the tracks it came by. It stands still. |
 | `kuh-schreck` | (22, −8.5) | A grazing cow jerks her head up a metre at the sneeze. The grass she was pulling hangs from her mouth until she lowers it again. |
 | `kuh-liegt` | (−24, 10) | A lying cow stops chewing, lifts her head and pricks her ears. |
 | `kalb` | (17.5, 9.5) | A second calf leaps 0.45 m into the air, lands 0.6 m further back and creeps home. Its shadow stays on the grass. |
@@ -215,25 +241,25 @@ all, and 1.1 m across: about 2000 litres. Its top is 1.7 m above the
 grass, a little over the withers of the cow at 1.53 m. The tyre is 0.75 m
 across.
 
-The dressing adds 68.3 KB: 1.3 KB and 5.0 KB of ground, 2.6 KB for the
-tank and 12.4 KB to 27.5 KB per animal.
+The dressing adds 70.4 KB: 1.4 KB and 5.4 KB of ground and 63.6 KB for the
+cells over three tiers.
 
 ### `heuballett`
 
 [haymaking_dressing.py](../scripts/map/haymaking_dressing.py). The bale
 that the tabby rides is one of a hay harvest. The rows follow the bale's
-own track, which drops 0.12 native pixels per pixel to the right. Three
-cells:
+own track. Three cells:
 
 | Cell | Offset | What happens |
 | --- | --- | --- |
-| `gespann` | (21, −8) | A red tractor and a green round baler have stopped half-way along the row behind. They stand still. |
+| `gespann` | (40.7, −3.7) | A red tractor and a green round baler have stopped half-way along the next row, astride its swath. They stand still. |
 | `bauer` | (−15.5, 5) | The farmer leans on his hay fork and throws an arm up while the cat is in the air. |
 | `hund` | (1.5, 8.6) | A collie sits in front of the bale and follows it to and fro like a tennis match. It stands up and barks at the leap. |
 
-The ground layer shows the wheel tracks of the two baled rows, the swath
-that still lies in front of the tractor, the swath of the near row, loose
-wisps and two more bales on the story's row. They are the
+The rows, the mown strip and the wheel tracks are
+[marks on the regional ground](#marks-on-the-regional-ground), so the field
+reaches 77 m along its rows. The ground layer adds loose wisps and more
+bales on the cleared rows. They are the
 [story's own bale](../scripts/map/moor_scenes.py).
 
 **Survey.** The farm's own plot is a hole in the OSM meadow. Its edge
@@ -251,8 +277,8 @@ the meadow side, 55 m from the nearest lane.
 | Collie | 0.7 m to the ears when sitting, 0.72 of the prop | 0.39 of the shared figure |
 | Hay fork | 1.9 m | Above the head of the shared figure, 1.8 m |
 
-The dressing adds 43.6 KB: 3.4 KB and 13.7 KB of ground, 6.0 KB for the
-rig, 13.0 KB for the farmer and 7.5 KB for the dog.
+The dressing adds 39.0 KB: 1.5 KB and 8.3 KB of ground and 29.3 KB for the
+cells over three tiers.
 
 Base and close views of the three farm scenes:
 `{strohhutdieb,hatschi,heuballett}-after-z{4.25,6}` in the review set, each
@@ -260,25 +286,25 @@ at the key moment of its story.
 
 ### `glanzparade`
 
-[keeper_dressing.py](../scripts/map/keeper_dressing.py). The training goal
-is now the centre of a shooting practice. The shot leaves the foot at pose 9
+[keeper_dressing.py](../scripts/map/keeper_dressing.py). The northern goal
+of the pitch is the centre of a shooting practice. The shot leaves the foot at pose 9
 and the keeper holds the ball from pose 17 to 30 of 48.
 
 | Cell | Offset | What happens |
 | --- | --- | --- |
-| `bank` | (−17, −9.5) | Two substitutes in bibs on a folding bench, a kit bag, two bottles and the coach with whistle and clipboard. At the save one substitute throws both arms up and bounces, the other claps and the coach raises a fist. |
-| `reihe` | (−25, 10.5) | Three team-mates wait behind the shooter. The next in line has a ball under his foot and clutches his head at the save, the second lets his shoulders drop. The youngest keeps a ball in the air five times a loop and sees none of it. |
+| `bank` | (25, −18) | Two substitutes in bibs on a folding bench, a kit bag, two bottles and the coach with whistle and clipboard. At the save one substitute throws both arms up and bounces, the other claps and the coach raises a fist. |
+| `reihe` | (25, 10.5) | Three team-mates wait behind the shooter. The next in line has a ball under his foot and clutches his head at the save, the second lets his shoulders drop. The youngest keeps a ball in the air five times a loop and sees none of it. |
 
-The ground layer wears the grass bare in the goal mouth, at the spot the
-ball is struck from and along the run-up. It adds four marker discs for the
+The goal, its worn mouth and the chalk are
+[marks on the regional ground](#marks-on-the-regional-ground). The ground
+layer wears the grass bare at the spot the ball is struck from. It adds four marker discs for the
 waiting line, three balls that missed the goal, a half-empty ball sack, a
 kit bag and two tracksuit tops.
 
-**Survey.** The goal stands in the middle of the OSM pitch (`leisure=pitch`
-at the Rötenbacher Straße), 15.5 m from the nearest touchline. The surveyed
-ground shows no markings there. Corner flags and touchline spectators would
-stand 60 native pixels from the story, so the dressing is a training
-session instead.
+**Survey.** The keeper stands on the goal line, between the posts of a
+goal of 7.32 m by 2.44 m. The orthophoto shows goals at both short ends of
+the OSM pitch (`leisure=pitch` at the Rötenbacher Straße). The bench waits
+behind the goal line, the line of shooters on the field.
 
 | Subject | Painted | Reference |
 | --- | --- | --- |
@@ -291,8 +317,8 @@ session instead.
 | Bottle | the story's bottle, 0.9 px | Unchanged |
 | Marker disc | 0.9 px, 0.24 m | A training disc of 20 cm |
 
-The dressing adds 79.7 KB: 1.2 KB and 4.6 KB of ground, 32.1 KB and 41.8 KB
-for the cells over three tiers.
+The dressing adds 79.3 KB: 0.9 KB and 3.9 KB of ground and 74.5 KB for the
+cells over three tiers.
 
 ### `doppelpass`
 
@@ -335,7 +361,7 @@ nothing is drawn twice and no box of one dressing overlaps the other story.
 | Story | Cell | Offset | What happens |
 | --- | --- | --- | --- |
 | `hochzeitsfoto` | `gaeste` | (−15, 11.5) | Four guests and a bar table behind the photographer. When the dog is in the air at phase 0.5 the woman in the hat covers her mouth, her neighbour lowers his phone, a third points and the boy hops twice with his arms up. |
-| `hochzeitsfoto` | `auto` | (22, 9.5) | A cream small car, one pose: a bouquet on the bonnet, ribbons to the windscreen, a heart on the door and three tins on strings. |
+| `hochzeitsfoto` | `auto` | (33.2, 11.5) | The atlas road car in cream, one pose: a bouquet on the bonnet, ribbons to the windscreen, hearts on the doors and three tins on strings. |
 | `bluetenregen` | `petalkind` | (6, 7) | A toddler in a sun hat sets off after the petals are thrown at 0.24, hops for them twice and trots back. Three petals tumble ahead of the child. |
 
 The ground layer scatters 46 petals in the grass before the arch and puts
@@ -343,21 +369,20 @@ the photographer's open camera bag and a spare lens behind the tripod.
 
 **Survey.** All of it stands on the OSM meadow of the stories, in front of
 the surveyed forecourt. The service lane Bärenweiler passes south of the
-lawn: the car's tins are 3.6 m from its centre line and the toddler 7.8 m.
-The forecourt is a strip 9 native pixels deep along the wall, too narrow for
-a car, so the car stands on the lawn as it would for the photographs.
+lawn. The car is parked parallel to it on the verge, its middle 2.8 m from
+the centre line and clear of the 3.2 m paving. The toddler is 7.8 m away.
 
 | Subject | Painted | Reference |
 | --- | --- | --- |
 | Guests | 0.95 to 1.0 of the shared figure | The story's photographer at 1.0 |
 | Boy | 0.66, 4.0 px | The petal shower's flower child at 0.73 |
 | Toddler | 0.58, 3.6 px with the hat | About 1.0 m beside an adult of 1.75 m |
-| Car | 15.7 px, 4.1 m long, 1.45 m to the roof edge | The atlas passenger car is 4.41 m. A small car of the sixties is 3.9 m to 4.2 m |
+| Car | 4.41 m long | It is the atlas passenger car |
 | Bar table | 3.3 px, 1.1 m, top 0.76 m across | An adult's elbow at 1.1 m |
 | Camera bag | 2.4 px, 0.63 m wide | A photographer's shoulder bag |
 
-The dressing adds 45.8 KB to the photograph (0.8 KB and 2.3 KB of ground,
-38.9 KB for the guests, 3.8 KB for the car) and 22.4 KB to the petal shower.
+The dressing adds 47.9 KB to the photograph (0.8 KB and 2.3 KB of ground,
+44.8 KB for the guests and the car) and 22.4 KB to the petal shower.
 
 ### `eisnase`
 

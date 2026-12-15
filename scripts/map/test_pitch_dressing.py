@@ -1,16 +1,21 @@
 """The dressed football scenes: timing, scale and site."""
 
+import gzip
+import json
 import unittest
 
 import encounters
+import ground_marks
 import keeper_dressing
 import kickabout_dressing
 import numpy as np
 import town_scenes
 from dressing_checks import CENTRE, SITES, feet, size, track
 from neighbourhood_art import AX, HONEY, LINEN, SKINS, Paint, person
+from scene_dressing import metres
 from shapely import Point, Polygon
 from test_scene_dressing import painted, tint
+from vector_region import OUT, SPAN, paths
 
 
 def facing_right(act):
@@ -19,6 +24,43 @@ def facing_right(act):
 
 
 class Pitches(unittest.TestCase):
+    def test_the_chalk_fits_the_surveyed_outline(self):
+        for key in ground_marks.PITCHES:
+            field = Polygon(ground_marks.outline(key))
+            chalk = ground_marks.lines(key)
+            self.assertTrue(field.buffer(0.5).contains(chalk), key)
+            # Goals stand at the ends, not across the sides.
+            _, along, _ = ground_marks.frame(key)
+            a, b = (ground_marks.goal_line(key, end)[0] for end in (-1, 1))
+            self.assertAlmostEqual(
+                float(np.dot(b - a, along)), ground_marks.PITCHES[key]["size"][0], 6
+            )
+
+    def test_the_keeper_waits_on_the_line_before_the_middle_of_the_goal(self):
+        # His gloves hang beside his feet before the shot: see town_scenes.keeper.
+        x, _ = tint(painted(town_scenes.keeper, 0), "#fcea59")
+        feet = np.add(SITES["glanzparade"], metres(x.mean(), 1.23))
+        middle, out, across = min(
+            (ground_marks.goal_line("glanzparade", end) for end in (-1, 1)),
+            key=lambda goal: np.hypot(*np.subtract(feet, goal[0])),
+        )
+        gap = feet - middle
+        self.assertLess(abs(gap @ across), 0.6)
+        self.assertTrue(0 < -gap @ out < 0.8, -gap @ out)
+
+    def test_the_marks_are_published_in_every_cell_they_touch(self):
+        for col, row in ground_marks.cells(SPAN):
+            path = OUT / f"{col}/{row}.pack"
+            if not path.exists():
+                continue  # outside the published footprint
+            pack = json.loads(gzip.decompress(path.read_bytes()))
+            cover, shade, solids = ground_marks.additions(col, row, SPAN, paths)
+            for mark in cover:
+                self.assertIn(mark, pack[0], (col, row))
+            self.assertIn(shade, pack[1], (col, row))
+            for solid in solids:
+                self.assertIn(solid, pack[3], (col, row))
+
     def test_both_squads_stand_on_their_mapped_pitch(self):
         for key, margin in (("glanzparade", 1.5), ("doppelpass", 4)):
             (pitch,) = [

@@ -189,8 +189,8 @@ and checksums for nine scenes. The remaining three use the following evidence.
 - **Den hält doch keiner!** [SG Kißlegg](https://sg-kisslegg-de.jimdofree.com/der-verein/sportheim-sgk/)
   gives Rötenbacher Straße 20 as its clubhouse address. The eastern grass
   pitch has visible football goals at the short ends in the orthophoto. The
-  smaller practice goal is an invented prop inside the field, clear of the
-  permanent goals. The children do not represent club members.
+  atlas draws both, with authored chalk lines and mowing stripes inside the
+  mapped outline. The children do not represent club members.
 
 Surveyed on 11 December 2026 using the same DOP20 RGB layer, CRS and resolution
 as the preceding table. Local metres are offsets from (566000, 5293000).

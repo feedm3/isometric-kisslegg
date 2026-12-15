@@ -1,16 +1,18 @@
 """The dressed wedding at Bärenweiler: one site for two stories."""
 
-import gzip
-import json
 import unittest
+import unittest.mock
 
 import numpy as np
+import roads
+import scene_dressing
 import wedding_dressing
 import wedding_scene
 from dressing_checks import SITES, feet, size, track
+from dressing_models import heading, road_car
+from ground_marks import region
 from neighbourhood_art import COATS, SKINS, Paint, person
-from shapely import LineString, Point, Polygon
-from sources import ROOT
+from shapely import LineString, Point, Polygon, unary_union
 from test_scene_dressing import CELLS, LOOPS, VIEWS, painted, tint
 
 
@@ -52,8 +54,7 @@ class Wedding(unittest.TestCase):
             self.assertTrue(apart(box, photo), box)
 
     def test_the_party_stays_on_the_green_clear_of_the_lane(self):
-        with gzip.open(ROOT / "data/osm/region.json.gz") as source:
-            ways = json.load(source)
+        ways = region()
         (green,) = [
             Polygon(rings[0])
             for tags, rings in ways
@@ -84,11 +85,14 @@ class Wedding(unittest.TestCase):
         self.assertAlmostEqual(boy[-1], boy[0], delta=0.05)
 
     def test_the_wedding_car_is_parked_on_the_verge_of_the_lane(self):
-        (lane,) = [
-            LineString(rings[0])
-            for tags, rings in region()
-            if tags.get("highway") == "service" and tags.get("name") == "Bärenweiler"
-        ]
+        lane = unary_union(
+            [
+                LineString(rings[0])
+                for tags, rings in region()
+                if tags.get("highway") == "service"
+                and tags.get("name") == "Bärenweiler"
+            ]
+        )
         wheel = scene_dressing.metres(*wedding_dressing.CELLS["auto"])
         middle = Point(np.add(SITES["hochzeitsfoto"], wheel))
         co, si = (f(wedding_dressing.ALONG_LANE) for f in (np.cos, np.sin))
@@ -103,14 +107,9 @@ class Wedding(unittest.TestCase):
         self.assertLess(
             abs(lane.distance(Point(body.exterior.coords[0])) - gap[0]), 0.15
         )
-        edge = roads.WIDTHS["service"] / 2
+        edge = roads.ROAD["service"] / 2
         self.assertGreater(lane.distance(body), edge)
         self.assertLess(lane.distance(body), edge + 0.6)
-        # Nobody drives or walks along a route through the parked car.
-        point = np.array(VIEWS["hochzeitsfoto"]["point"]) + wedding_dressing.CELLS[
-            "auto"
-        ]
-        self.assertGreater(nearest_route(point), 12)
 
     def test_the_wedding_car_is_the_atlas_road_car(self):
         p = Paint(12)

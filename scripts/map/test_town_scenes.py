@@ -25,13 +25,14 @@ def trajectories(key, *colours):
 class TownScenes(unittest.TestCase):
     def test_sites_keep_their_land_use_and_pedestrian_access(self):
         survey = json.loads(OSM.read_bytes())
-        for site, kind in [(PITCH, "pitch"), (PARK, "park")]:
+        # The keeper stands just inside the goal line, the flea market needs room.
+        for site, kind, room in [(PITCH, "pitch", 0.2), (PARK, "park", 6)]:
             areas = [
                 Polygon(r)
                 for tags, r, _ in survey
                 if tags.get("leisure") == kind and r[0] == r[-1]
             ]
-            self.assertTrue(any(area.contains(Point(site).buffer(6)) for area in areas))
+            self.assertTrue(any(area.contains(Point(site).buffer(room)) for area in areas))
         paths = [
             LineString(r)
             for tags, r, _ in survey
