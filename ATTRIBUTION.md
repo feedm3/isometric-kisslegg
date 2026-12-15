@@ -185,7 +185,7 @@ and checksums for nine scenes. The remaining three use the following evidence.
 - **Einmal um den Bären, bitte!** The [Verkehrs- und Gewerbeverein](https://vgv-kisslegg.de/service)
   places the children's flea market in the Schlosspark. The blanket occupies
   a patch of open grass east of a tree, inside the park polygon. Individual
-  stalls are imaginary.
+  stalls, traders, customers, goods and the cake table around it are imaginary.
 - **Den hält doch keiner!** [SG Kißlegg](https://sg-kisslegg-de.jimdofree.com/der-verein/sportheim-sgk/)
   gives Rötenbacher Straße 20 as its clubhouse address. The eastern grass
   pitch has visible football goals at the short ends in the orthophoto. The

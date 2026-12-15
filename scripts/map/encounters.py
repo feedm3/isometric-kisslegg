@@ -20,6 +20,7 @@ import cosmic_dressing
 import cosmic_scenes
 import dinosaurs
 import farm_scenes
+import flea_market_dressing
 import forest_scenes
 import haymaking_dressing
 import keeper_dressing
@@ -352,6 +353,7 @@ DRESSINGS |= paddock_dressing.DRESSING | pasture_dressing.DRESSING
 DRESSINGS |= haymaking_dressing.DRESSING
 DRESSINGS |= keeper_dressing.DRESSING | kickabout_dressing.DRESSING
 DRESSINGS |= wedding_dressing.DRESSING | cafe_dressing.DRESSING
+DRESSINGS |= flea_market_dressing.DRESSING
 
 
 def bake(destination, only=()):

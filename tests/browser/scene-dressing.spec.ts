@@ -272,6 +272,37 @@ test("the paddock fence passes behind and in front of the hat thief", async ({ p
   await expect(page.locator(".discovery-caption")).toContainText("Wer hat meinen Strohhut?");
 });
 
+test("the flea market stands around the toy train", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const site = encounters.find((entry) => entry.id === "baerenexpress");
+  if (!site) throw Error("Missing flea market");
+  await page.clock.setFixedTime(new Date(0));
+  await page.goto(`/?view=${site.point.join(",")},6`);
+  const order = (canvas: ReturnType<typeof page.locator>) =>
+    canvas.evaluate((node) => Number(getComputedStyle(node).zIndex));
+  const cell = (name: string) =>
+    page.locator(`canvas[data-actor^="scene-dressing/baerenexpress/${name}/"]`);
+  for (const name of Object.keys(cells.baerenexpress))
+    await expect.poll(() => painted(cell(name)), name).toBe(true);
+  const train = await order(page.locator('canvas[data-map-activity="baerenexpress"]'));
+  for (const name of ["kuscheltiere", "kuchen"])
+    expect(await order(cell(name)), name).toBeLessThan(train);
+  for (const name of ["buecher", "spielzeug", "kinderwagen"])
+    expect(await order(cell(name)), name).toBeGreaterThan(train);
+  // The family looks on from the front, the stalls open the story as well.
+  const family = await cell("kinderwagen").boundingBox();
+  if (!family) throw Error("Missing family");
+  // The pram's hood, 1.9 px left of the cell's anchor and 2.2 px above it.
+  const [x, y] = cells.baerenexpress.kinderwagen.routes[0].point ?? [];
+  const map = await page.locator(".map-canvas").boundingBox();
+  if (!map) throw Error("Missing map");
+  await page.mouse.click(
+    map.x + map.width / 2 + 8 * (x - 1.9 - site.point[0]),
+    map.y + map.height / 2 + 8 * (y - 0.4 - site.point[1]),
+  );
+  await expect(page.locator(".discovery-caption")).toContainText("Einmal um den Bären, bitte!");
+});
+
 test("the herd and the farm dog react on the beat of their stories", async ({ page }) => {
   // First opaque row of a cell's canvas, in native pixels from its top.
   const top = (id: string, name: string) =>
@@ -290,10 +321,12 @@ test("the herd and the farm dog react on the beat of their stories", async ({ pa
               8;
       });
   // Loop seconds of the calm pose and of the reaction: the calf sneezes
-  // 3.4 s into its 6 s, the cat leaps 2.5 s into its 5 s.
+  // 3.4 s into its 6 s, the cat leaps 2.5 s into its 5 s. At the flea market
+  // the younger brother hops when the robot arrives, 3 s into the 6 s.
   for (const [id, name, calm, beat, rise] of [
     ["hatschi", "kuh-schreck", 500, 4000, 1.2],
     ["heuballett", "hund", 500, 2500, 0.4],
+    ["baerenexpress", "spielzeug", 500, 3250, 0.3],
   ] as const) {
     const site = encounters.find((entry) => entry.id === id);
     if (!site) throw Error(`Missing ${id}`);
