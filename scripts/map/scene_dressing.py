@@ -63,6 +63,7 @@ class Ground(Paint):
         self.d = density
         self.scale = 1.0
         self.origin = (0, 0, 0)
+        self.mirror = None
         size = self.width * density, self.rows * density
         self.image = Image.new("RGBA", size)
         self.height = Image.new("L", size)
