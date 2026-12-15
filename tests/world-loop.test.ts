@@ -9,6 +9,14 @@ import errand from "../src/data/resident-drives/einkauf-im-viertel.json";
 import schoolyard from "../src/data/schoolyard.json";
 import shoppingTrip from "../src/data/venues/einkaufsfahrt.json";
 import walks from "../src/data/walks.json";
+import {
+  cloudDrift,
+  cloudLapSeconds,
+  cloudPeriod,
+  cloudRaster,
+  cloudTexturePoint,
+  cloudTile,
+} from "../src/lib/cloud-field";
 import { loopPosition, loopTrack } from "../src/lib/looping-scene";
 import { fitWorldPeriod, mapClock, WORLD_LOOP_SECONDS, worldPhase } from "../src/lib/map-clock";
 import { spritePoses } from "../src/lib/sprite-poses";
@@ -214,5 +222,53 @@ test("the editor can cross the seam at speed and return to the original paused o
   } finally {
     date.mockRestore();
     timer.mockRestore();
+  }
+});
+
+test("cloud shadows drift east at one pace, also across the seam", () => {
+  expect(Number.isInteger(WORLD_LOOP_SECONDS / cloudLapSeconds)).toBe(true);
+  const pace = (cloudDrift(100.5) - cloudDrift(100)) / 0.5;
+  // About 3 m/s at 3.8 native pixels per metre along the screen's x axis.
+  expect(pace / 3.8).toBeGreaterThan(2);
+  expect(pace / 3.8).toBeLessThan(4);
+  const seam = (cloudDrift(after) - cloudDrift(before) + cloudPeriod) % cloudPeriod;
+  expect(seam).toBeCloseTo(pace * (after + WORLD_LOOP_SECONDS - before), 6);
+  expect(cloudDrift(-1)).toBeCloseTo(cloudDrift(WORLD_LOOP_SECONDS - 1), 9);
+});
+
+test("every cloud raster covers its view for a whole lap and shades a field from the same texture point", () => {
+  const lawn = [1800, 900];
+  const screens = [
+    { width: 390, height: 780, x: 1838, y: 1016, zoom: 3.75 },
+    { width: 1440, height: 900, x: 1790, y: 905, zoom: 6 },
+    { width: 1920, height: 1080, x: 1700, y: 1000, zoom: 8 },
+    { width: 1440, height: 900, x: 2900, y: 3700, zoom: -1 },
+    { width: 390, height: 780, x: 2900, y: 3700, zoom: -2.25 },
+  ];
+  for (const { width, height, x, y, zoom } of screens) {
+    const scale = 2 ** (zoom - 3);
+    const view = {
+      left: x - width / 2 / scale,
+      top: y - height / 2 / scale,
+      right: x + width / 2 / scale,
+      bottom: y + height / 2 / scale,
+    };
+    const raster = cloudRaster(view, cloudTile(scale));
+    // Small enough for an old phone, large enough for a GPU texture in Chromium.
+    expect(raster.width * raster.height, String(zoom)).toBeLessThanOrEqual(400_000);
+    expect(raster.width * raster.height, String(zoom)).toBeGreaterThanOrEqual(257 * 256);
+    expect(Number.isInteger(raster.tile)).toBe(true);
+    expect(raster.top).toBeLessThanOrEqual(view.top);
+    expect(raster.top + raster.height * raster.step).toBeGreaterThanOrEqual(view.bottom);
+    for (const seconds of [0, 100, 360, before]) {
+      const shown = raster.left + cloudDrift(seconds);
+      expect(shown).toBeLessThanOrEqual(view.left);
+      expect(shown + raster.width * raster.step).toBeGreaterThanOrEqual(view.right);
+      // The texture is anchored to the atlas origin and moves east with the drift.
+      const wrap = (value: number) => ((value % 1) + 1) % 1;
+      const [u, v] = cloudTexturePoint(raster, lawn[0], lawn[1], seconds);
+      expect(u).toBeCloseTo(wrap((lawn[0] - cloudDrift(seconds)) / cloudPeriod), 9);
+      expect(v).toBeCloseTo(wrap(lawn[1] / cloudPeriod), 9);
+    }
   }
 });

@@ -4,6 +4,7 @@ import footprint from "../data/footprint.json";
 import region from "../data/region.json";
 import settlements from "../data/settlements.json";
 import { CloudDetail } from "./cloud-detail";
+import { cloudShadows } from "./cloud-shadows";
 import { homeView } from "./home-view";
 import { type MapActivity, mapActivities, type SceneBounds } from "./map-activities";
 import { actorPicker } from "./map-actor";
@@ -172,6 +173,7 @@ export function createMap(node: HTMLElement, options: Options) {
   let liveMotion = false;
   function motion(value: boolean) {
     setStreetLife(value);
+    setCloudShadows(value);
     tracking.play(value);
   }
   const route = options.editMode
@@ -639,6 +641,7 @@ export function createMap(node: HTMLElement, options: Options) {
   map.on("zoomend", limits).on("moveend resize", refreshNames);
   limits();
   const setStreetLife = streetLife(map, activities, abort.signal, options.sceneError, clock);
+  const setCloudShadows = cloudShadows(map, clock, abort.signal);
   const traffic = map.getPane("traffic");
   function setPlacing(value: boolean) {
     placing = value;
