@@ -25,7 +25,9 @@ from neighbourhood_art import (
 )
 from PIL import Image
 from public_venue_art import public_venue_art
+from resident_reactions import KINDS, PERIODS, REACTION_FRAMES, Cue, noticing
 from sources import ROOT
+from world_events import actor_key, residents
 
 ART = ROOT / "public/map/atlas-residents/art"
 BASE_FRAMES = 8
@@ -43,7 +45,7 @@ def bloom(p, x, y, colour):
     p.oval(x, y, 0.105, 0.105, GOLD)
 
 
-def neighbours(p, phase):
+def neighbours(p, phase, cue=None):
     # The gardener waves first. Her visitor returns the greeting two poses later.
     # Rest both hands between exchanges instead of waving continuously.
     for x, y, shade, facing, lag in ((-1.95, -0.3, 0, 1, 0), (3.3, 0.62, 3, -1, 2)):
@@ -51,6 +53,8 @@ def neighbours(p, phase):
         raised = math.sin(math.pi * min(1, t * 1.6)) ** 2
         hx = 1.04 + raised * (0.67 + 0.38 * math.sin(2 * math.tau * t))
         hy = -2.72 - 2.92 * raised
+        # Both turn to a passer-by, the visitor a moment after the gardener.
+        # Her basket hand stays down.
         at = person(
             p,
             x,
@@ -58,8 +62,13 @@ def neighbours(p, phase):
             shade,
             facing=facing,
             hat=not lag,
-            hands=((-0.93, -2.55), (hx, hy)),
-            lean=0.16 * raised,
+            **noticing(
+                cue.after(0.08) if cue and lag else cue,
+                ((-0.93, -2.55), (hx, hy)),
+                facing=facing,
+                free=(1,) if lag else (0, 1),
+                lean=0.16 * raised,
+            ),
         )
         if lag:
             # Small willow market basket suspended from the visitor's far hand.
@@ -128,13 +137,14 @@ def garden_chair(p):
     p.poly([(-1.59, -1.3), (0.78, -1.64), (1.6, -1.1), (-0.62, -0.75)], HONEY)
 
 
-def knitting(p, wave, lift):
+def knitting(p, wave, lift, cue=None):
     garden_chair(p)
     hands = (
         (0.05 + 0.2 * wave, -3.48 - 0.28 * lift),
         (1.38 - 0.17 * wave, -3.64 + 0.18 * lift),
     )
-    at = person(p, 0, 0.28, 4, seated=True, gaze=0.13, hands=hands)
+    at = person(p, 0, 0.28, 4, seated=True, **noticing(cue, hands, gaze=0.13))
+    # The needles rest where both hands held them while one hand greets.
     (x, y), (u, v) = (at(*hand) for hand in hands)
     p.ground(0.65)
     p.oval(2.48, 0.47, 0.62, 0.5, CORAL)
@@ -148,11 +158,15 @@ def knitting(p, wave, lift):
     p.line([(u + 0.33, v + 0.24), (u, v), (0.42, -2.62 - wave * 0.16)], "#667578", 0.13)
 
 
-def tea(p, lift):
+def tea(p, lift, cue=None):
     p.ground(1.98)
     hand = (1.6, -3.08 - 0.67 * lift)
     at = person(
-        p, -1.13, 0.37, 1, hands=((-1, -2.7), hand), gaze=0.13, lean=0.29 * lift
+        p,
+        -1.13,
+        0.37,
+        1,
+        **noticing(cue, ((-1, -2.7), hand), free=(0,), gaze=0.13, lean=0.29 * lift),
     )
     table(p, 2.3, 1.8, "#c77e74")
     for x, y in ((1.06, -0.32), (3.8, -0.42)):
@@ -189,7 +203,7 @@ def tea(p, lift):
     p.oval(hx, hy, 0.18, 0.17, SKINS[1][0])
 
 
-def laundry(p, wave, lift):
+def laundry(p, wave, lift, cue=None):
     # Two towels hang from the line. The third stays pinned on the left
     # as the resident straightens its loose corner in the breeze.
     def line_y(x):
@@ -201,7 +215,17 @@ def laundry(p, wave, lift):
         p.line([(x, line_y(x) + 5.9), (x, line_y(x) - 0.25)], WOOD, 0.26)
     p.line([(x, line_y(x)) for x in (-3.82, -2, -1, 0, 1, 2, 3, 3.87)], INK, 0.12)
     hand = (1.57 - 0.42 * lift, -5.34 - 0.73 * lift)
-    at = person(p, 2.27, 0.65, 5, facing=-1, hands=((-0.7, -2.48), hand), gaze=-0.09)
+    at = person(
+        p,
+        2.27,
+        0.65,
+        5,
+        facing=-1,
+        # The right post already stands at the edge of the surveyed garden.
+        **noticing(
+            cue, ((-0.7, -2.48), hand), facing=-1, free=(0,), gaze=-0.09, reach=0.6
+        ),
+    )
     hx, hy = at(*hand)
     for x, y, tone in (
         (-3.46, line_y(-3.46), LINEN),
@@ -230,7 +254,7 @@ def laundry(p, wave, lift):
     p.oval(hx, hy, 0.2, 0.2, SKINS[5][0])
 
 
-def feeder(p, lift):
+def feeder(p, lift, cue=None):
     p.ground(0.55)
     p.line([(2.36, 0.55), (2.36, -3.39)], WOOD, 0.32)
     for x in (1.67, 3.04):
@@ -245,9 +269,7 @@ def feeder(p, lift):
         0.52,
         2,
         hat=True,
-        lean=0.52 * lift,
-        hands=((-0.65, -2.5), hand),
-        gaze=0.1,
+        **noticing(cue, ((-0.65, -2.5), hand), free=(0,), lean=0.52 * lift, gaze=0.1),
     )
     hx, hy = at(*hand)
     p.line([(hx, hy), (hx + 0.54, hy - 0.11)], WOOD, 0.15)
@@ -270,12 +292,19 @@ def feeder(p, lift):
     p.line([(x + 0.24, y - 0.05), (x + 0.75, y - 0.29)], INK, 0.16)
 
 
-def photograph(p, wave, lift):
+def photograph(p, wave, lift, cue=None):
     # The camera rises to the eye as the butterfly settles on a flower.
     focus = min(1, 1.4 * lift)
     x = -0.08 - 0.21 * focus
     y = -3.27 - 1.6 * focus
-    person(p, -0.87, 0.42, 3, hands=((x + 0.63, y - 0.18), (x + 1.48, y - 0.21)))
+    # It hangs from its strap and one hand while the other greets.
+    person(
+        p,
+        -0.87,
+        0.42,
+        3,
+        **noticing(cue, ((x + 0.63, y - 0.18), (x + 1.48, y - 0.21)), free=(1,)),
+    )
     p.line([(-1.3, -4.04), (-0.74, -2.62), (x, y)], INK, 0.1)
     p.poly(
         [
@@ -300,12 +329,14 @@ def photograph(p, wave, lift):
     butterfly(p, x, y, (1 + math.cos(3 * wave)) / 2, CORAL, GOLD)
 
 
-def ukulele(p, wave):
+def ukulele(p, wave, cue=None):
     # Feet stay planted. Shoulder strap, fretting hand and strumming hand
     # move with the instrument as the player sways.
     lean = 0.24 * wave
     hands = ((-0.03, -3.04 + 0.39 * wave), (1.54, -4.04))
-    at = person(p, -0.15, 0.55, 1, hands=hands, lean=lean, gaze=0.1)
+    # The strumming hand greets. The other keeps the neck.
+    notice = noticing(cue, hands, free=(0,), lean=lean, gaze=0.1)
+    at = person(p, -0.15, 0.55, 1, **notice)
     x, y = at(*hands[1])
     p.line([at(-0.46, -4.54), at(-0.42, -3.07)], WOOD, 0.15)
     p.oval(x - 1.31, y + 1.32, 0.73, 0.81, "#ac683b")
@@ -317,14 +348,16 @@ def ukulele(p, wave):
     p.line([(x - 1.42, y + 1.41), (x + 0.55, y - 0.53)], LINEN, 0.07)
     p.line([(x - 1.59, y + 1.27), (x - 1.24, y + 1.61)], WOOD, 0.16)
     p.oval(x, y, 0.24, 0.21, SKINS[1][0])
-    p.line([at(-0.74, -3.32), at(*hands[0])], SKINS[1][0], 0.27)
-    p.oval(*at(*hands[0]), 0.23, 0.2, SKINS[1][0])
+    if notice["hands"][0] == hands[0]:  # forearm across the sound box
+        p.line([at(-0.74, -3.32), at(*hands[0])], SKINS[1][0], 0.27)
+        p.oval(*at(*hands[0]), 0.23, 0.2, SKINS[1][0])
 
 
-def lap_cat(p, wave, lift):
+def lap_cat(p, wave, lift, cue=None):
     garden_chair(p)
     hand = (1.34 - 1.08 * lift, -3.77 + 0.55 * lift)
-    at = person(p, -0.28, 0.32, 0, seated=True, hands=(hand, (1.47, -2.8)), gaze=0.12)
+    notice = noticing(cue, (hand, (1.47, -2.8)), gaze=0.12)
+    at = person(p, -0.28, 0.32, 0, seated=True, **notice)
     p.oval(0.64, -1.42, 0.91, 0.48, "#767575")
     p.oval(1.26, -1.89, 0.47, 0.46, "#8a8886")
     for x in (0.98, 1.44):
@@ -342,17 +375,23 @@ def lap_cat(p, wave, lift):
         "#747372",
         0.26,
     )
-    p.line([at(-0.74, -3.33), at(*hand)], SKINS[0][0], 0.29)
-    p.oval(*at(*hand), 0.28, 0.18, SKINS[0][0])
+    if notice["hands"][0] == hand:  # the stroking arm in front of the cat
+        p.line([at(-0.74, -3.33), at(*hand)], SKINS[0][0], 0.29)
+        p.oval(*at(*hand), 0.28, 0.18, SKINS[0][0])
 
 
-def potting(p, lift):
+def potting(p, lift, cue=None):
     # Firm the soil around the stem. The roots stay in the pot for the
     # entire loop, while pressure from the hand bends the top leaves.
     hands = ((0.94, -2.37), (1.69, -2.79 + 0.64 * lift))
     p.ground(1.98)
     at = person(
-        p, -1.11, 0.39, 4, hat=True, lean=0.52 + 0.34 * lift, hands=hands, gaze=0.13
+        p,
+        -1.11,
+        0.39,
+        4,
+        hat=True,
+        **noticing(cue, hands, free=(0,), lean=0.52 + 0.34 * lift, gaze=0.13),
     )
     table(p, 2.3, 1.85, HONEY)
     for x, y in ((1.24, -0.34), (3.75, -0.16)):
@@ -372,50 +411,104 @@ def potting(p, lift):
     p.oval(hx + 0.21, hy + 0.62, 0.21, 0.32, "#68777a")
 
 
-def gesture(style, phase):
+def gesture(style, phase, cue=None):
+    """One pose of a style's own gesture, or of its reaction to a cue.
+
+    A reaction holds the gesture at its first pose and lets the figure notice
+    the event, so the two strips share that pose.
+    """
     if style >= 16:
-        return public_venue_art(style, phase, HIGH)
+        return public_venue_art(style, phase, HIGH, cue)
     if style >= 12:
-        return countryside_art(style, phase, 0, HIGH)
+        return countryside_art(style, phase, 0, HIGH, cue)
     if style < 3:
         kind = ("lesestunde", "blumenpflege", "hofkehren")[style]
-        return artwork(kind, phase, (3, 5, 2)[style], HIGH)
+        return artwork(kind, phase, (3, 5, 2)[style], HIGH, cue=cue)
     p = Paint(HIGH)
     a = phase * math.tau
     wave, lift = math.sin(a), (1 - math.cos(a)) / 2
     if style == 3:
-        neighbours(p, phase)
+        neighbours(p, phase, cue)
     elif style == 4:
-        knitting(p, wave, lift)
+        knitting(p, wave, lift, cue)
     elif style == 5:
-        tea(p, lift)
+        tea(p, lift, cue)
     elif style == 6:
-        laundry(p, wave, lift)
+        laundry(p, wave, lift, cue)
     elif style == 7:
-        feeder(p, lift)
+        feeder(p, lift, cue)
     elif style == 8:
-        photograph(p, wave, lift)
+        photograph(p, wave, lift, cue)
     elif style == 9:
-        ukulele(p, wave)
+        ukulele(p, wave, cue)
     elif style == 10:
-        lap_cat(p, wave, lift)
+        lap_cat(p, wave, lift, cue)
     else:
-        potting(p, lift)
+        potting(p, lift, cue)
     return p
 
 
-def detail_strip(frames):
+def reaction(style, row, frame):
+    """A frame of the reaction strip for a published window code."""
+    cue = Cue(KINDS[row // 2], 1 if row % 2 else -1, frame / REACTION_FRAMES)
+    return gesture(style, 0, cue)
+
+
+def published_reactions():
+    """Window codes per style in the cue manifest: the rows worth painting."""
+    manifest = json.loads((ART.parent / "cues.json").read_text())
+    styles = {actor_key(*row[:2]): row[2] for row in residents()}
+    rows = {}
+    for key, flat in manifest["actors"].items():
+        rows.setdefault(styles[key], set()).update(flat[2::3])
+    return {style: sorted(codes) for style, codes in sorted(rows.items())}
+
+
+def detail_sheet(rows):
     """Trim shared transparent margins, keeping the anchor fixed across all poses."""
-    boxes = [frame.getbbox() for frame in frames]
+    boxes = [frame.getbbox() for frames in rows for frame in frames]
     left = min(b[0] for b in boxes) - 1
     top = min(b[1] for b in boxes) - 1
     right = max(b[2] for b in boxes) + 1
     bottom = max(b[3] for b in boxes) + 1
     width, height = right - left, bottom - top
-    strip = Image.new("RGBA", (width * len(frames), height))
-    for i, frame in enumerate(frames):
-        strip.paste(frame.crop((left, top, right, bottom)), (i * width, 0))
-    return strip, [left, top, width, height]
+    sheet = Image.new("RGBA", (width * len(rows[0]), height * len(rows)))
+    for j, frames in enumerate(rows):
+        for i, frame in enumerate(frames):
+            sheet.paste(frame.crop((left, top, right, bottom)), (i * width, j * height))
+    return sheet, [left, top, width, height]
+
+
+def posed(paint, label):
+    """Lit artwork cut to the rectangle that every surveyed garden keeps clear."""
+    crop = tuple(v * HIGH for v in (AX + LEFT, AY + TOP, AX + RIGHT, AY + BOTTOM))
+    full = paint.lit()
+    bounds = full.getbbox()
+    if (
+        not bounds
+        or bounds[0] < crop[0]
+        or bounds[1] < crop[1]
+        or bounds[2] > crop[2]
+        or bounds[3] > crop[3]
+    ):
+        raise ValueError(f"{label} leaves its surveyed garden footprint: {bounds}")
+    return full.crop(crop)
+
+
+def save_sheets(rows, name):
+    """Write both detail densities of a sheet and return their crops."""
+    size = RIGHT - LEFT
+    rects = {}
+    for density in (6, HIGH):
+        n = size * density
+        # Exact 2:1 area averaging keeps thin strokes without halo colours.
+        scaled = [
+            [frame.resize((n, n), Image.Resampling.BOX) for frame in frames]
+            for frames in rows
+        ]
+        sheet, rects[density] = detail_sheet(scaled)
+        save_lossless_webp(sheet, ART / f"{name}-{density}.rgba.webp")
+    return rects
 
 
 def main():
@@ -423,39 +516,42 @@ def main():
     size = RIGHT - LEFT
     base = Image.new("RGBA", (size * 2 * BASE_FRAMES, size * 2 * STYLE_COUNT))
     crops = {6: [], HIGH: []}
-    crop = tuple(v * HIGH for v in (AX + LEFT, AY + TOP, AX + RIGHT, AY + BOTTOM))
     for style in range(STYLE_COUNT):
-        poses = []
-        for i in range(DETAIL_FRAMES):
-            full = gesture(style, i / DETAIL_FRAMES).lit()
-            bounds = full.getbbox()
-            if (
-                not bounds
-                or bounds[0] < crop[0]
-                or bounds[1] < crop[1]
-                or bounds[2] > crop[2]
-                or bounds[3] > crop[3]
-            ):
-                raise ValueError(
-                    f"Style {style}, frame {i} leaves its surveyed garden footprint: {bounds}"
-                )
-            poses.append(full.crop(crop))
+        poses = [
+            posed(gesture(style, i / DETAIL_FRAMES), f"Style {style}, frame {i}")
+            for i in range(DETAIL_FRAMES)
+        ]
         n = size * 2
         for i, frame in enumerate(poses[:: DETAIL_FRAMES // BASE_FRAMES]):
             base.paste(
                 frame.resize((n, n), Image.Resampling.LANCZOS), (i * n, style * n)
             )
-        for density, rects in crops.items():
-            n = size * density
-            # Exact 2:1 area averaging keeps thin strokes without halo colours.
-            frames = [frame.resize((n, n), Image.Resampling.BOX) for frame in poses]
-            strip, rect = detail_strip(frames)
-            rects.append(rect)
-            save_lossless_webp(strip, ART / f"{style}-{density}.rgba.webp")
+        for density, rect in save_sheets([poses], style).items():
+            crops[density].append(rect)
     save_lossless_webp(base, ART / "base.rgba.webp")
+    # One sheet per reacting style: a row for each published kind and side.
+    for stale in ART.glob("*r-*.rgba.webp"):
+        stale.unlink()
+    reactions = {}
+    for style, codes in published_reactions().items():
+        rows = [
+            [
+                posed(reaction(style, code, i), f"Style {style}, reaction {code}/{i}")
+                for i in range(REACTION_FRAMES)
+            ]
+            for code in codes
+        ]
+        reactions[style] = {"codes": codes, **save_sheets(rows, f"{style}r")}
     (ROOT / "src/data/resident-art.json").write_text(
         json.dumps(
-            {"baseFrames": BASE_FRAMES, "detailFrames": DETAIL_FRAMES, "crops": crops},
+            {
+                "baseFrames": BASE_FRAMES,
+                "detailFrames": DETAIL_FRAMES,
+                "reactionFrames": REACTION_FRAMES,
+                "periods": PERIODS,
+                "crops": crops,
+                "reactions": reactions,
+            },
             separators=(",", ":"),
         )
         + "\n"

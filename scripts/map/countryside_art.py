@@ -14,10 +14,16 @@ def butterfly(p, x, y, opening, left, right):
     p.line([(x, y - 0.08), (x, y + 0.12)], INK, 0.06)
 
 
-def countryside_art(style_index, phase, shade, density):
+def countryside_art(style_index, phase, shade, density, cue=None):
     p = Paint(density)
     angle = math.tau * phase
     swing = math.sin(angle)
+    # A startled animal: 0 at its own first pose, 1 while it stares.
+    alert = cue.raised if cue else 0
+
+    def rise(rest, up):
+        return rest + (up - rest) * alert if alert else rest
+
     if style_index == 12:
         # A landing and a turn between the two bounds. Fold the legs under
         # the body on landing, lay the ears back during the leap.
@@ -26,26 +32,45 @@ def countryside_art(style_index, phase, shade, density):
         arc = 4 * travel * (1 - travel)
         x = 0.6 + 2.45 * (2 * travel - 1) * facing
         y = 0.88 - 0.92 * arc
+        if cue:
+            # Startled, the hare sits up on its haunches facing the noise,
+            # forepaws tucked and ears straight, about 0.65 m to their tips.
+            if alert > 0.5:
+                facing = cue.side
+            swing = 0.5 * cue.swing
 
         def at(dx, dy):
             return x + dx * facing, y + dy
 
         p.ground(0.88)
         p.oval(*at(-0.88, -0.54), 0.20, 0.17, LINEN)
-        p.oval(x, y - 0.52, 0.88 + 0.2 * arc, 0.39, "#997550")
+        p.oval(
+            *at(rise(0, -0.10), rise(-0.52, -0.74)),
+            rise(0.88 + 0.2 * arc, 0.52),
+            rise(0.39, 0.60),
+            "#997550",
+        )
         p.oval(*at(-0.37, -0.48), 0.54, 0.42, "#ac8660")
         p.line(
             [at(-0.36, -0.36), at(-0.63 - 0.65 * arc, -0.12), at(-1.01 * arc, 0)],
             WOOD,
             0.21,
         )
-        p.line([at(0.45, -0.51), at(0.62 + 0.79 * arc, -0.21 * arc)], WOOD, 0.19)
-        hx = 0.74 + 0.27 * arc
-        hy = -0.90 + 0.24 * arc
+        p.line(
+            [
+                at(rise(0.45, 0.22), rise(-0.51, -0.92)),
+                at(rise(0.62 + 0.79 * arc, 0.52), rise(-0.21 * arc, -0.66)),
+            ],
+            WOOD,
+            0.19,
+        )
+        hx = rise(0.74 + 0.27 * arc, 0.24)
+        hy = rise(-0.90 + 0.24 * arc, -1.30)
         for dx in (-0.18, 0.14):
             # About 13 cm of ear above the head, folded back in flight.
             end = at(
-                hx + dx * 1.4 - 0.14 - 0.5 * arc + 0.1 * swing, hy - 0.67 + 0.34 * arc
+                hx + dx * 1.4 + rise(-0.14, 0) - 0.5 * arc + 0.1 * swing,
+                hy - 0.67 + 0.34 * arc,
             )
             p.line([at(hx + dx, hy), end], WOOD, 0.16)
             p.oval(*end, 0.08, 0.08, INK)
@@ -119,6 +144,16 @@ def countryside_art(style_index, phase, shade, density):
         p = p.scaled(0.72, y=0.81)
         tilt = (1 - math.cos(angle)) / 2
         p.ground(0.81)
+        if cue:
+            # Startled: a hop on the spot that turns the fox to the noise in
+            # mid-air, then a frozen stare with the head high and ears pricked.
+            # A smaller hop turns it back before it lowers its nose again.
+            tilt = 1.12 * alert
+            hop = 0.9 * math.sin(math.pi * min(1, cue.t / 0.09))
+            hop += 0.5 * math.sin(math.pi * min(1, max(0, (cue.t - 0.86) / 0.1)))
+            p = p.moved(0, -hop)
+            if cue.side < 0 and 0.05 < cue.t < 0.91:
+                p = p.mirrored(-0.6)
         p.poly(
             [
                 (-0.88, -0.75),
@@ -151,7 +186,7 @@ def countryside_art(style_index, phase, shade, density):
         p.poly(
             [
                 (hx - 0.54, hy - 0.24),
-                (hx - 0.91 + 0.55 * tilt, hy - 0.55 - 0.36 * tilt),
+                (hx - 0.91 + 0.55 * tilt, hy - 0.55 - 0.36 * tilt - 0.3 * alert),
                 (hx, hy - 0.40),
             ],
             WOOD,
@@ -159,7 +194,7 @@ def countryside_art(style_index, phase, shade, density):
         p.poly(
             [
                 (hx, hy - 0.44),
-                (hx - 0.22 + 0.55 * tilt, hy - 0.71 - 0.20 * tilt),
+                (hx - 0.22 + 0.55 * tilt, hy - 0.71 - 0.20 * tilt - 0.3 * alert),
                 (hx + 0.52, hy - 0.28),
             ],
             "#ae603d",

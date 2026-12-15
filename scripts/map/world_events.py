@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from pose_stream import read_poses
-from resident_reactions import KINDS, PERIODS, REACTIONS, fitted_period
+from resident_reactions import KINDS, PERIODS, REACTIONS, RISE, fitted_period
 from sources import ROOT
 from world_time import WORLD_LOOP_SECONDS
 
@@ -55,7 +55,6 @@ EVENTS = {
 # moment the figure has fully turned to it.
 TARGET_SECONDS = {"wave": 6.4, "lookup": 7.6, "startle": 6.8}
 ANTICIPATION = {"wave": 0.6, "lookup": 1.2, "startle": 0.2}
-RISE = 0.18  # share of a window before the pose is fully raised
 COOL_DOWN = 70  # seconds between two reactions of the same resident
 MAX_PER_LOOP = 6
 

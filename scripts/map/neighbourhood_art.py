@@ -6,6 +6,7 @@ from copy import copy
 import numpy as np
 import sun
 from PIL import Image, ImageDraw
+from resident_reactions import noticing
 
 SIZE = 40  # anchor to the right edge leaves room for the shadow of a tall prop
 AX, AY = 19, 23
@@ -44,6 +45,7 @@ class Paint:
         self.stands = ImageDraw.Draw(self.stand)
         self.footing = [0, False]  # row and lock, shared by scaled groups
         self.cast = None
+        self.mirror = None
 
     def scaled(self, factor, x=0, y=0, z=0):
         """Share the canvas and depth mask, keeping a contact point fixed.
@@ -58,7 +60,21 @@ class Paint:
         group.scale *= factor
         return group
 
+    def moved(self, dx, dy):
+        """Share the canvas, shifted in native pixels: a hop above its own shadow."""
+        group = copy(self)
+        group.origin = (self.origin[0] + dx, self.origin[1] + dy, self.origin[2])
+        return group
+
+    def mirrored(self, x):
+        """Share the canvas, flipped left to right about a local column."""
+        group = copy(self)
+        group.mirror = x
+        return group
+
     def xy(self, x, y):
+        if self.mirror is not None:
+            x = 2 * self.mirror - x
         ox, oy, _ = self.origin
         return (
             round((AX + ox + x * self.scale) * self.d),
@@ -67,6 +83,9 @@ class Paint:
 
     def shape(self, method, pts, fill, z, width=0):
         points = [self.xy(x, y) for x, y in pts]
+        if self.mirror is not None and method == "ellipse":
+            (a, top), (b, bottom) = points  # the two corners of its box
+            points = [(min(a, b), top), (max(a, b), bottom)]
         kwargs = (
             {"width": max(1, round(width * self.scale * self.d))}
             if method == "line"
@@ -151,8 +170,12 @@ def person(
     seated=False,
     gaze=0,
     airborne=0,
+    turn=1,
 ):
-    """Local hands follow the pose. Airborne is in native pixels, above the feet's shadow."""
+    """Local hands follow the pose. Airborne is in native pixels, above the feet's shadow.
+
+    With turn=-1 the head looks back over the shoulder.
+    """
     shirt, dark = COATS[shade % len(COATS)]
     skin, hair = SKINS[shade % len(SKINS)]
     dy = 1.15 if seated else 0
@@ -172,6 +195,9 @@ def person(
 
     def poly(points, color, z):
         p.poly([at(*s) for s in points], color, z * size)
+
+    def head(a):
+        return a if turn > 0 else 0.06 - a
 
     p.ground(y + airborne)
     for side in (-1, 1):
@@ -203,18 +229,23 @@ def person(
         stroke([start, elbow, (hx, hy)], skin, 0.36, 1.09)
         stroke([start, elbow], dark if side < 0 else shirt, 0.48, 1.13)
         oval(hx, hy, 0.21, 0.22, skin)
-    oval(0.03, -5.27, 0.68, 0.82, hair)
-    oval(0.19, -5.12, 0.56, 0.65, skin)
-    oval(0.10, -5.72, 0.52, 0.27, hair)
-    oval(-0.33, -5.40, 0.22, 0.43, hair)
-    oval(0.61, -5.08, 0.15, 0.12, skin)
-    oval(-0.12, -5.05, 0.12, 0.16, skin)
-    oval(0.43, -5.28 + gaze, 0.075, 0.085, INK)
-    stroke([(0.31, -4.88), (0.40, -4.82), (0.54, -4.84)], hair, 0.095, 1.43)
+    oval(head(0.03), -5.27, 0.68, 0.82, hair)
+    oval(head(0.19), -5.12, 0.56, 0.65, skin)
+    oval(head(0.10), -5.72, 0.52, 0.27, hair)
+    oval(head(-0.33), -5.40, 0.22, 0.43, hair)
+    oval(head(0.61), -5.08, 0.15, 0.12, skin)
+    oval(head(-0.12), -5.05, 0.12, 0.16, skin)
+    oval(head(0.43), -5.28 + gaze, 0.075, 0.085, INK)
+    stroke(
+        [(head(0.31), -4.88), (head(0.40), -4.82), (head(0.54), -4.84)],
+        hair,
+        0.095,
+        1.43,
+    )
     if hat:
-        oval(0.03, -5.86, 0.70, 0.38, HONEY)
-        stroke([(-0.58, -5.86), (0.66, -5.78)], WOOD, 0.16, 1.7)
-        stroke([(-0.72, -5.73), (0.97, -5.65)], "#dac08d", 0.23, 1.7)
+        oval(head(0.03), -5.86, 0.70, 0.38, HONEY)
+        stroke([(head(-0.58), -5.86), (head(0.66), -5.78)], WOOD, 0.16, 1.7)
+        stroke([(head(-0.72), -5.73), (head(0.97), -5.65)], "#dac08d", 0.23, 1.7)
     return at
 
 
@@ -495,7 +526,7 @@ def flower_roots(side):
             yield side * (0.36 + 0.73 * j + row * 0.85), 1.05 - 0.15 * j + row * 0.66
 
 
-def watering(p, phase, shade, tilt, side):
+def watering(p, phase, shade, tilt, side, cue=None):
     # Stationary feet and a moving can. Rotate around the grip, so both the
     # handle and the water stream stay attached throughout the pour.
     soil = [(-0.2, 0.94), (3.02, 0.1), (4.65, 1.31), (1.15, 2.2)]
@@ -521,10 +552,16 @@ def watering(p, phase, shade, tilt, side):
         0.91,
         shade,
         facing=side,
-        lean=side * 0.48 * tilt,
-        gaze=0.12,
         hat=True,
-        hands=((-0.82, -2.62), grip),
+        # The free hand greets a passer-by. The can stays level in the other.
+        **noticing(
+            cue,
+            ((-0.82, -2.62), grip),
+            facing=side,
+            free=(0,),
+            lean=side * 0.48 * tilt,
+            gaze=0.12,
+        ),
     )
     x, y = pose(*grip)
     angle = tilt * 0.79
@@ -753,7 +790,7 @@ def guitar(p, shade, wave, beat):
     )
 
 
-def reading(p, shade, phase):
+def reading(p, shade, phase, cue=None):
     p.ground(0.7)
     for x in (-2.28, 1.93):
         y = -0.18 * x
@@ -772,15 +809,11 @@ def reading(p, shade, phase):
     # One page rolls over the spine, the right hand follows it then returns.
     t = min(1, max(0, phase * 2 - 0.38))
     turn = math.sin(math.pi * t)
-    pose = person(
-        p,
-        0,
-        0.45,
-        shade,
-        seated=True,
-        hands=((-0.18, -3.37), (1.55 - 0.64 * turn, -3.29 - 0.38 * turn)),
-        gaze=0.12,
+    # Looking up from the book, either hand can leave it on the lap.
+    notice = noticing(
+        cue, ((-0.18, -3.37), (1.55 - 0.64 * turn, -3.29 - 0.38 * turn)), gaze=0.12
     )
+    pose = person(p, 0, 0.45, shade, seated=True, **notice)
     p.poly(
         [
             (-0.20, -2.32),
@@ -802,10 +835,10 @@ def reading(p, shade, phase):
             LINEN,
             1,
         )
-    p.oval(*pose(-0.18, -3.37), 0.18, 0.17, SKINS[shade % 6][0], 1.02)
+    p.oval(*pose(*notice["hands"][0]), 0.18, 0.17, SKINS[shade % 6][0], 1.02)
 
 
-def sweeping(p, shade, rise):
+def sweeping(p, shade, rise, cue=None):
     # Both hands lie on the shaft between the upper grip and the broom head.
     head = 0.89 + 1.13 * rise, 0.26 - 0.21 * rise
     grip = -0.02 - 0.28 * rise, -3.28 + 0.12 * rise
@@ -817,7 +850,15 @@ def sweeping(p, shade, rise):
         x, y = along(t)
         return x + 1.05, y - 0.7
 
-    person(p, -1.05, 0.7, shade, hands=(hand(0), hand(0.39)), step=0.14, gaze=0.11)
+    # The upper hand keeps the broom while the lower one lets go to greet.
+    person(
+        p,
+        -1.05,
+        0.7,
+        shade,
+        step=0.14,
+        **noticing(cue, (hand(0), hand(0.39)), free=(1,), gaze=0.11),
+    )
     x, y = head
     p.line([along(-0.18), head], WOOD, 0.20, 0.64)
     p.ground(y + 0.79)
@@ -841,7 +882,7 @@ def sweeping(p, shade, rise):
     p.line([(x - 0.5, y + 0.11), (x + 0.40, y - 0.11)], "#8b503b", 0.21, 0.23)
 
 
-def artwork(kind, phase, shade, density, *, bed_side=1):
+def artwork(kind, phase, shade, density, *, bed_side=1, cue=None):
     p = Paint(density)
     angle = math.tau * phase
     wave = math.sin(angle)
@@ -861,7 +902,7 @@ def artwork(kind, phase, shade, density, *, bed_side=1):
     elif kind == "gartenatelier":
         painter(p, shade, motion)
     elif kind in ("blumendusche", "blumenpflege"):
-        watering(p, phase, shade, rise, bed_side)
+        watering(p, phase, shade, rise, bed_side, cue)
     elif kind == "hundetrick":
         dog_trick(p, phase, shade, wave)
     elif kind == "seilspringen":
@@ -873,9 +914,9 @@ def artwork(kind, phase, shade, density, *, bed_side=1):
     elif kind == "gartenmusik":
         guitar(p, shade, wave, math.sin(2 * angle))
     elif kind == "lesestunde":
-        reading(p, shade, phase)
+        reading(p, shade, phase, cue)
     elif kind == "hofkehren":
-        sweeping(p, shade, rise)
+        sweeping(p, shade, rise, cue)
     else:
         raise ValueError(f"Unknown garden scene {kind}")
     return p

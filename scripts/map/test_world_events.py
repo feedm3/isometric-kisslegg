@@ -6,7 +6,7 @@ import unittest
 
 import numpy as np
 import world_events
-from resident_reactions import KINDS, PERIODS, REACTIONS, fitted_period
+from resident_reactions import KINDS, PERIODS, REACTIONS, RISE, fitted_period
 from sources import ROOT
 from world_events import (
     COOL_DOWN,
@@ -15,7 +15,6 @@ from world_events import (
     PX_EAST,
     PX_NORTH,
     PX_UP,
-    RISE,
     STEP,
     Pass,
     Passer,
@@ -150,7 +149,7 @@ class ScheduleTests(unittest.TestCase):
 
     def test_lookup_wraps_across_the_seam(self):
         windows = schedule([Pass(719.0, 5.0, -1, "bodo", "train")], 15, 0, PERIODS)
-        ((start, duration, kind, side),) = windows
+        ((start, duration, *_),) = windows
         self.assertGreater(start + duration, LOOP)
         before = active(windows, 719.99)
         after = active(windows, 0.01)

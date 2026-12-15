@@ -5,12 +5,37 @@ import unittest
 from unittest.mock import patch
 
 import numpy as np
-from atlas_resident_art import ART
+from atlas_resident_art import ART, published_reactions
 from atlas_residents import fits_surface
 from PIL import Image
 from raster import SCALE, D
+from resident_reactions import KINDS, REACTION_FRAMES
 from shapely import STRtree, box
 from sources import ROOT
+
+
+def reaction_frames(info, style, density):
+    """Alpha of every reaction pose, by window code, in the 12 px resident frame."""
+    sheet_info = info["reactions"][str(style)]
+    left, top, width, height = sheet_info[str(density)]
+    with Image.open(ART / f"{style}r-{density}.rgba.webp") as image:
+        sheet = np.asarray(image.convert("RGBA"))
+    assert sheet.shape[:2] == (
+        height * len(sheet_info["codes"]),
+        width * info["reactionFrames"],
+    )
+    size = 12 * density
+    rows = {}
+    for j, code in enumerate(sheet_info["codes"]):
+        frames = []
+        for i in range(info["reactionFrames"]):
+            canvas = np.zeros((size, size, 4), np.uint8)
+            canvas[top : top + height, left : left + width] = sheet[
+                j * height : (j + 1) * height, i * width : (i + 1) * width
+            ]
+            frames.append(canvas)
+        rows[code] = frames
+    return rows
 
 
 class ResidentArtTests(unittest.TestCase):
@@ -91,3 +116,83 @@ class ResidentArtTests(unittest.TestCase):
                             overview
                         ) / 2
                         self.assertLess(np.linalg.norm(delta), 0.18)
+
+    def test_a_reaction_opens_on_the_first_pose_of_the_gesture_it_interrupts(self):
+        info = json.loads((ROOT / "src/data/resident-art.json").read_text())
+        self.assertEqual(info["reactionFrames"], REACTION_FRAMES)
+        for style in info["reactions"]:
+            for density in (6, 12):
+                left, top, width, height = info["crops"][str(density)][int(style)]
+                with Image.open(ART / f"{style}-{density}.rgba.webp") as image:
+                    strip = np.asarray(image.convert("RGBA"))
+                rest = np.zeros((12 * density, 12 * density, 4), np.uint8)
+                rest[top : top + height, left : left + width] = strip[:, :width]
+                for code, frames in reaction_frames(info, style, density).items():
+                    with self.subTest(style=style, density=density, code=code):
+                        visible = rest[:, :, 3] > 0
+                        self.assertTrue(
+                            (frames[0][:, :, 3] > 0).tolist() == visible.tolist()
+                        )
+                        self.assertTrue((frames[0][visible] == rest[visible]).all())
+                        # The last pose has all but returned: a small step remains.
+                        moved = (frames[-1][:, :, 3] > 127) != (rest[:, :, 3] > 127)
+                        self.assertLess(moved.mean(), 0.02)
+                        held = frames[len(frames) // 2]
+                        changed = (held[:, :, 3] > 127) != (rest[:, :, 3] > 127)
+                        self.assertGreater(changed.sum(), 0.4 * density * density)
+
+    def test_every_published_window_has_its_row_of_artwork(self):
+        info = json.loads((ROOT / "src/data/resident-art.json").read_text())
+        published = published_reactions()
+        self.assertEqual(
+            {int(style): sheet["codes"] for style, sheet in info["reactions"].items()},
+            published,
+        )
+        self.assertGreater(len(published), 10)
+
+    def test_greeting_arm_rises_on_the_side_of_the_event(self):
+        info = json.loads((ROOT / "src/data/resident-art.json").read_text())
+        wave = KINDS.index("wave")
+        # Single figures whose arm on either side is free to greet.
+        for style in (0, 4, 10):
+            rows = reaction_frames(info, style, 12)
+            rest = rows[2 * wave][0][:, :, 3] > 127
+            head = np.flatnonzero(rest.any(axis=1))[0]
+            reach = {}
+            for side, code in ((-1, 2 * wave), (1, 2 * wave + 1)):
+                held = rows[code][REACTION_FRAMES // 2][:, :, 3] > 127
+                new = held & ~rest
+                xs = np.nonzero(new[: head + 18])[1]  # arm and hand beside the head
+                self.assertGreater(len(xs), 30, (style, side))
+                reach[side] = xs.mean()
+            self.assertLess(reach[-1] + 12, reach[1], style)
+
+    def test_startled_animals_keep_their_size_and_turn_to_the_noise(self):
+        info = json.loads((ROOT / "src/data/resident-art.json").read_text())
+        startle = 2 * KINDS.index("startle")
+        fox = reaction_frames(info, 15, 12)
+        for code in (startle, startle + 1):
+            for frame in fox[code]:
+                _, x = np.nonzero(frame[:, :, 3] > 127)
+                self.assertGreater(np.ptp(x) / 12 / SCALE, 0.85)
+                self.assertLess(np.ptp(x) / 12 / SCALE, 1.4)
+
+        # The dark nose leads: left of the body when the noise comes from the left.
+        def nose(frame):
+            dark = (frame[:, :, :3].sum(axis=2) < 260) & (frame[:, :, 3] > 200)
+            body = frame[:, :, 3] > 200
+            head_rows = np.flatnonzero(body.any(axis=1))[:14]
+            return np.nonzero(dark[head_rows])[1].mean() - np.nonzero(body)[1].mean()
+
+        held = REACTION_FRAMES // 2
+        self.assertLess(nose(fox[startle][held]), -6)
+        self.assertGreater(nose(fox[startle + 1][held]), 6)
+        hare = reaction_frames(info, 12, 12)
+        for code in (startle, startle + 1):
+            heights = [
+                np.ptp(np.nonzero(frame[:, :, 3] > 127)[0]) / 12 / (SCALE * D)
+                for frame in hare[code]
+            ]
+            # Sitting up on its haunches, ears included.
+            self.assertGreater(max(heights), min(heights) + 0.08)
+            self.assertLess(max(heights), 0.80)

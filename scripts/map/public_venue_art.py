@@ -3,14 +3,17 @@
 import math
 
 from neighbourhood_art import BLUE, CORAL, GOLD, HONEY, INK, LINEN, WOOD, Paint, person
+from resident_reactions import noticing
 
 
-def passengers(p, lift):
-    # A ticket in one hand, a wheeled suitcase in the other.
+def passengers(p, lift, cue=None):
+    # A ticket in one hand, a wheeled suitcase in the other. The ticket hand
+    # greets an arriving train.
     ticket = (1.07, -3.1 - lift * 0.78)
     p.ground(0.24)
-    pose = person(p, -1.65, 0.3, 3, hands=((-1.15, -2.62), ticket))
-    x, y = pose(*ticket)
+    notice = noticing(cue, ((-1.15, -2.62), ticket), free=(1,))
+    pose = person(p, -1.65, 0.3, 3, **notice)
+    x, y = pose(*notice["hands"][1])
     p.poly(
         [(x, y), (x + 0.72, y - 0.31), (x + 0.84, y + 0.10), (x + 0.12, y + 0.40)],
         LINEN,
@@ -36,8 +39,13 @@ def passengers(p, lift):
         2,
         facing=-1,
         size=0.93,
-        lean=0.15 * lift,
-        hands=((-0.59, -3.42), (0.98, -3.1 - 2.45 * lift)),
+        **noticing(
+            cue.after(0.1) if cue else None,
+            ((-0.59, -3.42), (0.98, -3.1 - 2.45 * lift)),
+            facing=-1,
+            free=(1,),
+            lean=0.15 * lift,
+        ),
     )
     p.line([(3.42, -3.33), (3.03, -3.35), (3.05, -2.66)], "#8d453d", 0.18)
 
@@ -196,13 +204,13 @@ def courtyard_chat(p, lift):
     )
 
 
-def public_venue_art(style, phase, density):
+def public_venue_art(style, phase, density, cue=None):
     p = Paint(density)
     angle = math.tau * phase
     wave = math.sin(angle)
     lift = (1 - math.cos(angle)) / 2
     if style == 16:
-        passengers(p, lift)
+        passengers(p, lift, cue)
     elif style == 17:
         musicians(p, wave)
     elif style == 18:
