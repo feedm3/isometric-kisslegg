@@ -246,7 +246,9 @@ export default function Atlas({
           <span>Über die Karte</span>
         </button>
       </header>
-      {celebrating && activities && <SceneCelebration count={activities.length} />}
+      {celebrating && activities && (
+        <SceneCelebration count={activities.filter(({ minor }) => !minor).length} />
+      )}
       <div className={`workspace${sidebarHidden ? " sidebar-hidden" : ""}`}>
         <section
           className="map-frame"

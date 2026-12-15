@@ -2,7 +2,7 @@
 
 import gzip
 import json
-from math import cos, sin, tau
+from math import sin, tau
 from random import Random
 
 import numpy as np
@@ -79,7 +79,7 @@ class Clearing(Paint):
         )
         self.image.alpha_composite(layer)
 
-    def sedge(self, x, y, size, cotton=False):
+    def sedge(self, x, y, size):
         rng = self.rng
         h = 0.76 * size
         # Each blade has a dark foot, a folded face and a bent tip.
@@ -131,26 +131,14 @@ class Clearing(Paint):
                     ],
                     tones[3],
                 )
-        if cotton:
-            for i in range(rng.randint(2, 4)):
-                off = rng.uniform(-0.5, 0.5)
-                u, v = x + off, y - rng.uniform(1.16, 1.8)
-                p.line(
-                    [(x + off * 0.35, y), (x + off * 0.55, (v + y) / 2), (u, v)],
-                    "#6a7136",
-                    0.068,
-                )
-                p.oval(u, v, 0.135, 0.18, "#d4c397")
-                p.oval(u - 0.035, v - 0.04, 0.107, 0.14, "#fff9de")
 
-    def fringe(self, centres):
+    def tufts(self, centres):
         for x, y in centres:
-            for i in range(self.rng.randint(7, 14)):
+            for _ in range(self.rng.randint(2, 3)):
                 self.sedge(
-                    x + self.rng.uniform(-3.3, 3.3),
-                    y + self.rng.uniform(-1, 1),
-                    self.rng.uniform(0.65, 1.95),
-                    i == 2 and self.rng.random() < 0.72,
+                    x + self.rng.uniform(-1.6, 1.6),
+                    y + self.rng.uniform(-0.5, 0.5),
+                    self.rng.uniform(0.65, 1.3),
                 )
 
 
@@ -159,31 +147,20 @@ def banks(p):
     p.wash(
         [
             (-64, -27, 34, 25),
-            (-25, -42, 43, 20),
-            (10, -30, 42, 24),
+            (-25, -36, 43, 16),
+            (10, -30, 42, 20),
             (56, -24, 36, 22),
             (65, 2, 38, 27),
             (32, 26, 38, 28),
-            (16, 45, 33, 23),
-            (-23, 45, 38, 18),
-            (-58, 23, 31, 24),
         ],
         (110, 133, 66, 143),
         6.2,
     )
     p.wash(
         [
-            (-53, -38, 37, 11),
-            (-21, -48, 32, 12),
-            (-67, -17, 21, 10),
-            (19, -34, 33, 13),
             (59, 8, 36, 12),
-            (31, 24, 16, 12),
-            (-51, 18, 24, 15),
-            (3, 42, 48, 13),
-            (17, 57, 20, 10),
         ],
-        (76, 106, 65, 136),
+        (76, 106, 65, 90),
         3.3,
     )
     p.wash(
@@ -196,7 +173,6 @@ def banks(p):
             (44, -2, 16, 6),
             (53, -6, 9, 7),
             (14, 6, 25, 5),
-            (-8, 34, 13, 6),
             (-45, 6, 8, 8),
         ],
         (157, 118, 69, 154),
@@ -223,7 +199,7 @@ def banks(p):
             (-46, 8, 14, 9),
             (8, 19, 21, 10),
         ],
-        (88, 112, 64, 145),
+        (88, 112, 64, 95),
         2.6,
     )
     p.wash(
@@ -238,40 +214,6 @@ def banks(p):
         ],
         (158, 123, 75, 166),
         1.9,
-    )
-    # Russet moss, scattered grasses and occasional cotton grass. Reserve
-    # the densest growth for the margins of the flooded workings.
-    rng = p.rng
-    for cx, cy, rx, ry in [(-44, -6, 32, 19), (-13, 10, 37, 23), (24, -5, 43, 23)]:
-        for _ in range(55):
-            a = rng.random() * tau
-            r = rng.uniform(0.55, 1.12)
-            x, y = cx + cos(a) * r * rx, cy + sin(a) * r * ry
-            for i in range(rng.randint(2, 6)):
-                u, v = x + rng.uniform(-2.2, 2.2), y + rng.uniform(-0.8, 0.8)
-                w = rng.uniform(0.24, 0.88)
-                color = rng.choice(
-                    [(139, 131, 59, 86), (104, 124, 62, 107), (173, 138, 69, 105)]
-                )
-                if i % 2 or (-67 < u < 18 and -7 < v < 28):
-                    p.oval(u, v, w * 1.3, w * 0.36, color)
-                if i % 2:
-                    p.sedge(u, v, rng.uniform(0.56, 1.22))
-    p.fringe(
-        [
-            (-59, -11),
-            (-34, -13),
-            (-22, -9),
-            (13, -15),
-            (25, -11),
-            (53, -14),
-            (19, 10),
-            (-51, 10),
-            (-63, 3),
-            (-17, 28),
-            (22, 18),
-            (43, 7),
-        ]
     )
 
 
@@ -357,14 +299,6 @@ def cut(p, x, y, length, width, depth):
             rng.choice(("#686f5d", "#adb09a", "#42483f", "#848e7a")),
             0.14,
         )
-    for u, v in shore:
-        a, b = at(u, v)
-        p.sedge(a, b, rng.uniform(0.72, 1.32))
-        if rng.random() < 0.7:
-            p.sedge(a, b, rng.uniform(0.55, 1.45), rng.random() < 0.18)
-    p.fringe(
-        [at(0, width * 0.5), at(length - 1, width * 0.8), at(length, width * 0.36)]
-    )
 
 
 def stack(p, x, y, count, rows):
@@ -550,22 +484,6 @@ def old_pool(p):
     )
     p.poly([(-20, 17), (-7, 15.3), (-5, 17.2), (-18.5, 19)], "#624432")
     p.line([(-20, 17), (-7, 15.3)], "#987144", 0.51)
-    p.fringe([(-19, 17), (-12, 16), (-4, 16), (1, 15), (9, 14), (-12, 26)])
-    for x, y in shore:
-        p.sedge(x - 0.8, y + 0.12, p.rng.uniform(0.9, 1.7))
-        p.sedge(x, y, p.rng.uniform(0.9, 2), p.rng.random() < 0.32)
-    p.fringe(
-        [
-            (-32, 21),
-            (-26, 22),
-            (-23, 19),
-            (-19, 26),
-            (16, 15),
-            (20, 13),
-            (4, 22),
-            (-6, 25),
-        ]
-    )
     for _ in range(55):
         x = p.rng.uniform(-18, 10)
         y = p.rng.uniform(17.3, 20.4) - 0.14 * x
@@ -611,74 +529,6 @@ def old_pool(p):
         "#836038",
         0.16,
     )
-    p.fringe([bridge(1, 2.5), bridge(0, -3.5)])
-
-
-def thicket(p, x, y, scale):
-    """Young scrub with the faceted leaves and shadows of the forest canopy."""
-    rng = p.rng
-    for dx, size in [(-1.3, 0.62), (1.1, 0.8), (0, 1)]:
-        r = scale * size
-        a, b = x + dx * scale, y + rng.uniform(-0.45, 0.45) * scale
-        p.oval(a + r * 0.6, b - 0.35 * r, 1.24 * r, 0.55 * r, (47, 55, 33, 75))
-        leaf = rng.choice(
-            [
-                ("#56713f", "#718945", "#889f56", "#99ae63"),
-                ("#46663c", "#5a7c43", "#709350", "#84a45d"),
-                ("#60753a", "#819046", "#96a450", "#abb862"),
-            ]
-        )
-
-        def at(u, v, a=a, b=b, r=r):
-            return a + u * r, b - v * r
-
-        rim = [
-            at(u, v)
-            for u, v in [
-                (-1, 0.42),
-                (-0.77, 1.22),
-                (-0.32, 1.57),
-                (0.54, 1.49),
-                (0.95, 0.89),
-                (0.86, 0.26),
-                (0.14, 0),
-                (-0.69, 0.12),
-            ]
-        ]
-        for j, k in enumerate([2, 3, 3, 2, 1, 0, 1, 1]):
-            p.poly([rim[j], rim[(j + 1) % 8], at(0.13, 0.94)], leaf[k])
-
-
-def backwater(p, x, y, length, breadth):
-    """Flooded trenches with moss rafts encroaching from either end."""
-    rng = p.rng
-    count = round(length / 2)
-    banks = []
-    for side in (-1, 1):
-        bank = []
-        for i in range(count + 1):
-            t = i / count
-            a = x + length * t
-            b = y - 0.12 * length * t + 1.2 * sin(t * tau)
-            span = breadth * (sin(t * tau / 2) ** 0.55) * rng.uniform(0.54, 1.25)
-            bank.append((a, b + side * span))
-        banks.append(np.asarray(bank))
-    middle = (banks[0] + banks[1]) / 2
-    for fraction, tone in [(1.2, "#798345"), (1, "#48563d"), (0.72, "#616e59")]:
-        far, near = [middle + (edge - middle) * fraction for edge in banks]
-        p.poly(bank_curve(np.vstack((far, near[::-1]))), tone)
-    for i, (a, b) in enumerate(middle[2:-2], 2):
-        p.line(
-            [(a - 0.7, b), (a + 0.58, b - 0.1)],
-            rng.choice(("#959c75", "#414f43", "#7b8967")),
-            0.12,
-        )
-        for bank in banks:
-            u, v = bank[i]
-            p.sedge(u, v, rng.uniform(0.6, 1.75), rng.random() < 0.13)
-            if rng.random() < 0.52:
-                p.oval(u, (v + b) * 0.5, 0.53, 0.21, "#909b48")
-    p.fringe([middle[1], middle[-2]])
 
 
 def outer_workings(p):
@@ -686,15 +536,6 @@ def outer_workings(p):
     cut(p, -82, -34, 46, 8.5, 2.1)
     cut(p, -30, -40, 48, 8, 1.55)
     cut(p, 32, 10, 49, 9, 2.35)
-    cut(p, -78, 13, 29, 8, 1.85)
-    cut(p, 1, 34, 44, 8, 1.45)
-    backwater(p, -80, -44, 35, 3.8)
-    backwater(p, -28, -54, 49, 4.2)
-    backwater(p, 18, -34, 36, 3.6)
-    backwater(p, -76, 27, 33, 3.4)
-    backwater(p, -33, 49, 42, 4.9)
-    backwater(p, -4, 59, 48, 5.6)
-    backwater(p, 42, 28, 44, 3.9)
     # Fresh sods laid out in low rows, separated by working aisles.
     for x, y, n, h in [
         (-57, -19, 8, 3),
@@ -710,8 +551,6 @@ def outer_workings(p):
         (38, 3, 9, 3),
         (49, 2, 7, 2),
         (58, 1, 5, 2),
-        (-11, 34, 6, 2),
-        (-3, 32, 5, 3),
     ]:
         stack(p, x, y, n, h)
     pose = person(
@@ -719,48 +558,6 @@ def outer_workings(p):
     )
     sod(p, *pose(1.45, -2.3), 0.7)
     p.ground()
-    p.fringe([(-37, -40), (-31, -34), (-28, -29), (-58, -25), (-14, -38)])
-    # Follow the gaps between the surveyed trees with smaller plants.
-    for x, y in [
-        (-94, -33),
-        (-84, -13),
-        (-76, -50),
-        (-53, -57),
-        (-44, -51),
-        (-34, -63),
-        (-11, -62),
-        (10, -67),
-        (26, -53),
-        (42, -48),
-        (58, -39),
-        (80, -22),
-        (75, -13),
-        (82, -11),
-        (96, -16),
-        (70, -5),
-        (91, -9),
-        (81, 7),
-        (73, 16),
-        (55, 21),
-        (39, 18),
-        (31, 28),
-        (55, 42),
-        (36, 49),
-        (30, 64),
-        (9, 70),
-        (-9, 57),
-        (-39, 56),
-        (-48, 44),
-        (-68, 37),
-        (-87, 24),
-        (-90, 9),
-        (-57, 6),
-        (-18, -30),
-        (10, -29),
-    ]:
-        p.fringe([(x, y), (x + 3, y + 1.6)])
-        if p.rng.random() < 0.8:
-            thicket(p, x, y, p.rng.uniform(1, 2.55))
 
 
 def woodland(p, point):
@@ -820,10 +617,12 @@ def artwork(point):
     banks(p)
     outer_workings(p)
     cut(p, -66, -8, 28, 6, 1.4)
-    p.fringe([(-63, -7), (-58, -9), (-52, -6), (-47, -5), (-39, -11)])
     cut(p, -40, 4.7, 33, 9.3, 2.9)
     old_pool(p)
-    p.fringe([(-29, 16), (15, 15), (-49, -1), (-32, 0), (7, 6)])
+    # A few tufts soften the banks. The working yard stays bare peat.
+    p.tufts(
+        [(-60, -10), (-34, -12), (20, -13), (52, -13), (20, 12), (-50, 11), (14, 22)]
+    )
 
     def walk(i, side):
         x = -86 + i * 1.13
@@ -844,7 +643,6 @@ def artwork(point):
         x, y = walk(i, -1.2)
         p.line([(x, y), (x, y - 1.42)], WOOD, 0.44)
         p.oval(x, y - 1.42, 0.22, 0.13, "#e4be8b")
-    p.fringe([(-69, 4), (-54, 4), (-40, 2), (34, -11), (53, -10), (58, -22), (10, 24)])
     shelter(p, 27, -22.5)
     for x, y, n, h in [
         (-32, -5, 7, 4),

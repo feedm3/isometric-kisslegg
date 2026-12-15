@@ -38,8 +38,11 @@ export type MapActivity = {
   };
   drive?: { phase: number; period: number; stops: { start: number; end: number; label: string }[] };
   discovery?: boolean;
+  // Hidden from the guide until four logo clicks unlock it.
   ambient?: boolean;
-  thumbnail?: string;
+  // Everyday passers-by, small animals and traffic stay out of the unlocked
+  // guide too. The map, shared links and the dice still reach them.
+  minor?: boolean;
   excludeFromSurprise?: boolean;
   activeSeconds?: string;
   group?: "rail" | "flight" | "residents";
@@ -214,6 +217,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       location: "Sonnenstrahl · Feneberg",
       zoom: 5,
       ambient: true,
+      minor: true,
       manifest: () => import("../data/venues/einkaufsfahrt.json"),
     },
     {
@@ -222,6 +226,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       location: "Siemensstraße",
       zoom: 5,
       ambient: true,
+      minor: true,
       manifest: () => import("../data/venues/besorgung-aldi.json"),
     },
     {
@@ -230,6 +235,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       location: "Erlenweg",
       zoom: 5,
       ambient: true,
+      minor: true,
       manifest: () => import("../data/venues/besorgung-netto.json"),
     },
     {
@@ -238,6 +244,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       location: "Erlenweg",
       zoom: 5,
       ambient: true,
+      minor: true,
       manifest: () => import("../data/venues/besorgung-edeka.json"),
     },
     {
@@ -247,6 +254,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       location: "Besucherparkplätze",
       zoom: 4,
       ambient: true,
+      minor: true,
       manifest: () => import("../data/venues/venue-parking.json"),
     },
   ] as const;
@@ -257,6 +265,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       title,
       location,
       ambient: true,
+      minor: !discovery,
       discovery,
       groupBounds: discovery ? bounds[0] : undefined,
       view: { point, zoom: 5.5 },
@@ -451,6 +460,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
         title,
         location,
         ambient: true,
+        minor: true,
         pointAt: (seconds: number) => driveCamera(camera, seconds),
         view: { point, zoom: 6 },
         layer: {
@@ -496,7 +506,6 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
         "knapp-am-haken-vorbei",
         "notenflug",
         "torflore",
-        "wald-dinos",
         "ufo-landung",
       ].includes(id),
       discovery: true,
@@ -578,6 +587,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
         title,
         location,
         ambient: id !== "burgermoos",
+        minor: id !== "burgermoos",
         view: { point: camera[0].slice(1), zoom: 6 },
         pointAt: (elapsed: number) => driveCamera(camera, elapsed),
         layer: {
@@ -592,6 +602,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
     {
       id: "spaziergang",
       ambient: true,
+      minor: true,
       title: "Zu Fuß durchs Dorf",
       location: "Herrenstraße",
       view: { bounds: bounds.walks[0] },
@@ -606,6 +617,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
     {
       id: "kreuzung",
       ambient: true,
+      minor: true,
       title: "Autos an der Kreuzung",
       location: "Herrenstraße",
       view: { point: bounds.junction.point, zoom: 4 },
@@ -645,6 +657,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
     {
       id: "zaisenhofen-verkehr",
       ambient: true,
+      minor: true,
       title: "Verkehr in Zaisenhofen",
       location: "Wangener Straße · L 265",
       view: { point: bounds.zaisenhofen.point, zoom: 3 },

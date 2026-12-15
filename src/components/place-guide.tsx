@@ -5,12 +5,10 @@ import {
   Car,
   ChevronDown,
   ChevronRight,
-  House,
   LocateFixed,
   MapPin,
   PartyPopper,
   Pause,
-  PawPrint,
   Plane,
   Search,
   Sparkles,
@@ -108,7 +106,7 @@ function SceneRow({
         title={following ? "Verfolgung beenden" : undefined}
         onClick={() => watch(activity)}
       >
-        <GuideThumbnail id={activity.thumbnail ?? activity.id} />
+        <GuideThumbnail id={activity.id} />
         <span>
           <strong>{activity.title}</strong>
           {!compact && activity.location !== activity.title && <small>{activity.location}</small>}
@@ -131,8 +129,6 @@ const chapterIcons = {
   picks: Sparkles,
   tales: WandSparkles,
   play: PartyPopper,
-  wildlife: PawPrint,
-  neighbours: House,
   traffic: Car,
 };
 
@@ -144,50 +140,6 @@ function revealSelection(button: HTMLButtonElement | null) {
     group.open = true;
     group = group.parentElement?.closest("details");
   }
-}
-
-function Motif({
-  sites,
-  searching,
-  ...actions
-}: SceneProps & { sites: MapActivity[]; searching: boolean }) {
-  const first = sites[0];
-  if (sites.length === 1) return <SceneRow activity={first} {...actions} />;
-  return (
-    <li>
-      <details className="scene-motif" open={searching}>
-        <summary className="place-row">
-          <GuideThumbnail id={first.thumbnail ?? first.id} />
-          <span>
-            <strong>{first.title}</strong>
-            <small>{sites.length} Fundstellen</small>
-          </span>
-          <ChevronDown className="chapter-chevron" size={16} aria-hidden="true" />
-        </summary>
-        <ul aria-label={first.title}>
-          {sites.map((site, index) => {
-            const start = sites.findIndex((other) => other.location === site.location);
-            const numbered = start !== index || sites[index + 1]?.location === site.location;
-            return (
-              <li key={site.id}>
-                <button
-                  type="button"
-                  className="place-row scene-row"
-                  ref={actions.watched === site.id ? revealSelection : undefined}
-                  aria-current={actions.watched === site.id ? "location" : undefined}
-                  onClick={() => actions.watch(site)}
-                >
-                  <MapPin size={14} aria-hidden="true" />
-                  {site.location}
-                  {numbered && ` · ${index - start + 1}`}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </details>
-    </li>
-  );
 }
 
 function SceneGuide({
@@ -212,10 +164,8 @@ function SceneGuide({
     includesTerm(`${activity.title} ${activity.location} ${activity.id.replaceAll("-", " ")}`);
   const listed = activities.filter((activity) => !activity.ambient && matches(activity));
   const results = chapters.map((chapter) => {
-    const groups = chapter.groups
-      .map((sites) => sites.filter(matches))
-      .filter((sites) => sites.length);
-    return { ...chapter, groups, count: groups.reduce((n, sites) => n + sites.length, 0) };
+    const scenes = chapter.scenes.filter(matches);
+    return { ...chapter, scenes, count: scenes.length };
   });
   const count =
     destinations.length + listed.length + results.reduce((n, section) => n + section.count, 0);
@@ -300,7 +250,7 @@ function SceneGuide({
           );
         })}
         {listed.filter((activity) => !activity.group).map(row)}
-        {results.map(({ id, title, count, groups }) => {
+        {results.map(({ id, title, count, scenes }) => {
           if (!count) return null;
           const Icon = chapterIcons[id];
           return (
@@ -312,11 +262,7 @@ function SceneGuide({
                   <span className="chapter-count">{count}</span>
                   <ChevronDown className="chapter-chevron" size={16} aria-hidden="true" />
                 </summary>
-                <ul aria-label={title}>
-                  {groups.map((sites) => (
-                    <Motif key={sites[0].id} searching={!!term} sites={sites} {...actions} />
-                  ))}
-                </ul>
+                <ul aria-label={title}>{scenes.map(row)}</ul>
               </details>
             </li>
           );

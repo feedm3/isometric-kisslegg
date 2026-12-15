@@ -189,8 +189,8 @@ appear from zoom −1.75, subject to spacing, and disappear at zoom 4.
 
 For scene thumbnails, add each listed activity’s ID, actor selector and crop width
 to `scripts/scene-shots.mjs`. The complete guide needs previews for ambient
-activities too. Repeated resident motifs share a representative thumbnail
-(`resident-<styleIndex>`) while each location keeps its own link. For the
+activities too. Activities marked `minor` appear in neither guide and need
+no preview. For the
 default guide, the browser suite uses the same selector to check
 the public scene link. Build the atlas, then run `node scripts/scene-previews.mjs`
 with Playwright Chromium installed (or set `PLAYWRIGHT_CHROME_CHANNEL=chrome`).
@@ -884,7 +884,7 @@ full 720-second cycle. Run these commands to regenerate the packs alone.
 After changing a trajectory, run its generator without the flag to update
 the public poses and manifests too, then rebuild the ordinary road timetable.
 
-Each activity ships its own cropped base sprite book, delta-coded poses and small close-view model strips. In `map-activities.ts`, set `ambient` to `false` for a listed venue or `true` for a hidden one. The loader requests the venue’s `forecourt.rgba.webp` only when its manifest declares `decor`. After exporting, run `node scripts/scene-previews.mjs hotel-yoga klaeranlage strandbad schlosspark-spielplatz pizza-express`, then build again to publish the guide images.
+Each activity ships its own cropped base sprite book, delta-coded poses and small close-view model strips. In `map-activities.ts`, set `ambient` to `false` for a listed venue or `true` for a hidden one. Add `minor: true` to a hidden everyday scene, such as a single animal, a passer-by or passing traffic, to keep it out of the unlocked guide. The loader requests the venue’s `forecourt.rgba.webp` only when its manifest declares `decor`. After exporting, run `node scripts/scene-previews.mjs hotel-yoga klaeranlage strandbad schlosspark-spielplatz pizza-express`, then build again to publish the guide images.
 
 ## Gartenstraße and Blumenstraße
 

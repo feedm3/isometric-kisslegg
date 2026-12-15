@@ -3,14 +3,7 @@ import { containsPoint } from "./map-footprint";
 
 // The first rolls show the atlas at its best: crowd-pullers from the public
 // scene list, as long as their actors are on stage.
-export const openingScenes = [
-  "parkfest",
-  "ice",
-  "ufo-landung",
-  "wald-dinos",
-  "grundschule",
-  "segelflug-ask-13",
-];
+export const openingScenes = ["parkfest", "ice", "ufo-landung", "grundschule", "segelflug-ask-13"];
 export const openingRolls = 3;
 
 // Give a garden routine the same chance as a train, even if it is performed

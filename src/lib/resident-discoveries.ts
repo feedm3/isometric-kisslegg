@@ -33,10 +33,10 @@ export function residentDiscovery(site: {
     id: site.id,
     title: residentTitles[site.styleIndex],
     group: "residents" as const,
-    thumbnail: `resident-${site.styleIndex}`,
     location: site.location,
     discovery: true,
     ambient: true,
+    minor: true,
     view: { point: site.point, zoom: 5.5 },
   };
 }

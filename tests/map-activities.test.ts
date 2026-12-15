@@ -25,7 +25,7 @@ test("every baked venue has a registered activity", () => {
 });
 
 test("all scenes in the complete guide have a capture and three published thumbnail sizes", () => {
-  const listed = [...new Set(activities.map(({ id, thumbnail }) => thumbnail ?? id))];
+  const listed = activities.filter(({ minor }) => !minor).map(({ id }) => id);
   expect(Object.keys(sceneShots).sort()).toEqual(listed.sort());
   for (const id of listed) {
     for (const density of [1, 2, 3]) {
@@ -35,15 +35,23 @@ test("all scenes in the complete guide have a capture and three published thumbn
   }
 });
 
-test("the guide covers every hidden target once and ranks stories independently of paint order", () => {
-  const hidden = activities.filter((a) => a.ambient);
-  const chapters = hiddenChapters([...activities].reverse());
-  const sorted = chapters.flatMap((chapter) => chapter.groups.flat());
+test("the guide covers every hidden story once and ranks them independently of paint order", () => {
+  const hidden = activities.filter((a) => a.ambient && !a.minor);
+  const sorted = hiddenChapters([...activities].reverse()).flatMap((chapter) => chapter.scenes);
   expect(sorted.map((a) => a.id).sort()).toEqual(hidden.map((a) => a.id).sort());
-  expect(sorted[0].id).toBe("hochzeitsfoto");
-  expect(sorted.at(-1)?.id).toBe("venue-parking");
-  const animals = chapters.find((section) => section.id === "wildlife")?.groups;
-  expect(animals?.length).toBe(5);
-  expect(new Set(animals?.flat().map((a) => a.title)).size).toBe(5);
-  expect(animals?.flat().some((a) => a.title.includes("Fuchs"))).toBe(true);
+  expect(sorted[0].id).toBe("wald-dinos");
+  expect(sorted.at(-1)?.id).toBe("graugaense");
+});
+
+test("everyday passers-by and small animals stay out of the unlocked guide", () => {
+  const ids = hiddenChapters(activities).flatMap((chapter) => chapter.scenes.map(({ id }) => id));
+  for (const id of ["spaziergang", "parklauf", "hofkehren", "venue-parking", "feldhase-0-1"]) {
+    expect(
+      activities.some((a) => a.id === id),
+      id,
+    ).toBe(true);
+    expect(ids).not.toContain(id);
+  }
+  // Nothing on the public list may be marked as an everyday scene.
+  expect(activities.filter((a) => a.minor && !a.ambient)).toEqual([]);
 });

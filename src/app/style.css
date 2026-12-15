@@ -691,10 +691,6 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
   --wash: #f8ecd5;
   margin-top: 16px;
 }
-.scene-section.chapter-wildlife {
-  --accent: #315e72;
-  --wash: #eaf2f4;
-}
 .scene-section details,
 .scene-section summary,
 .scene-section button {
@@ -726,11 +722,6 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
 }
 .scene-section details[open] > summary > .chapter-chevron {
   transform: rotate(180deg);
-}
-.scene-motif .scene-row {
-  min-height: 40px;
-  padding-left: 18px;
-  font-size: 13px;
 }
 .scene-section li,
 .place-index > ul > li:where(:not(.scene-group, .scene-section)) {

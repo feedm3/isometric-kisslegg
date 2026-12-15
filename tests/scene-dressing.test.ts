@@ -25,7 +25,7 @@ test("companion cells never become scenes of their own in the dice or the guide"
   );
   expect(names.size).toBeGreaterThan(0);
   expect(activities.filter(({ id }) => names.has(id))).toEqual([]);
-  const guide = hiddenChapters(activities).flatMap((chapter) => chapter.groups.flat());
+  const guide = hiddenChapters(activities).flatMap((chapter) => chapter.scenes);
   expect(guide.filter(({ id }) => names.has(id))).toEqual([]);
   // Each dressed story is still drawn once, however many cells surround it.
   const draw = surprisePicker(activities, () => 0.999999);

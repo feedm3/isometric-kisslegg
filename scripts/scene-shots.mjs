@@ -1,6 +1,5 @@
 import encounters from "../src/data/encounters.json" with { type: "json" };
 import gardens from "../src/data/neighbourhood.json" with { type: "json" };
-import residents from "../src/data/resident-discoveries.json" with { type: "json" };
 import drives from "../src/data/resident-drives.json" with { type: "json" };
 import airfield from "../src/data/gliders.json" with { type: "json" };
 
@@ -9,8 +8,6 @@ import airfield from "../src/data/gliders.json" with { type: "json" };
 /** @type {Record<string, {selector: string, width: number, offsetY?: number, view?: string, captureTime?: Date}>} */
 export const sceneShots = {
   burgermoos: { selector: 'canvas[data-route="burgermoos-56699497-1"]', width: 181 },
-  "zellersee-runde": { selector: 'canvas[data-route="zellersee-runde-42378358-0"]', width: 158 },
-  wiesengaenger: { selector: 'canvas[data-route="wiesengaenger-30079890-0"]', width: 159 },
   torflore: {
     selector: 'canvas[data-map-activity="torflore"]',
     width: 215,
@@ -85,16 +82,8 @@ for (const { id, name } of airfield.fleet) {
   sceneShots[id] = { selector: `.sailplane[data-model="${name}"]`, width: 122 };
 }
 
-// The complete guide shares one representative crop per repeated resident motif.
-// Each row still uses its own location and camera target.
-for (const { id, styleIndex } of residents) {
-  sceneShots[`resident-${styleIndex}`] ??= {
-    view: `#${id}`,
-    selector: `canvas[data-map-activity="${id}"]`,
-    width: 98,
-  };
-}
-for (const { id, bounds } of gardens) {
+for (const { id, bounds, discovery } of gardens) {
+  if (!discovery) continue;
   const [left, top, right, bottom] = bounds[0];
   sceneShots[id] = {
     selector: `.neighbourhood-resident[data-route^="${id}-"]`,
@@ -148,27 +137,7 @@ for (const key of ["aldi", "feneberg", "edeka", "netto"]) {
     width: 190,
     captureTime: new Date(0),
   };
-  if (key !== "feneberg") {
-    sceneShots[`besorgung-${key}`] = {
-      selector: `.venue-actor[data-route^="besorgung-${key}-"]`,
-      width: 155,
-      captureTime: key === "edeka" ? undefined : new Date(0),
-    };
-  }
 }
-sceneShots.einkaufsfahrt = { selector: '.venue-actor[data-route="tour-car"]', width: 155 };
-sceneShots["venue-parking"] = { selector: '.venue-actor[data-route^="venue-parking-"]', width: 195 };
-for (const id of ["parklauf", "lauf-zellersee", "lauf-ach", "sportplatzrunde"]) {
-  const pair = id === "sportplatzrunde";
-  sceneShots[id] = {
-    selector: `.venue-actor[data-route="${id}"]`,
-    width: pair ? 208 : 114,
-    offsetY: -18,
-    captureTime: new Date(0),
-  };
-}
-sceneShots.spaziergang = { selector: ".walker", width: 90 };
-sceneShots.kreuzung = { selector: ".road-vehicle", width: 135 };
 // The bodo train passes the lowered barriers. The geese are over the Neues
 // Schloss with level wings, when the strip of wing frames is centred on the skein.
 sceneShots.bahnuebergang = {
@@ -184,11 +153,6 @@ sceneShots.graugaense = {
   offsetX: -74,
   offsetY: -118,
   captureTime: new Date(307850),
-};
-sceneShots["zaisenhofen-verkehr"] = {
-  selector: ".road-vehicle",
-  width: 88,
-  captureTime: new Date(5000),
 };
 
 // Freeze moving actors at a repeatable point on the world clock.

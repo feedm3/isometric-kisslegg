@@ -31,9 +31,9 @@ the regional geometry and cached DOP20 cell 564-5292. The trail is visible
 to the left. The position of any surviving equipment is unverified.
 
 [The ground painter](../scripts/map/peat_workings.py) arranges the working
-yard between rows of cuts, drying stacks and overgrown flooded trenches.
-The cuts extend into the forest at both ends. Sedge and low scrub follow
-the banks. The washes fade between the trees and before the western trail.
+yard between five cuts, an old pool and the drying stacks. The cuts extend
+into the forest at both ends. The yard stays mostly bare: a handful of small
+sedge tufts marks the banks. The washes fade between the trees and before the western trail.
 The regional tree meshes and shadow rings clip and shade the clearing.
 The ground painter filters 24× artwork to four 12× strips. A 4× base image
 covers the trail view even at double pixel density. The marsh is a continuous

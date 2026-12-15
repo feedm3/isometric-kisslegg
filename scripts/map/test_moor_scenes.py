@@ -107,11 +107,11 @@ class MoorScenes(unittest.TestCase):
         # Measure actual artwork, excluding padding and faint colour washes.
         y, x = np.where(alpha > 200)
         self.assertGreater(np.ptp(x) * tile["width"] / w, 160)
-        self.assertGreater(np.ptp(y) * tile["height"] / h, 110)
+        self.assertGreater(np.ptp(y) * tile["height"] / h, 70)
         # Exclude the fading ground and measure the actual workings. The
         # former single yard covered about 2,740 square native pixels.
         area = len(x) * tile["width"] * tile["height"] / (w * h)
-        self.assertGreater(area, 7500)
+        self.assertGreater(area, 4500)
         z = foreground(
             tile["left"],
             tile["top"],

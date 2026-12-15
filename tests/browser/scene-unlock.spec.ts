@@ -2,7 +2,8 @@ import { expect, test } from "@playwright/test";
 import { mapActivities } from "../../src/lib/map-activities";
 import { sceneBounds } from "../../src/lib/scene-bounds";
 
-const activities = mapActivities(sceneBounds);
+// Everyday scenes stay on the map and out of the guide.
+const activities = mapActivities(sceneBounds).filter((a) => !a.minor);
 const brand = "Kißlegg – zur Kartenübersicht";
 
 test("the fourth logo click opens the complete guide once and remembers it across visits", async ({
@@ -15,6 +16,7 @@ test("the fourth logo click opens the complete guide once and remembers it acros
   const logo = page.getByRole("button", { name: brand });
   const scenes = page.getByRole("list", { name: "Szenen", exact: true });
   await expect(scenes.getByRole("button")).toHaveCount(activities.filter((a) => !a.ambient).length);
+  await expect(scenes.getByText("Saurier im Wald")).toHaveCount(0);
   const original = await scenes.locator("button strong").allTextContents();
   await page.getByRole("button", { name: "Entdecken schließen" }).click();
   const celebration = page.getByRole("status").filter({ hasText: "Glückwunsch" });
@@ -35,12 +37,12 @@ test("the fourth logo click opens the complete guide once and remembers it acros
   expect(
     (await scenes.locator("button strong").allTextContents()).slice(0, original.length),
   ).toEqual(original);
-  await expect(scenes.getByText("Parkende Autos")).toBeHidden();
+  await expect(scenes.getByText("Parkende Autos")).toHaveCount(0);
   await page.getByRole("button", { name: "Zu den Geheimtipps" }).click();
   const picks = page.getByRole("list", { name: "Geheimtipps" });
   await expect(picks.getByRole("button").first()).toBeInViewport({ ratio: 1 });
-  await expect(picks.getByRole("button").first()).toContainText("Alle mal lächeln!");
-  await expect(picks.getByRole("button")).toHaveCount(12);
+  await expect(picks.getByRole("button").first()).toContainText("Saurier im Wald");
+  await expect(picks.getByRole("button")).toHaveCount(13);
   const search = page.getByRole("searchbox");
   await search.fill("erdbeereis");
   const ice = scenes.getByRole("button", { name: /Eine Nase voll Erdbeereis/ });
@@ -57,13 +59,12 @@ test("the fourth logo click opens the complete guide once and remembers it acros
   const guide = returning.getByRole("list", { name: "Szenen", exact: true });
   await expect(guide.locator("button")).toHaveCount(activities.length);
   await expect(returning.getByText(/Glückwunsch/)).toHaveCount(0);
-  await returning.getByRole("searchbox").fill("Unterriedgarten");
+  await returning.getByRole("searchbox").fill("Schleudergang");
   const local = guide
-    .getByRole("list", { name: "Nachbarschaft" })
-    .getByRole("button", { name: /Unterriedgarten/ })
-    .first();
+    .getByRole("list", { name: "Märchenhaftes Allgäu" })
+    .getByRole("button", { name: /Unterriedgarten/ });
   await local.click();
-  await expect(returning).toHaveURL(/#gartenmoment-/);
+  await expect(returning).toHaveURL(/#sockenkarussell$/);
   await expect(local).toHaveAttribute("aria-current", "location");
   await returning.close();
 });
@@ -95,37 +96,19 @@ test("separate visits to the overview do not count as a streak, and storage is o
   await expect(page.getByRole("searchbox")).toHaveCount(0);
 });
 
-test("wildlife locations open individually, survive links and remain searchable", async ({
+test("an everyday scene opens from its link and stays out of the unlocked guide", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await page.getByRole("button", { name: brand }).click({ clickCount: 4 });
-  const summary = page.locator(".scene-list summary");
-  const animals = summary.filter({ hasText: "Wildtiere" });
-  await animals.click();
-  const list = page.getByRole("list", { name: "Wildtiere" });
-  await expect(list.locator("summary")).toHaveCount(4);
-  await list.getByText("Ein Fuchs spitzt die Ohren").click();
-  const foxes = list.getByRole("button", { name: /Wallmusried/ });
-  await expect(foxes).toHaveCount(3);
-  const links = new Set();
-  for (let i = 0; i < 3; i++) {
-    await expect(foxes.nth(i)).toHaveText(`Wallmusried · ${i + 1}`);
-    await foxes.nth(i).click();
-    await expect(page).toHaveURL(/#fuchs-/);
-    await expect(foxes.nth(i)).toHaveAttribute("aria-current", "location");
-    links.add(page.url());
-  }
-  expect(links.size).toBe(3);
-  await page.reload();
-  await expect(foxes.last()).toBeVisible();
-  await expect(foxes.last()).toHaveAttribute("aria-current", "location");
   const search = page.getByRole("searchbox");
-  await search.fill("Parkende Autos");
-  await expect(page.getByRole("button", { name: /Parkende Autos/ })).toBeVisible();
-  await search.fill("Wallmusried");
-  await expect(foxes).toHaveCount(3);
-  await search.clear();
-  await expect(foxes.last()).toHaveAttribute("aria-current", "location");
+  for (const term of ["Feldhase", "Parkende Autos", "Lauf im Schlosspark"]) {
+    await search.fill(term);
+    await expect(page.getByText("Keine Treffer.")).toBeVisible();
+  }
+  await page.goto("/#spaziergang");
+  await expect(page.locator(".discovery-caption strong, .activity-caption strong")).toHaveText(
+    "Zu Fuß durchs Dorf",
+  );
 });

@@ -1,12 +1,13 @@
 import type { MapActivity } from "./map-activities";
 
 // The order is editorial. Keep it independent of the map's draw order and the
-// surprise picker. Repeated resident motifs use the representative preview key.
+// surprise picker.
 const chapters = [
   {
     id: "picks",
     title: "Geheimtipps",
     order: [
+      "wald-dinos",
       "hochzeitsfoto",
       "frosch-mit-vorsprung",
       "bienenbart",
@@ -58,37 +59,6 @@ const chapters = [
       "gartenatelier",
       "blumendusche",
       "kaffeepause-am-see",
-      "lesestunde",
-      "blumenpflege",
-      "hofkehren",
-    ],
-  },
-  {
-    id: "wildlife",
-    title: "Wildtiere",
-    // Greylag geese, dancing grebes, hares, foxes and butterflies.
-    order: ["graugaense", "resident-14", "resident-12", "resident-15", "resident-13"],
-  },
-  {
-    id: "neighbours",
-    title: "Nachbarschaft",
-    order: [
-      "resident-10",
-      "resident-9",
-      "resident-8",
-      "resident-17",
-      "resident-3",
-      "resident-16",
-      "resident-7",
-      "resident-6",
-      "resident-11",
-      "resident-4",
-      "resident-5",
-      "resident-19",
-      "resident-18",
-      "resident-0",
-      "resident-1",
-      "resident-2",
     ],
   },
   {
@@ -98,53 +68,32 @@ const chapters = [
       "besuch-beim-gartenfest",
       "einkauf-im-viertel",
       "grosse-landpartie",
-      "einkaufsfahrt",
-      "spaziergang",
-      "zellersee-runde",
-      "wiesengaenger",
-      "parklauf",
-      "lauf-zellersee",
-      "lauf-ach",
-      "sportplatzrunde",
       "kleine-feierabendrunde",
       "einkauf-feneberg",
       "einkauf-edeka",
       "einkauf-netto",
       "einkauf-aldi",
-      "besorgung-edeka",
-      "besorgung-netto",
-      "besorgung-aldi",
-      "kreuzung",
       "bahnuebergang",
-      "zaisenhofen-verkehr",
-      "venue-parking",
+      "graugaense",
     ],
   },
 ] as const;
 
 export function hiddenChapters(activities: MapActivity[]) {
-  const motifs = new Map<string, MapActivity[]>();
-  for (const activity of activities) {
-    if (!activity.ambient) continue;
-    const key = activity.thumbnail ?? activity.id;
-    const sites = motifs.get(key) ?? [];
-    sites.push(activity);
-    motifs.set(key, sites);
-  }
-
+  const hidden = new Map(
+    activities.filter(({ ambient, minor }) => ambient && !minor).map((entry) => [entry.id, entry]),
+  );
   const result = chapters.map(({ id, title, order }) => {
-    const groups: MapActivity[][] = [];
+    const scenes: MapActivity[] = [];
     for (const key of order) {
-      const sites = motifs.get(key);
-      if (!sites) continue;
-      motifs.delete(key);
-      sites.sort((a, b) => a.location.localeCompare(b.location, "de") || a.id.localeCompare(b.id));
-      groups.push(sites);
+      const scene = hidden.get(key);
+      if (!scene) continue;
+      hidden.delete(key);
+      scenes.push(scene);
     }
-    return { id, title, groups };
+    return { id, title, scenes };
   });
   // New registrations remain discoverable until they have an editorial position.
-  const neighbours = result.find((chapter) => chapter.id === "neighbours");
-  neighbours?.groups.push(...motifs.values());
+  result.find((chapter) => chapter.id === "play")?.scenes.push(...hidden.values());
   return result;
 }
