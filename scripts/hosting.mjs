@@ -114,21 +114,39 @@ export function matchHeaders(parsed, path) {
   return headers;
 }
 
+// What Vercel documents for its toolbar and comments on preview deployments:
+// https://vercel.com/docs/vercel-toolbar/managing-toolbar#using-a-content-security-policy
+export const vercelToolbarSources = {
+  "script-src": ["https://vercel.live"],
+  "style-src": ["https://vercel.live"],
+  "img-src": ["https://vercel.live", "https://vercel.com"],
+  "font-src": ["https://vercel.live", "https://assets.vercel.com"],
+  "connect-src": ["https://vercel.live", "wss://ws-us3.pusher.com"],
+  "frame-src": ["https://vercel.live"],
+};
+
 // The inline scripts of a static export are known when it is written. Allow
 // exactly those, the site's own files and nothing else. Styles stay open:
-// Leaflet and React position elements through style attributes.
-export function contentSecurityPolicy(scriptHashes) {
-  return [
-    "default-src 'self'",
-    `script-src 'self' ${scriptHashes.map((hash) => `'sha256-${hash}'`).join(" ")}`.trimEnd(),
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
-    "font-src 'self'",
-    "connect-src 'self'",
-    "manifest-src 'self'",
-    "worker-src 'self'",
-    "object-src 'none'",
-    "base-uri 'self'",
-    "form-action 'self'",
-  ].join("; ");
+// Leaflet and React position elements through style attributes. A Vercel
+// preview deployment also admits the toolbar Vercel injects there.
+export function contentSecurityPolicy(scriptHashes, { vercelToolbar = false } = {}) {
+  const directives = {
+    "default-src": ["'self'"],
+    "script-src": ["'self'", ...scriptHashes.map((hash) => `'sha256-${hash}'`)],
+    "style-src": ["'self'", "'unsafe-inline'"],
+    "img-src": ["'self'", "data:", "blob:"],
+    "font-src": ["'self'"],
+    "connect-src": ["'self'"],
+    "manifest-src": ["'self'"],
+    "worker-src": ["'self'"],
+    "object-src": ["'none'"],
+    "base-uri": ["'self'"],
+    "form-action": ["'self'"],
+  };
+  if (vercelToolbar)
+    for (const [name, sources] of Object.entries(vercelToolbarSources))
+      directives[name] = [...(directives[name] ?? []), ...sources];
+  return Object.entries(directives)
+    .map(([name, sources]) => `${name} ${sources.join(" ")}`)
+    .join("; ");
 }

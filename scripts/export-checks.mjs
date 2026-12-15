@@ -41,13 +41,17 @@ export function checkExport(totals, limits = exportLimits) {
 // A static host cannot attach a fresh nonce to each response. Hash the inline
 // scripts Next.js wrote into this document and declare the policy inside it,
 // ahead of everything it governs. The same file then works on every host.
-export function protectDocument(html) {
+// Vercel names the deployment it builds for in VERCEL_ENV. Only its preview
+// deployments carry the toolbar, so only they admit it.
+export function protectDocument(html, vercelEnvironment) {
   const hashes = new Set();
   for (const [, attributes, body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
     if (/\ssrc=/.test(attributes) || !body) continue;
     hashes.add(createHash("sha256").update(body).digest("base64"));
   }
-  const policy = contentSecurityPolicy([...hashes]);
+  const policy = contentSecurityPolicy([...hashes], {
+    vercelToolbar: vercelEnvironment === "preview",
+  });
   const charset = /<meta charSet="utf-8"\/>/i.exec(html);
   if (!charset || html.indexOf("<script") < charset.index)
     throw Error("Expected the charset declaration ahead of every script");

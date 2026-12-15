@@ -221,8 +221,10 @@ drift apart.
 
 The build writes a Content-Security-Policy into each HTML file with the hashes
 of that build's inline scripts, so it applies on any host. It allows scripts
-from the atlas and those hashes only. The Vercel toolbar on preview deployments
-is an outside script and stays blocked.
+from the atlas and those hashes only. A Vercel preview build
+(`VERCEL_ENV=preview`) also admits the
+[sources of the Vercel toolbar](https://vercel.com/docs/vercel-toolbar/managing-toolbar#using-a-content-security-policy).
+Production and every other host keep the strict policy.
 
 ### What a month on the free plan covers
 
