@@ -952,6 +952,11 @@ within that crop, in sheet pixels. The sprite canvas draws the static region
 once and replaces the whole moving region at each pose, including transparent
 pixels. Base and detail sheets can make this choice independently.
 
+A story can be [dressed](scene-dressing.md) with a painted ground layer and
+companion cells around its cell: a crop circle and a staring herd, stalls
+and shoppers, a fence. Name scenes on the command line to rebake only
+those: `.venv/bin/python scripts/map/encounters.py ufo-landung`.
+
 After building, run `pnpm review:run node scripts/scene-previews.mjs schlossstoerche apfel-im-hut platsch-am-obersee baerenexpress strohhutdieb knapp-am-haken-vorbei notenflug`
 and build again to include updated guide previews. All encounters also work
 with direct links and the surprise picker. Use the encounter tests to check

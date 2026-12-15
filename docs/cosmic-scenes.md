@@ -7,7 +7,8 @@ mapped settlement.
 
 - **Einmal Allgäuer, bitte!** A flying saucer touches down next to a picnic.
   Its beam lifts a wedge of cheese onto the bubble above the pilot. The
-  wedge drops back onto the cloth before the saucer departs.
+  wedge drops back onto the cloth before the saucer departs. A crop
+  circle and four cows [dress the landing site](scene-dressing.md#ufo-landung).
 - **Boxenstopp im Schneckentempo.** Three strokes of the pump inflate a
   snail's spiral shell. Escaping air sends it towards the chequered flag
   until the hose pulls it back.

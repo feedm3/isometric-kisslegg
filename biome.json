@@ -33,6 +33,7 @@
       "!src/data/driver-journeys.json",
       "!src/data/encounters.json",
       "!src/data/encounter-loops.json",
+      "!src/data/scene-dressing.json",
       "!src/data/atlas-residents.json",
       "!src/data/resident-discoveries.json",
       "!src/data/resident-art.json",

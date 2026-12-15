@@ -1,0 +1,192 @@
+import { expect, type Response, test } from "@playwright/test";
+import loops from "../../src/data/encounter-loops.json";
+import encounters from "../../src/data/encounters.json";
+import dressing from "../../src/data/scene-dressing.json";
+import type { LoopManifest } from "../../src/lib/looping-scene";
+import { painted } from "./neighbourhood-helpers";
+
+const cells: Record<string, Record<string, LoopManifest>> = dressing;
+const stories: Record<string, LoopManifest> = loops;
+const folder = "/map/scene-dressing/";
+
+test("an unrelated area requests no scene dressing", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const responses: Response[] = [];
+  page.on("response", (response) => {
+    if (response.url().includes(folder)) responses.push(response);
+  });
+  await page.goto("/#segelflug");
+  await expect(page.locator(".sailplane").first()).toBeAttached();
+  await page.waitForLoadState("networkidle");
+  expect(responses.map((response) => response.url())).toEqual([]);
+  // The opening view shows the Rathausplatz from afar. It may fetch the base
+  // tier of the market around it, and nothing of a scene outside the town.
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  let bytes = 0;
+  for (const response of responses) {
+    const path = response.url().split(folder)[1];
+    expect(path).toMatch(/^apfel-im-hut\/(ground|[a-z]+\/actors\.rgba)\.webp$/);
+    bytes += (await response.body()).length;
+  }
+  expect(bytes).toBeLessThan(25_000);
+});
+
+for (const [id, around] of Object.entries(cells)) {
+  test(`${id} is dressed about its anchor within the byte budgets`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.clock.setFixedTime(new Date(0));
+    const responses: Response[] = [];
+    page.on("response", (response) => {
+      if (response.url().includes(`${folder}${id}/`)) responses.push(response);
+    });
+    const site = encounters.find((entry) => entry.id === id);
+    if (!site) throw Error(`Missing encounter ${id}`);
+    await page.goto(`/?view=${site.point.join(",")},6`);
+    const story = page.locator(`canvas[data-map-activity="${id}"]`);
+    await expect(story).toHaveCount(1);
+    await expect.poll(() => painted(story)).toBe(true);
+    const scale = 8; // CSS pixels per native pixel at zoom 6
+    const manifest = stories[id];
+    const close = manifest.details?.at(-1);
+    if (!close) throw Error("Missing close-up tier");
+    await expect
+      .poll(() => story.evaluate((canvas: HTMLCanvasElement) => canvas.width))
+      .toBe(close.groups[0].frame.width);
+    const anchor = await story.evaluate(
+      (canvas, [x, y]) => {
+        const box = canvas.getBoundingClientRect();
+        return [box.x + x, box.y + y];
+      },
+      [
+        ((manifest.anchorX * close.scale - close.groups[0].frame.left) * scale) /
+          (manifest.density * close.scale),
+        ((manifest.anchorY * close.scale - close.groups[0].frame.top) * scale) /
+          (manifest.density * close.scale),
+      ],
+    );
+    if (manifest.decor) {
+      // Both tiers of the ground layer sit where the generator painted them.
+      const tile = page.locator(`img.scene-decor-tile[src*="${folder}${id}/ground-close"]`);
+      await expect(tile).toBeVisible();
+      await expect(page.locator(`img.scene-base-decor[src*="${folder}${id}/ground"]`)).toBeHidden();
+      const box = await tile.boundingBox();
+      if (!box) throw Error("Missing ground layer");
+      expect((box.x - anchor[0]) / scale).toBeCloseTo(manifest.decor.left - site.point[0], 1);
+      expect((box.y - anchor[1]) / scale).toBeCloseTo(manifest.decor.top - site.point[1], 1);
+      expect(box.width / scale).toBeCloseTo(manifest.decor.width, 1);
+    }
+    for (const [name, cell] of Object.entries(around)) {
+      const canvas = page.locator(`canvas[data-actor^="scene-dressing/${id}/${name}/"]`);
+      await expect(canvas, name).toHaveCount(1);
+      await expect.poll(() => painted(canvas), name).toBe(true);
+      // A cell belongs to the story. It is no map target of its own.
+      await expect(canvas).not.toHaveAttribute("data-map-activity");
+      const detail = cell.details?.at(-1)?.groups[0];
+      if (!detail) throw Error("Missing cell close-up");
+      await expect
+        .poll(() => canvas.evaluate((node: HTMLCanvasElement) => node.width), name)
+        .toBe(detail.frame.width);
+      const [x, y] = cell.routes[0].point ?? [];
+      const box = await canvas.boundingBox();
+      if (!box) throw Error(`Missing cell ${name}`);
+      const density = cell.density * (cell.details?.at(-1)?.scale ?? 1);
+      const left = x - (cell.anchorX * (density / cell.density) - detail.frame.left) / density;
+      const top = y - (cell.anchorY * (density / cell.density) - detail.frame.top) / density;
+      expect((box.x - anchor[0]) / scale, name).toBeCloseTo(left - site.point[0], 1);
+      expect((box.y - anchor[1]) / scale, name).toBeCloseTo(top - site.point[1], 1);
+    }
+    await page.waitForLoadState("networkidle");
+    const sizes = new Map<string, number>();
+    for (const response of responses) {
+      const path = response.url().split(`${folder}${id}/`)[1];
+      const group = path.includes("/") ? path.split("/")[0] : path;
+      sizes.set(group, (sizes.get(group) ?? 0) + (await response.body()).length);
+    }
+    expect([...sizes.keys()].sort()).toEqual(
+      [
+        ...Object.keys(around),
+        ...(manifest.decor ? ["ground-close.webp", "ground.webp"] : []),
+      ].sort(),
+    );
+    for (const [group, bytes] of sizes) {
+      expect(bytes, group).toBeGreaterThan(0);
+      // One ground image per tier and an ordinary encounter budget per cell.
+      expect(bytes, group).toBeLessThan(group.endsWith(".webp") ? 15_000 : 60_000);
+    }
+  });
+}
+
+test("the cows around the saucer move with it and open its story", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const site = encounters.find((entry) => entry.id === "ufo-landung");
+  if (!site) throw Error("Missing saucer");
+  await page.clock.setFixedTime(new Date(0));
+  await page.goto(`/?view=${site.point.join(",")},6`);
+  const cow = page.locator('canvas[data-actor^="scene-dressing/ufo-landung/kuh-links/"]');
+  await expect.poll(() => painted(cow)).toBe(true);
+  await page.waitForLoadState("networkidle");
+  const frame = () => cow.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
+  const still = await frame();
+  await page.clock.setFixedTime(new Date(1500));
+  await expect.poll(frame).toBe(still);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect.poll(frame).not.toBe(still);
+  // Chestnut flank: sunlit tone of the pasture scene's #ab5130.
+  const flank = await cow.evaluate((canvas: HTMLCanvasElement) => {
+    const box = canvas.getBoundingClientRect();
+    const pixels = canvas.getContext("2d")?.getImageData(0, 0, canvas.width, canvas.height).data;
+    if (!pixels) throw Error("No canvas");
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i + 3] !== 255 || pixels[i] < 150 || pixels[i + 1] > 110 || pixels[i + 2] > 80)
+        continue;
+      const pixel = i / 4;
+      return {
+        x: box.x + (((pixel % canvas.width) + 2.5) * box.width) / canvas.width,
+        y: box.y + ((Math.floor(pixel / canvas.width) + 2.5) * box.height) / canvas.height,
+      };
+    }
+    throw Error("Cow missing");
+  });
+  await page.mouse.click(flank.x, flank.y);
+  await expect(page.locator(".discovery-caption")).toContainText("Einmal Allgäuer, bitte!");
+});
+
+test("the market rows stand behind the apple stall and open its story", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const site = encounters.find((entry) => entry.id === "apfel-im-hut");
+  if (!site) throw Error("Missing market");
+  await page.clock.setFixedTime(new Date(0));
+  await page.goto(`/?view=${site.point.join(",")},6`);
+  const story = page.locator('canvas[data-map-activity="apfel-im-hut"]');
+  const cell = (name: string) =>
+    page.locator(`canvas[data-actor^="scene-dressing/apfel-im-hut/${name}/"]`);
+  const order = (canvas: typeof story) =>
+    canvas.evaluate((node) => Number(getComputedStyle(node).zIndex));
+  await expect.poll(() => painted(cell("baecker"))).toBe(true);
+  await page.waitForLoadState("networkidle");
+  // Every row lies north of the story, so the apple stall is drawn over them.
+  const front = await order(story);
+  for (const name of Object.keys(cells["apfel-im-hut"]))
+    expect(await order(cell(name)), name).toBeLessThan(front);
+  // The musicians play behind the butcher's row.
+  expect(await order(cell("musik"))).toBeLessThan(await order(cell("wurst")));
+  // Ochre awning stripe of the bread stall: sunlit tone of #d99a3a.
+  const stripe = await cell("baecker").evaluate((canvas: HTMLCanvasElement) => {
+    const box = canvas.getBoundingClientRect();
+    const pixels = canvas.getContext("2d")?.getImageData(0, 0, canvas.width, canvas.height).data;
+    if (!pixels) throw Error("No canvas");
+    for (let i = 0; i < pixels.length; i += 4) {
+      const [r, g, b, a] = pixels.subarray(i, i + 4);
+      if (a !== 255 || r < 200 || g < 130 || g > 175 || b > 90) continue;
+      const pixel = i / 4;
+      return {
+        x: box.x + (((pixel % canvas.width) + 2.5) * box.width) / canvas.width,
+        y: box.y + ((Math.floor(pixel / canvas.width) + 2.5) * box.height) / canvas.height,
+      };
+    }
+    throw Error("Awning missing");
+  });
+  await page.mouse.click(stripe.x, stripe.y);
+  await expect(page.locator(".discovery-caption")).toContainText("Ein Apfel im Hut");
+});

@@ -294,6 +294,21 @@ The cut faces, shed, track alignment, cart,
 characters, animals, events and props are fictional. All original illustrations
 are CC BY 4.0.
 
+### Scene dressing
+
+The [ground layers and companion cells](docs/scene-dressing.md) around the
+story scenes are original illustrations under CC BY 4.0. The settings are
+the surveyed sites of the stories, credited above. Everything added to them
+is imagined: at Hagwies the crop circle, the scorch marks and the four
+cows. On the Rathausplatz the bread, cheese, vegetable, honey, sausage,
+herb and hat stalls, their traders and customers, the accordion player and
+the gear on the paving are invented. The municipal market guide cited for
+the story confirms only that a Saturday food market is held there. No
+trader, stand layout or product range is documented. The dressing uses the
+same OSM, LGL terrain and survey sources as its story for positioning and
+foreground masks, and the walker poses of the atlas to keep clear of their
+routes. No further source was added.
+
 ### Walking parties and the Burgermoos trail
 
 The [hiking scenes](docs/moor-scenes.md#the-burgermoos-nature-trail) use
