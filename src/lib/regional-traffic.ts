@@ -1,10 +1,12 @@
 import atlas from "../data/atlas.json";
+import { solids, vehicleShadow } from "./cast-shadow";
 import { bindActor } from "./map-actor";
 import { fetchMapAsset, mapAsset, mapImage } from "./map-asset";
 import { WORLD_LOOP_SECONDS } from "./map-clock";
 import { containsPoint, tileCoverage } from "./map-footprint";
 import { maskedSprites } from "./masked-sprites";
 import { modelPainter } from "./model-art";
+import { shadowedSprites } from "./shadowed-sprites";
 import { groundOrder, type StreetScene, type View } from "./street-sprites";
 import {
   decodeRoadSchedules,
@@ -112,6 +114,7 @@ async function roadPatch(
   lookup: RoadLookup,
   loadCourse: (course: string, signal: AbortSignal) => Promise<RoadLookup>,
   templates: ReturnType<typeof maskedSprites>,
+  shadowed: ReturnType<typeof shadowedSprites>,
   signal: AbortSignal,
 ) {
   const buffer = await unpack(`${name}.pack`, signal);
@@ -142,6 +145,14 @@ async function roadPatch(
       },
       createTrack: () => roadCamera(lookup, course, schedule, phase),
     });
+    const glaze = [undefined, "#36566350", "#e8ddbe60", "#283f444a", undefined, "#ce87504a"][
+      vehicle % 6
+    ];
+    const cast = (base: number) => {
+      const model = index.kinds[Math.floor(base / index.headings)];
+      if (!Object.hasOwn(solids, model)) return;
+      return vehicleShadow(model as keyof typeof solids, base % index.headings, index.headings);
+    };
     const paint = modelPainter(
       canvas,
       index.cell,
@@ -152,15 +163,27 @@ async function roadPatch(
           return;
         }
         const { base, mask } = variants[frame - 1 - templates.count];
-        templates.draw(ctx, base, 0, 0, bytes, mask);
+        const shadow = cast(base);
+        if (!shadow) {
+          templates.draw(ctx, base, 0, 0, bytes, mask);
+          return;
+        }
+        // The shadow shares the foreground mask of the body above it.
+        shadowed.draw(ctx, base, glaze, shadow, bytes, mask);
+        return true;
       },
       (frame) => {
         const clipped = frame > templates.count;
         const base = clipped ? variants[frame - 1 - templates.count].base : frame - 1;
         return { path: `vehicle-art/road-${base}.webp`, clipped };
       },
-      [undefined, "#36566350", "#e8ddbe60", "#283f444a", undefined, "#ce87504a"][vehicle % 6],
+      glaze,
       (ctx, frame) => templates.draw(ctx, variants[frame - 1 - templates.count].base, 0, 0),
+      (frame) => {
+        const clipped = frame > templates.count;
+        const shadow = cast(clipped ? variants[frame - 1 - templates.count].base : frame - 1);
+        return shadow && clipped ? { ...shadow, clipped } : shadow;
+      },
     );
     let currentLane: Lane | undefined;
     let lastOrder = "";
@@ -267,6 +290,7 @@ export async function regionalTraffic(
   )
     throw new Error("Invalid vehicle clipping sizes");
   const templates = maskedSprites(sheet, 16, index.cell, index.cell, count);
+  const shadowed = shadowedSprites(index.cell, 2, (ctx, base) => templates.draw(ctx, base, 0, 0));
   const patches = index.patches.flatMap(([name, l, t, r, b]) => {
     const coverage = tileCoverage(l, t, r, b);
     return coverage === "outside" ? [] : [{ name, l, t, r, b, atEdge: coverage === "edge" }];
@@ -307,6 +331,7 @@ export async function regionalTraffic(
       lookup,
       loadCourse,
       templates,
+      shadowed,
       patch.abort.signal,
     )
       .then((renderer) => {

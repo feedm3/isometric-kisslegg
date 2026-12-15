@@ -1,3 +1,4 @@
+import { type CastShadow, paintShadow, shadowBounds } from "./cast-shadow";
 import { fetchMapAsset } from "./map-asset";
 import { loadMapTexture, type MapTexture } from "./map-texture";
 import { blockSprite } from "./sprite-occlusion";
@@ -81,10 +82,12 @@ export function modelPainter(
   canvas: HTMLCanvasElement,
   cell: number,
   baseDensity: number,
-  paintBase: (ctx: CanvasRenderingContext2D, frame: number) => void,
+  // Returns true when the frame already carries its glaze and shadow.
+  paintBase: (ctx: CanvasRenderingContext2D, frame: number) => unknown,
   model: (frame: number, pose: number) => DetailModel | undefined,
   glaze?: string,
   cleanFrame?: (ctx: CanvasRenderingContext2D, frame: number) => void,
+  shadow?: (frame: number, pose: number) => CastShadow | undefined,
 ) {
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Canvas unavailable");
@@ -102,7 +105,7 @@ export function modelPainter(
     }
     canvas.style.padding = "";
     ctx.clearRect(0, 0, cell, cell);
-    paintBase(ctx, frame);
+    return paintBase(ctx, frame) === true;
   }
 
   function tint() {
@@ -111,6 +114,15 @@ export function modelPainter(
     ctx.fillStyle = glaze;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.globalCompositeOperation = "source-over";
+  }
+
+  // The cast shadow goes beneath the finished sprite. It is painted with the
+  // heading, so a moving vehicle only updates its transform. A clipped base
+  // frame needs its painter to hide the shadow with the body.
+  function ground(frame: number, cast: CastShadow | undefined) {
+    if (base(frame)) return;
+    tint();
+    if (cast && !cast.clipped) paintShadow(ctx, cast, baseDensity, cell / 2, cell / 2);
   }
 
   function paint(frame: number, requested: number, pose = 0) {
@@ -123,9 +135,9 @@ export function modelPainter(
     previous = frame;
     samples = density;
     const generation = ++revision;
+    const cast = shadow?.(frame, pose);
     if (!detail) {
-      base(frame);
-      tint();
+      ground(frame, cast);
       return;
     }
     const heading = currentImage ?? modelImage(detail.path);
@@ -139,25 +151,43 @@ export function modelPainter(
       const size = cell / baseDensity;
       const pw = Math.ceil(width * density);
       const ph = Math.ceil(height * density);
-      if (canvas.width !== pw || canvas.height !== ph) {
-        canvas.width = pw;
-        canvas.height = ph;
+      // A shadow reaches past the tight crop, mostly to the right. Extend the
+      // backing store on that side only and keep the ground anchor in place.
+      const padX = (size - width) / 2;
+      const padY = (size - height) / 2;
+      const reach = cast && shadowBounds(cast);
+      const extend = (overhang: number, room: number) =>
+        Math.ceil(Math.max(0, Math.min(room, overhang)) * density) / density;
+      const left = reach ? extend(-reach.left - width / 2, padX) : 0;
+      const right = reach ? extend(reach.right - width / 2, padX) : 0;
+      const top = reach ? extend(-reach.top - height / 2, padY) : 0;
+      const bottom = reach ? extend(reach.bottom - height / 2, padY) : 0;
+      const ox = Math.round(left * density);
+      const oy = Math.round(top * density);
+      const cw = ox + pw + Math.round(right * density);
+      const ch = oy + ph + Math.round(bottom * density);
+      if (canvas.width !== cw || canvas.height !== ch) {
+        canvas.width = cw;
+        canvas.height = ch;
       } else {
-        ctx.clearRect(0, 0, pw, ph);
+        ctx.clearRect(0, 0, cw, ch);
       }
       canvas.style.boxSizing = "border-box";
-      canvas.style.padding = `${(size - height) / 2}px ${(size - width) / 2}px`;
+      canvas.style.padding = `${padY - top}px ${padX - right}px ${padY - bottom}px ${padX - left}px`;
       ctx.drawImage(
         image,
         (detail?.column ?? 0) * sourceWidth,
         0,
         sourceWidth,
         image.height,
-        0,
-        0,
+        ox,
+        oy,
         pw,
         ph,
       );
+      // The foreground cut below removes the hidden body and its shadow alike.
+      tint();
+      if (cast) paintShadow(ctx, cast, density, ox + pw / 2, oy + ph / 2);
       if (detail?.clipped) {
         mask ??= document.createElement("canvas");
         if (mask.width !== cell || mask.height !== cell) mask.width = mask.height = cell;
@@ -174,15 +204,14 @@ export function modelPainter(
           low,
           () => paintBase(low, frame),
           cleanFrame && (() => cleanFrame(low, frame)),
+          [ox, oy, pw, ph],
         );
       }
-      tint();
     }
     if (heading.image) {
       draw(heading.image);
     } else {
-      base(frame);
-      tint();
+      ground(frame, cast);
       if (!heading.failedAt)
         void heading.ready.then(() => {
           if (generation === revision && heading.image && !canvas.hidden && canvas.isConnected)

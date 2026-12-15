@@ -1,3 +1,4 @@
+import { type CastShadow, coachShadow } from "./cast-shadow";
 import { bindActor } from "./map-actor";
 import { fetchMapAsset, mapAsset, mapImage } from "./map-asset";
 import { maskedSprites } from "./masked-sprites";
@@ -96,10 +97,23 @@ export async function stationTrains(
     cursor += length;
   }
   if (cursor !== raw.byteLength) throw new Error("Unexpected train mask data");
+  // Model names read "ice-1-126": formation, cab car or coach, heading.
+  const shadows = index.models.map((name): [CastShadow, CastShadow] | undefined => {
+    const [kind, cab, heading] = name.split("-");
+    const coaches = trains.find((train) => train.id === kind)?.coaches;
+    if (!coaches) return undefined;
+    const { length } = coaches[cab === "1" ? 0 : 1];
+    const cast = coachShadow(length, Number(heading), true, cab !== "1");
+    return [cast, { ...cast, clipped: true }];
+  });
   const book = {
     ...index,
     data,
     sheet,
+    shadow(i: number) {
+      const { base, mask } = variants[i];
+      return shadows[base]?.[mask ? 1 : 0];
+    },
     cleanFrame(ctx: CanvasRenderingContext2D, i: number) {
       templates.draw(ctx, variants[i].base, frame.left, frame.top);
     },

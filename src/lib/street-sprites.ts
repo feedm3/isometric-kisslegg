@@ -1,4 +1,5 @@
 import region from "../data/region.json";
+import type { CastShadow } from "./cast-shadow";
 import { fetchMapAsset } from "./map-asset";
 import { loadMapTexture } from "./map-texture";
 import { type DetailModel, modelPainter } from "./model-art";
@@ -76,6 +77,7 @@ export function streetSprite(
     paintFrame?: (ctx: CanvasRenderingContext2D, frame: number) => void;
     model?: (frame: number, pose: number) => DetailModel | undefined;
     cleanFrame?: (ctx: CanvasRenderingContext2D, frame: number) => void;
+    shadow?: (frame: number, pose: number) => CastShadow | undefined;
   },
   pane: HTMLElement,
   className: string,
@@ -169,7 +171,8 @@ export function streetSprite(
     );
   }
   const detail =
-    book.model && modelPainter(node, cell, density, paintBase, book.model, glaze, book.cleanFrame);
+    book.model &&
+    modelPainter(node, cell, density, paintBase, book.model, glaze, book.cleanFrame, book.shadow);
   let lastFrame = -1;
   let detailActive = false;
   let lastX = Number.NaN,

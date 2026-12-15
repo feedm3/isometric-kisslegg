@@ -103,12 +103,14 @@ for (const inward of [true, false]) {
     await expect(page.locator(`${settled}[data-route="ice"]:visible`)).toHaveCount(4);
     if (!inward) {
       // At this fixed station pose and zoom the 27.45 m cabs occupy
-      // 100 samples, the 25.90 m coaches 94. A pending preview is square.
+      // 100 samples, the 25.90 m coaches 94. Each canvas adds whole samples
+      // on both sides for its cast shadow, most for the cab whose free end
+      // faces away from the sun. A pending preview is square.
       await expect
         .poll(() =>
           train.evaluateAll((coaches) => coaches.map((node) => (node as HTMLCanvasElement).width)),
         )
-        .toEqual([100, 94, 94, 100]);
+        .toEqual([102, 100, 100, 112]);
     }
     await expect.poll(painted).toBe(4);
   });
