@@ -13,9 +13,14 @@ from shapely import Point, Polygon
 from test_scene_dressing import painted, tint
 
 
+def facing_right(act):
+    """The keeper story as it is painted, before it is mirrored for its goal."""
+    return lambda p, t: act(p.mirrored(0), t)
+
+
 class Pitches(unittest.TestCase):
     def test_both_squads_stand_on_their_mapped_pitch(self):
-        for key, margin in (("glanzparade", 12), ("doppelpass", 4)):
+        for key, margin in (("glanzparade", 1.5), ("doppelpass", 4)):
             (pitch,) = [
                 Polygon(points)
                 for tags, points, _ in CENTRE
@@ -23,15 +28,28 @@ class Pitches(unittest.TestCase):
                 and Polygon(points).contains(Point(SITES[key]))
             ]
             for name, point in feet(key):
+                if name == "bank":
+                    # The bench waits off the field, behind the goal line.
+                    self.assertFalse(pitch.contains(point), name)
+                    self.assertLess(pitch.distance(point), 5, name)
+                    continue
+                behind = key == "glanzparade" and name == "ground"
+                if behind and not pitch.contains(point):
+                    # Shots that missed roll a few metres past the goal.
+                    self.assertLess(pitch.distance(point), 6, name)
+                    continue
                 self.assertTrue(pitch.contains(point), (key, name))
                 # Metres to the touchline: nobody stands on the line itself.
-                self.assertGreater(pitch.exterior.distance(point), margin, (key, name))
+                if not behind:
+                    self.assertGreater(
+                        pitch.exterior.distance(point), margin, (key, name)
+                    )
 
     def test_the_bench_celebrates_once_the_keeper_holds_the_ball(self):
         # The story's ball is at the gloves from pose 17: see town_scenes.keeper.
         held = []
         for frame in range(48):
-            story = painted(town_scenes.keeper, frame / 48)
+            story = painted(facing_right(town_scenes.keeper), frame / 48)
             bx, by = tint(story, "#fffdf9")
             gx, gy = tint(story, "#fcea59")
             near = np.hypot(bx.mean() - gx.mean(), by.mean() - gy.mean()) < 1.0
@@ -66,7 +84,7 @@ class Pitches(unittest.TestCase):
         self.assertAlmostEqual((np.ptp(x) - 0.55) / 3.8, 2.2, delta=0.06)
         self.assertAlmostEqual(-y.max() / 2.99, 0.45, delta=0.04)
         # The spare balls are the story's ball.
-        story = painted(town_scenes.keeper, 0)
+        story = painted(facing_right(town_scenes.keeper), 0)
         own = Paint(12)
         keeper_dressing.ball(own, 0, 0)
         widths = [np.ptp(tint(p, "#fffdf9")[0]) for p in (story, own)]

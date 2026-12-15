@@ -7,13 +7,18 @@ The herd follows the story's own clock: see `pasture_scene.pasture`.
 import math
 
 from dressing_props import cow, cowpat, tuft
-from farm_props import EARTH, Repaint, bowser, ease, hoofprints, pulse
+from dressing_models import heading, water_tank
+from farm_props import EARTH, Repaint, ease, hoofprints, pulse
 from neighbourhood_art import GOLD, LINEN, PINK
 from scene_dressing import Dressing, Part, metres
 
 # The calf sneezes from frame 27 to 34 of the story's 48.
 SNEEZE = 27 / 48
 TANK = (-21.0, -13.0)  # native pixels about the story's anchor
+# The way the trailer came, in the baked ground: see `ground_marks.sites`.
+TO_FARM = ((-28, -9.6), (-46, -1), (-76, 8), (-115, 13), (-150, 22), (-184, 34))
+TOWARDS = heading(TO_FARM[1][0] - TANK[0], TO_FARM[1][1] - TANK[1])
+BOWL = (5.6, -2.7)  # about the tank's axle, at its rear end
 HERD = {
     "kuh-schreck": (22.0, -8.5),
     "kuh-liegt": (-24.0, 10.0),
@@ -25,7 +30,7 @@ TRODDEN = (158, 170, 104)
 def meadow(p):
     p.ground()
     # Mud where the herd drinks and a trodden path from there to the cows.
-    bowl = TANK[0] + 6.0, TANK[1]
+    bowl = TANK[0] + BOWL[0], TANK[1] + BOWL[1]
     p.wash(p.ring(bowl[0] + 0.5, bowl[1] + 0.6, 5.2, 2.2), (*EARTH, 150), 0.35)
     p.poly(
         [
@@ -61,7 +66,7 @@ def meadow(p):
 
 
 def tank(p, _phase):
-    bowser(p, 0, 0)
+    water_tank(p, 0, 0, TOWARDS)
 
 
 def startled(p, t):

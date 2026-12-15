@@ -6,43 +6,34 @@ cat's balancing act. They follow the story's clock: see `moor_scenes.tabby`.
 
 import math
 
-from farm_props import dog, pulse, round_baler, tractor, windrow
+import ground_marks
+from dressing_models import haymaking_rig
+from farm_props import dog, pulse
 from moor_scenes import bale
 from neighbourhood_art import INK, person
-from scene_dressing import Dressing, Part, metres
+from scene_dressing import Dressing, Part, flat, metres
 
-# The rows follow the bale's own track, which drops 0.12 native pixels per
-# pixel to the right. Where each passes the story's column: the row behind
-# is half baled, the bale's own is cleared and the near one still waits.
-SLOPE = 0.12
-BEHIND, OWN, NEAR = -10.5, 0.4, 10.5
-RUT = (140, 150, 96)
-
-
-def row(x, y):
-    """A point of the row that passes `y` at the story's column."""
-    return x, y + SLOPE * x
-
-
-RIG = row(21.0, BEHIND)  # the hitch between tractor and baler
+# The swaths, the mown strip and the wheel tracks lie in the baked ground:
+# see `ground_marks.hayfield`. They bear 17 degrees north of east, along the
+# gable of the barn. The story's bale lies on the first row, the rig works
+# its way down the second.
+RIG_ALONG = 9.0  # metres from the story along the rig's row to its hitch
+# The way the bales leave: from the headland to the spur of the farm's yard.
+TO_YARD = ((-48, 26.6), (-74, 39), (-100, 36), (-117, 22), (-126, 5))
 FARMER, DOG = (-15.5, 5.0), (1.5, 8.6)
-BALES = (row(29, OWN + 0.2), row(49, OWN + 0.2))
 
 
-def cleared(p, x0, x1, y):
-    """A baled row: the tractor's two wheel tracks, 1.7 m apart."""
-    for dy, start in ((-2.6, x0), (1.4, x0 - 3.5)):
-        p.line([row(start, y + dy), row(x1, y + dy)], (*RUT, 150), 0.4)
+def row(along, across):
+    """Native offset of a point in metres along and across the hay rows."""
+    return flat(*ground_marks.along_rows(along, across))
+
+
+RIG_ROW = -ground_marks.HAY_ROWS
+BALES = (row(6.5, 0), row(26, 0), row(24.5, RIG_ROW))
 
 
 def field(p):
     p.ground()
-    # The farm's own plot begins a few metres to the north-west: every row
-    # starts inside the hay meadow.
-    cleared(p, 1.5, RIG[0] - 15, BEHIND)
-    cleared(p, -14, 57, OWN)
-    windrow(p, RIG[0] + 16, 57, BEHIND - 0.6, slope=SLOPE, seed=1.0)
-    windrow(p, -23, 55, NEAR, slope=SLOPE, seed=2.0)
     # Wisps the baler dropped beside the rolling bale.
     for x, y, tilt in (
         (-9, 1.2, 0.3),
@@ -52,14 +43,14 @@ def field(p):
     ):
         p.line([(x, y), (x + 1.2, y - tilt)], "#e3c876", 0.14, 0.03)
         p.line([(x + 0.3, y + 0.3), (x + 1.0, y + 0.1 + tilt)], "#c9a956", 0.12, 0.03)
-    # Two finished bales wait further along the bale's own row.
+    # Finished bales wait on the two rows that are cleared.
     for spot in BALES:
         bale(p, *spot)
 
 
 def rig(p, _phase):
-    round_baler(p, 0, 0)
-    tractor(p, 0, 0)
+    """The rig works towards the yard, its front to the afternoon sun."""
+    haymaking_rig(p, 0, 0, ground_marks.HAY_BEARING + math.pi)
 
 
 def leap(t):
@@ -114,10 +105,10 @@ def watchdog(p, t):
 
 DRESSING = {
     "heuballett": Dressing(
-        area=(-26, -24, 86, 44),
+        area=(-14, -54, 104, 66),
         ground=field,
         parts=(
-            Part("gespann", metres(*RIG), rig, 1),
+            Part("gespann", metres(*row(RIG_ALONG, RIG_ROW)), rig, 1),
             Part("bauer", metres(*FARMER), farmer),
             Part("hund", metres(*DOG), watchdog),
         ),

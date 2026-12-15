@@ -1,10 +1,12 @@
-"""Shooting practice around the training goal at the Rötenbacher Straße pitch.
+"""Shooting practice at the northern goal of the Rötenbacher Straße pitch.
 
 The squad is as fictional as the save. Everyone follows the story's clock:
 the shot leaves the foot at pose 9 and the keeper has the ball at pose 17 of
 48 (see `town_scenes.keeper`). Offsets are native pixels about the anchor of
-`town_scenes.PITCH`. The goal stands in the middle of the surveyed pitch, 16 m
-from the nearest touchline, so there are no corner flags to dress.
+`town_scenes.PITCH`. Like the story, everything is painted from left to right
+and shown mirrored. Goal, chalk and the worn goal mouth are part of the baked
+ground (`ground_marks.pitch`). The bench stands behind the goal line, the
+waiting line inside the penalty area.
 """
 
 import math
@@ -15,8 +17,8 @@ from scene_dressing import Dressing, Part, metres
 
 SHOT, SAVE = 9 / 48, 17 / 48
 # Ground anchors of the companion cells.
-CELLS = {"bank": (-17.0, -9.5), "reihe": (-25.0, 10.5)}
-BIB = "#f58b57"  # the practice bib that hangs in the goal
+CELLS = {"bank": (25.0, -18.0), "reihe": (25.0, 10.5)}
+BIB = "#f58b57"
 BALL, PATCH = "#fffdf9", "#324961"
 EARTH = (184, 176, 122)
 SEAT = 1.35  # the bench board, 0.45 m above the grass
@@ -244,14 +246,8 @@ def queue(p, t):
 
 def training(p):
     """Worn grass, marker discs, stray balls and the squad's kit."""
+    p = p.mirrored(0)
     p.ground()
-    # Bare earth in the goal mouth, along the line between the posts.
-    p.wash(
-        [(1.6, -0.8), (13.0, 2.1), (11.6, 4.4), (5.2, 4.0), (0.9, 1.4)],
-        (*EARTH, 128),
-        0.6,
-    )
-    p.wash([(4.8, 0.8), (10.8, 2.3), (9.8, 3.5), (5.6, 3.1)], (*EARTH, 191), 0.35)
     # The spot the ball is struck from and the two steps of the run-up.
     p.wash(p.ring(-8.5, 5.5, 1.7, 0.8), (*EARTH, 170), 0.3)
     p.wash([(-14.0, 6.9), (-9.8, 5.6), (-9.3, 6.4), (-13.4, 7.8)], (*EARTH, 100), 0.4)
@@ -294,10 +290,14 @@ def training(p):
     p.line([(-3.0, 12.9), (-2.2, 13.5)], "#a74344", 0.45, 0.05)
 
 
-ACTS = {"bank": substitutes, "reihe": queue}
+def mirrored(act):
+    return lambda p, t: act(p.mirrored(0), t)
+
+
+ACTS = {"bank": mirrored(substitutes), "reihe": mirrored(queue)}
 DRESSING = {
     "glanzparade": Dressing(
-        area=(-36, -16, 66, 34),
+        area=(-30, -16, 66, 34),
         ground=training,
         parts=tuple(
             Part(name, metres(*CELLS[name]), act) for name, act in ACTS.items()

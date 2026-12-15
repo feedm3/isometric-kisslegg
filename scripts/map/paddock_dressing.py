@@ -30,6 +30,9 @@ WEST, EAST, SOUTH, NORTH = -6.2, 5.8, -3.9, 7.6
 GATE = (2.2, 5.2)  # along the south fence
 PONY = (-23.0, -4.0)  # native pixels about the story's anchor
 GUESTS = (8.5, 10.5)
+# A trodden path in the baked ground (`ground_marks.sites`) leads from the
+# gate round the west corner to the farm track.
+TO_LANE = ((20.5, 3.5), (17, 13), (6, 19.5), (-20, 21), (-46, 8), (-63, -20), (-82, -56))
 TUB, HAY, BARROW = (0.5, 6.5), (4.4, 5.8), (-4.6, 0.4)
 FLAXEN, DUN = "#f1e2b6", "#cf9455"
 COAT = {

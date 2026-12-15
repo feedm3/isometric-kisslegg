@@ -9,18 +9,23 @@ own anchor.
 """
 
 import math
+from itertools import pairwise
 
+from dressing_models import heading, road_car
 from dressing_props import ease
+from farm_props import UP
 from neighbourhood_art import GOLD, INK, LINEN, PINK, person
 from scene_dressing import Dressing, Part, metres
 from village_scenes import PETAL, SILK
 from wedding_scene import IVORY, RIBBON, ROSE, flowers
 
 # Ground anchors about `hochzeitsfoto` and about `bluetenregen`.
-CELLS = {"gaeste": (-15.0, 11.5), "auto": (22.0, 9.5)}
+CELLS = {"gaeste": (-15.0, 11.5), "auto": (33.2, 11.5)}
+# The service lane passes the lawn on the line (-30, 53) to (106, -18). The
+# car stands on its verge, facing down the lane on the right-hand side.
+ALONG_LANE = heading(-136, 71)
 TODDLER = (6.0, 7.0)
 JUMP = 0.5  # the dog is in mid-air and the shutter clicks
-CREAM, CREAM_DARK, GLASS, CHROME = "#f2e8cf", "#d8cbab", "#5f7f90", "#b9bcb6"
 TABLE = 3.3  # a bar table, 1.1 m
 
 
@@ -152,65 +157,49 @@ def guests(p, t):
 
 
 def wedding_car(p, _t):
-    """A cream small car of the sixties, 4.1 m long and 1.45 m to the roof.
+    """The atlas road car in cream, 4.41 m long, parked on the verge.
 
     Dressed for the day: a bouquet on the bonnet, ribbons to the windscreen,
-    a heart on the door and three tins on strings behind the bumper.
+    a heart on each front door and three tins on strings behind the bumper.
     """
-    p.ground(0)
-    for x in (-4.9, 4.7):
-        p.oval(x, -0.98, 1.12, 0.98, INK, 0.2)
-        p.oval(x, -0.98, 0.62, 0.55, CHROME, 0.21)
-        p.oval(x, -0.98, 0.25, 0.22, INK, 0.22)
-    # Sills, wings and the rounded nose and tail.
-    p.poly(
-        [
-            (-7.3, -0.85),
-            (-7.75, -1.6),
-            (-7.3, -2.55),
-            (-3.4, -2.75),
-            (5.2, -2.75),
-            (7.4, -2.3),
-            (7.75, -1.4),
-            (7.3, -0.85),
-        ],
-        CREAM,
-        0.7,
-    )
-    for x in (-4.9, 4.7):
-        p.oval(x, -1.0, 1.3, 1.12, CREAM_DARK, 0.3)
-        p.oval(x, -0.98, 1.12, 0.98, INK, 0.31)
-        p.oval(x, -0.98, 0.62, 0.55, CHROME, 0.32)
-        p.oval(x, -0.98, 0.25, 0.22, INK, 0.33)
-    p.line([(-3.3, -0.9), (3.1, -0.9)], CREAM_DARK, 0.22, 0.3)
-    # Cabin with two side windows under a roof that recedes.
-    p.poly([(-3.5, -2.7), (-2.1, -4.35), (3.3, -4.35), (5.1, -2.7)], CREAM, 1.3)
-    p.poly([(-2.1, -4.35), (3.3, -4.35), (3.9, -4.85), (-1.5, -4.85)], "#fbf4e2", 1.45)
-    p.poly([(-2.95, -2.85), (-1.95, -4.1), (0.35, -4.1), (0.35, -2.85)], GLASS, 1.32)
-    p.poly([(0.85, -2.85), (0.85, -4.1), (3.1, -4.1), (4.3, -2.85)], GLASS, 1.32)
-    p.line([(-2.6, -3.0), (-1.9, -3.9)], "#8fb0bd", 0.14, 1.33)
-    p.poly([(-7.3, -2.55), (-3.4, -2.75), (-2.9, -3.1), (-6.8, -2.95)], "#fbf4e2", 0.9)
-    p.line([(0.6, -2.85), (0.6, -1.0)], CREAM_DARK, 0.1, 0.72)
-    p.line([(1.0, -2.45), (1.6, -2.45)], CHROME, 0.14, 0.74)
-    p.line([(-7.85, -1.2), (-7.2, -0.95)], CHROME, 0.28, 0.4)
-    p.line([(7.25, -0.95), (7.85, -1.15)], CHROME, 0.28, 0.4)
-    p.oval(-7.45, -2.05, 0.28, 0.33, "#fff3b0", 0.72)
-    p.oval(7.5, -1.95, 0.2, 0.28, "#c8442f", 0.72)
-    # The heart on the door.
-    for dx in (-0.22, 0.22):
-        p.oval(-1.3 + dx, -1.95, 0.27, 0.25, RIBBON, 0.74)
-    p.poly([(-1.78, -1.88), (-0.82, -1.88), (-1.3, -1.25)], RIBBON, 0.74)
-    # Ribbons from the nose to both windscreen pillars, and the bouquet.
-    p.line([(-7.2, -2.6), (-2.2, -4.3)], IVORY, 0.16, 1.0)
-    p.line([(-7.2, -2.6), (-1.6, -4.8)], "#e9dfc9", 0.13, 1.0)
-    for x, y in ((-5.9, -3.05), (-4.6, -3.5), (-3.3, -3.92)):
-        p.oval(x, y, 0.2, 0.17, ROSE, 1.02)
-    flowers(p, -6.2, -3.05, 0.78, 1.05)
-    for i, (x, y) in enumerate(((9.1, -0.02), (10.2, -0.1), (11.4, 0.0))):
-        p.line([(7.7, -1.0), (x, y - 0.3)], "#8c8a80", 0.07, 0.1)
-        p.ground(y + 0.1)
-        p.line([(x - 0.22, y - 0.42 + 0.1 * i), (x + 0.22, y - 0.2)], CHROME, 0.42, 0.1)
-        p.ground(0)
+    car = road_car(p, 0, 0, ALONG_LANE, (248, 240, 219))
+    # Ribbons run from the nose over the bonnet to the foot of both pillars.
+    for hand in (-1, 1):
+        for a, b in pairwise(
+            ((2.21, 0.03, 0.7), (1.87, 0.18, 0.77), (1.05, 0.7, 0.91))
+        ):
+            car.rod(
+                (a[0], hand * a[1], a[2]), (b[0], hand * b[1], b[2]), 0.03, (236, 120, 140)
+            )
+        heart = [(0.0, 0.46), (0.2, 0.68), (0.17, 0.78), (0.09, 0.79), (0.0, 0.72)]
+        for side in (-1, 1):
+            car.face(
+                [(0.42 + side * a, hand * 0.906, z) for a, z in heart],
+                (196, 52, 74),
+                plain=True,
+                cast=False,
+            )
+    # Three tins of 0.2 m trail on their strings, half off the verge.
+    tins = ((-3.0, 0.32), (-3.45, -0.2), (-3.9, 0.22))
+    for x, side in tins:
+        car.rod((-2.2, 0.3 * side, 0.34), (x + 0.1, side, 0.12), 0.012, (120, 117, 106))
+        car.lathe(
+            [(x - 0.11, 0.1), (x - 0.02, 0.1), (x + 0.02, 0.1), (x + 0.11, 0.1)],
+            0.1,
+            (176, 181, 176),
+            side=side,
+            sides=8,
+            bands={1: (196, 72, 60)},
+        )
+    car.paint()
+    for along, side, up, size in (
+        (1.5, 0.0, 0.84, 0.85),
+        (1.05, 0.7, 0.93, 0.3),
+        (1.05, -0.7, 0.93, 0.3),
+    ):
+        x, y = car.at(along, side, up)
+        p.ground(y + up * UP)
+        flowers(p, x, y, size, up + 0.2)
 
 
 def confetti(p):
