@@ -283,6 +283,16 @@ The cut faces, shed, track alignment, cart,
 characters, animals, events and props are fictional. All original illustrations
 are CC BY 4.0.
 
+### Scene dressing
+
+The [ground layers and companion cells](docs/scene-dressing.md) around the
+story scenes are original illustrations under CC BY 4.0. The settings are
+the surveyed sites of the stories, credited above. Everything added to them
+is imagined: at Hagwies the crop circle, the scorch marks and the four
+cows. The dressing uses the same OSM, LGL terrain and survey sources as
+its story for positioning and foreground masks. No further source was
+added.
+
 ### Walking parties and the Burgermoos trail
 
 The [hiking scenes](docs/moor-scenes.md#the-burgermoos-nature-trail) use

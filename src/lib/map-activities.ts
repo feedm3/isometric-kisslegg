@@ -476,7 +476,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
         },
       };
     }),
-    ...encounters.map(({ id, title, location, point, bounds, sceneryBounds }) => ({
+    ...encounters.map(({ id, title, location, point, bounds, sceneryBounds, dressed }) => ({
       id,
       title,
       location,
@@ -512,13 +512,27 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
             import("./looping-scene"),
           ]);
           signal.throwIfAborted();
-          return loopingScene(
+          const story = loopingScene(
             loops[id as keyof typeof loops],
             `encounters/${id}/actors`,
-            id === "torflore" ? `encounters/${id}/moor` : undefined,
+            id === "torflore"
+              ? `encounters/${id}/moor`
+              : dressed
+                ? `scene-dressing/${id}/ground`
+                : undefined,
             "venue-actor",
             { id, title },
           )(pane, signal, refresh);
+          if (!dressed) return story;
+          // Stalls, fences and onlookers around the story: see scene-dressing.ts.
+          return (await import("./scene-dressing")).dressedScene(
+            id,
+            story,
+            (cell, name) => loopingScene(cell, name, undefined, "venue-actor"),
+            pane,
+            signal,
+            refresh,
+          );
         },
         error: `Die Szene „${title}“ konnte nicht geladen werden.`,
       },

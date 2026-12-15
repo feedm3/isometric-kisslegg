@@ -4,12 +4,18 @@ Run .venv/bin/python scripts/map/encounters.py after the town and regional scene
 Each site uses local east/north metres relative to (566000, 5293000), the town
 terrain and depth survey, and the same ground anchor at all three art densities.
 Sites on roofs include the local LoD2 height above the atlas datum.
+
+Name scenes on the command line to rebake only those. The other entries of
+the published manifests stay as they are.
 """
 
+import json
 import math
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import cosmic_dressing
 import cosmic_scenes
 import dinosaurs
 import farm_scenes
@@ -21,6 +27,7 @@ import moor_scenes
 import numpy as np
 import pasture_scene
 import peat_workings
+import scene_dressing
 import stork_scene
 import sun
 import tall_tales
@@ -28,17 +35,14 @@ import town_scenes
 import village_scenes
 import waterside_scenes
 import wedding_scene
-from neighbourhood import BASE, CLOSE, COLS, MIDDLE, baked_frames, sheet, write_json
+from neighbourhood import baked_frames, write_json
 from neighbourhood_art import (
-    AX,
-    AY,
     BLUE,
     CORAL,
     GOLD,
     HONEY,
     INK,
     LINEN,
-    SIZE,
     WOOD,
     Paint,
     person,
@@ -334,13 +338,25 @@ SCENES = [
     ),
 ]
 FRAMES = 48
+# What stands and lives around a story scene: see scene_dressing.py.
+DRESSINGS = {**cosmic_dressing.DRESSING}
 
 
-def bake(destination):
+def bake(destination, only=()):
+    """Bake every scene, or the named ones into the published manifests."""
     terrain = np.load(CACHE / "town-height.npy", mmap_mode="r")
     depth = np.load(CACHE / "town-depth.npy", mmap_mode="r")
-    views, loops = [], {}
+    views, loops, cells = [], {}, {}
+    if only:
+        data = ROOT / "src/data"
+        earlier = json.loads((data / "encounters.json").read_text())
+        published = {view["id"]: view for view in earlier}
+        loops = json.loads((data / "encounter-loops.json").read_text())
+        cells = json.loads((data / "scene-dressing.json").read_text())
     for key, title, location, site, seconds, draw in SCENES:
+        if only and key not in only:
+            views.append(published[key])
+            continue
         folder = destination / "encounters" / key
         folder.mkdir(parents=True, exist_ok=True)
         # The town DGM's one-metre cells are centred on half metres.
@@ -386,41 +402,9 @@ def bake(destination):
         )
         if visible < 0.99:
             raise ValueError(f"{key} lost its open site")
-        details = []
-        for density, suffix in ((CLOSE, "close"), (MIDDLE, "mid"), (BASE, "actors")):
-            frames = (
-                high
-                if density == CLOSE
-                else [
-                    frame.resize((SIZE * density,) * 2, Image.Resampling.LANCZOS)
-                    for frame in high
-                ]
-            )
-            path = folder / f"{suffix}.rgba.webp"
-            rect = sheet(frames, path, compact=True, palette=density == BASE)
-            if density == CLOSE:
-                bounds = [
-                    math.floor(point[0] - AX + art[0]) - 1,
-                    math.floor(point[1] - AY + art[1]) - 1,
-                    math.ceil(point[0] - AX + art[2]) + 1,
-                    math.ceil(point[1] - AY + art[3]) + 1,
-                ]
-            if density != BASE:
-                details.append(
-                    {
-                        "scale": density // BASE,
-                        "columns": COLS,
-                        "groups": [
-                            {
-                                "first": 0,
-                                "count": 1,
-                                "bounds": bounds,
-                                "art": f"encounters/{key}/{path.name}",
-                                "frame": rect,
-                            }
-                        ],
-                    }
-                )
+        bounds, loops[key] = scene_dressing.tiers(
+            folder, f"encounters/{key}", key, point, high, art, seconds
+        )
         views.append(
             {
                 "id": key,
@@ -430,27 +414,6 @@ def bake(destination):
                 "bounds": bounds,
             }
         )
-        loops[key] = {
-            "fixed": True,
-            "cell": SIZE * BASE,
-            "columns": COLS,
-            "density": BASE,
-            "anchorX": AX * BASE,
-            "anchorY": AY * BASE,
-            "positionScale": 8,
-            "frame": rect,
-            "routes": [
-                {
-                    "id": key,
-                    "point": point,
-                    "offset": 0,
-                    "length": FRAMES,
-                    "period": seconds,
-                    "phase": 0,
-                }
-            ],
-            "details": details[::-1],
-        }
         if key == "torflore":
             scenery = peat_workings.bake(folder, point)
             loops[key].update(scenery)
@@ -462,19 +425,28 @@ def bake(destination):
                 box["top"] + box["height"],
             ]
         print(key, point, bounds, visible)
+        if key in DRESSINGS:
+            decor, cells[key], around = scene_dressing.bake(
+                destination, key, DRESSINGS[key], point, site, seconds, terrain, depth
+            )
+            loops[key].update(decor)
+            views[-1]["sceneryBounds"] = scene_dressing.union([bounds, around])
+            views[-1]["dressed"] = True
     write_json(destination / "encounters.json", views)
     write_json(destination / "encounter-loops.json", loops)
+    write_json(destination / "scene-dressing.json", cells)
 
 
 if __name__ == "__main__":
     with TemporaryDirectory(dir=ROOT / ".cache") as path:
         output = Path(path)
-        bake(output)
-        for source in (output / "encounters").rglob("*"):
-            if not source.is_file():
-                continue
-            dest = ROOT / "public/map" / source.relative_to(output)
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            source.replace(dest)
+        bake(output, sys.argv[1:])
+        for group in ("encounters", scene_dressing.FOLDER):
+            for source in (output / group).rglob("*"):
+                if not source.is_file():
+                    continue
+                dest = ROOT / "public/map" / source.relative_to(output)
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                source.replace(dest)
         for source in output.glob("*.json"):
             source.replace(ROOT / "src/data" / source.name)
