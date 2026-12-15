@@ -21,8 +21,10 @@ and the surveyed foreground of the story.
 - **Companion cells.** Each has a ground anchor in metres east and north of
   the story's site and a painter for a 48-pose cycle, or one pose for a
   standing prop. A cell is baked, masked, shaded and published like an
-  encounter, in `scene-dressing/<id>/<cell>/`. Its canvas sorts with all
-  other actors by its anchor. Cells use the story's period and phase, so a
+  encounter. The sheets of all cells of a scene share one file per tier,
+  `scene-dressing/<id>/{actors,mid,close}.pack`, and the cell names its bytes
+  in that file. A scene costs one request per tier, not one per cell. Each
+  canvas sorts with all other actors by its anchor. Cells use the story's period and phase, so a
   reaction can be written against the story's own timeline.
 
 Register a `Dressing` in the scene's `*_dressing.py` and add it to
@@ -50,8 +52,8 @@ can be picked like any actor and shows the story's title.
   of a cell close together and let the rest stand still.
 - Nothing is requested until the camera reaches the story at zoom 2.5.
   Two dressings lie in the opening view of the town. The market costs that
-  view six requests and 19.0 KB of base tier, the ice-cream terrace beside
-  it three requests and 5.8 KB.
+  view two requests and 19.0 KB of base tier, the ice-cream terrace beside
+  it two requests and 5.8 KB.
   [The browser check](../tests/browser/scene-dressing.spec.ts) visits an
   unrelated area first, then measures every response and the position of
   the ground layer and each cell against the story's canvas.

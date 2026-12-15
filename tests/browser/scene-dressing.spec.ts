@@ -25,10 +25,11 @@ test("an unrelated area requests no scene dressing", async ({ page }) => {
   await page.goto("/");
   await page.waitForLoadState("networkidle");
   const bytes = { "apfel-im-hut": 0, eisnase: 0 };
+  // One ground image and one pack each, however many cells stand around the story.
+  expect(responses.length).toBe(4);
   for (const response of responses) {
     const path = response.url().split(folder)[1];
-    const [, scene] =
-      path.match(/^(apfel-im-hut|eisnase)\/(ground|[a-z]+\/actors\.rgba)\.webp$/) ?? [];
+    const [, scene] = path.match(/^(apfel-im-hut|eisnase)\/(ground\.webp|actors\.pack)$/) ?? [];
     expect(scene, path).toBeDefined();
     bytes[scene as keyof typeof bytes] += (await response.body()).length;
   }
@@ -104,22 +105,55 @@ for (const [id, around] of Object.entries(cells)) {
     const sizes = new Map<string, number>();
     for (const response of responses) {
       const path = response.url().split(`${folder}${id}/`)[1];
-      const group = path.includes("/") ? path.split("/")[0] : path;
-      sizes.set(group, (sizes.get(group) ?? 0) + (await response.body()).length);
+      expect(sizes.has(path), `${path} is requested once`).toBe(false);
+      sizes.set(path, (await response.body()).length);
     }
     expect([...sizes.keys()].sort()).toEqual(
       [
-        ...Object.keys(around),
+        "actors.pack",
+        "close.pack",
         ...(manifest.decor ? ["ground-close.webp", "ground.webp"] : []),
       ].sort(),
     );
-    for (const [group, bytes] of sizes) {
-      expect(bytes, group).toBeGreaterThan(0);
-      // One ground image per tier and an ordinary encounter budget per cell.
-      expect(bytes, group).toBeLessThan(group.endsWith(".webp") ? 15_000 : 60_000);
+    for (const [path, bytes] of sizes)
+      if (path.endsWith(".webp")) expect(bytes, path).toBeLessThan(15_000);
+    // An ordinary encounter budget per cell over its three tiers.
+    for (const [name, cell] of Object.entries(around)) {
+      const parts = [cell.sheetPath, ...(cell.details ?? []).map(({ groups }) => groups[0].art)];
+      expect(parts).toHaveLength(3);
+      const bytes = parts.reduce((sum, part) => sum + Number(part?.match(/#\d+,(\d+)/)?.[1]), 0);
+      expect(bytes, name).toBeLessThan(60_000);
     }
   });
 }
+
+test("a story that fails while its companions load is rebuilt once", async ({ page }) => {
+  const site = encounters.find((entry) => entry.id === "ufo-landung");
+  if (!site) throw Error("Missing saucer");
+  await page.clock.install();
+  const held = Promise.withResolvers<void>();
+  let failures = 0;
+  await page.route("**/map/encounters/ufo-landung/actors.rgba.webp", async (route) => {
+    if (failures++) await route.continue();
+    else await route.abort();
+  });
+  await page.route(`**${folder}ufo-landung/actors.pack`, async (route) => {
+    await held.promise;
+    await route.continue();
+  });
+  await page.goto(`/?view=${site.point.join(",")},6`);
+  await expect.poll(() => failures).toBe(1);
+  const companions = page.locator('canvas[data-actor^="scene-dressing/ufo-landung/"]');
+  const late = page.waitForResponse(`**${folder}ufo-landung/actors.pack`);
+  held.resolve();
+  await (await late).finished();
+  await page.clock.runFor(1000);
+  await expect(companions).toHaveCount(0);
+  // The scene retries half a minute after the failure.
+  await page.clock.runFor(30_000);
+  await expect(page.locator('canvas[data-map-activity="ufo-landung"]')).toHaveCount(1);
+  await expect(companions).toHaveCount(Object.keys(cells["ufo-landung"]).length);
+});
 
 test("the cows around the saucer move with it and open its story", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });

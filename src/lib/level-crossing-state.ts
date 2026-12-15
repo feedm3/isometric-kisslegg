@@ -80,7 +80,8 @@ export function gateState(spans: number[][], seconds: number) {
   let lowered = 0;
   let warning = false;
   for (const [from, to] of spans) {
-    for (const lap of [0, WORLD_LOOP_SECONDS]) {
+    // The previous lap covers a warning that starts before the seam.
+    for (const lap of [-WORLD_LOOP_SECONDS, 0, WORLD_LOOP_SECONDS]) {
       const time = seconds + lap;
       if (time < from - warningSeconds || time >= to) continue;
       warning = true;

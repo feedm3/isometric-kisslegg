@@ -112,6 +112,16 @@ test("the lamp warns before the boom moves and flashes on the world clock", () =
   expect(gateState(spans, 50 + flashSeconds * 0.25).lit).toBe(false);
 });
 
+test("a closure right after the seam is announced before it", () => {
+  const spans = [[1, 10]];
+  expect(gateState(spans, WORLD_LOOP_SECONDS + 1 - warningSeconds - 0.01).warning).toBe(false);
+  expect(gateState(spans, WORLD_LOOP_SECONDS + 1 - warningSeconds + 0.01)).toMatchObject({
+    warning: true,
+    lowered: 0,
+  });
+  expect(gateState(spans, 0.01).warning).toBe(true);
+});
+
 test("a closure running through the end of the loop stays closed across the seam", () => {
   // A span reported by `closures` may end after second 720.
   const spans = [[714, 724]];

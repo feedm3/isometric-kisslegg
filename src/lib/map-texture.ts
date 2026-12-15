@@ -35,11 +35,45 @@ function straightAlphaNeeded(path: string) {
   return needsStraightAlpha;
 }
 
+// Textures that always appear together share one file and one request:
+// "folder/mid.pack#1200,3400.rgba.webp" names 3400 bytes from byte 1200.
+const packs = new Map<string, Promise<Blob>>();
+
+function packBlob(path: string) {
+  let pack = packs.get(path);
+  if (!pack) {
+    // Parts are requested together. Later tiers and visits use the HTTP cache.
+    pack = fetchMapAsset(path)
+      .then((response) => {
+        if (!response.ok) throw Error(`Missing map textures: ${path}`);
+        return response.blob();
+      })
+      .finally(() => packs.delete(path));
+    packs.set(path, pack);
+  }
+  return pack;
+}
+
+async function packedPart(path: string) {
+  const [pack, part] = path.split("#");
+  if (!part) return;
+  const [start, length] = part.split(",").map((value) => Number.parseInt(value, 10));
+  const blob = await packBlob(pack);
+  if (blob.size < start + length) throw Error(`Incomplete map textures: ${pack}`);
+  return blob.slice(start, start + length, "image/webp");
+}
+
 export async function loadMapTexture(path: string, signal?: AbortSignal): Promise<MapTexture> {
-  if (await straightAlphaNeeded(path)) {
-    const response = await fetchMapAsset(path, { signal });
-    if (!response.ok) throw Error(`Missing map texture: ${path}`);
-    const texture = await createImageBitmap(await response.blob(), {
+  const [straight, part] = await Promise.all([straightAlphaNeeded(path), packedPart(path)]);
+  signal?.throwIfAborted();
+  if (straight) {
+    let source = part;
+    if (!source) {
+      const response = await fetchMapAsset(path, { signal });
+      if (!response.ok) throw Error(`Missing map texture: ${path}`);
+      source = await response.blob();
+    }
+    const texture = await createImageBitmap(source, {
       premultiplyAlpha: "none",
       colorSpaceConversion: "none",
     });
@@ -61,9 +95,9 @@ export async function loadMapTexture(path: string, signal?: AbortSignal): Promis
       texture.close();
     }
   }
-  signal?.throwIfAborted();
   const image = mapImage();
-  image.src = mapAsset(path);
+  const local = part && URL.createObjectURL(part);
+  image.src = local ?? mapAsset(path);
   const cancel = () => image.removeAttribute("src");
   signal?.addEventListener("abort", cancel, { once: true });
   try {
@@ -71,5 +105,6 @@ export async function loadMapTexture(path: string, signal?: AbortSignal): Promis
     return image;
   } finally {
     signal?.removeEventListener("abort", cancel);
+    if (local) URL.revokeObjectURL(local);
   }
 }

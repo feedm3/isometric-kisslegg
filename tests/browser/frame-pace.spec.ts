@@ -20,6 +20,33 @@ async function open(page: Page, memory: number) {
   };
 }
 
+test("a slow drag on a device that keeps up stays at the display rate", async ({ page }) => {
+  const clock = page.clock;
+  await clock.install({ time: new Date(instant - 1000) });
+  await clock.pauseAt(new Date(instant));
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, "deviceMemory", { get: () => 8 });
+  });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  // Only display-rate scenes are in view here, so their own frames cull a drag.
+  await page.goto(`/?view=${actor.x},${actor.y},1.5`);
+  const pane = page.locator(".leaflet-traffic-pane");
+  await expect(pane.locator("canvas:visible").first()).toBeAttached();
+  await expect(pane).toHaveAttribute("data-pace", "display");
+  const box = await page.locator(".map-canvas").boundingBox();
+  if (!box) throw Error("Missing map");
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  // The pointer reports every third 60 Hz frame for five seconds.
+  for (let frame = 0; frame < 312; frame++) {
+    if (frame % 3 === 0) await page.mouse.move(x + 10 + (frame % 60), y);
+    await clock.runFor(16);
+  }
+  await expect(pane).toHaveAttribute("data-pace", "display");
+  await page.mouse.up();
+});
+
 test("a low-memory phone steps road traffic at 30 Hz on the shared clock", async ({
   context,
   page,

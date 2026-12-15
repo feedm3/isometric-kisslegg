@@ -107,13 +107,15 @@ export function streetLife(
   });
   pane.dataset.pace = pace.reduced() ? "reduced" : "display";
   function tickTraffic(now: number) {
+    // Every animation frame counts towards the pace, also while the camera moves.
+    const due = pace.step(now);
     // When other scenes are active, their 24 Hz tick owns camera culling during a drag.
-    if (cameraDirty && timer === undefined) {
+    if (due && cameraDirty && timer === undefined) {
       trafficFrame = 0;
       sync();
       return;
     }
-    if (pace.step(now)) {
+    if (due) {
       const elapsed = clock.seconds();
       for (const scene of trafficScenes) draw(scene, elapsed);
     }

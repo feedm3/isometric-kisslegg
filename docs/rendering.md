@@ -1156,7 +1156,7 @@ pause, resume and the seam.
 [home-view.ts](../src/lib/home-view.ts) frames the Neues Schloss, the park
 party, the street in front of it and the weekly market on a 390 × 780 phone.
 The static opening and Leaflet share that camera, so keep the centre on a
-whole screen pixel at the opening zoom. A followed actor that leaves the map
+whole screen pixel at the opening zoom. A followed train that leaves the map
 reports the seconds until the camera can pick it up again through
 [arrival.ts](../src/lib/arrival.ts). The caption counts down on the map
 clock. A link opened up to 45 seconds before the return waits at the pick-up

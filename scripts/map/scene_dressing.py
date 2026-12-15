@@ -278,6 +278,35 @@ def tiers(folder, prefix, key, point, high, art, seconds):
     }
 
 
+def pack(folder, key, loops):
+    """Join the sheets of all cells into one file per tier.
+
+    The cells of a scene always load together. One request per tier instead
+    of one per cell keeps the opening view of the town cheap to host.
+    """
+    for suffix in ("actors", "mid", "close"):
+        data = bytearray()
+        for name, loop in loops.items():
+            path = folder / name / f"{suffix}.rgba.webp"
+            art = path.read_bytes()
+            part = (
+                f"{FOLDER}/{key}/{suffix}.pack#{len(data)},{len(art)}.rgba.webp"
+            )
+            data += art
+            path.unlink()
+            if suffix == "actors":
+                loop["sheetPath"] = part
+                continue
+            for detail in loop["details"]:
+                group = detail["groups"][0]
+                if group["art"].endswith(f"/{name}/{path.name}"):
+                    group["art"] = part
+        if data:
+            (folder / f"{suffix}.pack").write_bytes(data)
+    for name in loops:
+        (folder / name).rmdir()
+
+
 def union(boxes):
     return [
         pick(edge) for pick, edge in zip((min, min, max, max), zip(*boxes), strict=True)
@@ -330,4 +359,5 @@ def bake(destination, key, dressing, point, site, seconds, terrain, depth):
         loops[part.name] = loop
         boxes.append(bounds)
         print(" ", name, spot, bounds, visible)
+    pack(folder, key, loops)
     return decor, loops, union(boxes) if boxes else None

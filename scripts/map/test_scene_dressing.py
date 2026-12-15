@@ -1,6 +1,7 @@
 """Dressed scenes: the published ground layer, companion cells and their acts."""
 
 import gzip
+import io
 import json
 import math
 import unittest
@@ -45,7 +46,10 @@ def poses(loop, tier=-1):
     group = detail["groups"][0]
     frame = group["frame"]
     w, h = frame["width"], frame["height"]
-    with Image.open(MAP / group["art"]) as sheet:
+    path, part = group["art"].split("#")
+    start, length = map(int, part.split(".")[0].split(","))
+    art = (MAP / path).read_bytes()[start : start + length]
+    with Image.open(io.BytesIO(art)) as sheet:
         for i in range(loop["routes"][0]["length"]):
             row, col = divmod(i, detail["columns"])
             if "motion" in frame:

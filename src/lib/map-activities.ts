@@ -518,6 +518,11 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
             import("./looping-scene"),
           ]);
           signal.throwIfAborted();
+          // One failed part ends the attempt. The others must not attach
+          // their artwork to the emptied pane before the retry.
+          const attempt = new AbortController();
+          const stop = () => attempt.abort();
+          signal.addEventListener("abort", stop, { once: true });
           const story = loopingScene(
             loops[id as keyof typeof loops],
             `encounters/${id}/actors`,
@@ -528,17 +533,29 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
                 : undefined,
             "venue-actor",
             { id, title },
-          )(pane, signal, refresh);
-          if (!dressed) return story;
-          // Stalls, fences and onlookers around the story: see scene-dressing.ts.
-          return (await import("./scene-dressing")).dressedScene(
-            id,
-            story,
-            (cell, name) => loopingScene(cell, name, undefined, "venue-actor"),
-            pane,
-            signal,
-            refresh,
-          );
+          )(pane, attempt.signal, refresh);
+          try {
+            if (!dressed) return await story;
+            // Stalls, fences and onlookers around the story: see scene-dressing.ts.
+            const [scene] = await Promise.all([
+              import("./scene-dressing").then(({ dressedScene }) =>
+                dressedScene(
+                  id,
+                  story,
+                  (cell, name) => loopingScene(cell, name, undefined, "venue-actor"),
+                  pane,
+                  attempt.signal,
+                  refresh,
+                ),
+              ),
+              story,
+            ]);
+            return scene;
+          } catch (error) {
+            signal.removeEventListener("abort", stop);
+            stop();
+            throw error;
+          }
         },
         error: `Die Szene „${title}“ konnte nicht geladen werden.`,
       },
@@ -596,7 +613,6 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       title: "Graugänse im Formationsflug",
       location: "Zellersee · Schlosspark",
       pointAt: flockView,
-      arrival: arrival(flockView),
       view: { point: region.points.palace, zoom: followZoom },
       layer: {
         load: async (pane) => (await import("./bird-flock")).birdFlock(pane),

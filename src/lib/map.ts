@@ -480,7 +480,9 @@ export function createMap(node: HTMLElement, options: Options) {
     tileSize: 256,
     keepBuffer: 1,
     updateWhenIdle: false,
-  }).addTo(map);
+  });
+  if (lifeReady) tiles.once("tileerror", lifeReady.reveal);
+  tiles.addTo(map);
   // Drop the opening patch once the real grid paints or the camera leaves it.
   const opening = node.querySelector(".opening-map")?.shadowRoot;
   if (opening) {

@@ -69,6 +69,22 @@ test("zooming out at once fetches and shows the paintings without waiting", asyn
   life.release();
 });
 
+test("a missing opening tile brings the paintings back without a camera change", async ({
+  page,
+}) => {
+  const life = await holdStreetLife(page);
+  let broken = 0;
+  await page.route(/\/map\/4\/\d+\/\d+\.webp$/, async (route) => {
+    broken++;
+    await route.abort();
+  });
+  await page.goto("/");
+  await expect(page.locator(paintings)).toHaveCount(2);
+  for (const image of await page.locator(paintings).all()) await expect(image).toBeVisible();
+  expect(broken).toBeGreaterThan(0);
+  life.release();
+});
+
 test.describe("beyond the opening patch", () => {
   test.use({
     viewport: { width: 2400, height: 1300 },

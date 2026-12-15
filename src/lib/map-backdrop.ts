@@ -151,7 +151,8 @@ export class MapBackdrop extends L.ImageOverlay {
 // Leaflet reuses those tiles from the cache. Both overview paintings then sit
 // unseen below the grid. Hold them back until the first actors have their
 // artwork, so 265 kB of covered pixels do not compete with them on a slow link.
-// Any camera change needs the paintings at once and shows them again.
+// Any camera change needs the paintings at once and shows them again, and so
+// does an opening tile that fails or is still missing at the time limit.
 export function deferBackdrops(
   map: L.Map,
   pane: HTMLElement,
@@ -198,8 +199,13 @@ export function deferBackdrops(
     pane.style.visibility = "";
     load();
   }
-  const timer = window.setTimeout(load, limit);
+  const images = [...(patch ?? [])];
+  const timer = window.setTimeout(() => {
+    if (images.every((image) => image.complete && image.naturalWidth)) load();
+    else reveal();
+  }, limit);
   map.on("movestart resize", reveal);
+  for (const image of images) image.addEventListener("error", reveal, { once: true, signal });
   signal.addEventListener(
     "abort",
     () => {
@@ -209,5 +215,5 @@ export function deferBackdrops(
     },
     { once: true },
   );
-  return load;
+  return Object.assign(load, { reveal });
 }
