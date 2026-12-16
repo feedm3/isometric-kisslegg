@@ -7,6 +7,11 @@ import airfield from "../src/data/gliders.json" with { type: "json" };
 // uses the optional custom view. Browser tests always open the public hash.
 /** @type {Record<string, {selector: string, width: number, offsetY?: number, view?: string, captureTime?: Date}>} */
 export const sceneShots = {
+  spitalmauer: {
+    selector: 'img[src*="/spital-wall/"]',
+    width: 316,
+    view: "?view=344,5397,5.75",
+  },
   burgermoos: { selector: 'canvas[data-route="burgermoos-56699497-1"]', width: 181 },
   torflore: {
     selector: 'canvas[data-map-activity="torflore"]',
@@ -90,7 +95,10 @@ for (const { id, bounds, discovery } of gardens) {
     width: Math.max(100, (right - left) * 7, (bottom - top) * 10),
   };
 }
+sceneShots.hofrennen.captureTime = new Date(0);
+sceneShots.hofrennen.offsetY = 16;
 const moments = {
+  flunkyball: 2875,
   froschkoenig: 3500,
   huehnerzirkus: 2250,
   maulwurfspost: 4875,
@@ -177,12 +185,14 @@ export function paintedFrame({ selector, width, offsetX = 0, offsetY = 0 }) {
         rect.top > map.bottom
       )
         return false;
+      if (actor instanceof HTMLImageElement) return actor.complete && actor.naturalWidth > 0;
       const pixels = actor
         .getContext("2d")
         .getImageData(0, 0, actor.width, actor.height).data;
       return pixels.some((channel, index) => index % 4 === 3 && channel > 0);
     })
     .map((node) => {
+      if (node instanceof HTMLImageElement) return { x: cx, y: cy };
       const rect = node.getBoundingClientRect();
       return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
     });

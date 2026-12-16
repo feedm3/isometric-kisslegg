@@ -25,7 +25,7 @@ for (const { id, title, point } of encounters) {
           (canvas: HTMLCanvasElement) => canvas.width / canvas.getBoundingClientRect().width,
         ),
       )
-      .toBeCloseTo(1.5, 1);
+      .toBeCloseTo(id === "flunkyball" ? 1 : 1.5, 1);
     await page.waitForLoadState("networkidle");
     const box = await artwork.boundingBox();
     if (!box) throw Error(`Missing ${id} artwork`);

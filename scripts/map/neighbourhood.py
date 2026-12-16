@@ -9,6 +9,7 @@ import math
 from functools import partial
 from tempfile import TemporaryDirectory
 
+import courtyard
 import numpy as np
 import sun
 from neighbourhood_art import AX, AY, SIZE, artwork
@@ -30,7 +31,7 @@ DISCOVERIES = [
     ("blumendusche", "Eine Dusche für die Blumen", "001000dhihL", 5.7),
     ("hundetrick", "Ein Leckerli für den Sprung", "001000dhiie", 3.8),
     ("seilspringen", "Seilspringen vor dem Haus", "001000dhihc", 2.0),
-    ("papierflieger", "Papierflieger auf Reisen", "001000dhii2", 4.4),
+    ("hofrennen", "Mit dem Kart über die Schanze", "001000dhii2", 6),
     ("apfelernte", "Äpfel für den Obstkorb", "001000dhiih", 5.5),
     ("gartenmusik", "Gitarre und Gartentanz", "001000dhihk", 4.5),
 ]
@@ -62,7 +63,7 @@ def assign(houses):
         setting = {
             "seilspringen": "play",
             "seifenblasen": "play",
-            "papierflieger": "play",
+            "hofrennen": "play",
             "blumendusche": "planting",
         }.get(key, "garden")
         if setting not in h["sites"]:
@@ -123,17 +124,31 @@ def assign(houses):
                 f"Placed {before} of the {target} requested households: the remaining sites lack compatible ground or gesture spacing."
             )
             break
+    # Keep the household survey stable. Centre the larger circuit on the
+    # adjoining paved apron once the garden assignments are complete.
+    yard = groups["hofrennen"][2][0]
+    yard["garden"] = (-201.21, 409.13)
+    yard["point"] = (698, 854)
     return groups
 
 
 def baked_frames(
-    kind, point, garden, shade, terrain, depth, *, paint=artwork, frames=FRAMES
+    kind,
+    point,
+    garden,
+    shade,
+    terrain,
+    depth,
+    *,
+    paint=artwork,
+    frames=FRAMES,
+    close=CLOSE,
 ):
     u, v = point
     # Closest depth samples come from the same LoD2 roofs, crowns and terrain
     # as the published town. Each painted part carries its own local height.
     density = depth.shape[1] / WIDTH
-    axis = (np.arange(SIZE * CLOSE) + 0.5) / CLOSE
+    axis = (np.arange(SIZE * close) + 0.5) / close
     xx = np.floor((u - AX + axis) * density).astype(int)
     yy = np.floor((v - AY + axis) * density).astype(int)
     if (
@@ -156,7 +171,7 @@ def baked_frames(
     fractions = []
     extent = []
     for frame in range(frames):
-        a = paint(kind, frame / frames, shade, CLOSE)
+        a = paint(kind, frame / frames, shade, close)
         rgba = np.array(a.image)
         painted = rgba[:, :, 3] > 0
         hidden = foreground > (z + np.asarray(a.height) / 32.0 + 0.20)
@@ -166,7 +181,7 @@ def baked_frames(
         )
         extent.append(Image.fromarray(rgba).getbbox())
         # The shadow lies on the site's ground and stops at roofs and crowns.
-        art = sun.graded(Image.fromarray(rgba), a.stand, CLOSE)
+        art = sun.graded(Image.fromarray(rgba), a.stand, close)
         result.append(sun.shaded(art, *a.shade(), foreground <= z + 0.20))
     if min(fractions) < 0.62:
         raise ValueError(
@@ -174,7 +189,7 @@ def baked_frames(
         )
     # Scene bounds follow the painted subject, not the shadow beside it.
     box = [
-        pick(edge) / CLOSE
+        pick(edge) / close
         for pick, edge in zip((min, min, max, max), zip(*extent), strict=True)
     ]
     return result, round(float(min(fractions)), 3), box
@@ -249,7 +264,9 @@ def bake(output):
         folder.mkdir(parents=True, exist_ok=True)
         base = []
         routes = []
-        details = {MIDDLE: [], CLOSE: []}
+        # Long cycles are capped at one texel per CSS pixel at zoom 6.
+        close = 8 if key == "hofrennen" else CLOSE
+        details = {MIDDLE: [], close: []}
         bounds = []
         for j, h in enumerate(sites):
             seed = int.from_bytes(
@@ -260,8 +277,17 @@ def bake(output):
             if key in {"blumenpflege", "blumendusche"}:
                 side = flower_bed_side(h["garden"])
                 paint = partial(artwork, bed_side=side)
+            count = courtyard.FRAMES if key == "hofrennen" else FRAMES
             high, visible, art = baked_frames(
-                key, point, h["garden"], seed % 6, terrain, depth, paint=paint
+                key,
+                point,
+                h["garden"],
+                seed % 6,
+                terrain,
+                depth,
+                paint=paint,
+                frames=count,
+                close=close,
             )
             offset = len(base)
             base.extend(
@@ -273,9 +299,11 @@ def bake(output):
                     "id": route_id,
                     "point": [round(value * 8) / 8 for value in point],
                     "offset": offset,
-                    "length": FRAMES,
-                    "period": round(seconds * (1 + (seed % 17) / 100), 2),
-                    "phase": round((seed % 101) / 101, 3),
+                    "length": count,
+                    "period": seconds
+                    if key == "hofrennen"
+                    else round(seconds * (1 + (seed % 17) / 100), 2),
+                    "phase": 0 if key == "hofrennen" else round((seed % 101) / 101, 3),
                 }
             )
             if key in PILOT_GESTURES:
@@ -302,7 +330,7 @@ def bake(output):
             )
             for density, suffix, frame in (
                 (MIDDLE, "-mid", middle_frame),
-                (CLOSE, "", rect),
+                (close, "", rect),
             ):
                 details[density].append(
                     {

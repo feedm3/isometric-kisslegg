@@ -3,8 +3,8 @@
 Stalls, children and parents are fictional. They follow the story's clock:
 the paddle is up from phase 0.49 to 0.62 and the engine rounds the bear once
 per loop (see `town_scenes.flea_market`). Offsets are native pixels about the
-anchor of `town_scenes.PARK`. Everything stands on the open lawn east of the
-two crowns, with no mapped path within 25 m.
+anchor of `town_scenes.PARK`. Everything stands on the pond lawn on the
+Parkfest side, more than 10 m from the nearest mapped path.
 """
 
 import math

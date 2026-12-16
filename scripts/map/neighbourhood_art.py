@@ -148,7 +148,11 @@ class Paint:
         A painted sample only casts for the side that faces the camera.
         """
         box = shadow.getbbox()
-        if box and (min(box[:2]) < 1 or box[2] >= self.image.width or box[3] >= self.image.height):
+        if box and (
+            min(box[:2]) < 1
+            or box[2] >= self.image.width
+            or box[3] >= self.image.height
+        ):
             raise ValueError("A shadow leaves the work area")
         self.covers = ImageChops.lighter(self.covers, shadow) if self.covers else shadow
 
@@ -184,12 +188,13 @@ def person(
     gaze=0,
     airborne=0,
     turn=1,
+    shirt_colour=None,
 ):
     """Local hands follow the pose. Airborne is in native pixels, above the feet's shadow.
 
     With turn=-1 the head looks back over the shoulder.
     """
-    shirt, dark = COATS[shade % len(COATS)]
+    shirt, dark = COATS[shade % len(COATS) if shirt_colour is None else shirt_colour]
     skin, hair = SKINS[shade % len(SKINS)]
     dy = 1.15 if seated else 0
 
@@ -689,43 +694,6 @@ def skipping(p, shade, angle):
         rope()
 
 
-def paper_plane(p, phase, shade):
-    # The children pass a single plane back and forth. Each catches it, turns
-    # it in the hand for two frames, and launches it in the opposite direction.
-    def player(x, y, shirt, size, facing):
-        since_throw = (phase + (0.5 if facing < 0 else 0)) % 1
-        follow = math.sin(math.pi * min(1.0, since_throw / 0.75))
-        arm, release = 1.81, -4.24
-        grip = arm - 0.43 * follow, release + 1.28 * follow
-        person(
-            p,
-            x,
-            y,
-            shirt,
-            size=size,
-            facing=facing,
-            hands=((-0.65, -2.6), grip),
-            lean=0.18 * facing * follow,
-            gaze=-0.08 * follow,
-        )
-        # Flight stays independent of the thrower's recovering arm.
-        return x + facing * size * arm, y + size * release
-
-    a = player(-4.85, 0.42, shade, 0.86, 1)
-    b = player(4.85, 1.62, (shade + 2) % 6, 0.79, -1)
-    if phase >= 0.5:
-        a, b = b, a
-    t = min(1.0, (phase * 2 % 1) * 4 / 3)
-    x, y = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - 6.4 * t * (1 - t)
-    flip = (1 if phase < 0.5 else -1) * max(0, 1 - 8 * max(0, phase * 2 % 1 - 0.75))
-    p.ground(1.13)
-    tail = (x - 0.72 * flip, y - 0.4)
-    tip = (x + 1.07 * flip, y - 0.55 + 0.52 * t)
-    fold = (x - 0.26 * flip, y + 0.52)
-    p.poly([tail, tip, fold, (x, y)], LINEN, 1.2)
-    p.poly([(x, y), tip, fold], "#8fb0c1", 1.2)
-
-
 def apples(p, phase, shade):
     p.ground(1.0)
     p.line([(2.5, 1.0), (2.15, -4.0), (3.05, -6.2)], WOOD, 0.55, 1.05)
@@ -920,8 +888,10 @@ def artwork(kind, phase, shade, density, *, bed_side=1, cue=None):
         dog_trick(p, phase, shade, wave)
     elif kind == "seilspringen":
         skipping(p, shade, angle)
-    elif kind == "papierflieger":
-        paper_plane(p, phase, shade)
+    elif kind == "hofrennen":
+        from courtyard import course
+
+        course(p, phase)
     elif kind == "apfelernte":
         apples(p, phase, shade)
     elif kind == "gartenmusik":

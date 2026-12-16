@@ -1,13 +1,13 @@
-"""The dressed station beer garden: timing, scale and site."""
+"""The dressed station forecourt: timing, scale and site."""
 
 import json
 import unittest
 
-import beer_garden_dressing as garden
 import numpy as np
+import station_dressing as station
 import town_scenes
 from dressing_checks import CENTRE, feet, track
-from neighbourhood_art import COATS
+from neighbourhood_art import COATS, SKINS
 from pose_stream import read_poses
 from shapely import Polygon
 from sources import ROOT
@@ -16,8 +16,8 @@ from test_scene_dressing import CELLS, VIEWS, solid
 KEY = "endlich-da"
 
 
-class BeerGarden(unittest.TestCase):
-    def test_everything_stands_in_the_mapped_beer_garden(self):
+class Forecourt(unittest.TestCase):
+    def test_everything_stands_on_the_forecourt(self):
         (area,) = [
             Polygon(points)
             for tags, points, _ in CENTRE
@@ -25,22 +25,18 @@ class BeerGarden(unittest.TestCase):
             and Polygon(points).distance(Polygon.from_bounds(60, 700, 95, 720)) == 0
         ]
         for name, point in feet(KEY):
-            # Troughs and tubs mark the front edge itself.
-            room = 1.0 if name == "ground" else 0.0
-            self.assertLessEqual(area.distance(point), room, name)
+            self.assertTrue(area.covers(point), name)
 
-    def test_the_mugs_go_up_while_the_child_is_in_the_air(self):
+    def test_travellers_wave_while_the_child_is_in_the_air(self):
         coat = track(town_scenes.homecoming, COATS[0][0], None, np.mean)
         aloft = coat < coat.max() - 0.8 * np.ptp(coat)
         rest = coat > coat.max() - 0.1 * np.ptp(coat)
-        foam = track(garden.regulars, garden.FOAM, None)
-        self.assertGreater(foam[rest].min() - foam[aloft].max(), 1.5)
-        # The boy under the parasol leaves the ground only for the balloon.
-        coat = track(garden.family, COATS[0][0], (-11, -8, -6, 3), np.mean)
-        self.assertGreater(np.ptp(coat[aloft]), 0.5)
-        self.assertLess(np.ptp(coat[rest]), 0.1)
+        wave = track(station.welcome, SKINS[1][0], None)
+        self.assertGreater(wave[rest].min() - wave[aloft].max(), 0.7)
+        case = track(station.welcome, station.CASE, None)
+        self.assertEqual(np.ptp(case), 0)
 
-    def test_nobody_walks_through_the_tables(self):
+    def test_nobody_walks_through_the_greeters(self):
         walks = json.loads((ROOT / "src/data/walks.json").read_text())
         walkers = read_poses(ROOT / "public/map/walkers.bin")[:, :2]
         walkers = walkers / walks["positionScale"]

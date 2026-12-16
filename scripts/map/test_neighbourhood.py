@@ -1,10 +1,12 @@
 """Physical continuity of the shipped close-up garden gestures."""
 
+import json
 import unittest
 
+import courtyard
 import numpy as np
-from neighbourhood import CLOSE, COLS, DIRECTORY, FRAMES
-from neighbourhood_art import CORAL, INK, LINEN, rally, tabletop
+from neighbourhood import CLOSE, COLS, DATA, DIRECTORY, FRAMES
+from neighbourhood_art import CORAL, INK, rally, tabletop
 from PIL import Image
 from region_sources import inverse
 from test_encounter_art import painted
@@ -12,7 +14,10 @@ from test_encounter_art import painted
 
 def frames(key):
     with Image.open(DIRECTORY / key / "garden-0.rgba.webp") as sheet:
-        rows = np.split(np.array(sheet), FRAMES // COLS)
+        rows = np.split(
+            np.array(sheet),
+            (courtyard.FRAMES if key == "hofrennen" else FRAMES) // COLS,
+        )
     for row in rows:
         yield from np.split(row, COLS, axis=1)
 
@@ -22,12 +27,30 @@ def pixels(frame, colour):
 
 
 class NeighbourhoodTests(unittest.TestCase):
-    def test_paper_plane_returns_without_teleporting_at_the_seam(self):
-        x = np.array(
-            [pixels(frame, LINEN)[1].mean() for frame in frames("papierflieger")]
+    def test_the_kart_jumps_twice_and_passes_both_riders_without_contact(self):
+        path = np.array(
+            [[courtyard.route(i, t) for i in range(3)] for t in np.arange(960) / 960]
         )
-        self.assertGreater(np.ptp(x), 5 * CLOSE)
-        self.assertLess(np.abs(x - np.roll(x, 1)).max(), 1.5 * CLOSE)
+        for i, j in [(0, 1), (1, 2), (0, 2)]:
+            distance = np.linalg.norm((path[:, i] - path[:, j]) / (3.8, 2.34), axis=1)
+            self.assertGreater(distance.min(), 1.1)
+        # Compare actual tyre bottoms at take-off and on the level, looking
+        # only at the front straight below the other two vehicles.
+        loop = json.loads((DATA / "neighbourhood-loops.json").read_text())["hofrennen"]
+        density = loop["density"] * loop["details"][-1]["scale"]
+        tyres = []
+        for i, frame in enumerate(frames("hofrennen")):
+            if i % 48 not in (0, 5):
+                continue
+            y, x = np.where(
+                (frame[:, :, 3] == 255)
+                & (frame[:, :, 0] < 110)
+                & (frame[:, :, 1] < 110)
+            )
+            tyres.append(y[x > frame.shape[1] / 2].max() / density)
+        self.assertEqual(len(tyres), 4)
+        for peak, landed in zip(tyres[::2], tyres[1::2], strict=True):
+            self.assertGreater(landed - peak, 0.65)
 
     def test_skipping_rope_clears_the_shoes_while_the_shadow_stays_on_the_ground(self):
         shoes, rope, shadows = [], [], []

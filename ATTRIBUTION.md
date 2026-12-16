@@ -182,11 +182,11 @@ and checksums for nine scenes. The remaining three use the following evidence.
   establish the passenger setting. The family stands on the asphalt approach
   east of the building, near the Bahnhofstraße crossing. The yard beside
   them is mapped as a beer garden in the credited
-  OpenStreetMap extract. Its furniture, guests and waitress are imaginary. The
-  platform is clear.
+  OpenStreetMap extract. The local correction replaces its seating with
+  fictional travellers, luggage and a dog. The platform is clear.
 - **Einmal um den Bären, bitte!** The [Verkehrs- und Gewerbeverein](https://vgv-kisslegg.de/service)
   places the children's flea market in the Schlosspark. The blanket occupies
-  a patch of open grass east of a tree, inside the park polygon. Individual
+  grass beside the duck pond on the Parkfest side, at local (58.68, 298.94). Individual
   stalls, traders, customers, goods and the cake table around it are imaginary.
 - **Den hält doch keiner!** [SG Kißlegg](https://sg-kisslegg-de.jimdofree.com/der-verein/sportheim-sgk/)
   gives Rötenbacher Straße 20 as its clubhouse address. The eastern grass
@@ -200,7 +200,7 @@ as the preceding table. Local metres are offsets from (566000, 5293000).
 | Site | Local metres | WMS bounding box | SHA-256 of JPEG |
 | --- | --- | --- | --- |
 | Bahnhof | 65.5, 705.5 | 565965,5293660,566095,5293770 | `a9afdc45d42efeb195425dc8ff90b037bce938924dc519fec2dd4fb2fd7b7c00` |
-| Schlosspark | 100, 492 | 566010,5293395,566165,5293535 | `de06a1a809a2f71e75bff322b9138318db3d5d282e3795720251a27fc8f098db` |
+| Schlosspark (original site) | 100, 492 | 566010,5293395,566165,5293535 | `de06a1a809a2f71e75bff322b9138318db3d5d282e3795720251a27fc8f098db` |
 | Rötenbacher Straße | −661, 905 | 565292,5293816,565386,5293936 | `c21e7db95bcd031751de6120d78ca10e4745b604ebd78a821401a9aa2f39f331` |
 
 ### Road and rail schedules
@@ -316,10 +316,9 @@ Straße pitch the squad on the bench and in the waiting line, the coach and
 their kit are invented, as are the onlookers, the dog and the bicycles at
 the Bolzplatz Am Sonnenbühl. At Bärenweiler the guests, the bar table, the
 decorated car and the toddler are imagined. No real wedding, vehicle or
-guest is shown. On the forecourt in the pedestrian zone the second table,
-its guest, the waitress, the dog, the pigeons, the menu board and the
-flower tubs are invented. No café, menu or seating plan is documented
-there. The dressing uses the same OSM, LGL terrain and survey sources as
+guest is shown. The Dolomiti and Linde locations follow local
+guidance. The terrace, bar guests, furniture and pigeons are illustrative.
+The dressing uses the same OSM, LGL terrain and survey sources as
 its story for positioning and foreground masks, and the walker poses of the
 atlas to keep clear of their routes. No further source was added.
 
@@ -356,3 +355,18 @@ credited above, checked 14 December 2026 in EPSG:25832, easting
 566590–566810 and northing 5292880–5293060). Terrain and foreground
 use the credited regional survey (Datenquelle: LGL-BW, www.lgl-bw.de,
 dl-de/by-2-0, verändert). Original runner artwork is CC BY 4.0.
+
+## Local scene additions, December 2026
+
+The courtyard race and the six adults playing Flunkyball at the Jugendhaus
+are fictional illustrations at user-supplied locations. No portraits or
+photographs are included.
+
+The enclosure at Bärenweiler follows [OSM way 33736238](https://www.openstreetmap.org/way/33736238)
+and gate nodes 10305042772, 10305042771 and 10305042795 from the credited
+Geofabrik extract (© OpenStreetMap contributors, ODbL). The line was
+projected to local metres, split at gates and extruded over the terrain.
+The [municipal planning record, p. 42](https://www.kisslegg.de/fileadmin/Dateien/Website/Dateien/Gemeindeinfo-Wirtschaft/Gemeindeentwicklung/3_Vorhabenbezogener_Bebauungsplan_Parkplatz_Heimat_B%C3%A4renweiler_mit_%C3%B6rtlichen_Bauvorschriften_hierzu_-_Zusammenfassende_Erkl%C3%A4rung__PDF_.pdf#page=42)
+describes the enclosure and gatehouse. The [operator's aerial view](https://heimat-baerenweiler.de/)
+informed the pale finish and grey coping. The 1.4 m height, gate widths,
+plinth and piers are estimates. No imagery was copied.

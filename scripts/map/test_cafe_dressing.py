@@ -4,44 +4,28 @@ import unittest
 
 import cafe_dressing
 import numpy as np
-import village_scenes
-from dressing_checks import CENTRE, feet, size, track
-from neighbourhood_art import SKINS, Paint
+from dressing_checks import CENTRE, feet, size
+from neighbourhood_art import Paint
 from shapely import LineString
 from test_scene_dressing import VIEWS, painted, solid, tint
 
 
 class Cafe(unittest.TestCase):
-    def test_the_second_table_notices_the_pink_nose(self):
-        pink = village_scenes.STRAWBERRY
-        # The mother leans furthest towards the cone when the scoop lands.
-        hair = []
-        for frame in range(48):
-            x, _ = tint(painted(village_scenes.ice_cream, frame / 48), SKINS[1][1])
-            hair.append(x.mean())
-        first = int(np.nonzero(np.array(hair) < min(hair) + 0.005)[0][0])
-        self.assertEqual(first, round(cafe_dressing.DAB * 48))
-        paper = track(cafe_dressing.second_table, "#efe9d8", None, np.mean)
-        self.assertTrue(np.allclose(paper[: first + 1], paper[0], atol=0.05))
-        # The newspaper sinks by 0.3 m while the guest laughs.
-        self.assertGreater(paper[first + 6 : first + 14].min(), paper[0] + 0.8)
-        # The sundae slides along the dipping tray and is caught again.
-        box = (-6.5, -5.5, -3.0, -2.0)
-        sundae = track(cafe_dressing.second_table, pink, box, np.mean)
-        self.assertTrue(np.allclose(sundae[: first + 1], sundae[0], atol=0.05))
-        self.assertGreater(sundae.max(), sundae[0] + 0.5)
-        self.assertAlmostEqual(sundae[-1], sundae[0], delta=0.05)
+    def test_the_glasses_rise_and_meet_well_below_the_ice_cream_table(self):
+        def toast(t):
+            p = painted(cafe_dressing.second_table, t)
+            beer, height = tint(p, cafe_dressing.AMBER)
+            spritz, _ = tint(p, cafe_dressing.CORAL)
+            return spritz.min() - beer.max(), height.mean()
 
-    def test_the_second_table_is_the_cafes_own_furniture(self):
-        story = Paint(12)
-        village_scenes.terrace(story)
-        table = painted(cafe_dressing.second_table, 0)
-        widths = [np.ptp(tint(p, village_scenes.CANOPY)[0]) for p in (story, table)]
-        self.assertAlmostEqual(widths[0], widths[1], delta=0.1)
-        # A second parasol must not cover the story: its rim ends south of it.
-        _, canopy = solid("eisnase", "tisch")
-        story_bottom = VIEWS["eisnase"]["bounds"][3]
-        self.assertGreater(canopy.min(), story_bottom)
+        gap, start = toast(0)
+        clink, raised = toast(0.5)
+        self.assertGreater(gap, 1.5)
+        self.assertLess(clink, 0.15)
+        self.assertGreater(start - raised, 1.2)
+        self.assertEqual(toast(1), toast(0))
+        _, guests = solid("eisnase", "tisch")
+        self.assertGreater(guests.min() - VIEWS["eisnase"]["bounds"][3], 25)
 
     def test_the_terrace_keeps_off_the_pedestrian_street(self):
         (street,) = [

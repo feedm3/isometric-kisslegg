@@ -8,6 +8,7 @@ import numpy as np
 import walkers
 from lorry import truck
 from neighbourhood_art import AY, Paint, person
+from PIL import Image
 from raster import AZIMUTH, SCALE, D
 from sources import ROOT
 from test_encounter_art import LOOPS, frames, painted, sheet_frames
@@ -35,6 +36,16 @@ def silhouette(key, detail=None):
 
 
 class ModelScaleTests(unittest.TestCase):
+    def test_long_cycles_keep_decoded_sheets_under_sixteen_megabytes(self):
+        for folder in ("encounters/flunkyball", "neighbourhood/hofrennen"):
+            paths = list((ROOT / "public/map" / folder).glob("*.rgba.webp"))
+            self.assertEqual(len(paths), 3)
+            for path in paths:
+                with Image.open(path) as sheet:
+                    self.assertLess(
+                        sheet.width * sheet.height * 4, 16_000_000, path.name
+                    )
+
     def test_painted_vehicles_fit_their_routes_at_both_densities(self):
         station = json.loads((ROOT / "src/data/station.json").read_text())
         heading = round(-AZIMUTH * 256 / math.tau) % 256

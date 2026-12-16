@@ -1,24 +1,17 @@
-"""The rest of the ice-cream terrace in the pedestrian zone.
-
-Guest, waitress, dog and pigeons are fictional. They follow the story's
-clock: the scoop meets the nose at phase 0.29 (see `village_scenes.ice_cream`).
-Offsets are native pixels about the anchor of `village_scenes.ICE`. Everything
-stands on the paved forecourt between Dr.-Franz-Reich-Straße and the house.
-"""
+"""The Dolomiti corner by the tree and the separate bar outside the Linde."""
 
 import math
 
 from dressing_props import ease
-from kickabout_dressing import sitting_dog
 from market_dressing import pigeon
-from neighbourhood_art import CORAL, GOLD, LEAF, LINEN, MINT, PINK, WOOD, person
+from neighbourhood_art import CORAL, GOLD, INK, LEAF, LINEN, MINT, PINK, WOOD, person
 from scene_dressing import Dressing, Part, metres
-from village_scenes import SILK, STRAWBERRY, terrace
+from village_scenes import SILK, STRAWBERRY, bistro_chair
 
 # Ground anchors of the companion cells.
-CELLS = {"tisch": (1.0, 16.5), "tauben": (-3.0, 5.0)}
+CELLS = {"tisch": (-17, 39), "tauben": (-14, 14)}
 DAB = 0.29  # the scoop is on the nose
-SPILL = (-3.5, 4.2)  # where an earlier scoop fell
+SPILL = (-14.5, 13.4)  # where an earlier scoop fell
 WAFER = "#ca8148"
 TERRACOTTA = "#b8694a"
 MELT = "#f3a9bd"
@@ -28,96 +21,61 @@ def window(t, rise, top, fall, end):
     return ease(t, rise, top) - ease(t, fall, end)
 
 
-def sundae(p, x, y, z=1.2):
-    """A sundae glass with one scoop and a wafer, standing on (x, y)."""
-    p.poly([(x - 0.3, y - 0.75), (x + 0.3, y - 0.75), (x + 0.08, y)], SILK, z)
-    p.line([(x - 0.22, y), (x + 0.22, y)], SILK, 0.1, z)
-    p.oval(x, y - 0.95, 0.34, 0.3, STRAWBERRY, z + 0.02)
-    p.line([(x + 0.15, y - 1.0), (x + 0.45, y - 1.5)], WAFER, 0.13, z + 0.03)
+AMBER, FOAM = "#df8923", "#fffbee"
+
+
+def drink(p, x, y, beer):
+    """Beer with a white head or a red spritz with a slice of orange."""
+    p.poly(
+        [(x - 0.35, y - 0.9), (x + 0.35, y - 0.9), (x + 0.26, y), (x - 0.26, y)],
+        AMBER if beer else CORAL,
+        1.3,
+    )
+    p.line([(x - 0.18, y - 0.75), (x - 0.15, y - 0.1)], "#f7ca79", 0.1, 1.34)
+    if beer:
+        p.line(
+            [
+                (x + 0.29, y - 0.24),
+                (x + 0.53, y - 0.35),
+                (x + 0.49, y - 0.68),
+                (x + 0.29, y - 0.69),
+            ],
+            GOLD,
+            0.11,
+            1.36,
+        )
+        p.oval(x, y - 0.88, 0.37, 0.15, FOAM, 1.4)
+    else:
+        p.line([(x, y - 0.68), (x + 0.22, y - 1.42)], LINEN, 0.09, 1.4)
+        p.oval(x - 0.31, y - 0.9, 0.24, 0.22, GOLD, 1.4)
 
 
 def second_table(p, t):
-    """A guest with his paper, the waitress with a sundae and a hopeful dog.
-
-    The guest lowers the paper and laughs at the pink nose. The waitress
-    looks over her shoulder and her tray dips. The dog sees its chance.
-    """
-    seen = window(t, DAB + 0.03, DAB + 0.1, 0.66, 0.8)
-    dip = window(t, DAB + 0.05, DAB + 0.13, 0.5, 0.6)
-    terrace(p.moved(-2.84, 0.85))
-    shake = seen * math.sin(math.tau * 6 * t)
-    paper = (1.25 - 0.1 * seen, -3.55 + 1.0 * seen)
-    guest = person(
-        p,
-        3.04,
-        0.1,
-        5,
-        seated=True,
-        facing=-1,
-        lean=0.32 * seen + 0.05 * shake,
-        gaze=-0.06 * seen,
-        hands=((-0.75, -3.2 + 0.9 * seen), paper),
-    )
-    x, y = guest(*paper)
-    p.poly(
-        [
-            (x - 0.95, y - 1.0),
-            (x + 0.3, y - 0.85),
-            (x + 0.4, y + 0.55),
-            (x - 0.9, y + 0.4),
-        ],
-        "#efe9d8",
-        1.15,
-    )
-    for dy in (-0.55, -0.2, 0.15):
-        p.line([(x - 0.7, y + dy), (x + 0.15, y + dy + 0.1)], "#a9a595", 0.09, 1.16)
-    # The waitress in a long apron carries the next sundae on a tray.
-    tray = (1.3, -3.55 + 0.55 * dip)
-    waitress = person(
-        p,
-        -6.3,
-        0.7,
-        3,
-        size=0.97,
-        turn=-1 if DAB + 0.04 < t < 0.6 else 1,
-        lean=0.08,
-        hands=((-0.9, -2.7), tray),
-    )
-    p.poly(
-        [
-            waitress(-0.5, -3.5),
-            waitress(0.62, -3.45),
-            waitress(0.85, -1.0),
-            waitress(-0.7, -1.0),
-        ],
-        "#2f3a3d",
-        0.6,
-    )
-    p.line([waitress(-0.5, -3.5), waitress(0.62, -3.45)], LINEN, 0.14, 0.9)
-    x, y = waitress(*tray)
-    p.poly(
-        [
-            (x - 0.7, y - 0.12 - 0.3 * dip),
-            (x + 1.15, y + 0.05 + 0.35 * dip),
-            (x + 1.0, y + 0.3 + 0.35 * dip),
-            (x - 0.8, y + 0.12 - 0.3 * dip),
-        ],
-        "#9aa3a3",
-        1.1,
-    )
-    sundae(p, x + 0.2 + 0.55 * dip, y - 0.02 + 0.12 * dip)
-    # The dog sits before the table and hops for the tray when it dips.
-    hop = (
-        max(0.0, math.sin(math.pi * (t - DAB - 0.07) / 0.14))
-        if 0 < t - DAB - 0.07 < 0.14
-        else 0
-    )
-    lick = window(t, 0.7, 0.76, 0.86, 0.92)
-    sitting_dog(
-        p, -1.9, 2.5, -1, math.sin(math.tau * (9 + 6 * dip) * t), lift=1.2 * hop
-    )
-    if lick > 0.5:
-        p.oval(-2.42, 2.5 - 1.5, 0.12, 0.16, "#e58a8f", 0.66)
+    """Two guests meet their glasses over a dark round table at the Linde."""
+    toast = window(t, 0.22, 0.46, 0.56, 0.81)
+    for side in (-1, 1):
+        bistro_chair(p, side * 2.52, 0, -side)
+    p.ground(0)
+    p.oval(0, 0, 0.91, 0.32, INK)
+    p.line([(0, 0), (0, -2.36)], INK, 0.29)
+    p.oval(0, -2.33, 2.1, 0.88, INK, 0.77)
+    p.oval(0, -2.53, 2.1, 0.89, "#915232", 0.82)
+    p.oval(0, -2.22, 0.55, 0.21, LINEN, 0.84)
+    p.oval(0, -2.27, 0.45, 0.15, LEAF, 0.88)
+    for side in (-1, 1):
+        hand = (1.34 + 0.67 * toast, -3.95 - 1.44 * toast)
+        pose = person(
+            p,
+            side * 2.52,
+            0,
+            3 if side < 0 else 4,
+            seated=True,
+            facing=-side,
+            lean=-side * 0.16 * toast,
+            hands=((-0.41, -3.16), hand),
+        )
+        x, y = pose(*hand)
+        drink(p, x, y + 0.21, side < 0)
 
 
 def pigeons(p, t):
@@ -192,9 +150,13 @@ def menu_board(p, x, y):
         p.line([(x - 0.45, y + dy), (x + 0.42, y + dy)], SILK, 0.09, 0.53)
 
 
+TERRACE = [(-5, 0), (1, -3), (6, -1), (2, 2), (-4, 2)]
+
+
 def forecourt(p):
     """What stands on the paving, and the scoop that did not make it."""
     p.ground()
+    p.poly(TERRACE, "#c8bcaa", 0.01)
     x, y = SPILL
     # A melted puddle with a trickle towards the kerb.
     p.oval(x, y, 1.35, 0.55, MELT, 0.03)
@@ -206,17 +168,15 @@ def forecourt(p):
     p.poly([(x + 0.5, y - 0.1), (x + 1.7, y + 0.25), (x + 0.6, y + 0.35)], WAFER, 0.05)
     for dx, dy in ((2.1, 0.7), (2.6, 0.2), (1.2, 0.9), (3.3, 0.9)):
         p.oval(x + dx, y + dy, 0.1, 0.06, "#e3b77c", 0.03)
-    # A paper napkin has blown under the second table.
-    p.poly([(3.2, 19.4), (4.1, 19.2), (4.3, 19.8), (3.5, 20.0)], SILK, 0.03)
-    menu_board(p, -7.6, 20.6)
-    tub(p, -7.0, 10.2, (PINK, CORAL, GOLD))
-    tub(p, 5.9, 3.7, (CORAL, LINEN, PINK))
+    menu_board(p, -9, 6)
+    tub(p, -22, 42, (PINK, CORAL, GOLD))
+    tub(p, -11, 37, (CORAL, LINEN, PINK))
 
 
 ACTS = {"tisch": second_table, "tauben": pigeons}
 DRESSING = {
     "eisnase": Dressing(
-        area=(-11, 0, 20, 24),
+        area=(-25, -6, 34, 52),
         ground=forecourt,
         parts=tuple(
             Part(name, metres(*CELLS[name]), act) for name, act in ACTS.items()

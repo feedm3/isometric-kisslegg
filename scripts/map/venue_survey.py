@@ -9,7 +9,7 @@ from functools import cache, lru_cache
 import numpy as np
 from raster import SCALE, A, B, C, D, project, triangle
 from region_sources import inverse
-from shapely import STRtree, LineString, box
+from shapely import LineString, STRtree, box
 from shapely.affinity import rotate, translate
 from sources import ROOT
 
@@ -55,15 +55,15 @@ def tree_models():
 
 
 @lru_cache(maxsize=32)
-def depth_tile(col, row):
-    # A two-density sample of the same projected roof, wall and crown triangles
+def depth_tile(col, row, density=2):
+    # Sample the same projected roof, wall and crown triangles
     # as RegionalGeometry. Terrain is the support plane, not a foreground mask.
-    depth = np.full((2 * SPAN, 2 * SPAN), -10000, np.float32)
+    depth = np.full((density * SPAN, density * SPAN), -10000, np.float32)
     rgb = np.zeros((*depth.shape, 3), np.uint8)
     colour = np.zeros(3)
 
     def paint(points, indices):
-        points[:, :2] *= 2
+        points[:, :2] *= density
         for ids in np.array(indices).reshape(-1, 3):
             triangle(rgb, depth, points[ids], colour)
 
@@ -88,15 +88,15 @@ def depth_tile(col, row):
     return depth
 
 
-def foreground(u, v, axis, vertical=None):
-    xs = np.floor(2 * (u + axis)).astype(int)
-    ys = np.floor(2 * (v + (axis if vertical is None else vertical))).astype(int)
-    size = 2 * SPAN
+def foreground(u, v, axis, vertical=None, *, density=2):
+    xs = np.floor(density * (u + axis)).astype(int)
+    ys = np.floor(density * (v + (axis if vertical is None else vertical))).astype(int)
+    size = density * SPAN
     result = np.empty((len(ys), len(xs)), np.float32)
     for col in np.unique(xs // size):
         for row in np.unique(ys // size):
             ix, iy = xs // size == col, ys // size == row
-            result[np.ix_(iy, ix)] = depth_tile(col, row)[
+            result[np.ix_(iy, ix)] = depth_tile(col, row, density)[
                 np.ix_(ys[iy] % size, xs[ix] % size)
             ]
     return result

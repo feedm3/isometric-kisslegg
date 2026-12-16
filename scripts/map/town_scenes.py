@@ -5,7 +5,7 @@ import math
 from neighbourhood_art import BLUE, CORAL, GOLD, HONEY, INK, LINEN, WOOD, person
 
 STATION = (65.5, 705.5)
-PARK = (100, 492)
+PARK = (58.68, 298.94)
 # The keeper stands 0.45 m before the middle of the northern goal line.
 PITCH = (-664.36, 926.27)
 GOAL_SLOPE = 0.389  # native pixels up the map per pixel along that line
@@ -388,7 +388,7 @@ SCENES = [
     (
         "baerenexpress",
         "Einmal um den Bären, bitte!",
-        "Kinderflohmarkt im Schlosspark",
+        "Kinderflohmarkt am Ententeich",
         PARK,
         6,
         flea_market,

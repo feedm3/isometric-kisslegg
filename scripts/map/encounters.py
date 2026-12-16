@@ -15,13 +15,13 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-import beer_garden_dressing
 import cafe_dressing
 import cosmic_dressing
 import cosmic_scenes
 import dinosaurs
 import farm_scenes
 import flea_market_dressing
+import flunkyball
 import forest_scenes
 import haymaking_dressing
 import keeper_dressing
@@ -37,6 +37,7 @@ import pasture_dressing
 import pasture_scene
 import peat_workings
 import scene_dressing
+import station_dressing
 import stork_scene
 import sun
 import tall_tales
@@ -45,7 +46,7 @@ import village_scenes
 import waterside_scenes
 import wedding_dressing
 import wedding_scene
-from neighbourhood import baked_frames, write_json
+from neighbourhood import CLOSE, baked_frames, write_json
 from neighbourhood_art import (
     BLUE,
     CORAL,
@@ -305,6 +306,14 @@ def coffee(p, phase):
 # Camera target, projected from the reviewed lawn, pitch and lakeshore sites.
 SCENES = [
     *town_scenes.SCENES,
+    (
+        "flunkyball",
+        "Flunkyball – drei gegen drei",
+        "Am Jugendhaus",
+        flunkyball.SITE,
+        12,
+        flunkyball.match,
+    ),
     *farm_scenes.SCENES,
     *waterside_scenes.SCENES,
     *village_scenes.SCENES,
@@ -354,7 +363,7 @@ DRESSINGS |= paddock_dressing.DRESSING | pasture_dressing.DRESSING
 DRESSINGS |= haymaking_dressing.DRESSING
 DRESSINGS |= keeper_dressing.DRESSING | kickabout_dressing.DRESSING
 DRESSINGS |= wedding_dressing.DRESSING | cafe_dressing.DRESSING
-DRESSINGS |= flea_market_dressing.DRESSING | beer_garden_dressing.DRESSING
+DRESSINGS |= flea_market_dressing.DRESSING | station_dressing.DRESSING
 
 
 def bake(destination, only=()):
@@ -413,7 +422,15 @@ def bake(destination, only=()):
             return p
 
         high, visible, art = baked_frames(
-            key, point, site, 0, terrain, depth, paint=paint, frames=FRAMES
+            key,
+            point,
+            site,
+            0,
+            terrain,
+            depth,
+            paint=paint,
+            frames=96 if draw is flunkyball.match else FRAMES,
+            close=8 if draw is flunkyball.match else CLOSE,
         )
         if visible < 0.99:
             raise ValueError(f"{key} lost its open site")

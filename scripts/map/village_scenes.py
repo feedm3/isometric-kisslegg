@@ -18,7 +18,7 @@ from neighbourhood_art import (
 
 MUSIC = (1045.4, -1326.3)
 WEDDING = (-990, -1322)
-ICE = (15.5, 150.78)
+ICE = (24.34, 158.68)
 CANOPY = "#208d92"
 STRAWBERRY = "#ec4f7e"
 BRASS = "#e19a30"
@@ -420,7 +420,6 @@ def bistro_chair(p, x, y, facing):
 
 
 def terrace(p):
-    bistro_chair(p, 5.85, -0.75, -1)
     p.ground(-0.85)
     p.oval(2.84, -0.88, 1.03, 0.39, INK, 0.04)
     p.line([(2.84, -0.89), (2.84, -3.09)], INK, 0.29, 0.47)
@@ -431,8 +430,8 @@ def terrace(p):
     for i, colour in enumerate((CANOPY, SILK) * 4):
         start = math.pi * i / 8
         end = start + math.pi / 8
-        x1, y1 = 2.84 - 4.42 * math.cos(start), -8.97 + 1.42 * math.sin(start)
-        x2, y2 = 2.84 - 4.42 * math.cos(end), -8.97 + 1.42 * math.sin(end)
+        x1, y1 = 2.84 - 3.84 * math.cos(start), -8.97 + 1.42 * math.sin(start)
+        x2, y2 = 2.84 - 3.84 * math.cos(end), -8.97 + 1.42 * math.sin(end)
         p.poly([(x1, y1), (2.84, -10.92), (x2, y2)], colour, 2.48)
         p.oval((x1 + x2) / 2, (y1 + y2) / 2, (x2 - x1) / 2, 0.44, colour, 2.32)
     p.oval(2.84, -10.93, 0.21, 0.21, WOOD, 2.76)
@@ -535,7 +534,7 @@ SCENES = [
     (
         "eisnase",
         "Eine Nase voll Erdbeereis",
-        "Fußgängerzone · Dr.-Franz-Reich-Straße",
+        "Dolomiti und Bar Linde",
         ICE,
         6,
         ice_cream,

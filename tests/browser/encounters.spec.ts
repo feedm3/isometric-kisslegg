@@ -6,6 +6,7 @@ import { painted } from "./neighbourhood-helpers";
 // Published colours: the painters' poster tones after the atlas light grade
 // (`sun.tones` in scripts/map/sun.py).
 const details = [
+  ["flunkyball", "Flunkyball – drei gegen drei", [245, 110, 49]], // ball
   ["endlich-da", "Da bist du ja!", [215, 64, 87]], // heart balloon
   ["baerenexpress", "Einmal um den Bären, bitte!", [199, 63, 56]], // locomotive
   ["glanzparade", "Den hält doch keiner!", [255, 249, 238]], // football
@@ -77,7 +78,7 @@ for (const [id, title, colour] of details) {
           (canvas: HTMLCanvasElement) => canvas.width / canvas.getBoundingClientRect().width,
         ),
       )
-      .toBeCloseTo(1.5, 1); // zoom 6 uses 8 CSS pixels per 12 detail samples
+      .toBeCloseTo(id === "flunkyball" ? 1 : 1.5, 1); // 8 or 12 detail samples per 8 CSS pixels
     for (const tier of ["actors", "close"]) {
       expect(
         responses.some((r) =>
@@ -132,6 +133,9 @@ for (const [id, title, colour] of details) {
       expect(scenery).toBeLessThan(1_000_000);
       // 48 poses of the loaded trolley each carry their own sun shadow: 72.0 KB.
       expect(bytes - scenery).toBeLessThan(73_000);
+    } else if (id === "flunkyball") {
+      // Two throws, 96 poses of six players with their shadows.
+      expect(bytes).toBeLessThan(95_000);
     } else {
       const waterScene = id === "platsch-am-obersee" || id === "knapp-am-haken-vorbei";
       expect(bytes, id).toBeLessThan(waterScene ? 70_000 : 60_000);

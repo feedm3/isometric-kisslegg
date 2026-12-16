@@ -20,21 +20,24 @@ test("an unrelated area requests no scene dressing", async ({ page }) => {
   await page.waitForLoadState("networkidle");
   expect(responses.map((response) => response.url())).toEqual([]);
   // The opening view shows the Rathausplatz from afar. It may fetch the base
-  // tier of the market and of the ice-cream terrace beside it, and nothing of
-  // a scene outside the town centre.
+  // tier of the market, ice-cream terrace and the flea market at the pond.
   await page.goto("/");
   await page.waitForLoadState("networkidle");
-  const bytes = { "apfel-im-hut": 0, eisnase: 0 };
+  const bytes = { "apfel-im-hut": 0, eisnase: 0, baerenexpress: 0 };
   // One ground image and one pack each, however many cells stand around the story.
-  expect(responses.length).toBe(4);
+  expect(responses.map((r) => r.url().split(folder)[1]).sort()).toEqual(
+    Object.keys(bytes)
+      .flatMap((key) => [`${key}/actors.pack`, `${key}/ground.webp`])
+      .sort(),
+  );
   for (const response of responses) {
     const path = response.url().split(folder)[1];
-    const [, scene] = path.match(/^(apfel-im-hut|eisnase)\/(ground\.webp|actors\.pack)$/) ?? [];
-    expect(scene, path).toBeDefined();
+    const [scene] = path.split("/");
     bytes[scene as keyof typeof bytes] += (await response.body()).length;
   }
   expect(bytes["apfel-im-hut"]).toBeLessThan(20_000);
   expect(bytes.eisnase).toBeLessThan(7_000);
+  expect(bytes.baerenexpress).toBeLessThan(22_000);
 });
 
 for (const [id, around] of Object.entries(cells)) {
@@ -323,12 +326,12 @@ test("the herd and the farm dog react on the beat of their stories", async ({ pa
   // Loop seconds of the calm pose and of the reaction: the calf sneezes
   // 3.4 s into its 6 s, the cat leaps 2.5 s into its 5 s. At the flea market
   // the younger brother hops when the robot arrives, 3 s into the 6 s. The
-  // station's regulars raise their mugs while the child is up, from 1.8 s.
+  // travellers wave while the child is up, from 1.8 s.
   for (const [id, name, calm, beat, rise] of [
     ["hatschi", "kuh-schreck", 500, 4000, 1.2],
     ["heuballett", "hund", 500, 2500, 0.4],
     ["baerenexpress", "spielzeug", 500, 3250, 0.3],
-    ["endlich-da", "stammtisch", 0, 2500, 0.5],
+    ["endlich-da", "empfang", 0, 2500, 0.5],
   ] as const) {
     const site = encounters.find((entry) => entry.id === id);
     if (!site) throw Error(`Missing ${id}`);

@@ -5,12 +5,14 @@ import json
 import unittest
 
 import numpy as np
+from cafe_dressing import TERRACE
 from ground_surfaces import surfaces
 from neighbourhood import CLOSE
 from neighbourhood_art import AX, AY, Paint
 from PIL import ImageColor
 from region_sources import inverse
 from roads import ROAD
+from scene_dressing import metres
 from shapely import LineString, MultiPoint, Polygon
 from sources import ROOT
 from village_scenes import (
@@ -69,7 +71,10 @@ class VillageScenes(unittest.TestCase):
                     Polygon(rings[0], rings[1:])
                     for _, rings in (records[i] for i in index.query(patch))
                 ]
-                if draw == petal_shower:
+                if draw == ice_cream:
+                    patio = Polygon([np.add(site, metres(*xy)) for xy in TERRACE])
+                    self.assertTrue(patio.covers(patch))
+                elif draw == petal_shower:
                     self.assertFalse(any(area.intersects(patch) for area in nearby))
                 else:
                     self.assertTrue(any(area.covers(patch) for area in nearby))

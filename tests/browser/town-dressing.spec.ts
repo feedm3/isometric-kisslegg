@@ -61,9 +61,7 @@ for (const [id, name, title, moment] of scenes) {
   });
 }
 
-test("the second café table and the pigeons stand in front of the ice-cream story", async ({
-  page,
-}) => {
+test("the bar table and the pigeons stand in front of the ice-cream story", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.clock.setFixedTime(new Date(0));
   await page.goto(view("eisnase"));
@@ -75,7 +73,7 @@ test("the second café table and the pigeons stand in front of the ice-cream sto
   // Both lie south of the story, so they are drawn over it, the table last.
   expect(await order(pigeons)).toBeGreaterThan(await order(story));
   expect(await order(table)).toBeGreaterThan(await order(pigeons));
-  // The second parasol begins below the story's canvas and leaves it readable.
+  // The Linde table begins below the story's canvas and leaves it readable.
   const [above, below] = await Promise.all([story.boundingBox(), table.boundingBox()]);
   if (!above || !below) throw Error("Missing café canvases");
   expect(below.y).toBeGreaterThanOrEqual(above.y + above.height - 8);

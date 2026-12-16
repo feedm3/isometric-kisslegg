@@ -42,7 +42,7 @@ test("the fourth logo click opens the complete guide once and remembers it acros
   const picks = page.getByRole("list", { name: "Geheimtipps" });
   await expect(picks.getByRole("button").first()).toBeInViewport({ ratio: 1 });
   await expect(picks.getByRole("button").first()).toContainText("Saurier im Wald");
-  await expect(picks.getByRole("button")).toHaveCount(13);
+  await expect(picks.getByRole("button")).toHaveCount(11);
   const search = page.getByRole("searchbox");
   await search.fill("erdbeereis");
   const ice = scenes.getByRole("button", { name: /Eine Nase voll Erdbeereis/ });

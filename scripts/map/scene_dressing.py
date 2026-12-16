@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 import numpy as np
 import sun
-from neighbourhood import BASE, CLOSE, COLS, MIDDLE, sheet
+from neighbourhood import BASE, COLS, MIDDLE, sheet
 from neighbourhood_art import AX, AY, SIZE, Paint
 from PIL import Image, ImageDraw, ImageFilter
 from raster import SCALE, WIDTH, A, B, C
@@ -223,10 +223,11 @@ def tiers(folder, prefix, key, point, high, art, seconds):
     """Publish a baked cycle at three densities and return its bounds and loop."""
     details = []
     count = len(high)
-    for density, suffix in ((CLOSE, "close"), (MIDDLE, "mid"), (BASE, "actors")):
+    close = high[0].width // SIZE
+    for density, suffix in ((close, "close"), (MIDDLE, "mid"), (BASE, "actors")):
         frames = (
             high
-            if density == CLOSE
+            if density == close
             else [
                 frame.resize((SIZE * density,) * 2, Image.Resampling.LANCZOS)
                 for frame in high
@@ -234,7 +235,7 @@ def tiers(folder, prefix, key, point, high, art, seconds):
         )
         path = folder / f"{suffix}.rgba.webp"
         rect = sheet(frames, path, compact=count > 1, palette=density == BASE)
-        if density == CLOSE:
+        if density == close:
             bounds = [
                 math.floor(point[0] - AX + art[0]) - 1,
                 math.floor(point[1] - AY + art[1]) - 1,
@@ -291,9 +292,7 @@ def pack(folder, key, loops):
         for name, loop in loops.items():
             path = folder / name / f"{suffix}.rgba.webp"
             art = path.read_bytes()
-            part = (
-                f"{FOLDER}/{key}/{suffix}.pack#{len(data)},{len(art)}.rgba.webp"
-            )
+            part = f"{FOLDER}/{key}/{suffix}.pack#{len(data)},{len(art)}.rgba.webp"
             data += art
             path.unlink()
             if suffix == "actors":

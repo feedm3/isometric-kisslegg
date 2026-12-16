@@ -8,6 +8,7 @@ import discoveries from "../data/resident-discoveries.json";
 import residentDrives from "../data/resident-drives.json";
 import runs from "../data/runs.json";
 import shopping from "../data/shopping.json";
+import wall from "../data/spital-wall.json";
 import station from "../data/station.json";
 import venues from "../data/venues/venue-views.json";
 import { arrival } from "./arrival";
@@ -278,15 +279,29 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
   ] as const;
   return [
     ...discoveries.map((site) => ({ ...residentDiscovery(site), layer: residentLayer })),
+    {
+      id: "spitalmauer",
+      title: "Die alte Spitalmauer",
+      location: "Bärenweiler",
+      ambient: false,
+      view: { bounds: wall.bounds },
+      layer: {
+        bounds: [wall.bounds],
+        minZoom: placeZoom(wall.bounds),
+        load: async (pane: HTMLElement, signal: AbortSignal) =>
+          (await import("./spital-wall")).spitalWall(pane, signal),
+        error: "Die Spitalmauer konnte nicht geladen werden.",
+      },
+    },
     ...neighbourhood.map(({ id, title, location, point, bounds, discovery }) => ({
       id,
       title,
       location,
-      ambient: true,
+      ambient: id !== "hofrennen",
       minor: !discovery,
       discovery,
       groupBounds: discovery ? bounds[0] : undefined,
-      view: { point, zoom: 5.5 },
+      view: id === "hofrennen" ? { point, zoom: 6.25, around: bounds[0] } : { point, zoom: 5.5 },
       layer: {
         bounds,
         minZoom: discovery ? placeZoom(bounds[0]) : storyZoom,
@@ -520,6 +535,9 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
         "apfel-im-hut",
         "platsch-am-obersee",
         "baerenexpress",
+        "eisnase",
+        "endlich-da",
+        "flunkyball",
         "strohhutdieb",
         "knapp-am-haken-vorbei",
         "notenflug",
@@ -533,8 +551,9 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
         id === "wald-dinos"
           ? { bounds }
           : {
-              point,
-              zoom: id === "torflore" ? 5 : id === "platsch-am-obersee" ? 5.75 : 6,
+              point: id === "eisnase" ? [point[0] - 8, point[1] + 14] : point,
+              zoom:
+                id === "torflore" ? 5 : id === "platsch-am-obersee" || id === "eisnase" ? 5.75 : 6,
               around: dressed ? sceneryBounds : undefined,
             },
       layer: {

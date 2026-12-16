@@ -52,9 +52,9 @@ can be picked like any actor and shows the story's title.
   of a cell close together and let the rest stand still.
 - Nothing is requested until the dressed scene covers about 17 CSS pixels.
   See [how far out a scene stays visible](rendering.md#how-far-out-a-scene-stays-visible).
-  Two dressings lie in the opening view of the town. The market costs that
-  view two requests and 19.0 KB of base tier, the ice-cream terrace beside
-  it two requests and 5.8 KB.
+  Three dressings lie in the opening view of the town. Each costs two
+  requests at the base tier. The market adds 19.0 KB, the ice-cream
+  terrace 5.0 KB and the flea market at the pond 21.75 KB.
   [The browser check](../tests/browser/scene-dressing.spec.ts) visits an
   unrelated area first, then measures every response and the position of
   the ground layer and each cell against the story's canvas.
@@ -387,37 +387,14 @@ The dressing adds 47.9 KB to the photograph (0.8 KB and 2.3 KB of ground,
 
 ### `eisnase`
 
-[cafe_dressing.py](../scripts/map/cafe_dressing.py). The story's single
-table becomes a terrace. The scoop meets the nose at phase 0.29.
-
-| Cell | Offset | What happens |
-| --- | --- | --- |
-| `tisch` | (1, 16.5) | The story's table, chairs and parasol a second time (`village_scenes.terrace`). A guest lowers his newspaper and laughs. The waitress looks over her shoulder, her tray dips and the sundae slides. The dog before the table hops for it and licks its lips afterwards. |
-| `tauben` | (−3, 5) | Two pigeons peck at a dropped cone. One flutters back a metre at the squeal and returns. |
-
-The ground layer has the scoop that did not make it, with a melted puddle
-and a trickle towards the street, crumbs, a paper napkin, a menu board and
-two tubs of summer flowers.
-
-**Survey.** The cells stand on the paved forecourt between
-Dr.-Franz-Reich-Straße and the house: at least 2.6 m from the centre line of
-the pedestrian street, with no walker pose within 35 native pixels, and
-west of the house corner, which would otherwise mask them. The second
-parasol's rim ends south of the story's canvas. Its pole stands 16.5 native
-pixels south of the story's anchor.
-
-| Subject | Painted | Reference |
-| --- | --- | --- |
-| Table, chairs, parasol | the story's own | Unchanged |
-| Waitress | 0.97 of the shared figure | The seated mother at 1.0 |
-| Dog, sitting | 2.2 px, 0.73 m | As at the Bolzplatz |
-| Pigeon | the market's pigeon, 0.4 m | Unchanged |
-| Menu board | 3.0 px, 1.0 m tall, 0.55 m wide | The market's A-board at 0.9 m |
-| Flower tub | 2.0 px, 0.5 m across, 0.4 m tall with its rim | A terracotta tub |
-| Sundae | 1.25 px, 0.42 m with scoop | A real sundae is about 0.18 m. Enlarged like the story's cone of 0.5 m, to stay readable |
-
-The dressing adds 38.8 KB: 0.7 KB and 2.3 KB of ground, 26.9 KB for the
-table and 8.9 KB for the pigeons.
+[cafe_dressing.py](../scripts/map/cafe_dressing.py) separates the Dolomiti
+table at the tree from the Linde bar. The child and mother fit a small
+illustrated terrace at (1877, 1152), just outside the survey's paving.
+Two pigeons at (−14, 14) peck at a dropped cone. At (−17, 39) two seated
+guests raise a beer and a spritz and clink glasses halfway through the loop.
+The table is 4.2 px (1.1 m) wide, the beer glass 1.08 px high, about a sixth
+of the 6.25 px adult. The drinks and ice cream are enlarged for legibility.
+The board measures 1 m by 0.55 m and the flower tubs 0.5 m across.
 
 ### `baerenexpress`
 
@@ -435,12 +412,10 @@ is up from phase 0.49 to 0.62. Five cells:
 | `kinderwagen` | (2.5, 16.5) | A toddler with a balloon bounces and points at the engine. Mother rocks the pram and points as well, grandfather looks up from counting his coins. |
 
 The ground layer holds two emptied cartons, a scooter, three marbles, price
-leaflets and a few tufts. The lawn rises by 0.5 m towards the east, where the
-survey would cut flat marks: there everything belongs to a cell.
+leaflets and a few tufts. The blanket sits on the Parkfest side of the duck pond at (1770, 822).
 
 **Survey.** All of it stands in the OSM park polygon, more than 10 m from
-every mapped way and 8 native pixels clear of every walker pose, east and
-south of the two crowns. The five cells bake fully visible.
+every mapped way and 8 native pixels clear of every walker pose, clear of the crowns. The five cells bake fully visible.
 
 | Subject | Painted | Reference |
 | --- | --- | --- |
@@ -462,34 +437,34 @@ in the review set.
 
 ### `endlich-da`
 
-[beer_garden_dressing.py](../scripts/map/beer_garden_dressing.py). The
-reunion happens beside the station's beer garden, which used to be an empty
-yard. The child is up in the air from pose 14 to 34 of 48. Four cells:
+[station_dressing.py](../scripts/map/station_dressing.py) keeps the family
+reunion by the station. Travellers at (26, −15) wave when the child is
+lifted. A dog looks up. Two walkers at (43, −24) consult a folding map.
+The old beer garden polygon is used only to check the forecourt extent.
+The luggage measures 1.92 by 3.42 px including wheels and handle, about
+0.5 m wide and a little over half a standing figure high.
 
-| Cell | Offset | What happens |
-| --- | --- | --- |
-| `stammtisch` | (26, −12.5) | Three regulars raise their mugs to the two. The fourth sits with his back to them and turns round. Their dog hops along. |
-| `familie` | (47, −21) | Grandmother claps under the parasol. The boy hops and points at the heart balloon. |
-| `bedienung` | (13, −13) | The waitress stops with four full mugs, looks over her shoulder and waves. |
-| `lichter` | (30, −29) | A free table under a string of lights. It stands still. |
+### Courtyard, Jugendhaus and Spitalmauer
 
-The ground layer holds four hedge troughs along the garden's front, the menu
-board and two tubs of flowers. The furniture is laid out in metres along
-that front, so it runs parallel to Bahnhofstraße.
+The following measurements use native pixels. The projection gives 3.8 px
+per horizontal metre and 2.99 px per vertical metre. The reference adult
+is the same 6.25 px silhouette used for the market and station travellers.
+The two 96-frame scenes use eight detail samples per native pixel at close
+zoom. Each decoded RGBA sheet stays below 16 MB on phones and desktops.
 
-**Survey.** Everything stands in the OSM beer garden (`amenity=biergarten`),
-its troughs on the front edge. No walker pose crosses a cell. All four cells
-bake fully visible. The platform is not part of the scene.
-
-| Subject | Painted | Reference |
-| --- | --- | --- |
-| Table and benches | 2.2 m long, 0.77 m and 0.45 m tall | A folding beer table set |
-| Guests | the shared adult figure | The story's parent at 1.0 |
-| Boy | 0.66 of the shared figure | The story's child at 0.63 |
-| Parasol | 2.0 m across, 3.4 m tall | The market's parasol. Its rim clears the seated guests |
-| String of lights | 3 m up | Above the shared figure with a raised arm, 2.4 m |
-| Hedge trough | 1.5 m long, 0.95 m tall | A planter that closes off a terrace |
-| Mug | 0.95 px with its foam, 0.3 m | A half-litre mug is 0.16 m. Enlarged so that the toast reads |
-
-The dressing adds 89.9 KB: 1.4 KB and 5.5 KB of ground and 83.0 KB for the
-cells over three tiers.
+- [Hofrennen](../scripts/map/courtyard.py) replaces the paper plane in
+  the household survey. Run `scripts/map/neighbourhood.py`. Side-on,
+  kart, bicycle and balance bike measure 4.5, 5 and 3.5 px end to end
+  (1.18, 1.32 and 0.92 m). Helmeted riders reach 4, 4.33 and 3.25 px.
+  The kart clears a 0.43 m lip twice per six seconds. All three vehicles
+  share a 96-frame sheet with the ramp and their projected shadows.
+- [Flunkyball](../scripts/map/flunkyball.py) uses six adult figures in
+  two teams. Run `scripts/map/encounters.py flunkyball`. The two six-second
+  turns share one twelve-second cycle. Cans measure 0.67 by 0.92 px and
+  the target bottle is 1.42 px high. The oversized props make the throw
+  and drink readable between the two lines.
+- Run [spital_wall.py](../scripts/map/spital_wall.py) after the regional
+  bake. The 1.4 m wall rises 4.19 px, about two thirds of a standing figure.
+  Gate piers rise 5.21 px. A 2× overview gives way to 8× pages behind
+  the same regional roof and tree masks. The east entrance is behind
+  the gatehouse. See [source notes](../ATTRIBUTION.md) for estimates.

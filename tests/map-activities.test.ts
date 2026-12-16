@@ -11,6 +11,7 @@ import { hiddenChapters } from "../src/lib/scene-guide";
 const activities = mapActivities(sceneBounds);
 
 test("activity links resolve uniquely alongside places and legacy links", () => {
+  expect(readMapLink(new URL("https://atlas.test/#papierflieger")).target).toBe("hofrennen");
   const taken = new Set<string>(["region", ...places.map(({ id }) => id)]);
   for (const { id } of activities) {
     expect(taken.has(id), `Duplicate map target #${id}`).toBe(false);
