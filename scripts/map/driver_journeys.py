@@ -51,30 +51,7 @@ def journey(name, manifest, driver):
     person = track(driver)
     walking = person[:, :2] / manifest["positionScale"]
     visible = np.flatnonzero(person[:, 2] != person[-1, 2])
-    # Each trip has one long parking stop away from its starting bay. A
-    # foreground tree can briefly hide a walker between that bay and the door.
-    a, b = longest_stop(vehicle)
-    assert not np.array_equal(vehicle[a], vehicle[0])
-    visit = visible[(visible >= a) & (visible <= b)]
-    first, last = int(visit[0]), int(visit[-1])
-    enter, leave = longest_stop(walking[first : last + 1])
-    enter, leave = enter + first, leave + first
-    pizza = name == "pizza-express"
-    if not pizza:
-        # Keep the camera at the visible entrance, never inside the building.
-        enter = int(visit[visit < enter][-1]) + 1
-        leave = int(visit[visit > leave][0])
-        walking[enter:leave] = walking[enter - 1]
-    assert first < enter < leave < last
     camera = np.vstack((vehicle, np.tile(vehicle[0], (ticks + 1 - length, 1))))
-    changes = {
-        0: "outbound",
-        first: "walk",
-        enter: "delivery" if pizza else "inside",
-        leave: "back",
-        last + 1: "return",
-        length - 1: "parked",
-    }
 
     def follow_walk(start, end):
         camera[start : end + 1] = walking[start : end + 1]
@@ -90,23 +67,51 @@ def journey(name, manifest, driver):
                     3 - 2 * t
                 )
 
-    follow_walk(first, last)
-    if visible[0] < a:
-        outward = int(visible[visible < a][-1])
-        home = int(visible[visible > b][0])
-        finish = int(visible[-1])
+    # Group by the parked car, not by the driver's visibility. A tree can
+    # briefly hide the driver on either side of the door.
+    visits = []
+    for bay, group in groupby(visible, key=lambda i: tuple(vehicle[i])):
+        if np.array_equal(bay, vehicle[0]):
+            continue
+        visit = np.array(list(group))
+        first, last = int(visit[0]), int(visit[-1])
+        enter, leave = longest_stop(walking[first : last + 1])
+        enter, leave = enter + first, leave + first
+        if name != "pizza-express":
+            # Stay at the visible entrance while the shopper is inside.
+            enter = int(visit[visit < enter][-1]) + 1
+            leave = int(visit[visit > leave][0])
+            walking[enter:leave] = walking[enter - 1]
+        assert first < enter < leave < last, name
+        follow_walk(first, last)
+        visits.append(
+            {
+                "walk": first / fps,
+                "enter": enter / fps,
+                "back": leave / fps,
+                "depart": (last + 1) / fps,
+            }
+        )
+
+    outbound, home, parked = 0, length - 1, length - 1
+    at_home = visible[np.all(vehicle[visible] == vehicle[0], axis=1)]
+    if len(at_home):
+        outward = int(at_home[at_home < visits[0]["walk"] * fps][-1])
+        home = int(at_home[at_home >= visits[-1]["depart"] * fps][0])
+        finish = int(at_home[-1])
         follow_walk(0, outward)
         follow_walk(home, finish)
-        changes.update({0: "approach", outward + 1: "outbound", home: "home"})
-        del changes[length - 1]
-        changes[finish + 1] = "parked"
+        outbound, parked = outward + 1, finish + 1
     camera[-1] = camera[0]
     assert np.linalg.norm(np.diff(camera, axis=0), axis=1).max() < 7, name
     return {
         "car": car["id"],
         "driver": driver["id"],
         "phase": round(car["phase"] * WORLD_LOOP_SECONDS, 6),
-        "stages": {stage: index / fps for index, stage in sorted(changes.items())},
+        "outbound": outbound / fps,
+        "visits": visits,
+        "home": home / fps,
+        "parked": parked / fps,
         "camera": [
             [i / fps, *camera[i].round(3).tolist()] for i in simplify(camera, 0, ticks)
         ],

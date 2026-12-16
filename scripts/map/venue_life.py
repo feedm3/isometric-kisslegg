@@ -228,19 +228,32 @@ def pizza(scene, reservations, *, reservations_only=False):
         for p in [(947.6, -1587.5), (948.6, -1583.3), (956, -1584.4), (968, -1586)]
     ]
     door = [atlas_point(*p) for p in [(943, -1579.8), (946.8, -1581.3), (947, -1585.5)]]
-    away = [(7942, 4225), (7947, 4231), (7966, 4227), (7980, 4223)]
-    camera = tour(
+    # Fictional doorsteps on the paved frontages of Herrenstraße and
+    # Löhleweg in Kißlegg. Each pair is a bay-to-road path and a walk.
+    deliveries = [
+        (
+            [(186.2, 103), (189.5, 102.2), (190.5, 99.5), (190.5, 96)],
+            [(185.9, 101.5), (183, 102.5), (181.5, 104.4)],
+        ),
+        (
+            [(259, 29), (263, 30.5), (267, 29.3), (274.7, 28.6)],
+            [(258.6, 30.6), (255.5, 31.8), (254.2, 35)],
+        ),
+    ]
+    tour(
         scene,
         "punto",
         6,
         home,
-        away,
         door,
-        [(7940, 4227), (7934, 4226), (7925, 4224)],
+        [
+            ([atlas_point(*p) for p in bay], [atlas_point(*p) for p in walk])
+            for bay, walk in deliveries
+        ],
         reservations=reservations,
         reservations_only=reservations_only,
     )
-    return home[0], camera
+    return home[0]
 
 
 def groceries(scene, reservations, *, reservations_only=False):
@@ -254,25 +267,29 @@ def groceries(scene, reservations, *, reservations_only=False):
     home = [(2237, 2644), (2224, 2644), (2213, 2616), (2214, 2593)]
     bay_x, bay_y = parking_bay(site, "hotel")
     shop = [lot(bay_x, bay_y), lot(-9.6, bay_y), lot(-9.6, 39.5), lot(-31, 39.5)]
-    camera = tour(
+    tour(
         scene,
         "tour-car",
         4,
         home,
-        shop,
         [(2251, 2650), (2246, 2650), (2239, 2646)],
         [
-            # Walk along the ends of the west bays and cross at the entrance.
-            lot(bay_x, bay_y - 1.45),
-            lot(-11.9, bay_y - 1.45),
-            lot(-11.9, 7.3),
-            lot(0, 3),
-            lot(0, -0.5),
+            (
+                shop,
+                [
+                    # Walk along the ends of the west bays and cross at the entrance.
+                    lot(bay_x, bay_y - 1.45),
+                    lot(-11.9, bay_y - 1.45),
+                    lot(-11.9, 7.3),
+                    lot(0, 3),
+                    lot(0, -0.5),
+                ],
+            )
         ],
         reservations=reservations,
         reservations_only=reservations_only,
     )
-    return home[0], camera
+    return home[0]
 
 
 # Origins are native survey east/north metres. Inside each supermarket the
@@ -340,9 +357,8 @@ def errand(scene, key, reservations, *, reservations_only=False):
         "tour-car",
         plan["colour"],
         [atlas_point(*p) for p in plan["origin"]],
-        [bay, *(lot(*p) for p in plan["aisle"])],
         [atlas_point(*p) for p in plan["door"]],
-        [lot(*p) for p in plan["foot"]],
+        [([bay, *(lot(*p) for p in plan["aisle"])], [lot(*p) for p in plan["foot"]])],
         reservations=reservations,
         start_seconds=plan["phase"],
         reservations_only=reservations_only,
@@ -403,8 +419,7 @@ def main():
     ]:
         scene = Scene(key)
         if build in (pizza, groceries):
-            point, camera = build(scene, reservations)
-            catalog[key] = dict(**scene.save(point), camera=camera)
+            catalog[key] = scene.save(build(scene, reservations))
         else:
             catalog[key] = scene.save(build(scene))
     for key in ERRANDS:

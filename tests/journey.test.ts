@@ -83,6 +83,33 @@ for (const name of [
   });
 }
 
+test("the pizza round reaches two Kißlegg doorsteps and stays active until the last half minute", () => {
+  const trip = venueJourney("pizza-express");
+  if (!trip) throw new Error("Missing pizza tour");
+  const stops = [];
+  let previous = "";
+  let parked = 0;
+  for (let second = 0; second < WORLD_LOOP_SECONDS; second++) {
+    const { point, status } = trip.storyAt(second);
+    if (status === "Pizzaübergabe" && status !== previous) stops.push(point);
+    if (status === "Zurück an der Pizzeria") parked++;
+    previous = status;
+  }
+  expect(stops).toHaveLength(2);
+  // Projected frontages on Herrenstraße and Löhleweg, well north of Zaisenhofen.
+  for (const [i, x, y] of [
+    [0, 2505, 1112],
+    [1, 2867, 1183],
+  ]) {
+    expect(Math.hypot(stops[i][0] - x, stops[i][1] - y)).toBeLessThan(5);
+  }
+  expect(parked).toBeLessThan(30);
+  expect(trip.storyAt(690).status).toBe("Rückfahrt");
+  const [x, y] = trip.pointAt(719.99);
+  const [nx, ny] = trip.pointAt(0.01);
+  expect(Math.hypot(nx - x, ny - y)).toBeLessThan(0.5);
+});
+
 test("the neighbourhood camera waits at the shop door and shows the guest at the garden party", () => {
   for (const drive of drives) {
     const walk = drive.walking;

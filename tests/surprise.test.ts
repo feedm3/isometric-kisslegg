@@ -5,8 +5,8 @@ import { sceneBounds } from "../src/lib/scene-bounds";
 import { openingRolls, openingScenes, surprisePicker } from "../src/lib/surprise";
 
 test.each([
-  ["kreuzung", 510, 3],
-  ["zaisenhofen-verkehr", 135, 17],
+  ["kreuzung", 510, 45],
+  ["zaisenhofen-verkehr", 135, 580],
 ] as const)("skip %s while the street is empty on a phone", (id, quiet, busy) => {
   const street = mapActivities(sceneBounds).filter((a) => a.id === id);
   const next = surprisePicker(street);

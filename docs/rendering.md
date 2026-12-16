@@ -915,7 +915,22 @@ and build again to include the guide thumbnails.
 
 ## Venue activities and driving tours
 
-Run `.venv/bin/python scripts/map/venue_life.py` from the checkout. The generator uses the committed projected survey cells for ground height and building/tree depth, and the OSM street extract for directed driving routes. Ground anchors are fitted to the visible atlas edition. Each of the five driving tours shares a 720-second timetable between car and driver. The existing travel, shopping and handover durations fit inside the timetable, and the car rests at its home bay for the remaining time. Followable tours also export a camera track on the same timeline. Four shopping tours use reserved bays at Feneberg, ALDI, Netto and EDEKA. Their times leave clearance for each store's forecourt customer. The 43 venue cars retain their existing IDs and one pose each. The generator checks their footprints against other parked cars in each scene, nearby through roads and the scheduled resident and venue drives.
+Run `.venv/bin/python scripts/map/venue_life.py` from the checkout. The generator uses the committed projected survey cells for ground height and building/tree depth, and the OSM street extract for directed driving routes. Ground anchors are fitted to the visible atlas edition. Each of the five driving tours shares a 720-second timetable between car and driver. The follow camera comes from the same baked poses as the actors. It follows the driver from each parked bay to the door and back.
+
+The pizza round starts at Da Salvatore in Zaisenhofen. The Punto covers
+4.55 km at a cruising speed of 7.1 m/s, including a delivery on Herrenstraße
+and another on Löhleweg in Kißlegg. The driver hands over the cartons at
+about 5 min 32 s and 6 min 19 s, returns to the kitchen at 11 min 46 s
+and starts the next round at the clock seam. The stops are fictional.
+
+At the first handover the painted courier measures 6.0 native pixels at
+base density and 6.13 in detail, including hair and foot depth, against
+5.39 for a 1.80 m vertical reference. The 43 cm cartons span 1.5 and 2.0
+pixels across the foreshortened stack. The nearly side-on Punto spans
+15 pixels at both densities, compared with 14.7 for 3.88 m parallel to
+the screen. The scene uses the existing models without enlargement.
+
+Four shopping tours use reserved bays at Feneberg, ALDI, Netto and EDEKA. Their times leave clearance for each store's forecourt customer. The 43 venue cars retain their existing IDs and one pose each. The generator checks their footprints against other parked cars in each scene, nearby through roads and the scheduled resident and venue drives.
 
 The ordinary road generator reads the committed world-time reservations in
 `data/road-reservations`. Each pack contains local survey coordinates,

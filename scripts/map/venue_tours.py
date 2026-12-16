@@ -7,7 +7,7 @@ from functools import cache
 from itertools import pairwise
 
 import numpy as np
-from authored_traffic import FPS, reserve, schedule_phase
+from authored_traffic import FPS, schedule_phase
 from road_lanes import permission
 from shapely import LineString, Point
 from shopping import rounded
@@ -40,8 +40,10 @@ def directed_road(start, end):
         min(range(len(ways)), key=lambda i: ways[i][1].distance(p)) for p in stops
     ]
     graph, nodes = {}, [None, None]
+    # Include both ends even for a trip between villages.
+    corridor = LineString(stops)
     for i, (tags, line) in enumerate(ways):
-        if line.distance(stops[0]) > 1100:
+        if line.distance(corridor) > 1100:
             continue
         coords = list(line.coords)
         insertions = {}
@@ -125,106 +127,103 @@ def tour(
     car_role,
     colour,
     start,
-    end,
     walk_start,
-    walk_end,
+    stops,
     *,
     reservations,
     start_seconds=None,
     reservations_only=False,
 ):
     pizza = car_role == "punto"
-    speed = 7.8 if pizza else 30 / 3.6
-    out_time, outbound = leg(start, end, speed)
-    in_time, inbound = leg(end, start, speed)
-    walk = [
-        rounded([world(p) for p in points], 0.4) for points in (walk_start, walk_end)
+    speed = 7.1 if pizza else 30 / 3.6
+    bays = [start, *(bay for bay, _ in stops)]
+    # Index incoming legs by destination, including the return to bay zero.
+    legs = [leg(bays[i - 1], bay, speed) for i, bay in enumerate(bays)]
+    walks = [
+        rounded([world(p) for p in points], 0.4)
+        for points in [walk_start, *(walk for _, walk in stops)]
     ]
+    doorsteps = {}
     if pizza:
         # Stand opposite the driver, one arm's reach either side of the
         # cartons. Swapping the carrier must leave the stack in place.
-        _, _, approach = sample(walk[1], 1)
-        angle = approach * math.tau / 32
-        offset = 2 * BOX_REACH * np.array([math.cos(angle), math.sin(angle)])
-        doorstep = pixel(world(walk_end[-1]) + offset)
-    # At home the driver walks from the doorway to the car. At the destination
-    # they walk from the car to the doorway, stay, and walk back.
-    walk_a, walk_b = (p.length / 1.35 for p in walk)
-    inside = 5 if pizza else 20
-    durations = [
-        walk_a,
-        2 if pizza else 1,
-        out_time,
-        walk_b,
-        inside,
-        walk_b,
-        2,
-        in_time,
-        walk_a,
-        6,
-    ]
-    times = np.cumsum([0, *durations])
+        for i, line in enumerate(walks[1:], 1):
+            _, _, approach = sample(line, 1)
+            angle = approach * math.tau / 32
+            offset = 2 * BOX_REACH * np.array([math.cos(angle), math.sin(angle)])
+            doorsteps[i] = pixel(line.coords[-1] + offset), approach
+
+    # Each drive ends at the next bay. The last leg returns to the kitchen
+    # or the shopper's home. Keep all actors on the same sub-second timeline.
+    home_walk = walks[0].length / 1.35
+    stages = [("load", home_walk, 0), ("board", 2 if pizza else 1, 0)]
+    for i, line in enumerate(walks[1:], 1):
+        walk = line.length / 1.35
+        stages.extend(
+            [
+                ("drive", legs[i][0], i),
+                ("walk", walk, i),
+                ("visit", 5 if pizza else 20, i),
+                ("back", walk, i),
+                ("board", 2, i),
+            ]
+        )
+    stages.extend([("drive", legs[0][0], 0), ("home", home_walk, 0), ("park", 6, 0)])
+    times = np.cumsum([0, *(duration for _, duration, _ in stages)])
     if times[-1] + 1 / FPS >= WORLD_LOOP_SECONDS:
         raise ValueError(f"Venue tour {scene.key} exceeds the world loop")
     cars, people, receivers = [], [], []
     for tick in range(math.ceil(times[-1] * FPS) + 1):
         elapsed = min(tick / FPS, times[-1] - 1e-6)
-        stage = np.searchsorted(times[1:], elapsed, side="right")
-        f = (elapsed - times[stage]) / durations[stage]
-        if stage in (2, 7):
-            u, v, heading = (outbound if stage == 2 else inbound)(f)
-        elif stage in (3, 4, 5, 6):
-            u, v, heading = outbound(1)
+        index = np.searchsorted(times[1:], elapsed, side="right")
+        stage, duration, stop = stages[index]
+        f = (elapsed - times[index]) / duration
+        if stage == "drive":
+            u, v, heading = legs[stop][1](f)
+        elif stop:
+            u, v, heading = legs[stop][1](1)
         else:
-            u, v, heading = outbound(0)
+            u, v, heading = legs[1][1](0)
         hatch = int(
             pizza
             and (
-                (stage == 0 and f > 0)
-                or (stage == 1 and f < 0.6)
-                or (stage == 3 and f < 0.25)
+                (stage == "load" and f > 0)
+                or (stage == "board" and not stop and f < 0.6)
+                or (stage == "walk" and f < 0.25)
             )
         )
         cars.append((u, v, car_role, colour, heading, hatch, 0))
         who = None
-        if stage in (0, 8):
-            line = walk[0]
-            progress = f if stage == 0 else 1 - f
-            who = (
-                "boxes"
-                if pizza and stage == 0
-                else "basket"
-                if not pizza and stage == 8
-                else "courier"
-            )
-        elif stage in (3, 5):
-            line = walk[1]
-            progress = f if stage == 3 else 1 - f
-            who = (
-                ("boxes" if stage == 3 else "courier")
-                if pizza
-                else ("shopper" if stage == 3 else "basket")
-            )
-        else:
-            line = walk[0] if stage in (1, 2, 7, 9) else walk[1]
-            progress = 1 if stage in (1, 4) else 0
-            if pizza and stage == 4:
+        line = walks[stop]
+        if stage in ("load", "walk"):
+            progress = f
+            who = "boxes" if pizza else "shopper" if stop else "courier"
+        elif stage in ("back", "home"):
+            progress = 1 - f
+            who = "courier" if pizza else "basket"
+        elif stage == "visit":
+            progress = 1
+            if pizza:
                 who = "handover" if f < 0.5 else "accept" if f < 0.65 else "wait"
+        else:
+            line = walks[0] if stage == "drive" else line
+            progress = int(stage == "board" and not stop)
         px, py, h = sample(line, progress)
-        if stage in (5, 8):
+        if stage in ("back", "home"):
             h += 16
         travel = f * line.length
-        gait = 0 if stage == 4 else round(travel * 12 / 1.4) % 12
+        gait = 0 if stage == "visit" else round(travel * 12 / 1.4) % 12
         people.append((px, py, who, 3, h, gait, 0))
         if pizza:
+            doorstep, approach = doorsteps[stop or 1]
             receiver = None
-            if stage == 3 or (stage == 4 and f < 0.35):
+            if stage == "walk" or (stage == "visit" and f < 0.35):
                 receiver = "wait"
-            elif stage == 4:
+            elif stage == "visit":
                 receiver = "accept" if f < 0.5 else "handover"
-            elif stage == 5 and f < 0.5:
+            elif stage == "back" and f < 0.5:
                 receiver = "handover"
-            receivers.append((*doorstep, receiver, 1, approach + 16, 0, 0))
+            receivers.append((*doorstep, receiver, stop, approach + 16, 0, 0))
     car_id = car_role if start_seconds is None else scene.key + "-car"
     if cars[0][:2] != cars[-1][:2] or cars[0][4] != cars[-1][4]:
         raise ValueError(f"Disconnected wrap for {scene.key}")
@@ -253,24 +252,3 @@ def tour(
             continue
         scene.track(name, WORLD_LOOP_SECONDS, samples, sample_period=len(samples) / FPS)
         scene.routes[-1]["phase"] = phase / WORLD_LOOP_SECONDS
-    if start_seconds is not None:
-        return
-    projected = np.array([(u, v, 0) for u, v, *_ in cars])
-    positions = reserve(projected, phase)
-    camera = [(i / FPS, u, v) for i, (u, v, _) in enumerate(positions)]
-
-    # Simplify in time rather than just distance: both driveway waits survive.
-    def simplify(first, last):
-        a, b = np.array(camera[first]), np.array(camera[last])
-        pts = np.array(camera[first : last + 1])
-        ratio = (pts[:, 0] - a[0]) / (b[0] - a[0])
-        error = np.linalg.norm(
-            pts[:, 1:] - (a[1:] + ratio[:, None] * (b - a)[1:]), axis=1
-        )
-        i = int(np.argmax(error))
-        if error[i] <= 0.6:
-            return [first, last]
-        return simplify(first, first + i)[:-1] + simplify(first + i, last)
-
-    camera.append((WORLD_LOOP_SECONDS, *camera[0][1:]))
-    return [[round(n, 3) for n in camera[i]] for i in simplify(0, len(camera) - 1)]

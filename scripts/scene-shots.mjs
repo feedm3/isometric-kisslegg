@@ -72,7 +72,12 @@ export const sceneShots = {
   klaeranlage: { selector: '.venue-actor[data-route="sample-bottle"]', width: 155 },
   strandbad: { selector: '.venue-actor[data-route^="swimmer-"]', width: 130 },
   "schlosspark-spielplatz": { selector: '.venue-actor[data-route="tower"]', width: 185 },
-  "pizza-express": { selector: '.venue-actor[data-route="punto"]', width: 148 },
+  "pizza-express": {
+    selector: '.venue-actor[data-route="punto"]',
+    width: 176,
+    offsetX: -39,
+    captureTime: new Date(334000),
+  },
   parkfest: { selector: '.party-guest[data-route="guitar-3"]', width: 280 },
   ice: { selector: 'canvas[data-route="ice"]', width: 220 },
   arverio: { selector: 'canvas[data-route="arverio"]', width: 175 },

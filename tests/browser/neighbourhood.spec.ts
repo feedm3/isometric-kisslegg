@@ -52,9 +52,7 @@ test("all hidden garden discoveries have painted artwork, and a distant opening 
   const sceneList = page.getByRole("list", { name: "Szenen" });
   await expect(sceneList).toBeVisible();
   for (const { id, title } of discoveries) {
-    await expect(sceneList.getByText(title, { exact: true })).toHaveCount(
-      id === "hofrennen" ? 1 : 0,
-    );
+    await expect(sceneList.getByText(title, { exact: true })).toHaveCount(0);
     await page.evaluate((id) => {
       location.hash = id;
     }, id);

@@ -93,7 +93,7 @@ test("the playground stays visible while close artwork is unavailable", async ({
 });
 
 for (const [id, carId, arrive, wait, returnHome] of [
-  ["pizza-express", "punto", 39, 2, 84],
+  ["pizza-express", "punto", 330, 4, 704],
   ["einkaufsfahrt", "tour-car", 62, 3, 194],
 ] as const) {
   test(`${id} follows the car to a stop and home while its driver runs the errand`, async ({
@@ -143,7 +143,21 @@ for (const [id, carId, arrive, wait, returnHome] of [
     await page.clock.fastForward(30000);
     expect(await position()).toBe(atDestination);
     await motion.click();
-    await page.clock.fastForward((returnHome - arrive - wait - 30) * 1000);
+    let now = arrive + wait + 30;
+    if (id === "pizza-express") {
+      // Resume at live time on the way to the second house.
+      await expect.poll(position).not.toBe(atDestination);
+      await expect.poll(() => painted(driver)).toBe(0);
+      await page.clock.fastForward((381 - now) * 1000);
+      now = 381;
+      await expect(car).toBeInViewport();
+      await expect.poll(() => painted(driver)).toBeGreaterThan(5);
+      await expect
+        .poll(() => painted(page.locator('[data-route="pizza-recipient"]')))
+        .toBeGreaterThan(5);
+      expect(await position()).not.toBe(atDestination);
+    }
+    await page.clock.fastForward((returnHome - now) * 1000);
     await expect.poll(position).toBe(home);
     await expect(car).toBeInViewport();
   });

@@ -69,33 +69,36 @@ export function venueJourney(name: string, route?: string) {
   const driver = `${name}/actors:${trip.driver}`;
   const pizza = name === "pizza-express";
   const local = name.startsWith("shopping-");
-  const stages = trip.stages;
   return story((elapsed) => {
     const time = (elapsed + trip.phase) % WORLD_LOOP_SECONDS;
     const point = driveCamera(trip.camera, time);
-    if (time < stages.outbound)
+    if (time < trip.outbound)
       return {
         point,
         actor: driver,
         status: pizza ? "Mit der Pizza zum Auto" : "Auf dem Weg zum Auto",
       };
-    if (time < stages.walk)
-      return {
-        point,
-        actor: car,
-        status: pizza ? "Pizza unterwegs" : local ? "Auf dem Parkplatz" : "Auf dem Weg zum Einkauf",
-      };
-    const enter = "inside" in stages ? stages.inside : stages.delivery;
-    if (time < enter)
-      return { point, actor: driver, status: pizza ? "Zur Haustür" : "Zu Fuß zum Eingang" };
-    if (time < stages.back)
-      return pizza
-        ? { point, actor: driver, status: "Pizzaübergabe" }
-        : { point, status: "Im Laden" };
-    if (time < stages.return) return { point, actor: driver, status: "Zurück zum Auto" };
-    if (time < ("home" in stages ? stages.home : stages.parked))
-      return { point, actor: car, status: "Rückfahrt" };
-    if (time < stages.parked)
+    for (const visit of trip.visits) {
+      if (time < visit.walk)
+        return {
+          point,
+          actor: car,
+          status: pizza
+            ? "Pizza unterwegs"
+            : local
+              ? "Auf dem Parkplatz"
+              : "Auf dem Weg zum Einkauf",
+        };
+      if (time < visit.enter)
+        return { point, actor: driver, status: pizza ? "Zur Haustür" : "Zu Fuß zum Eingang" };
+      if (time < visit.back)
+        return pizza
+          ? { point, actor: driver, status: "Pizzaübergabe" }
+          : { point, status: "Im Laden" };
+      if (time < visit.depart) return { point, actor: driver, status: "Zurück zum Auto" };
+    }
+    if (time < trip.home) return { point, actor: car, status: "Rückfahrt" };
+    if (time < trip.parked)
       return {
         point,
         actor: driver,

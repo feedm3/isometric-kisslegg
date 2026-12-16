@@ -15,9 +15,9 @@ class VenueLifeTests(unittest.TestCase):
         data = ROOT / "src/data"
         folder = ROOT / "public/map/pizza-express"
         manifest = json.loads((data / "venues/pizza-express.json").read_text())
-        stages = json.loads((data / "driver-journeys.json").read_text())[
+        visits = json.loads((data / "driver-journeys.json").read_text())[
             "pizza-express"
-        ]["stages"]
+        ]["visits"]
         tracks = {r["id"]: r for r in manifest["routes"]}
         poses = read_poses(folder / "actors.bin")
         codes = np.fromfile(folder / "models/frames.bin", "<i2")
@@ -59,18 +59,20 @@ class VenueLifeTests(unittest.TestCase):
             )
             return anchor, anchor + offset / manifest["models"]["density"]
 
-        before, after = stages["delivery"] + 1, stages["back"] - 1
-        driver, carried = locate_stack("pizza-express-driver", before)
-        recipient, waiting = locate_stack("pizza-recipient", before)
-        _, empty = locate_stack("pizza-express-driver", after)
-        _, delivered = locate_stack("pizza-recipient", after)
-        self.assertIsNone(waiting)
-        self.assertIsNone(empty)
-        self.assertIsNotNone(carried)
-        self.assertIsNotNone(delivered)
-        self.assertLess(recipient[0], carried[0])
-        self.assertLess(carried[0], driver[0])
-        self.assertLess(np.linalg.norm(delivered - carried), 0.25)
+        self.assertEqual(len(visits), 2)
+        for visit in visits:
+            before, after = visit["enter"] + 1, visit["back"] - 1
+            driver, carried = locate_stack("pizza-express-driver", before)
+            recipient, waiting = locate_stack("pizza-recipient", before)
+            _, empty = locate_stack("pizza-express-driver", after)
+            _, delivered = locate_stack("pizza-recipient", after)
+            self.assertIsNone(waiting)
+            self.assertIsNone(empty)
+            self.assertIsNotNone(carried)
+            self.assertIsNotNone(delivered)
+            self.assertLess(recipient[0], carried[0])
+            self.assertLess(carried[0], driver[0])
+            self.assertLess(np.linalg.norm(delivered - carried), 0.25)
 
     def test_swimmers_do_not_project_a_ground_shadow_onto_the_water(self):
         for stroke in ("swim", "breaststroke"):
