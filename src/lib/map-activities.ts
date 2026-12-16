@@ -19,6 +19,7 @@ import { lazyLoop } from "./lazy-loop";
 import type { FollowPoint } from "./map-follow";
 import { residentDiscovery, residentMinZoom } from "./resident-discoveries";
 import { driveCamera } from "./resident-drives-camera";
+import { beaverInterview } from "./scene-guide";
 import { figureZoom, objectZoom, placeZoom, storyZoom, vehicleZoom } from "./scene-visibility";
 import type { StationHandoff } from "./station";
 import type { StreetScene } from "./street-sprites";
@@ -537,6 +538,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       title,
       location,
       ambient: ![
+        beaverInterview,
         "schlossstoerche",
         "apfel-im-hut",
         "platsch-am-obersee",
@@ -556,12 +558,18 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       view:
         id === "wald-dinos"
           ? { bounds }
-          : {
-              point: id === "eisnase" ? [point[0] - 8, point[1] + 14] : point,
-              zoom:
-                id === "torflore" ? 5 : id === "platsch-am-obersee" || id === "eisnase" ? 5.75 : 6,
-              around: dressed ? sceneryBounds : undefined,
-            },
+          : id === beaverInterview
+            ? { point, zoom: 7.25, around: bounds }
+            : {
+                point: id === "eisnase" ? [point[0] - 8, point[1] + 14] : point,
+                zoom:
+                  id === "torflore"
+                    ? 5
+                    : id === "platsch-am-obersee" || id === "eisnase"
+                      ? 5.75
+                      : 6,
+                around: dressed ? sceneryBounds : undefined,
+              },
       layer: {
         bounds: [sceneryBounds ?? bounds],
         // Without scenery the box holds just the figures, so it counts as one object.

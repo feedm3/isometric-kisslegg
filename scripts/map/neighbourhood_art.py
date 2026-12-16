@@ -192,11 +192,12 @@ def person(
 ):
     """Local hands follow the pose. Airborne is in native pixels, above the feet's shadow.
 
-    With turn=-1 the head looks back over the shoulder.
+    With turn=-1 the head looks back over the shoulder. Fractional seated
+    values ease the hips and knees from standing to a crouch.
     """
     shirt, dark = COATS[shade % len(COATS) if shirt_colour is None else shirt_colour]
     skin, hair = SKINS[shade % len(SKINS)]
-    dy = 1.15 if seated else 0
+    dy = 1.15 * seated
 
     def at(a, b):
         return x + (a * facing + lean * min(1, -b / 5)) * size, y + (
@@ -220,9 +221,14 @@ def person(
     p.ground(y + airborne)
     for side in (-1, 1):
         h = side * 0.42
-        foot = h + side * step * 0.55 + (0.65 if seated else 0)
+        foot = h + side * step * 0.55 + 0.65 * seated
         # A seated knee comes out from the seat, then the shin drops to the shoe.
-        knee = (h + 0.88, -2.35) if seated else (h + 0.1 + 0.32 * airborne, -1.13)
+        knee = (h + 0.1 + 0.32 * airborne, -1.13)
+        if seated:
+            knee = tuple(
+                a * (1 - seated) + b * seated
+                for a, b in zip(knee, (h + 0.88, -2.35), strict=True)
+            )
         stroke(
             [(h, -2.5), knee, (foot, -0.23)],
             "#3c5056" if side < 0 else "#4b6269",

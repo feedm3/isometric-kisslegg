@@ -1,5 +1,7 @@
 import type { MapActivity } from "./map-activities";
 
+export const beaverInterview = "der-biber-sitzt-am-laengeren-hebel";
+
 // The order is editorial. Keep it independent of the map's draw order and the
 // surprise picker.
 const chapters = [

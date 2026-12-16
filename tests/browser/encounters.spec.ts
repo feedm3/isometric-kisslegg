@@ -3,9 +3,11 @@ import loops from "../../src/data/encounter-loops.json";
 import encounters from "../../src/data/encounters.json";
 import { painted } from "./neighbourhood-helpers";
 
+const beaver = "der-biber-sitzt-am-laengeren-hebel";
 // Published colours: the painters' poster tones after the atlas light grade
 // (`sun.tones` in scripts/map/sun.py).
 const details = [
+  [beaver, "Der Biber sitzt am längeren Hebel", [232, 44, 72]], // red microphone
   ["flunkyball", "Flunkyball – drei gegen drei", [245, 110, 49]], // ball
   ["endlich-da", "Da bist du ja!", [215, 64, 87]], // heart balloon
   ["baerenexpress", "Einmal um den Bären, bitte!", [199, 63, 56]], // locomotive
@@ -78,7 +80,7 @@ for (const [id, title, colour] of details) {
           (canvas: HTMLCanvasElement) => canvas.width / canvas.getBoundingClientRect().width,
         ),
       )
-      .toBeCloseTo(id === "flunkyball" ? 1 : 1.5, 1); // 8 or 12 detail samples per 8 CSS pixels
+      .toBeCloseTo(id === "flunkyball" || id === beaver ? 1 : 1.5, 1); // 8 or 12 detail samples per 8 CSS pixels
     for (const tier of ["actors", "close"]) {
       expect(
         responses.some((r) =>
@@ -133,6 +135,9 @@ for (const [id, title, colour] of details) {
       expect(scenery).toBeLessThan(1_000_000);
       // 48 poses of the loaded trolley each carry their own sun shadow: 72.0 KB.
       expect(bytes - scenery).toBeLessThan(73_000);
+    } else if (id === beaver) {
+      // The base and close sheets cover all 216 poses of the interview.
+      expect(bytes).toBeLessThan(140_000);
     } else if (id === "flunkyball") {
       // Two throws, 96 poses of six players with their shadows.
       expect(bytes).toBeLessThan(95_000);
@@ -317,3 +322,63 @@ test.describe("Burgermoos on Retina screens", () => {
     await expect(rail).toBeVisible();
   });
 });
+
+test("the first scene opens the interview, with the punchline folded away", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(719990));
+  await page.goto("/");
+  const first = page.getByRole("list", { name: "Szenen" }).getByRole("button").first();
+  await expect(first).toHaveAccessibleName(/Der Biber sitzt am längeren Hebel/);
+  await first.click();
+  await expect(page).toHaveURL(new RegExp(`#${beaver}$`));
+  const actor = page.locator(`canvas[data-map-activity="${beaver}"]`);
+  await expect(actor).toBeInViewport();
+  await page.waitForLoadState("networkidle");
+  const frame = () => actor.evaluate((node: HTMLCanvasElement) => node.toDataURL());
+  const afterPaint = () =>
+    page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+  const before = await frame();
+  await page.clock.setFixedTime(new Date(720010));
+  await afterPaint();
+  expect(await frame()).toBe(before);
+  const lastLine = page.getByText("Unser Mikrofon ebenfalls nicht.");
+  await expect(lastLine).toBeHidden();
+  await page.getByText("Bildschirmzeitung · Satire").click();
+  await expect(lastLine).toBeVisible();
+  await page.getByText("Bildschirmzeitung · Satire").click();
+  await page.getByRole("button", { name: "Optionen", exact: true }).click();
+  const motion = page.getByRole("switch", { name: "Leben auf der Karte" });
+  await motion.click();
+  await page.clock.setFixedTime(new Date(748000));
+  await afterPaint();
+  expect(await frame()).toBe(before);
+  await motion.click();
+  await expect.poll(frame).not.toBe(before);
+});
+
+for (const [width, height] of [
+  [320, 640],
+  [375, 550],
+]) {
+  test(`the satirical report leaves the interview visible on a ${width}×${height} phone`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.clock.setFixedTime(new Date(25000));
+    await page.goto(`/#${beaver}`);
+    const summary = page.getByText("Bildschirmzeitung · Satire");
+    await summary.click();
+    const note = page.locator(".press-note");
+    const actor = page.locator(`canvas[data-map-activity="${beaver}"]`);
+    await expect(actor).toBeInViewport();
+    await expect(note.getByText("Unser Mikrofon ebenfalls nicht.")).toBeInViewport({ ratio: 1 });
+    const article = await note.boundingBox();
+    const scene = await actor.boundingBox();
+    if (!article || !scene) throw Error("Interview missing");
+    expect(article.y + article.height).toBeLessThan(scene.y);
+  });
+}

@@ -1,4 +1,4 @@
-# Three stories on the water
+# Stories on the water
 
 The [miniatures](../scripts/map/waterside_scenes.py) depict imaginary late-summer encounters. The survey supports the setting. The characters, colours, props and action are original illustrations. Small animals, flowers and splashes are enlarged for legibility.
 
@@ -19,3 +19,23 @@ Request north-up JPEGs from the [LGL DOP20 service](https://owsproxy.lgl-bw.de/o
 | Burg · OSM way 453325369 | −1643, 1153 | 564309,5294112,564443,5294200 | `7b9880b357ee154b8293e78b4df26821fa968d21eeba792e5e83ad1b4f0be837` |
 
 The [regional OSM polygons](../data/osm/region.json.gz) give 42.4, 29.6 and 14.6 metres to the nearest mapped bank respectively. All 144 frames cleared the terrain and foreground test. The nearest published resident anchors were 602, 280 and 59 native pixels away. Checks against the existing encounter and garden anchors, venue and pedestrian poses, ducks, vehicle routes, railway and glider tracks found no overlap. [Regression tests](../scripts/map/test_waterside_scenes.py) check water clearance, separation from residents and the three contact sequences.
+
+## The interview by the railway
+
+[The local report of 27 November 2026](https://diebildschirmzeitung.de/kisslegg/sorgen-wegen-biberaktivitaeten-am-bahndamm-nach-aulendorf-haben-sogar-bruessel-erreicht-257648/)
+describes the outlet below the Hahnensteig pond. The regional OSM ditch
+crosses the railway near (−1680, 836) in local metres. The illustrated dam
+at (−1688, 869) is about 34 m upstream. The actual dam position is unverified.
+The mayor, reporter and interview are fictional. The joke is marked as satire.
+
+Rebuild with `.venv/bin/python scripts/map/encounters.py der-biber-sitzt-am-laengeren-hebel`.
+The artist uses 216 poses over 36 seconds, repeated 20 times per world loop.
+All poses cleared the regional foreground check. The last delivery leaves
+the first branch of the next cycle. The reporter takes the microphone back.
+
+At 16 samples per native pixel, the standing mayor measures 6.19 native pixels
+and the reporter including hat 6.38, against 6.1 for a garden adult and 5.39
+for a projected 1.80 m figure. The upright beaver with helmet measures 4.00.
+The 3.8-pixel barrow from lip to grips spans about a metre. The 1.05-pixel
+red windscreen is deliberately oversized (about 8 CSS pixels at zoom 6)
+so the handoff and the red spot in the dam read even on a phone.

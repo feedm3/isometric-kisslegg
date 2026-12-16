@@ -109,6 +109,13 @@ The neighbourhood uses the LGL LoD2 residential building footprints, terrain and
 
 ### Outdoor encounters
 
+The [beaver interview](docs/waterside-scenes.md#the-interview-by-the-railway)
+uses the credited OpenStreetMap ditch and LGL terrain for an illustrative
+site. The [Bildschirmzeitung report](https://diebildschirmzeitung.de/kisslegg/sorgen-wegen-biberaktivitaeten-am-bahndamm-nach-aulendorf-haben-sogar-bruessel-erreicht-257648/)
+inspired the setting and quotes Erhard Bolender in the line used as the
+scene title. The fictional press note, characters, props, animation and
+previews are original (CC BY 4.0). No press photograph or logo was used.
+
 The [Cornell Lab mallard measurements](https://www.allaboutbirds.org/guide/Mallard/id)
 guide the revised Schlosspark birds (about 62 cm long). The
 [AKC dachshund profile](https://www.akc.org/dog-breeds/dachshund/) and

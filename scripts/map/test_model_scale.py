@@ -37,7 +37,11 @@ def silhouette(key, detail=None):
 
 class ModelScaleTests(unittest.TestCase):
     def test_long_cycles_keep_decoded_sheets_under_sixteen_megabytes(self):
-        for folder in ("encounters/flunkyball", "neighbourhood/hofrennen"):
+        for folder in (
+            "encounters/flunkyball",
+            "encounters/der-biber-sitzt-am-laengeren-hebel",
+            "neighbourhood/hofrennen",
+        ):
             paths = list((ROOT / "public/map" / folder).glob("*.rgba.webp"))
             self.assertEqual(len(paths), 3)
             for path in paths:

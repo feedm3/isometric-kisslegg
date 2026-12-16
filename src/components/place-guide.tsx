@@ -20,7 +20,7 @@ import type { MapActivity } from "../lib/map-activities";
 import { mapAsset } from "../lib/map-asset";
 import type { Tracking } from "../lib/map-follow";
 import { type PlaceId, places } from "../lib/places";
-import { hiddenChapters } from "../lib/scene-guide";
+import { beaverInterview, hiddenChapters } from "../lib/scene-guide";
 
 type GuideProps = {
   activities: MapActivity[];
@@ -200,6 +200,7 @@ function SceneGuide({
       )}
       {unlocked && !count && <p>Keine Treffer. Versuch einen anderen Suchbegriff.</p>}
       <ul className="scene-list" aria-label="Szenen">
+        {listed.filter(({ id }) => id === beaverInterview).map(row)}
         {groups.map(({ id, name, Icon }) => {
           const members = listed.filter((activity) => activity.group === id);
           if (!members.length) return null;
@@ -217,7 +218,7 @@ function SceneGuide({
             </li>
           );
         })}
-        {listed.filter((activity) => !activity.group).map(row)}
+        {listed.filter((activity) => !activity.group && activity.id !== beaverInterview).map(row)}
         {results.map(({ id, title, count, scenes }) => {
           if (!count) return null;
           const Icon = chapterIcons[id];

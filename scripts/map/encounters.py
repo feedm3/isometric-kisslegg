@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import beaver_interview
 import cafe_dressing
 import cosmic_dressing
 import cosmic_scenes
@@ -316,6 +317,7 @@ SCENES = [
     ),
     *farm_scenes.SCENES,
     *waterside_scenes.SCENES,
+    *beaver_interview.SCENES,
     *village_scenes.SCENES,
     *stork_scene.SCENES,
     *market_scene.SCENES,
@@ -429,8 +431,13 @@ def bake(destination, only=()):
             terrain,
             depth,
             paint=paint,
-            frames=96 if draw is flunkyball.match else FRAMES,
-            close=8 if draw is flunkyball.match else CLOSE,
+            frames={
+                flunkyball.match: 96,
+                beaver_interview.interview: beaver_interview.FRAMES,
+            }.get(draw, FRAMES),
+            close=8
+            if draw in (flunkyball.match, beaver_interview.interview)
+            else CLOSE,
         )
         if visible < 0.99:
             raise ValueError(f"{key} lost its open site")
