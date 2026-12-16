@@ -37,7 +37,7 @@ test("two tabs share actor positions, including reload and the twelve-minute sea
   await expect(duck(page)).toBeVisible();
   expect(await position(page)).toEqual(after);
 
-  await page.getByRole("button", { name: "Ebenen", exact: true }).click();
+  await page.getByRole("button", { name: "Optionen", exact: true }).click();
   const motion = page.getByRole("switch", { name: "Leben auf der Karte" });
   await motion.click();
   await Promise.all([page, second].map((tab) => tab.clock.setFixedTime(epoch + 740_050)));

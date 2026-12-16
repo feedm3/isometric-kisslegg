@@ -72,7 +72,7 @@ test("scene rows frame their activity and keep the guide ready for the next pick
     await expect(row).toHaveAttribute("aria-current", "location");
     await page.waitForFunction(paintedFrame, sceneShots[id]);
   }
-  await page.getByRole("button", { name: "Ebenen" }).click();
+  await page.getByRole("button", { name: "Optionen" }).click();
   await expect(page.getByRole("switch", { name: "Leben auf der Karte" })).not.toBeChecked();
   await page.reload();
   await expect(scenes.locator('[aria-current="location"] strong')).toHaveText("Pizza-Tour");
@@ -111,32 +111,35 @@ test("dragging away from Parkfest keeps the map free of place pins at the same z
   await page.mouse.up();
   await expect(scene).not.toHaveAttribute("aria-current", "location");
   await expect(page.locator(".map-canvas")).not.toContainText("Neues Schloss");
-  await page.getByRole("button", { name: "Ebenen" }).click();
+  await page.getByRole("button", { name: "Optionen" }).click();
   await expect(page.getByRole("switch", { name: "Ortsnamen" })).toBeChecked();
   await expect(page.getByRole("switch", { name: "Sehenswürdigkeiten" })).toHaveCount(0);
   await expect(page).toHaveURL(/\?view=[^#]+$/);
   expect((await overview.boundingBox())?.width).toBe(scale);
 });
 
-test("the layers panel opens above the map controls on a narrow phone", async ({ page }) => {
+test("the options panel opens above the map controls on a narrow phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/");
-  const layers = page.getByRole("button", { name: "Ebenen" });
+  const options = page.getByRole("button", { name: "Optionen" });
   const discover = page.getByRole("button", { name: "Entdecken", exact: true });
   const locate = page.getByRole("button", { name: "Mein Standort" });
-  await expect(locate).toBeEnabled();
+  await expect(locate).toBeHidden();
   await expect(page.getByRole("button", { name: "Über die Karte" })).toBeInViewport({ ratio: 1 });
-  const locationBox = await locate.boundingBox();
+  const zoomBox = await page
+    .getByRole("button", { name: "Verkleinern", exact: true })
+    .boundingBox();
   const discoverBox = await discover.boundingBox();
-  const layersBox = await layers.boundingBox();
-  if (!locationBox || !discoverBox || !layersBox) throw Error("Missing map controls");
-  expect(locationBox.x + locationBox.width).toBeLessThan(discoverBox.x);
-  await layers.click();
-  const panel = page.getByRole("region", { name: "Ebenen" });
+  const optionsBox = await options.boundingBox();
+  if (!zoomBox || !discoverBox || !optionsBox) throw Error("Missing map controls");
+  expect(zoomBox.x + zoomBox.width).toBeLessThan(discoverBox.x);
+  await options.click();
+  const panel = page.getByRole("region", { name: "Optionen" });
+  await expect(locate).toBeEnabled();
   await expect(panel.getByRole("switch")).toHaveCount(2);
   const panelBox = await panel.boundingBox();
-  if (!panelBox) throw Error("Missing layers panel");
-  expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(layersBox.y);
+  if (!panelBox) throw Error("Missing options panel");
+  expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(optionsBox.y);
   await page.keyboard.press("Escape");
   await discover.click();
   await expect(page.getByRole("heading", { name: "Szenen", exact: true })).toBeVisible();

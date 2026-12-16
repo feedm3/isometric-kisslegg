@@ -50,9 +50,9 @@ and it confirms a newer release.
 
 The map opens on the Neues Schloss, the street in front of it and the weekly market. Drag, pinch, scroll or use the keyboard and zoom controls. After panning or zooming, copy the address to share the view. The `view=x,y,zoom` query stores the center in native atlas pixels and the zoom level, so another screen opens on the same spot.
 
-Open **Entdecken** and expand **Orte** to visit a place and read its details.
-The fragment in the address bar links directly to that place. Open **Ebenen**
-beside the zoom controls to change the map display. **Ortsnamen** controls
+Open **Entdecken** to browse scenes. Existing place links such as `#palace` still open their details.
+Choose **Optionen → Vollbild** to explore without controls. Tap empty ground or press Escape to bring the controls back.
+Open **Optionen** beside the zoom controls to change the map display. **Ortsnamen** controls
 clickable villages in the overview and smaller settlement labels down to
 hamlets and farmsteads. At zoom 4 and above the map hides all place names.
 **Leben auf der Karte** pauses or resumes walkers, drivers, mallards, park guests and bike-park riders. Open **Zum Parkfest** in the Neues Schloss or Schlosspark guide to see the 50-person gathering. Reduced-motion preferences start the map paused.
@@ -112,7 +112,7 @@ buildings. Drag the map or close the caption to stop following. Zooming out past
 Ordinary road trips end at the edge of the atlas. Named links reopen the scene, while
 unnamed selections share the map view where you picked them.
 
-Select **ICE**, **Arverio** or **bodo-Regionalzug** under **Szenen** to follow that train. The links `#ice`, `#arverio` and `#bodo` open the same views; `#bahnhof` also opens the ICE. ICE and Arverio enter from Wangen via Wallmusried, stop on separate tracks and continue towards Leutkirch four minutes apart. The bodo arrives from Reute, changes ends in Kißlegg and returns towards Aulendorf. The regional overview shows each formation at map scale. Drag the map to release the camera. While a train is beyond the edge of the map, the caption counts down to its return (**Kommt in 1:20**). A train due within 45 seconds is awaited where it comes out of the mist. Otherwise the view waits at the station and moves to the train when it arrives.
+Select **ICE**, **Arverio** or **bodo-Regionalzug** under **Szenen** to follow that train. The links `#ice`, `#arverio` and `#bodo` open the same views; `#bahnhof` also opens the ICE. ICE and Arverio enter from Wangen via Wallmusried, stop on separate tracks and continue towards Leutkirch four minutes apart. The bodo arrives from Reute, changes ends in Kißlegg and returns towards Aulendorf. The regional overview shows each formation at map scale. Drag the map to release the camera. A train due within 45 seconds is awaited where it comes out of the mist. Otherwise the view waits at the station and moves to the train when it arrives.
 
 Cloud shadows drift east across the whole map, and moving cars and trains
 cast shadows in the direction of the painted ones. Half barriers close with
@@ -122,7 +122,7 @@ geese cross the map in every twelve-minute loop (`#graugaense` follows one).
 
 Open **Szenen → Große Pause** or `#grundschule` for the climbing children in the primary school courtyard. **Leben auf der Karte** pauses their play.
 
-**Mein Standort** asks the browser for a single position and marks it on the
+**Optionen → Mein Standort** asks the browser for a single position and marks it on the
 surveyed ground. Visitors outside the atlas see a short hint. Locating keeps the device fix out of the URL. After you pan away,
 the address shares the new map center. Browser location access requires HTTPS or localhost.
 

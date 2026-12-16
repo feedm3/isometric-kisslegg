@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { version } from "../../package.json";
 import atlas from "../../src/data/atlas.json";
-import { homeView } from "../../src/lib/home-view";
 import { expectSameView } from "./map-view";
 
 test("desktop atlas, place links, controls and attribution", async ({ page }) => {
@@ -14,41 +13,48 @@ test("desktop atlas, place links, controls and attribution", async ({ page }) =>
   await expect(page.locator(".leaflet-tile-loaded").first()).toBeVisible();
   await expect(page.locator("canvas.vehicle").first()).toBeAttached();
   await expect(page.locator(".map-canvas")).not.toContainText("Neues Schloss");
-  await page.locator("summary").filter({ hasText: "Orte" }).click();
-  await page.getByRole("button", { name: "Neues Schloss", exact: true }).click();
-  await expect(page).toHaveURL(/#palace$/);
-  await expect(page.getByRole("heading", { name: "Neues Schloss" })).toBeVisible();
-  await page.reload();
+  await page.goto("/#palace");
   await expect(page.getByRole("heading", { name: "Neues Schloss" })).toBeVisible();
   await expect(page.locator(".map-canvas [title='Neues Schloss']")).toHaveCount(0);
   await page.getByRole("button", { name: "Über die Karte" }).click();
-  await expect(page.getByRole("dialog")).toContainText("OpenStreetMap");
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText(`Version ${version}`);
+  const app = dialog.getByRole("link", { name: /Zur Kißlegg-App/ });
+  await expect(app).toBeInViewport({ ratio: 1 });
+  await expect(app).toHaveAttribute("href", "https://www.kisslegg.app/");
+  await expect(dialog.getByText(`Version ${version}`, { exact: false })).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Fabian Dietenberger" })).toHaveAttribute(
     "href",
     "https://www.dietenberger.me/",
   );
+  const sources = dialog.getByText("Kartennachweise");
+  const credit = dialog.getByText("OpenStreetMap-Mitwirkende");
+  await expect(credit).toBeHidden();
+  await sources.press("Enter");
+  await expect(credit).toBeVisible();
+  await sources.click();
+  await expect(credit).toBeHidden();
   await dialog.getByRole("button", { name: "Schließen", exact: true }).click();
   await expect(dialog).toBeHidden();
+  await page.getByRole("button", { name: /Kartennachweise/ }).click();
+  await expect(credit).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Kißlegg – zur Kartenübersicht" }).click();
   await expect(page.getByRole("list", { name: "Szenen", exact: true })).toBeVisible();
   expect(failures).toEqual([]);
 });
 
-test("keyboard navigation opens a focused place detail and returns to scenes", async ({ page }) => {
-  await page.goto("/");
-  await page.locator("summary").filter({ hasText: "Orte" }).press("Enter");
-  await page.getByRole("button", { name: "Schaupunkt am Zellersee" }).press("Enter");
+test("a place link focuses the detail and keyboard navigation returns to scenes", async ({
+  page,
+}) => {
+  await page.goto("/#lakeside");
   const [x, y] = atlas.points.lakeside;
-  // A place link keeps the zoom of the opening view.
-  await expectSameView(page, { x, y, scale: 2 ** (homeView.zoom - atlas.nativeZoom) });
+  await expectSameView(page, { x, y, scale: 2 ** (3 - atlas.nativeZoom) });
   await expect(page.getByRole("heading", { name: "Schaupunkt am Zellersee" })).toBeFocused();
   await expect(page).toHaveURL(/#lakeside$/);
-  await page.getByRole("button", { name: "Zu den Szenen" }).click();
+  await page.getByRole("button", { name: "Zu den Szenen" }).press("Enter");
   await expect(page.getByRole("heading", { name: "Szenen" })).toBeFocused();
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.getByRole("button", { name: "Ebenen" }).click();
+  await page.getByRole("button", { name: "Optionen" }).click();
   await expect(page.getByRole("switch", { name: "Leben auf der Karte" })).not.toBeChecked();
 });
 
@@ -60,22 +66,19 @@ test("a direct story link opens details without a map pin", async ({ page }) => 
   await expect(page.getByRole("list", { name: "Szenen" })).toBeVisible();
 });
 
-test("the mobile guide opens places from the list and the unlocked search", async ({ page }) => {
+test("the mobile guide lists scenes without a separate places section", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/");
   await page.getByRole("button", { name: "Entdecken", exact: true }).click();
-  await page.locator("summary").filter({ hasText: "Orte" }).click();
-  const places = page.getByRole("list", { name: "Orte", exact: true });
-  await places.getByRole("button", { name: "Schaupunkt am Zellersee" }).click();
-  await expect(page.getByRole("heading", { name: "Schaupunkt am Zellersee" })).toBeInViewport();
-  await expect(page).toHaveURL(/#lakeside$/);
+  const guide = page.getByRole("complementary");
+  await expect(guide.getByRole("list", { name: "Szenen" })).toBeVisible();
+  await expect(guide.locator("summary").filter({ hasText: "Orte" })).toHaveCount(0);
   await page
     .getByRole("button", { name: "Kißlegg – zur Kartenübersicht" })
     .click({ clickCount: 4 });
-  await page.getByRole("searchbox").fill("altes schloss");
-  await places.getByRole("button", { name: "Altes Schloss" }).click();
-  await expect(page.getByRole("heading", { name: "Altes Schloss" })).toBeInViewport();
-  await expect(page).toHaveURL(/#castle$/);
+  await page.getByRole("searchbox").fill("pizza-tour");
+  await expect(guide.getByRole("button", { name: /Pizza-Tour/ })).toBeVisible();
+  await expect(guide.getByRole("list", { name: "Orte" })).toHaveCount(0);
 });
 
 test("the regional overview zooms into the selected village", async ({ page }) => {
@@ -100,10 +103,48 @@ test("settlement names yield to close views and respect the layer switch", async
   await expect(page.locator(".settlement-name, .village-pin")).toHaveCount(0);
   await page.getByRole("button", { name: "Verkleinern", exact: true }).click();
   await expect(name).toBeInViewport();
-  await page.getByRole("button", { name: "Ebenen" }).click();
+  await page.getByRole("button", { name: "Optionen" }).click();
   const names = page.getByRole("switch", { name: "Ortsnamen" });
   await names.click();
   await expect(name).toHaveCount(0);
   await names.click();
   await expect(name).toBeInViewport();
+});
+
+test("fullscreen preserves the camera through zoom and restores the guide on Escape", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?view=1086,-42,3.5");
+  const options = page.getByRole("button", { name: "Optionen" });
+  await options.click();
+  await page.getByRole("button", { name: "Vollbild", exact: true }).press("Enter");
+  await expect(page.getByRole("complementary")).toBeHidden();
+  await expectSameView(page, { x: 1086, y: -42, scale: Math.SQRT2 });
+  await page.mouse.dblclick(720, 450);
+  await expectSameView(page, { x: 1086, y: -42, scale: 2 });
+  await expect(options).toBeHidden();
+  await page.getByRole("button", { name: "Vollbild beenden" }).focus();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".map-canvas")).toBeFocused();
+  await expect(options).toBeVisible();
+  await expect(page.getByRole("complementary")).toBeVisible();
+  await expectSameView(page, { x: 1086, y: -42, scale: 2 });
+});
+
+test("the small phone dialog fits and the attribution shortcut opens at the sources", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/");
+  await page.getByRole("button", { name: /Kartennachweise/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Luftbilder und Vermessungsdaten")).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Über die Karte" }).click();
+  await expect(dialog.getByText("Luftbilder und Vermessungsdaten")).toBeHidden();
+  await expect(dialog.getByRole("link", { name: /Zur Kißlegg-App/ })).toBeInViewport({ ratio: 1 });
+  await expect(dialog.getByRole("button", { name: "Schließen", exact: true })).toBeInViewport({
+    ratio: 1,
+  });
 });

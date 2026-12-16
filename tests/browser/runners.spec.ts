@@ -71,7 +71,7 @@ test("the park run keeps its base art on a failed upgrade and rejoins live time"
           .data.filter((x, i) => i % 4 === 3 && x === 255).length,
     ),
   ).toBeGreaterThan(20);
-  await page.getByRole("button", { name: "Ebenen", exact: true }).click();
+  await page.getByRole("button", { name: "Optionen", exact: true }).click();
   const motion = page.getByRole("switch", { name: "Leben auf der Karte" });
   await motion.click();
   const paused = await at();

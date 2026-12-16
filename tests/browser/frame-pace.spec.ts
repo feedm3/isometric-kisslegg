@@ -80,7 +80,7 @@ test("a low-memory phone steps road traffic at 30 Hz on the shared clock", async
 
   // Pausing and resuming returns both phones to the same live pose.
   for (const tab of [page, referencePage]) {
-    await tab.getByRole("button", { name: "Ebenen", exact: true }).click();
+    await tab.getByRole("button", { name: "Optionen", exact: true }).click();
     await tab.getByRole("switch", { name: "Leben auf der Karte" }).click();
   }
   const paused = await slow.position();

@@ -29,7 +29,6 @@ type GuideProps = {
   tracking: Tracking;
   watch: (activity: MapActivity) => void;
   selected: PlaceId | null;
-  openPlace: (id: PlaceId) => void;
   showScenes: () => void;
 };
 
@@ -145,9 +144,8 @@ function revealSelection(button: HTMLButtonElement | null) {
 function SceneGuide({
   activities,
   unlocked,
-  openPlace,
   ...actions
-}: SceneProps & Pick<GuideProps, "activities" | "unlocked" | "openPlace">) {
+}: SceneProps & Pick<GuideProps, "activities" | "unlocked">) {
   const [query, setQuery] = useState("");
   const term = query.trim().toLowerCase().replaceAll("ß", "ss");
   const chapters = useMemo(
@@ -157,9 +155,6 @@ function SceneGuide({
 
   const picks = useRef<HTMLDetailsElement>(null);
   const includesTerm = (text: string) => text.toLowerCase().replaceAll("ß", "ss").includes(term);
-  const destinations = places.filter(
-    (place) => (place.group === "landmark" || place.listed !== false) && includesTerm(place.name),
-  );
   const matches = (activity: MapActivity) =>
     includesTerm(`${activity.title} ${activity.location} ${activity.id.replaceAll("-", " ")}`);
   const listed = activities.filter((activity) => !activity.ambient && matches(activity));
@@ -167,8 +162,7 @@ function SceneGuide({
     const scenes = chapter.scenes.filter(matches);
     return { ...chapter, scenes, count: scenes.length };
   });
-  const count =
-    destinations.length + listed.length + results.reduce((n, section) => n + section.count, 0);
+  const count = listed.length + results.reduce((n, section) => n + section.count, 0);
 
   function jumpToPicks() {
     const section = picks.current;
@@ -187,8 +181,8 @@ function SceneGuide({
           <Search size={16} aria-hidden="true" />
           <input
             type="search"
-            aria-label="Szene oder Ort suchen"
-            placeholder="Szene oder Ort"
+            aria-label="Szene suchen"
+            placeholder="Szene"
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
@@ -205,32 +199,6 @@ function SceneGuide({
         </button>
       )}
       {unlocked && !count && <p>Keine Treffer. Versuch einen anderen Suchbegriff.</p>}
-      {destinations.length > 0 && (
-        <div className="scene-section">
-          <details open={!!term}>
-            <summary className="chapter-heading">
-              <MapPin size={17} aria-hidden="true" />
-              Orte
-              <span className="chapter-count">{destinations.length}</span>
-              <ChevronDown className="chapter-chevron" size={16} aria-hidden="true" />
-            </summary>
-            <ul aria-label="Orte">
-              {destinations.map((place) => (
-                <li key={place.id}>
-                  <button
-                    type="button"
-                    className="place-row destination-row"
-                    onClick={() => openPlace(place.id)}
-                  >
-                    <strong>{place.name}</strong>
-                    <ChevronRight className="chapter-chevron" size={16} aria-hidden="true" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </details>
-        </div>
-      )}
       <ul className="scene-list" aria-label="Szenen">
         {groups.map(({ id, name, Icon }) => {
           const members = listed.filter((activity) => activity.group === id);
@@ -281,7 +249,6 @@ function SceneGuide({
 
 export function PlaceGuide({
   selected,
-  openPlace,
   showScenes,
   activities,
   unlocked,
@@ -332,7 +299,6 @@ export function PlaceGuide({
   return (
     <section className="place-index">
       <SceneGuide
-        openPlace={openPlace}
         unlocked={unlocked}
         activities={activities}
         watched={watched}

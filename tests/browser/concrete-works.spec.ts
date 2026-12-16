@@ -52,7 +52,7 @@ test("the loading bay keeps its base while detail arrives and the shift follows 
   await expect(mixer).toBeInViewport();
   const pose = () => mixer.evaluate((actor: HTMLElement) => actor.style.transform);
   const stopped = await pose();
-  await page.getByRole("button", { name: "Ebenen" }).click();
+  await page.getByRole("button", { name: "Optionen" }).click();
   const motion = page.getByRole("switch", { name: "Leben auf der Karte" });
   await expect(motion).not.toBeChecked();
   await motion.click();

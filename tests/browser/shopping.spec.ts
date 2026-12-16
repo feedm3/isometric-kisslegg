@@ -31,7 +31,7 @@ test("each shop frames its own customers and loads its close-up forecourt on dem
 
   for (const key of ["aldi", "feneberg", "edeka", "netto"] as const) {
     await page.goto(`/#einkauf-${key}`);
-    await expect(page.locator(".drive-follow")).toContainText("Zu Fuß zum Eingang");
+    await expect(page.locator(".drive-follow")).toHaveText(/^Einkauf bei /);
     const driver = page.locator(`[data-route="${key}-driver"]`);
     await expect(driver).toBeInViewport();
     await page.goto(`/?view=${shopping[key].point.join(",")},6`);
@@ -89,7 +89,7 @@ test("the ALDI driver enters the shop and comes back before the car leaves its b
     );
   const bay = await carPosition();
   await expect.poll(driverPainted).toBe(true);
-  await page.getByRole("button", { name: "Ebenen" }).click();
+  await page.getByRole("button", { name: "Optionen" }).click();
   await page.getByRole("switch", { name: "Leben auf der Karte" }).click();
   await page.clock.fastForward(25000);
   await expect.poll(driverPainted).toBe(false);

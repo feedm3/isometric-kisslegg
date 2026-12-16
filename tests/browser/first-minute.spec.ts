@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import encounters from "../../src/data/encounters.json";
 import party from "../../src/data/party.json";
 import station from "../../src/data/station.json";
-import { arrival, arrivalLabel } from "../../src/lib/arrival";
+import { arrival } from "../../src/lib/arrival";
 import { homeView } from "../../src/lib/home-view";
 import { openingRolls, openingScenes } from "../../src/lib/surprise";
 import { trains } from "../../src/lib/train-routes";
@@ -24,33 +24,30 @@ test("a train link shortly before arrival waits where the ICE comes out of the m
   await page.clock.setFixedTime(epoch + opened * 1000);
   await page.goto("/#ice");
   const caption = page.locator(".drive-follow");
-  await expect(caption.locator("strong")).toHaveText("ICE");
-  await expect(caption.locator("span")).toHaveText(arrivalLabel(left));
+  await expect(caption).toHaveText("ICE");
   const pickup = ice.followPoint(opened + left + 0.1);
   if (!pickup) throw Error("The ICE does not arrive");
   await expectSameView(page, { x: pickup[0], y: pickup[1], scale: followScale });
 
-  // The countdown follows the clock and ends when the camera takes over.
+  // The camera stays at the pickup until the train arrives.
   await page.clock.setFixedTime(epoch + (opened + 10) * 1000);
-  await expect(caption.locator("span")).toHaveText(arrivalLabel(left - 10));
   await expectSameView(page, { x: pickup[0], y: pickup[1], scale: followScale });
   const following = opened + left + 6;
   await page.clock.setFixedTime(epoch + following * 1000);
-  await expect(caption.locator("span")).toHaveText("Wallmusried · Bahnhof Kißlegg");
   const train = ice.followPoint(following);
   if (!train) throw Error("The ICE left again");
   expect(Math.hypot(train[0] - pickup[0], train[1] - pickup[1])).toBeGreaterThan(40);
   await expectSameView(page, { x: train[0], y: train[1], scale: followScale });
+  await expect(caption).toHaveText("ICE");
 });
 
-test("a train link long before arrival counts down at the station", async ({ page }) => {
+test("a train link long before arrival waits at the station", async ({ page }) => {
   const opened = 150;
   const left = wait(opened);
   expect(left).toBeGreaterThan(100);
   await page.clock.setFixedTime(epoch + opened * 1000);
   await page.goto("/#ice");
-  await expect(page.locator(".drive-follow span")).toHaveText(arrivalLabel(left));
-  await expect(page.locator(".drive-follow span")).toHaveText(/^Kommt in 1:\d\d$/);
+  await expect(page.locator(".drive-follow")).toHaveText("ICE");
   await expectSameView(page, { x: station.point[0], y: station.point[1], scale: followScale });
 });
 

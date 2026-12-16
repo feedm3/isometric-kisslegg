@@ -97,11 +97,12 @@ test("locating keeps the device fix out of copied and reloaded URLs", async ({ p
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({ longitude: 9.881945, latitude: 47.788673 });
   await page.goto("/?from=friend&view=1086,-42,3.5");
+  await page.getByRole("button", { name: "Optionen" }).click();
   await page.getByRole("button", { name: "Mein Standort" }).click();
   await expect(page.locator(".current-location")).toBeInViewport();
   await page.locator(".map-canvas").focus();
   await page.keyboard.press("Control+ArrowRight");
-  await page.getByRole("button", { name: "Mein Standort" }).focus();
+  await page.getByRole("button", { name: "Optionen" }).focus();
   await page.keyboard.press("ArrowRight");
   await page.getByRole("button", { name: "Vergrößern", exact: true }).click();
   await page.setViewportSize({ width: 980, height: 680 });

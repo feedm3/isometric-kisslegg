@@ -80,7 +80,7 @@ for (const drive of drives) {
     await page.goto(`/#${drive.id}`);
     const selected = page.locator(car(drive.id));
     const status = page.locator(".drive-follow");
-    await expect(status).toContainText(drive.title);
+    await expect(status).toHaveText(drive.title);
     await expect
       .poll(async () => {
         await page.clock.runFor(64);
@@ -119,7 +119,7 @@ for (const drive of drives) {
       await page.clock.runFor(64);
       elapsed += 64;
       await expect(selected).toBeInViewport();
-      await expect(status).toContainText(drive.title);
+      await expect(status).toHaveText(drive.title);
       // The clock opens one second into the world cycle. During a visit the
       // driver (or the shop entrance) is in the centre and the car stays put.
       const walk = drive.walking;
@@ -142,7 +142,6 @@ for (const drive of drives) {
       expect(centreError).toBeLessThan(12);
       visited.add(await position());
       if ("stop" in visit && visit.stop) {
-        await expect(status).toContainText(visit.stop.label);
         const parked = await position();
         await page.clock.runFor(160);
         elapsed += 160;

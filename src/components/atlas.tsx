@@ -12,7 +12,6 @@ import { type PlaceId, places } from "../lib/places";
 import type { RouteState } from "../lib/route-preview";
 import { ActivityCaption } from "./activity-caption";
 import { AtlasInfo } from "./atlas-info";
-import { LocationControl } from "./location-control";
 import { PlaceGuide } from "./place-guide";
 import { RouteTimeline } from "./route-timeline";
 import { EditorTools, SceneEditor } from "./scene-editor";
@@ -51,7 +50,7 @@ export default function Atlas({
   const [activities, setActivities] = useState<MapActivity[] | null>(null);
   const { unlocked, celebrating, tryUnlock } = useSceneUnlock();
   const [tracking, setTracking] = useState<Tracking>(false);
-  const [driveStatus, setDriveStatus] = useState<string | null>(null);
+  const [fullscreen, setFullscreen] = useState(false);
   const [watchedActivity, setWatchedActivity] = useState<MapActivity | null>(null);
   const placeIdeas = useCallback((value: boolean) => {
     api.current?.editor?.setPlacing(value);
@@ -111,6 +110,7 @@ export default function Atlas({
       api.current?.motion(!motion.matches);
     }
     function syncLocation(moveCamera: boolean) {
+      setFullscreen(false);
       const { target, view } = readMapLink(new URL(window.location.href));
       const activity = api.current?.activities.find((entry) => entry.id === target);
       const id = places.find((p) => p.id === target)?.id;
@@ -138,7 +138,7 @@ export default function Atlas({
         initialView: view,
         pickActivity: openActivity,
         routeChanged: setRoute,
-        driveChanged: setDriveStatus,
+        emptyTap: () => setFullscreen(false),
         village: () => {
           replaceMapTarget("");
           select(null);
@@ -154,10 +154,7 @@ export default function Atlas({
             if (previous.includes(message) === failed) return previous;
             return failed ? [...previous, message] : previous.filter((entry) => entry !== message);
           }),
-        trackingChanged: (state) => {
-          setTracking(state);
-          if (!state) setDriveStatus(null);
-        },
+        trackingChanged: setTracking,
         zoomChanged: (a, b) => setZoom([a, b]),
       });
       api.current = map;
@@ -183,6 +180,21 @@ export default function Atlas({
   useEffect(() => {
     if (ready) api.current?.showNames(labels);
   }, [ready, labels]);
+  function showInfo(showCredits: boolean) {
+    const dialog = info.current;
+    if (!dialog) return;
+    const credits = dialog.querySelector("details");
+    if (credits) credits.open = showCredits;
+    dialog.showModal();
+    if (showCredits && credits) {
+      credits.querySelector("summary")?.focus({ preventScroll: true });
+      credits.scrollIntoView({ block: "start" });
+    } else dialog.scrollTop = 0;
+  }
+  const exitFullscreen = useCallback(() => {
+    setFullscreen(false);
+    host.current?.focus({ preventScroll: true });
+  }, []);
   function dismiss() {
     api.current?.saveView();
     setWatchedActivity(null);
@@ -202,7 +214,10 @@ export default function Atlas({
     api.current?.showTownOverview();
   }
   return (
-    <main className={editor ? (placing ? "atlas editing placing" : "atlas editing") : "atlas"}>
+    <main
+      data-fullscreen={fullscreen || undefined}
+      className={editor ? (placing ? "atlas editing placing" : "atlas editing") : "atlas"}
+    >
       <header className="masthead">
         <button
           type="button"
@@ -240,7 +255,7 @@ export default function Atlas({
           type="button"
           className="info-button"
           aria-label="Über die Karte"
-          onClick={() => info.current?.showModal()}
+          onClick={() => showInfo(false)}
         >
           <Info size={17} />
           <span>Über die Karte</span>
@@ -274,7 +289,8 @@ export default function Atlas({
                 : "Karte wird geladen …"}
             </div>
           )}
-          {releaseChanged && (
+          <FullscreenExit active={fullscreen} exit={exitFullscreen} />
+          {releaseChanged && !fullscreen && (
             <div className="release-notice" role="status">
               Eine neue Kartenversion ist verfügbar.
               <button type="button" onClick={() => window.location.reload()}>
@@ -307,15 +323,18 @@ export default function Atlas({
               dismiss={dismiss}
             />
           ) : (
-            <ActivityCaption
-              activity={watchedActivity}
-              tracking={tracking}
-              driveStatus={tracking ? driveStatus : null}
-              dismiss={dismiss}
-            />
+            <ActivityCaption activity={watchedActivity} tracking={tracking} dismiss={dismiss} />
           )}
           <div className="map-tools">
             <ViewOptions
+              enterFullscreen={
+                editor
+                  ? undefined
+                  : () => {
+                      setFullscreen(true);
+                      host.current?.focus({ preventScroll: true });
+                    }
+              }
               labels={labels}
               playing={route?.playing ?? playing}
               ready={ready}
@@ -327,6 +346,15 @@ export default function Atlas({
                 }
                 api.current?.motion(!playing);
                 setPlaying(!playing);
+              }}
+              showLocation={(point) => {
+                if (point) {
+                  replaceMapTarget("");
+                  select(null);
+                  setWatchedActivity(null);
+                  setDrawer(false);
+                }
+                api.current?.locate(point);
               }}
             />
             <div className="zoom-tools">
@@ -347,18 +375,6 @@ export default function Atlas({
                 <Minus />
               </button>
             </div>
-            <LocationControl
-              ready={ready}
-              show={(point) => {
-                if (point) {
-                  replaceMapTarget("");
-                  select(null);
-                  setWatchedActivity(null);
-                  setDrawer(false);
-                }
-                api.current?.locate(point);
-              }}
-            />
           </div>
           <div className="scene-errors" aria-live="polite" aria-atomic="true">
             {sceneErrors.map((message) => (
@@ -366,9 +382,13 @@ export default function Atlas({
             ))}
           </div>
           <div className="map-footer">
-            <button type="button" onClick={() => info.current?.showModal()}>
-              © OpenStreetMap-Mitwirkende · LGL-BW · Kartennachweise
-            </button>
+            {fullscreen ? (
+              <small>© OpenStreetMap-Mitwirkende · LGL-BW</small>
+            ) : (
+              <button type="button" onClick={() => showInfo(true)}>
+                © OpenStreetMap-Mitwirkende · LGL-BW · Kartennachweise
+              </button>
+            )}
           </div>
           <button
             type="button"
@@ -414,7 +434,6 @@ export default function Atlas({
           ) : (
             <PlaceGuide
               selected={selected}
-              openPlace={openPlace}
               activities={activities ?? []}
               unlocked={unlocked}
               tracking={tracking}
@@ -436,5 +455,38 @@ export default function Atlas({
       </div>
       <AtlasInfo dialogRef={info} version={version} />
     </main>
+  );
+}
+
+function FullscreenExit({ active, exit }: { active: boolean; exit: () => void }) {
+  const [hint, setHint] = useState(false);
+  useEffect(() => {
+    if (!active) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") exit();
+    }
+    setHint(true);
+    const timeout = window.setTimeout(() => setHint(false), 3500);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.clearTimeout(timeout);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [active, exit]);
+  return (
+    <>
+      <div aria-live="polite">
+        {active && hint && (
+          <div className="fullscreen-hint">
+            Zum Beenden auf eine freie Stelle tippen oder Esc drücken.
+          </div>
+        )}
+      </div>
+      {active && (
+        <button type="button" className="fullscreen-exit" onClick={exit}>
+          Vollbild beenden
+        </button>
+      )}
+    </>
   );
 }

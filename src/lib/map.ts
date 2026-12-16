@@ -3,7 +3,6 @@ import atlas from "../data/atlas.json";
 import footprint from "../data/footprint.json";
 import region from "../data/region.json";
 import settlements from "../data/settlements.json";
-import { arrivalLabel } from "./arrival";
 import { CloudDetail } from "./cloud-detail";
 import { cloudShadows } from "./cloud-shadows";
 import { homeView } from "./home-view";
@@ -206,7 +205,7 @@ type Options = {
   initialView: MapView | null;
   pickActivity: (activity: MapActivity) => void;
   routeChanged: (state: RouteState | null) => void;
-  driveChanged: (status: string) => void;
+  emptyTap: () => void;
   village: () => void;
   manualPan: () => void;
   sceneError: (message: string, failed: boolean) => void;
@@ -410,7 +409,7 @@ export function createMap(node: HTMLElement, options: Options) {
     // When switching vehicles, inspect the instant the user picked on the map.
     const pickedTime = route && activity.picked ? clock.seconds() : undefined;
     navigate(() => {
-      const { view, pointAt, drive, storyAt } = activity;
+      const { view, pointAt, storyAt } = activity;
       const scene = activities.find((entry) => entry.id === activity.id);
       // A place outlasts its figures on the way out. Follow them only while they show.
       const minZoom = Math.max(
@@ -446,27 +445,9 @@ export function createMap(node: HTMLElement, options: Options) {
         map.setView(coord(inAtlas ? point : (pickup ?? view.point)), zoom, { animate: false });
         if (!activity.id) saveView();
         if (pointAt) {
-          let previous: string | undefined;
           tracking.start((time) => {
             const story = storyAt?.(time);
-            let status = story?.status;
-            if (!story && drive) {
-              const local = (time + drive.phase) % drive.period;
-              status =
-                drive.stops.find((s) => local >= s.start && local < s.end)?.label ?? "Unterwegs";
-            }
-            if (status && previous !== status) {
-              previous = status;
-              options.driveChanged(status);
-            }
             const target = story?.point ?? pointAt(time);
-            // Count down to an actor that is away, then show its place again.
-            const left = target ? 0 : (activity.arrival?.(time) ?? 0);
-            const due = left > 0 && Number.isFinite(left) ? arrivalLabel(left) : "";
-            if (activity.arrival && !story && !drive && previous !== due) {
-              previous = due;
-              options.driveChanged(due);
-            }
             if (target && containsPoint(target[0], target[1]))
               selection.show(target, !story || !!story.actor);
             else selection.hide();
@@ -492,7 +473,7 @@ export function createMap(node: HTMLElement, options: Options) {
     () => !placing,
   );
   map.on("click", (event: L.LeafletMouseEvent) =>
-    pick.click(event.originalEvent, () => {
+    pick.click(event.originalEvent, options.emptyTap, () => {
       if (map.doubleClickZoom.enabled())
         map.setZoomAround(event.containerPoint, map.getZoom() + (map.options.zoomDelta ?? 0.5));
     }),

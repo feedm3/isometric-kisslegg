@@ -41,12 +41,12 @@ test("the guide finds each moving train after time away and preserves a paused j
   }
 
   const start = await visit("ice", "ICE");
-  await page.getByRole("button", { name: "Ebenen" }).click();
+  await page.getByRole("button", { name: "Optionen" }).click();
   await motion.click();
   await page.getByRole("button", { name: "Kißlegg – zur Kartenübersicht" }).click();
   await expect(page.locator(".train-car").first()).toBeHidden();
   await page.clock.setFixedTime(new Date(+epoch + 75_000));
-  await page.getByRole("button", { name: "Ebenen" }).click();
+  await page.getByRole("button", { name: "Optionen" }).click();
   await motion.click();
   await visit("arverio", "Arverio");
   await visit("bodo", "bodo-Regionalzug");
@@ -75,7 +75,7 @@ for (const [id, title, timeAtTurnback, timeUnderCloud, cars] of [
     await expect(row).toContainText("Wartet");
     const formation = page.locator(`.rural-coach[data-route="${id}"]:visible`);
     await expect(formation).toHaveCount(0);
-    await page.getByRole("button", { name: "Ebenen" }).click();
+    await page.getByRole("button", { name: "Optionen" }).click();
     const motion = page.getByRole("switch", { name: "Leben auf der Karte" });
     await expect(motion).not.toBeChecked();
     await page.clock.setFixedTime(new Date(+epoch + timeUnderCloud * 1000));
@@ -102,7 +102,7 @@ test("following the ICE keeps the countryside consist in view and releases the c
   await expect(page.locator("canvas.train-car").first()).toBeVisible();
   const follow = page.getByRole("button", { name: /^ICE / });
   await expect(follow).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Ebenen" }).click();
+  await page.getByRole("button", { name: "Optionen" }).click();
   await page.getByRole("switch", { name: "Leben auf der Karte" }).click();
   await page.clock.fastForward(108000);
   const remote = page.locator('.rural-coach[data-route="ice"]');

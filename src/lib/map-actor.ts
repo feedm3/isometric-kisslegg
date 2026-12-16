@@ -201,6 +201,8 @@ export function actorPicker(
   // whether the gesture was a click, a drag or a pinch.
   let press: MapActivity | null | undefined;
   let nearby = false;
+  const pane = node.querySelector(".leaflet-map-pane");
+  let catchingPan = false;
   let firstTap: { x: number; y: number } | undefined;
   let secondTap = false;
   let pending: number | undefined;
@@ -226,6 +228,8 @@ export function actorPicker(
   node.addEventListener(
     "pointerdown",
     (event) => {
+      // A tap that arrests a fling should leave the controls hidden.
+      catchingPan = !!pane?.classList.contains("leaflet-pan-anim");
       const hit =
         enabled() && event.isPrimary && event.button === 0 ? actorAt(node, event) : undefined;
       press = resolve(hit?.canvas) ?? null;
@@ -263,7 +267,7 @@ export function actorPicker(
     },
     { signal },
   );
-  function click(event: MouseEvent, zoom: () => void) {
+  function click(event: MouseEvent, emptyTap: () => void, zoom: () => void) {
     if (!enabled()) return;
     const activity = press === undefined ? resolve(actorAt(node, event)?.canvas) : press;
     press = undefined;
@@ -274,14 +278,16 @@ export function actorPicker(
       pending = window.setTimeout(zoom, 60);
       return;
     }
-    if (!activity) return;
-    // Leaflet recognizes a double tap within 200 ms. Only wait when the
-    // enlarged touch target found an actor beyond its painted pixels.
-    if (nearby) {
+    if (!activity && (catchingPan || event.detail >= 2)) return;
+    // Give double-tap zoom priority on empty ground and near an actor.
+    // A direct hit on painted pixels still selects immediately.
+    if (!activity || nearby) {
       firstTap = { x: event.clientX, y: event.clientY };
       pending = window.setTimeout(() => {
         firstTap = undefined;
-        if (enabled()) pick(activity);
+        if (!enabled()) return;
+        if (activity) pick(activity);
+        else emptyTap();
       }, 220);
     } else pick(activity);
   }

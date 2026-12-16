@@ -125,7 +125,7 @@ test("geese fly on the world clock, stop with the map and cross the seam", async
   expect(second.x - first.x).toBeGreaterThan(30);
 
   // A paused map freezes the flight and the wing beat on the same world second.
-  await page.getByRole("button", { name: "Ebenen", exact: true }).click();
+  await page.getByRole("button", { name: "Optionen", exact: true }).click();
   const motion = page.getByRole("switch", { name: "Leben auf der Karte" });
   await motion.click();
   await expect.poll(async () => (await skein(page)).states).toEqual(["paused", "paused"]);

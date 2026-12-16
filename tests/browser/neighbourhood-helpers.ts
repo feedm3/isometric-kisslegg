@@ -31,7 +31,7 @@ export async function stopTime(page: Page) {
 }
 
 export async function toggleMotion(page: Page) {
-  await page.getByRole("button", { name: "Ebenen", exact: true }).click();
+  await page.getByRole("button", { name: "Optionen", exact: true }).click();
   await page.getByRole("switch", { name: "Leben auf der Karte" }).click();
   await page.keyboard.press("Escape");
 }

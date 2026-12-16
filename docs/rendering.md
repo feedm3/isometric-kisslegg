@@ -182,8 +182,8 @@ settlement. For historical details, link the municipality, the operator or the
 regional tourism office. Rebuild the atlas to update projected positions and
 thumbnails.
 
-The sidebar groups landmarks and listed stories under **Orte**. Direct links
-also open unlisted stories. These destinations have no map pins. The overview
+The sidebar lists scenes. Landmarks and stories remain accessible by direct
+link and have no map pins. The overview
 shows clickable village names below zoom 0.75. Smaller settlement names
 appear from zoom −1.75, subject to spacing, and disappear at zoom 4.
 
@@ -937,7 +937,7 @@ The neighbourhood has 35 surveyed residential buildings with a ground-footprint 
 
 After building the town height and depth caches, use `.venv/bin/python scripts/map/neighbourhood.py` to reproduce the household inventory, activity views, animation manifests and WebP sheets. To add a discovery, define its miniature in [neighbourhood_art.py](../scripts/map/neighbourhood_art.py) and associate its ID and period with a surveyed house in [neighbourhood.py](../scripts/map/neighbourhood.py). The site selector checks foreground visibility and surface evidence at the foot anchor. Flowers need planted ground, quiet activities need a side or back garden, and sweeping needs a front or side court with a clear patch of paving. Inspect the exported scene at zoom 6 and watch a complete cycle. A fixed household stores its ground anchor once. All artwork densities share that anchor and the same animation phase.
 
-The four neighbourhood drives start in the same district. A selected car keeps its identity on the road, in its parking space and on returning home. The Feierabendrunde and Gartenfest repeat every 180 seconds, the Sonntagsrunde every 360 seconds and the Herrenstraße shopping trip every 720 seconds. The camera and follow caption use the same local timetable, including its parking intervals. Use `.venv/bin/python scripts/map/resident_drives.py` to rebuild from the local survey cells and road extract. A new trip needs a connected outward and return route, a bay at each stop and a walking route for an errand or visit. The generator checks each pair across the 720-second world loop. It checks clearance continuously between consecutive baked poses, including the heading change halfway through each segment and the rounding of their ground anchors. It also checks that the car stays in its parking bay throughout every advertised stop. The browser suite exercises stop, resume, drive selection and a full cycle.
+The four neighbourhood drives start in the same district. A selected car keeps its identity on the road, in its parking space and on returning home. The Feierabendrunde and Gartenfest repeat every 180 seconds, the Sonntagsrunde every 360 seconds and the Herrenstraße shopping trip every 720 seconds. The camera follows the local timetable through parking intervals. The caption shows the scene title throughout. Use `.venv/bin/python scripts/map/resident_drives.py` to rebuild from the local survey cells and road extract. A new trip needs a connected outward and return route, a bay at each stop and a walking route for an errand or visit. The generator checks each pair across the 720-second world loop. It checks clearance continuously between consecutive baked poses, including the heading change halfway through each segment and the rounding of their ground anchors. It also checks that the car stays in its parking bay throughout every advertised stop. The browser suite exercises stop, resume, drive selection and a full cycle.
 
 Compare the touched district and an unrelated view before adding more streets. The [mobile measurements and reproduction commands](neighbourhood-performance.md) cover cold and repeat visits, touch panning, a moving follow camera, and extra on-screen garden artwork.
 
@@ -1226,8 +1226,7 @@ party, the street in front of it and the weekly market on a 390 × 780 phone.
 The static opening and Leaflet share that camera, so keep the centre on a
 whole screen pixel at the opening zoom. A followed train that leaves the map
 reports the seconds until the camera can pick it up again through
-[arrival.ts](../src/lib/arrival.ts). The caption counts down on the map
-clock. A link opened up to 45 seconds before the return waits at the pick-up
+[arrival.ts](../src/lib/arrival.ts). A link opened up to 45 seconds before the return waits at the pick-up
 point. The dice draw their first three rolls from `openingScenes` in
 [surprise.ts](../src/lib/surprise.ts), subject to the usual presence checks.
 [first-minute.spec.ts](../tests/browser/first-minute.spec.ts) covers all three.

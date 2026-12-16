@@ -20,7 +20,7 @@ test("the next club glider reaches the launch while Wallmusried is offscreen", a
   await page.getByRole("button", { name: /Parkfest mit Livemusik/ }).click();
   await expect(ask).toBeHidden();
   expect(await ask.evaluate((c: HTMLCanvasElement) => c.width)).toBe(1);
-  await page.getByRole("button", { name: "Ebenen" }).click();
+  await page.getByRole("button", { name: "Optionen" }).click();
   const motion = page.getByRole("switch", { name: "Leben auf der Karte" });
   await motion.click();
   await page.clock.setFixedTime(new Date(+epoch + 80_000));

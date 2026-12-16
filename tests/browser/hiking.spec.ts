@@ -55,7 +55,7 @@ test("family pauses, resumes live time and can return with only fallback artwork
   const child = page.locator('[data-route="burgermoos-56699497-1"]');
   const at = () => child.evaluate((canvas: HTMLCanvasElement) => canvas.style.transform);
   await expect(child).toBeInViewport();
-  await page.getByRole("button", { name: "Ebenen", exact: true }).click();
+  await page.getByRole("button", { name: "Optionen", exact: true }).click();
   const motion = page.getByRole("switch", { name: "Leben auf der Karte" });
   await motion.click();
   const still = await at();

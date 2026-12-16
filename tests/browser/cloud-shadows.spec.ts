@@ -62,7 +62,7 @@ test("two views shade the same field and the shade drifts east with the world cl
 
   // 36 seconds later the same shade lies 5 % of a period further east.
   await page.clock.setFixedTime(epoch + 136_000);
-  await page.getByRole("button", { name: "Ebenen", exact: true }).click();
+  await page.getByRole("button", { name: "Optionen", exact: true }).click();
   const motion = page.getByRole("switch", { name: "Leben auf der Karte" });
   await motion.click();
   await expect

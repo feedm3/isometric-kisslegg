@@ -30,9 +30,3 @@ export function arrival(pointAt: PointAt) {
     return wait;
   };
 }
-
-// "Kommt in 1:20". The last second reads 0:01, never 0:00.
-export function arrivalLabel(seconds: number) {
-  const whole = Math.max(1, Math.ceil(seconds));
-  return `Kommt in ${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
-}

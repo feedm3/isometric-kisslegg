@@ -25,7 +25,7 @@ for (const [id, name, launch] of [
     const control = page.getByRole("button", { name: new RegExp(`^${name} `) });
     await expect(control).toHaveAttribute("aria-pressed", "true");
     await expect.poll(centreError).toBeLessThan(3);
-    await page.getByRole("button", { name: "Ebenen" }).click();
+    await page.getByRole("button", { name: "Optionen" }).click();
     const motion = page.getByRole("switch", { name: "Leben auf der Karte" });
     await motion.click();
     await page.clock.fastForward(24_000);
@@ -41,7 +41,7 @@ for (const [id, name, launch] of [
     await expect(control).toHaveAttribute("aria-pressed", "false");
     await expect(page).toHaveURL(/\?view=[^#]+$/);
     const map = page.locator(".leaflet-map-pane");
-    await page.getByRole("button", { name: "Ebenen" }).click();
+    await page.getByRole("button", { name: "Optionen" }).click();
     const camera = await map.getAttribute("style");
     await motion.click();
     await page.clock.fastForward(20_000);

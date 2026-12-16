@@ -161,7 +161,6 @@ try {
               );
             window.followWitnesses.push({
               seconds: Math.round(performance.now() / 1000),
-              status: document.querySelector(".drive-follow [role=status] span")?.textContent,
               offset: car?.checkVisibility() ? offset : null,
               position: car?.style.transform,
             });

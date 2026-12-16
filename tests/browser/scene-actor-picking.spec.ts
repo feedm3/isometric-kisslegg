@@ -56,13 +56,13 @@ test("the ALDI driver enters the shop, walks back and drives off in the same fol
   expect(await centreError("aldi-driver")).toBeLessThan(3);
   await page.clock.fastForward(15_000);
   const caption = page.locator(".drive-follow");
-  await expect(caption).toContainText("Im Laden");
+  await expect(caption).toHaveText("Einkauf bei ALDI SÜD");
   await expect(page.locator(".actor-highlight")).toHaveCount(0);
   await page.clock.fastForward(25_000);
-  await expect(caption).toContainText("Zurück zum Auto");
+  await expect(caption).toHaveText("Einkauf bei ALDI SÜD");
   expect(await centreError("aldi-driver")).toBeLessThan(3);
   await page.clock.fastForward(34_000);
-  await expect(caption).toContainText("Rückfahrt");
+  await expect(caption).toHaveText("Einkauf bei ALDI SÜD");
   expect(await centreError("aldi-customer-car")).toBeLessThan(3);
   await expect(page).toHaveURL(/#einkauf-aldi$/);
 });

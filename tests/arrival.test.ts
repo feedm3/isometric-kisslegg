@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { arrival, arrivalLabel } from "../src/lib/arrival";
+import { arrival } from "../src/lib/arrival";
 import { WORLD_LOOP_SECONDS } from "../src/lib/map-clock";
 import { trains } from "../src/lib/train-routes";
 
@@ -42,12 +42,4 @@ test("a wait across the twelve-minute seam keeps counting", () => {
   expect(wait(0.01)).toBeCloseTo(29.99, 1);
   expect(wait(720 + 12)).toBeCloseTo(18, 1);
   expect(wait(30)).toBe(0);
-});
-
-test("the countdown reads like a station display", () => {
-  expect(arrivalLabel(80)).toBe("Kommt in 1:20");
-  expect(arrivalLabel(79.2)).toBe("Kommt in 1:20");
-  expect(arrivalLabel(59.01)).toBe("Kommt in 1:00");
-  expect(arrivalLabel(9)).toBe("Kommt in 0:09");
-  expect(arrivalLabel(0.02)).toBe("Kommt in 0:01");
 });

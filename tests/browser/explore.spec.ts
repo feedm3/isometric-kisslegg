@@ -173,3 +173,45 @@ test("four taps reveal the drawer without motion and a hidden story can be picke
   );
   await expect(page.getByText(/Glückwunsch/)).toHaveCount(0);
 });
+
+test("fullscreen keeps the map interactive and a tap on clear ground restores controls", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(new Date(10_000));
+  await page.goto("/?view=1246,1325,5");
+  const reader = page.locator('[data-actor="resident:1246:1325"]');
+  await expect(reader).toBeInViewport();
+  const options = page.getByRole("button", { name: "Optionen" });
+  await options.tap();
+  await page.getByRole("button", { name: "Vollbild", exact: true }).tap();
+  const map = page.locator(".map-canvas");
+  await expect.poll(() => map.boundingBox()).toEqual({ x: 0, y: 0, ...viewport });
+  await expect(options).toBeHidden();
+  await expect(page.getByRole("button", { name: "Entdecken", exact: true })).toBeHidden();
+  await expect(
+    page.locator(".masthead, .compass, .zoom-tools").filter({ visible: true }),
+  ).toHaveCount(0);
+  await reader.tap();
+  await expect(page.locator(".actor-highlight")).toBeAttached();
+  await expect(page.locator(".discovery-caption")).toBeHidden();
+  const selected = page.url();
+  await page.touchscreen.tap(45, 80);
+  await expect(options).toBeVisible();
+  await expect(page).toHaveURL(selected);
+  await expect(page.locator(".discovery-caption")).toHaveText("Noch eine Seite auf der Gartenbank");
+});
+
+test("double tapping clear ground in fullscreen zooms without bringing back the toolbar", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date(10_000));
+  await page.goto("/?view=1246,1325,5");
+  const options = page.getByRole("button", { name: "Optionen" });
+  await options.tap();
+  await page.getByRole("button", { name: "Vollbild", exact: true }).tap();
+  await page.touchscreen.tap(45, 80);
+  await page.touchscreen.tap(45, 80);
+  await expect(page).toHaveURL((url) => url.searchParams.get("view")?.endsWith(",5.5") === true);
+  await expect(options).toBeHidden();
+});

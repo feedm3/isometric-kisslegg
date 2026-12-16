@@ -110,7 +110,7 @@ for (const [id, carId, arrive, wait, returnHome] of [
     await expect.poll(() => painted(driver)).toBeGreaterThan(5);
     const position = () => car.evaluate((el: HTMLElement) => el.style.transform);
     const home = await position();
-    await page.getByRole("button", { name: "Ebenen" }).click();
+    await page.getByRole("button", { name: "Optionen" }).click();
     const motion = page.getByRole("switch", { name: "Leben auf der Karte" });
     await motion.click();
     await page.clock.fastForward(25000);
@@ -134,7 +134,7 @@ for (const [id, carId, arrive, wait, returnHome] of [
     await page.clock.fastForward(wait * 1000);
     expect(await position()).toBe(atDestination);
     if (id === "pizza-express") {
-      await expect(page.locator(".drive-follow")).toContainText("Pizzaübergabe");
+      await expect(page.locator(".drive-follow")).toHaveText("Pizza-Tour");
       await expect
         .poll(() => painted(page.locator('[data-route="pizza-recipient"]')))
         .toBeGreaterThan(5);

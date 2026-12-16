@@ -87,7 +87,8 @@ h3,
 p {
   margin: 0;
 }
-button svg {
+button svg,
+.town-app svg {
   flex: none;
 }
 .atlas {
@@ -415,16 +416,8 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
   line-height: 1.25;
 }
 .discovery-caption strong,
-.drive-follow strong,
-.drive-follow span {
-  display: block;
-}
-.discovery-caption strong,
 .drive-follow strong {
   font-size: 13px;
-}
-.drive-follow span {
-  font-size: 12px;
 }
 .discovery-caption button,
 .drive-follow button {
@@ -540,6 +533,53 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
   z-index: 500;
   bottom: 3px;
   right: 4px;
+}
+.map-footer small {
+  font-size: 10px;
+  padding: 2px 4px;
+  border-radius: 3px;
+  background: #fbfbf4df;
+}
+.atlas[data-fullscreen] .map-footer {
+  pointer-events: none;
+}
+.atlas[data-fullscreen]
+  :is(
+    .masthead,
+    .guide,
+    .view-trigger,
+    .zoom-tools,
+    .open-guide,
+    .compass,
+    .drive-follow,
+    .discovery-caption
+  ) {
+  display: none;
+}
+.fullscreen-hint,
+.fullscreen-exit {
+  position: absolute;
+  z-index: 500;
+  bottom: 36px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 12px 16px;
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  box-shadow: 0 2px 5px #2633261f;
+  font-size: 14px;
+  text-align: center;
+}
+.fullscreen-hint {
+  pointer-events: none;
+}
+.map-frame:has(.fullscreen-exit:focus) .fullscreen-hint {
+  display: none;
+}
+.fullscreen-exit:not(:focus) {
+  clip-path: inset(50%);
 }
 .map-footer button {
   font-size: 10px;
@@ -702,16 +742,27 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
 .scene-section button {
   scroll-margin-top: 116px;
 }
-.scene-section summary {
+.scene-section summary,
+.credits summary {
   cursor: pointer;
   list-style: none;
   touch-action: manipulation;
   min-height: 46px;
 }
-.scene-section summary::-webkit-details-marker {
+.credits summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--green);
+}
+.scene-section summary::-webkit-details-marker,
+.credits summary::-webkit-details-marker {
   display: none;
 }
-.scene-section summary:focus-visible {
+.scene-section summary:focus-visible,
+.credits summary:focus-visible {
   outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
 }
@@ -722,11 +773,8 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
-.place-row .chapter-chevron {
-  margin-left: auto;
-  flex: none;
-}
-.scene-section details[open] > summary > .chapter-chevron {
+.scene-section details[open] > summary > .chapter-chevron,
+.credits[open] > summary > .credits-chevron {
   transform: rotate(180deg);
 }
 .scene-section li,
@@ -742,9 +790,6 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
   padding: 7px 8px;
   border-radius: var(--radius-control);
   text-align: left;
-}
-.destination-row {
-  min-height: 44px;
 }
 .place-index picture {
   display: flex;
@@ -789,6 +834,7 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
   left: anchor(--view-trigger left);
   margin: 0;
   width: min(230px, calc(100vw - 24px));
+  max-height: calc(100dvh - 100px);
   padding: 4px;
   border: 1px solid #bbc6b6;
   border-radius: calc(var(--radius-control) + 5px);
@@ -926,14 +972,40 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
   height: 44px;
   border-radius: var(--radius-control);
 }
-.info-dialog a {
+.info-dialog a:where(:not(.town-app)) {
   border-radius: 3px;
   text-underline-offset: 0.16em;
 }
+.town-app {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius-control);
+  background: var(--green);
+  color: white;
+  text-decoration: none;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.town-app strong {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 16px;
+}
 @media (hover: hover) {
-  .info-dialog a:hover {
+  .info-dialog a:not(.town-app):hover {
     color: var(--green);
     text-decoration-thickness: 2px;
+  }
+  .town-app:hover {
+    background: var(--ink);
+  }
+  .credits summary:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 }
 .info-dialog h3 {
@@ -942,16 +1014,15 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
 .map-feedback {
   background: #f2f5eb;
   padding: 14px 16px;
-  margin-bottom: 20px;
-  border-radius: 8px;
+  margin-bottom: 8px;
+  border-radius: var(--radius-control);
 }
 .map-feedback p {
   margin: 4px 0 0;
 }
-.info-dialog .credits-heading {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--muted);
+.credits {
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--line);
 }
 .map-credits {
   list-style: none;
@@ -980,23 +1051,15 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 4px;
 }
 .atlas-version {
   color: var(--muted);
   font-size: 12px;
 }
 .done {
-  --ui-hover: #ffffff19;
-  --ui-pressed: #ffffff30;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
   min-height: 44px;
-  border-radius: var(--radius-control);
-  background: var(--ink);
-  color: white;
+  background: var(--ui-selected);
   padding: 10px 15px;
   font-size: 14px;
   font-weight: 600;
@@ -1020,6 +1083,9 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
   }
   .atlas-title {
     font-size: 12px;
+  }
+  .info-dialog {
+    padding: 16px;
   }
   .info-button span {
     display: none;
@@ -1208,6 +1274,13 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
   background: var(--paper);
   box-shadow: 0 2px 6px #26332622;
   font-size: 13px;
+}
+.atlas[data-fullscreen] .location-message:not(:empty) {
+  position: fixed;
+  top: 16px;
+  bottom: auto;
+  left: 16px;
+  pointer-events: none;
 }
 .current-location {
   filter: drop-shadow(0 1px 2px #1437538a);

@@ -9,7 +9,7 @@ test("the park guide opens the party, pausing freezes its guests, and the region
   await expect(page).toHaveURL(/#parkfest$/);
   const dancer = page.locator('canvas.party-guest[data-route^="step-"]').first();
   await expect(dancer).toBeInViewport();
-  await page.getByRole("button", { name: "Ebenen" }).click();
+  await page.getByRole("button", { name: "Optionen" }).click();
   const motion = page.getByRole("switch", { name: "Leben auf der Karte" });
   await motion.click();
   const pose = () => dancer.evaluate((n: HTMLCanvasElement) => [n.style.transform, n.toDataURL()]);

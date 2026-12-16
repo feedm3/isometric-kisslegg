@@ -1,12 +1,6 @@
-import { LocateFixed } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-type Props = {
-  ready: boolean;
-  show: (point: number[] | null) => void;
-};
-
-export function LocationControl({ ready, show }: Props) {
+export function useLocation(show: (point: number[] | null) => void) {
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const request = useRef(0);
@@ -61,22 +55,5 @@ export function LocationControl({ ready, show }: Props) {
     );
   }
 
-  return (
-    <>
-      <button
-        type="button"
-        className="tool location-tool"
-        aria-label="Mein Standort"
-        title="Mein Standort"
-        disabled={!ready || pending}
-        aria-busy={pending}
-        onClick={locate}
-      >
-        <LocateFixed size={19} />
-      </button>
-      <div role="status" aria-live="polite" className="location-message">
-        {message}
-      </div>
-    </>
-  );
+  return { locate, message, pending };
 }
