@@ -10,3 +10,4 @@ playwright-report/
 .DS_Store
 .env*
 .pnpm-store/
+.wrangler/

@@ -4,16 +4,17 @@ on:
   workflow_run:
     workflows: [Test]
     types: [completed]
-  status:
+  check_run:
+    types: [completed]
 
 permissions:
   actions: read
   contents: write
   pull-requests: write
-  statuses: read
+  checks: read
 
 concurrency:
-  group: dependabot-automerge-${{ github.event.workflow_run.head_sha || github.event.sha }}
+  group: dependabot-automerge-${{ github.event.workflow_run.head_sha || github.event.check_run.head_sha }}
   cancel-in-progress: false
 
 jobs:
@@ -21,7 +22,8 @@ jobs:
     if: >-
       (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request'
        && github.event.workflow_run.conclusion == 'success')
-      || (github.event_name == 'status' && github.event.context == 'Vercel' && github.event.state == 'success')
+      || (github.event_name == 'check_run' && github.event.check_run.app.slug == 'cloudflare-workers-and-pages'
+       && github.event.check_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
@@ -29,7 +31,7 @@ jobs:
       - name: Merge a green Dependabot pull request
         env:
           GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha || github.event.sha }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha || github.event.check_run.head_sha }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
@@ -47,10 +49,10 @@ jobs:
           test_state="$(gh api --method GET "repos/${GITHUB_REPOSITORY}/actions/workflows/test.yml/runs" \
             -f event=pull_request -f head_sha="$HEAD_SHA" -F per_page=1 \
             --jq '.workflow_runs[0] | if .status == "completed" then .conclusion else .status end // empty')"
-          vercel_state="$(gh api --method GET --paginate --slurp "repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}/statuses" \
-            -F per_page=100 | jq -r '([.[][] | select(.context == "Vercel")] | max_by(.id) | .state) // empty')"
-          echo "Test=${test_state:-missing} Vercel=${vercel_state:-missing}"
+          pages_state="$(gh api --method GET --paginate --slurp "repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}/check-runs" \
+            -F per_page=100 | jq -r '([.[].check_runs[] | select(.app.slug == "cloudflare-workers-and-pages")] | max_by(.id) | .conclusion) // empty')"
+          echo "Test=${test_state:-missing} Pages=${pages_state:-missing}"
 
-          if [[ "$test_state" == "success" && "$vercel_state" == "success" ]]; then
+          if [[ "$test_state" == "success" && "$pages_state" == "success" ]]; then
             gh pr merge "$pr_number" --repo "$GITHUB_REPOSITORY" --rebase --match-head-commit "$HEAD_SHA"
           fi

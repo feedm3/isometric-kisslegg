@@ -78,9 +78,9 @@ writeFileSync("out/atlas-release.json", JSON.stringify({ release }) + "\n");
 for (const name of readdirSync("out")) {
   if (!name.endsWith(".html")) continue;
   const path = join("out", name);
-  writeFileSync(path, protectDocument(readFileSync(path, "utf8"), process.env.VERCEL_ENV));
+  writeFileSync(path, protectDocument(readFileSync(path, "utf8")));
 }
-// Cloudflare and Netlify read their header rules from the published directory.
+// Cloudflare Pages reads header rules from the published directory.
 writeFileSync("out/_headers", headersFile());
 const totals = checkExport(measureExport("out"));
 console.log(

@@ -24,11 +24,8 @@ transparent cloud spans, regional face bounds, road preload bounds and
 loading guide thumbnails about two rows ahead. The hashed schedule fell
 from 231,732 to 157,489 bytes while keeping all 24,765 pace triples lossless.
 
-The [Vercel pricing page](https://vercel.com/pricing) lists 100 GB of transfer
-and 1 million requests per month on Hobby when checked. Requests can become
-the limiting factor before bytes. The local measurements exclude scripts,
-styles, HTML, headers and repeat navigation. They do not predict a bill.
-Actual account usage, other projects and plan eligibility need separate checks.
+The local measurements exclude scripts, styles, HTML, headers and repeat
+navigation.
 
 ## Reproduction
 
@@ -259,8 +256,7 @@ same time.
 
 ### Hosting, security headers and crawler files
 
-`scripts/hosting.mjs` now generates the Vercel routes and `out/_headers` from
-one list. The build injects a Content-Security-Policy with hashes of its own
+`scripts/hosting.mjs` generates `out/_headers` for Cloudflare Pages. The build injects a Content-Security-Policy with hashes of its own
 inline scripts and stops when the export passes 19,500 files or a file passes
 24 MiB. The export holds 18,110 files and 185,489,702 bytes, and its largest
 file is 357,132 bytes. Icons, the install manifest and the link-preview image

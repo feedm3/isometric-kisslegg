@@ -1,17 +1,9 @@
-// One description of how a static host serves the export. vercel.json holds
-// the routes generated here (a test keeps both in step), the export writes
-// the same rules as out/_headers for Cloudflare and Netlify, and the Cloudflare
-// fallback for missing assets reads the versioned prefixes. Keep this module
-// free of Node imports: the fallback Worker bundles it.
-
+// Cloudflare Pages and the local preview both read the generated out/_headers.
 const revalidate = "public, max-age=0, must-revalidate";
 const immutable = "public, max-age=31536000, immutable";
 
 // Content-addressed directories. A URL below them never changes its bytes.
-export const versioned = ["/_atlas/", "/_next/static/"];
-// A stale tab can ask for a hash that the current release no longer has. A
-// rollback may publish it again, so that answer must never be stored.
-export const missing = { status: 404, headers: { "Cache-Control": "no-store" } };
+const versioned = ["/_atlas/", "/_next/static/"];
 
 export const securityHeaders = {
   "X-Content-Type-Options": "nosniff",
@@ -39,29 +31,6 @@ export const rules = [
 
 const escape = (text) => text.replace(/[.+^${}()|[\]\\]/g, "\\$&");
 
-// "/a/*" and "/b/*" become "/(?:a|b)/.*"; exact files become "/(?:x|y)", with
-// a trailing "?" when the list also names the root document.
-function vercelSource(paths) {
-  if (paths.length === 1 && paths[0] === "/*") return "/.*";
-  const splat = paths.every((path) => path.endsWith("/*"));
-  if (!splat && paths.some((path) => path.includes("*")))
-    throw Error(`Mixed exact and prefix paths: ${paths}`);
-  const names = paths
-    .filter((path) => path !== "/")
-    .map((path) => escape(path.slice(1, splat ? -2 : undefined)));
-  return `/(?:${names.join("|")})${splat ? "/.*" : paths.includes("/") ? "?" : ""}`;
-}
-
-export function vercelRoutes() {
-  return [
-    ...rules.map(({ paths, headers }) => ({ src: vercelSource(paths), headers, continue: true })),
-    { handle: "filesystem" },
-    { src: vercelSource(versioned.map((prefix) => `${prefix}*`)), ...missing },
-  ];
-}
-
-// Cloudflare Workers static assets, Cloudflare Pages and Netlify read this file
-// from the published directory.
 export function headersFile() {
   const lines = [];
   for (const { paths, headers } of rules) {
@@ -114,22 +83,10 @@ export function matchHeaders(parsed, path) {
   return headers;
 }
 
-// What Vercel documents for its toolbar and comments on preview deployments:
-// https://vercel.com/docs/vercel-toolbar/managing-toolbar#using-a-content-security-policy
-export const vercelToolbarSources = {
-  "script-src": ["https://vercel.live"],
-  "style-src": ["https://vercel.live"],
-  "img-src": ["https://vercel.live", "https://vercel.com"],
-  "font-src": ["https://vercel.live", "https://assets.vercel.com"],
-  "connect-src": ["https://vercel.live", "wss://ws-us3.pusher.com"],
-  "frame-src": ["https://vercel.live"],
-};
-
 // The inline scripts of a static export are known when it is written. Allow
 // exactly those, the site's own files and nothing else. Styles stay open:
-// Leaflet and React position elements through style attributes. A Vercel
-// preview deployment also admits the toolbar Vercel injects there.
-export function contentSecurityPolicy(scriptHashes, { vercelToolbar = false } = {}) {
+// Leaflet and React position elements through style attributes.
+export function contentSecurityPolicy(scriptHashes) {
   const directives = {
     "default-src": ["'self'"],
     "script-src": ["'self'", ...scriptHashes.map((hash) => `'sha256-${hash}'`)],
@@ -143,9 +100,6 @@ export function contentSecurityPolicy(scriptHashes, { vercelToolbar = false } = 
     "base-uri": ["'self'"],
     "form-action": ["'self'"],
   };
-  if (vercelToolbar)
-    for (const [name, sources] of Object.entries(vercelToolbarSources))
-      directives[name] = [...(directives[name] ?? []), ...sources];
   return Object.entries(directives)
     .map(([name, sources]) => `${name} ${sources.join(" ")}`)
     .join("; ");

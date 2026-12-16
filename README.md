@@ -6,11 +6,11 @@ following the outlying farms and fields. Cars, estate cars and concrete mixers t
 
 ![Kißlegg town centre and lake in the interactive atlas](docs/atlas.webp)
 
-[Explore the live atlas](https://isometric-kisslegg.vercel.app/)
+[Explore the live atlas](https://isometric-kisslegg.dietenberger.me/)
 
-Try the [woodland dinosaurs](https://isometric-kisslegg.vercel.app/#wald-dinos),
-[historic peat cart](https://isometric-kisslegg.vercel.app/#torflore) or
-[visitor from space](https://isometric-kisslegg.vercel.app/#ufo-landung).
+Try the [woodland dinosaurs](https://isometric-kisslegg.dietenberger.me/#wald-dinos),
+[historic peat cart](https://isometric-kisslegg.dietenberger.me/#torflore) or
+[visitor from space](https://isometric-kisslegg.dietenberger.me/#ufo-landung).
 The [countryside notes](docs/countryside.md) explain how the small farms,
 gardens, meadows and waterways were surveyed and illustrated.
 
@@ -39,14 +39,12 @@ pnpm preview
 The second command previews the production build at
 [localhost:4186](http://localhost:4186). Deploy the contents of `out/` together
 at the root of a static site. [Host the atlas](#host-the-atlas) explains the
-cache rules, the free hosting budget and a second host.
+Cloudflare Pages build and cache rules.
 
 Publish the export atomically. Hosts with multi-release storage can retain old
 asset directories so an already-open atlas can continue fetching its own version
 after a release. The atlas offers to reload the current view if a request fails
-and it confirms a newer release. Vercel builds enable Web Analytics with
-`VERCEL=1`. Set that variable for a local build intended for a prebuilt Vercel
-deployment.
+and it confirms a newer release.
 
 ## Explore the map
 
@@ -203,14 +201,23 @@ including Rempertshofen. A lighter regional layer connects them. Street activity
 
 ## Host the atlas
 
-The atlas is a folder of static files. It needs no server code, database or
-paid product. Production runs on the free Vercel Hobby plan from a
-Git-connected build, because the export exceeds the source-file limit of a CLI
-upload. [Vercel deployment limits](https://vercel.com/docs/limits#files).
+Cloudflare Pages builds the atlas directly from [GitHub](https://github.com/feedm3/isometric-kisslegg).
+Pushes to `main` publish [the atlas](https://isometric-kisslegg.dietenberger.me/).
+Other branches in this repository get [preview deployments](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/).
+GitHub Actions runs the checks. No deployment credentials belong in the repository.
 
-`scripts/hosting.mjs` holds the delivery rules once. `vercel.json` and the
-generated `out/_headers` both come from it, and a unit test fails when they
-drift apart.
+Use the repository root, no framework preset, `pnpm build` and output directory
+`out`. Pages reads Node.js from `.node-version`. Set `PNPM_VERSION` to the version
+in `package.json` for production and previews. The canonical URL, sitemap and
+link previews use the public address even on a preview build.
+
+Add the [custom domain](https://developers.cloudflare.com/pages/configuration/custom-domains/)
+to Pages before pointing the `isometric-kisslegg` CNAME at the assigned
+`pages.dev` hostname. Keep the existing nameservers. The project is entirely
+static, with no Pages Functions or visitor analytics script. The build stops at
+19,500 files or 24 MiB per file, below the [free plan limits](https://developers.cloudflare.com/pages/platform/limits/).
+
+`scripts/hosting.mjs` generates `out/_headers`. The local preview reads it too.
 
 | Address | Rule |
 | --- | --- |
@@ -222,60 +229,9 @@ drift apart.
 
 The build writes a Content-Security-Policy into each HTML file with the hashes
 of that build's inline scripts, so it applies on any host. It allows scripts
-from the atlas and those hashes only. A Vercel preview build
-(`VERCEL_ENV=preview`) also admits the
-[sources of the Vercel toolbar](https://vercel.com/docs/vercel-toolbar/managing-toolbar#using-a-content-security-policy).
-Production and every other host keep the strict policy.
-
-### What a month on the free plan covers
-
-The Hobby plan includes 1,000,000 CDN requests and 100 GB of transfer a month
-([plan page](https://vercel.com/docs/plans/hobby), checked 2026-12-15). After
-that the project waits up to 30 days. Requests run out about seven times
-sooner than bytes, because a visit loads many small tiles and sprite sheets.
-Measured with an emulated Pixel 7 and an empty cache:
-
-| Visit | Requests | Transfer | Visits per month within the request budget |
-| --- | ---: | ---: | ---: |
-| Opens the map and leaves | 70 | 1.5 MB | about 14,000 |
-| Pans across the town | 300 | 3.8 MB | about 3,300 |
-| Tours town, close-ups, region and five scenes | 970 | 13.5 MB | about 1,000 |
-
-A returning visitor repeats only the document until the next release changes
-an asset group. Expect room for a few thousand visits a
-month. Watch the request count on the Vercel usage page after a post in a
-local group or newspaper.
-
-### Move to Cloudflare if the budget runs out
-
-Cloudflare serves static assets of a Worker without a request or transfer
-charge ([billing](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/)).
-Its free plan accepts 20,000 files of up to 25 MiB each per version
-([limits](https://developers.cloudflare.com/workers/platform/limits/#static-assets)).
-`pnpm build` fails above 19,500 files or 24 MiB, well before a deploy would.
-The export holds about 18,100 files, so plan to merge small files before
-adding many more.
-
-1. Create a Cloudflare account and run `pnpm dlx wrangler login`.
-2. Run `ATLAS_SITE_URL=https://<your-address> pnpm build`. The address goes
-   into the canonical link, link previews, `robots.txt` and `sitemap.xml`.
-3. Run `pnpm dlx wrangler deploy`. [wrangler.jsonc](wrangler.jsonc) uploads
-   `out/` and applies `out/_headers`.
-4. Open the printed address, then compare the headers of `/`, one
-   `/_atlas/…` file and `/_atlas/missing.webp` with the table above.
-5. Point the domain at the Worker and remove the Vercel project, or keep it as
-   the fallback.
-
-Only requests for missing files run [the small Worker](scripts/cloudflare-miss.mjs).
-It answers 404 and keeps a missing versioned asset out of caches, which the
-atlas relies on to offer a reload after a release. Those requests count toward
-100,000 free Worker requests a day.
-
-Vercel Web Analytics stops outside Vercel. `ATLAS_PREVIEW_HOST=cloudflare pnpm preview`
-serves the export with the generated `_headers` and the Worker, and
-`ATLAS_PREVIEW_HOST=cloudflare pnpm test:e2e` runs the browser suite against
-it. The preview follows Cloudflare's documented behaviour. Nobody has deployed
-this configuration to Cloudflare yet, so check step 4 on the first deploy.
+from the atlas and those hashes only. The top-level `404.html` prevents
+missing files from being served as the application. Check the live release
+marker, a versioned tile and a removed tile after changing the hosting rules.
 
 After changing the emblem or the opening view, run `pnpm build`,
 `node scripts/brand.mjs` and `pnpm build` again. The script redraws the icons
