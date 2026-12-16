@@ -105,6 +105,8 @@ A ring marks the selected moving actor. On connected errands the camera
 follows the driver to the door, waits there while they are inside, and follows
 them back to the same vehicle. This includes the pizza delivery, local
 supermarket customers, shopping tours and two neighbourhood visits.
+Short shopping trips repeat throughout the loop. The driver who visits
+Netto also stops at EDEKA on the way home.
 With the map focused, press Enter to browse visible actors, use the arrow keys
 to move between them, then press Enter to select one or Escape to return to the map.
 The camera follows the selected route, including stops and stretches hidden by
@@ -112,7 +114,15 @@ buildings. Drag the map or close the caption to stop following. Zooming out past
 Ordinary road trips end at the edge of the atlas. Named links reopen the scene, while
 unnamed selections share the map view where you picked them.
 
-Select **ICE**, **Arverio** or **bodo-Regionalzug** under **Szenen** to follow that train. The links `#ice`, `#arverio` and `#bodo` open the same views; `#bahnhof` also opens the ICE. ICE and Arverio enter from Wangen via Wallmusried, stop on separate tracks and continue towards Leutkirch four minutes apart. The bodo arrives from Reute, changes ends in Kißlegg and returns towards Aulendorf. The regional overview shows each formation at map scale. Drag the map to release the camera. A train due within 45 seconds is awaited where it comes out of the mist. Otherwise the view waits at the station and moves to the train when it arrives.
+Select **ICE**, **Arverio** or **bodo-Regionalzug** under **Szenen** to
+follow that train. The links `#ice`, `#arverio` and `#bodo` open the same
+views. `#bahnhof` also opens the ICE. In each twelve-minute loop, the ICE
+and Arverio each make two short return trips towards Leutkirch and one
+longer trip via Wallmusried. They swap branches at Kißlegg halfway through
+the loop. The bodo returns from the Reute branch every three minutes.
+The camera follows the train through each reversal except at the southern
+edge, where it waits briefly for both cabs to clear the mist. Drag the map
+to release the camera.
 
 Cloud shadows drift east across the whole map, and moving cars and trains
 cast shadows in the direction of the painted ones. Half barriers close with

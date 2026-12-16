@@ -17,6 +17,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from pose_stream import read_poses
+from rail_crossings import train_distances
 from resident_reactions import KINDS, PERIODS, REACTIONS, SHAPE, fitted_period
 from sources import ROOT
 from world_time import WORLD_LOOP_SECONDS
@@ -239,35 +240,6 @@ def sample_times():
     return np.arange(0, LOOP, STEP)
 
 
-def train_service(stop, service, turnaround, elapsed):
-    """Distance of a formation's centre along its rail: train-service.ts."""
-    interval = LOOP / 2
-    dwell = service["dwell"]
-    duration = (interval - dwell - turnaround) / 2
-    loop = (elapsed - service["arrival"]) % LOOP
-    half = int(loop // interval)
-    terminal = service["excursions"][half]["terminal"]
-    ramp = service["excursions"][half]["ramp"]
-
-    def progress(time):
-        cruise = duration - ramp
-        if time < ramp:
-            return time * time / (2 * ramp * cruise)
-        if time > duration - ramp:
-            remaining = duration - time
-            return 1 - remaining * remaining / (2 * ramp * cruise)
-        return (time - ramp / 2) / cruise
-
-    time = loop % interval - dwell
-    if time <= 0:
-        return stop
-    if time < duration:
-        return stop + (terminal - stop) * progress(time)
-    if time <= duration + turnaround:
-        return terminal
-    return stop + (terminal - stop) * progress(interval - loop % interval)
-
-
 def train_passers():
     data = ROOT / "src/data"
     railway = json.loads((data / "railway.json").read_text())
@@ -279,16 +251,12 @@ def train_passers():
         route = np.array(railway[name])[:, :3]
         length = sum(coach["length"] for coach in service["coaches"])
         parts = np.linspace(-length / 2, length / 2, math.ceil(length / 4) + 1)
-        centre = np.array(
-            [
-                train_service(
-                    service["stop"],
-                    timetable["services"][name],
-                    timetable["turnaroundSeconds"],
-                    t,
-                )
-                for t in times
-            ]
+        centre = train_distances(
+            times,
+            service["stop"],
+            timetable["services"][name],
+            timetable["period"],
+            timetable["turnaroundSeconds"],
         )
         along = centre[:, None] + parts[None, :]
         points = np.stack(

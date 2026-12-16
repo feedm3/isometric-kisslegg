@@ -349,10 +349,10 @@ test("a coach behind trees takes its shade off their crowns", async ({ page }) =
     await expect(coach).toBeVisible();
     return { coach, heading: pose.heading };
   }
-  const open = await middle(60);
+  const open = await middle(65.3);
   await expect.poll(async () => (await measure(open.coach)).body).toBeGreaterThan(5000);
   const whole = await measure(open.coach);
-  const copse = await middle(312);
+  const copse = await middle(306);
   expect(copse.heading).toBe(open.heading);
   // The mask arrives after the artwork.
   await expect.poll(async () => (await measure(copse.coach)).body / whole.body).toBeLessThan(0.5);

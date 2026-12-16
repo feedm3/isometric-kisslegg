@@ -99,12 +99,12 @@ test("the shopper leaves the car at Feneberg without a camera sweep from the hot
   );
   expect(shopper.pointAt(0)).toEqual([2251, 2650]);
   expect(shopper.pointAt(25)).toBeNull();
-  expect(car.pointAt(25)).toEqual([2199.5, 2368.5]);
+  expect(car.pointAt(25)).toEqual([2189.75, 2458]);
   // The driver is hidden at the hotel until the destination walk starts at
-  // pose 460. Interpolating the two disjoint anchors would move hundreds of pixels.
-  expect(shopper.pointAt(459.25 / 8)).toBeNull();
-  expect(shopper.pointAt(459.75 / 8)).toEqual([2555.5, 2224.75]);
-  expect(car.pointAt(62)).toEqual([2553, 2221.75]);
+  // pose 623. Interpolating the two disjoint anchors would move hundreds of pixels.
+  expect(shopper.pointAt(622.25 / 8)).toBeNull();
+  expect(shopper.pointAt(622.75 / 8)).toEqual([2555.75, 2224.5]);
+  expect(car.pointAt(82)).toEqual([2553, 2221.75]);
   expect(car.pointAt(719.99)).toEqual([2237, 2644]);
 });
 

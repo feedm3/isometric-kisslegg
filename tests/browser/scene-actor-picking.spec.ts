@@ -107,9 +107,9 @@ test("zooming out releases a duck only when it leaves the visible detail level",
 test("a visible ICE near the cloud edge can be followed without returning to the station", async ({
   page,
 }) => {
-  await page.clock.setFixedTime(new Date(116000));
+  await page.clock.setFixedTime(new Date(527000));
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/?view=3945,-3033,4");
+  await page.goto("/?view=5540,10682,4");
   const coach = page.locator('.rural-coach[data-route="ice"]:visible').first();
   await expect(coach).toBeInViewport();
   await coach.press("Enter");

@@ -17,7 +17,6 @@ from regional_traffic import road_surface
 from shapely import LineString, Point, Polygon
 from sources import CACHE, OSM, ROOT
 from station import TRACKS, track_line
-from train_models import PADDING
 from vehicle_art import train_art
 from world_time import WORLD_LOOP_SECONDS
 
@@ -26,11 +25,16 @@ from world_time import WORLD_LOOP_SECONDS
 WANGEN = [-319179952, -847730114, -573574414, -573574426]
 REUTE = [-436798487, -573574440, -573574450, -270181247]
 LEUTKIRCH = [-847730112, -847730111, -972066814]
-TURNAROUND_SECONDS = 12
+TURNAROUND_SECONDS = 8
+# Signed metres along each service's track, seconds until the next platform
+# call and seconds spent accelerating or braking. Two short returns fit into
+# the time the opposite through train needs for the Wallmusried branch.
+EAST = (1630, 180, 16)
+REUTE_RETURN = (2490, 180, 16)
 TIMETABLE = {
-    "ice": (0, 14, ("far", "near")),
-    "arverio": (0, 16, ("near", "far")),
-    "bodo": (16, 18, ("far", "far")),
+    "ice": (0, 14, (EAST, EAST, (-5140, 360, 27))),
+    "arverio": (0, 16, ((-5152, 360, 27), EAST, EAST)),
+    "bodo": (5, 18, (REUTE_RETURN,) * 4),
 }
 EXTENSIONS = {
     "ice": ([*WANGEN, -847730115], [-660915397, *LEUTKIRCH]),
@@ -110,38 +114,26 @@ def overview_art(kind, cab, heading):
 
 
 def bake_turnbacks(routes, station):
-    # The final half-formation fits on the surveyed rail beyond the painted edge.
-    # These are illustrative cab changes, not additional surveyed station stops.
-    outline = Polygon(OUTLINE)
     terminals = {}
     for service in station["services"]:
         kind = service["id"]
-        rows = np.array(routes[kind])
+        rows = routes[kind]
         arrival, dwell, order = TIMETABLE[kind]
         half = sum(c["length"] for c in service["coaches"]) / 2
-        near = None if kind == "bodo" else round(rows[0, 0] + half, 2)
-        far = round(rows[-1, 0] - half, 2)
-        for center in (near, far):
-            if center is None:
-                continue
-            first, last = center - half, center + half
-            parts = np.r_[first, rows[(rows[:, 0] > first) & (rows[:, 0] < last), 0], last]
-            occupied = LineString(
-                np.column_stack([np.interp(parts, rows[:, 0], axis) for axis in rows[:, 1:3].T])
-            )
-            if occupied.distance(outline) < PADDING:
-                raise ValueError(f"{kind}: formation does not clear the painted edge at {center}")
-        sides = {"near": near, "far": far}
-        excursions = [
-            {"terminal": sides[side], "ramp": 27 if side == "near" else 16}
-            for side in order
-        ]
-        terminals[kind] = {
-            "arrival": arrival,
-            "dwell": dwell,
-            **sides,
-            "excursions": excursions,
-        }
+        excursions = []
+        end = 0
+        for terminal, interval, ramp in order:
+            if terminal - half < rows[0][0] or terminal + half > rows[-1][0]:
+                raise ValueError(f"{kind}: turnback extends beyond the surveyed track")
+            duration = (interval - dwell - TURNAROUND_SECONDS) / 2
+            distance = abs(terminal - service["stop"])
+            if duration < 2 * ramp or distance / (duration - ramp) > 160 / 3.6:
+                raise ValueError(f"{kind}: insufficient travel time to {terminal}")
+            end += interval
+            excursions.append({"terminal": terminal, "end": end, "ramp": ramp})
+        if end != WORLD_LOOP_SECONDS:
+            raise ValueError(f"{kind}: timetable must fill one world loop")
+        terminals[kind] = {"arrival": arrival, "dwell": dwell, "excursions": excursions}
     manifest = {
         "camera": {"azimuth": AZIMUTH, "foreshortening": C},
         "turnaroundSeconds": TURNAROUND_SECONDS,

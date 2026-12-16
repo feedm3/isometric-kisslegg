@@ -97,7 +97,7 @@ function SceneRow({
   const active = activity.pointAt ? following : watched === activity.id;
   const waiting = activity.group === "rail" && (following ? tracking === "waiting" : away);
   const ActionIcon = waiting ? Clock3 : following ? Pause : activity.pointAt ? LocateFixed : MapPin;
-  const waitHint = waiting ? "Der Zug ist gerade außerhalb der Karte." : undefined;
+  const waitHint = waiting ? "Der Zug wendet gerade am Kartenrand." : undefined;
   const description = waitHint ? `${activity.location}. ${waitHint}` : activity.location;
   const action = activity.pointAt ? "Folgen" : "Zum Ort";
   return (

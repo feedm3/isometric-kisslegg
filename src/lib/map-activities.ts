@@ -249,7 +249,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
     },
     {
       id: "besorgung-netto",
-      title: "Einkaufsfahrt zu Netto",
+      title: "Einkaufsfahrt zu Netto und EDEKA",
       location: "Erlenweg",
       scenery: false,
       zoom: 5,

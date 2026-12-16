@@ -42,30 +42,30 @@ test("the Schloßstraße barriers warn, close for the bodo train and reopen", as
   expect(await trainBetweenGates(page)).toBe(false);
 
   // Two seconds before the closure the lamp blinks while the boom is still up.
-  await page.clock.setFixedTime(epoch + 336_750);
+  await page.clock.setFixedTime(epoch + 334_750);
   await expect(gates(page).first()).toHaveAttribute("data-lit", "false");
-  await page.clock.setFixedTime(epoch + 337_250);
+  await page.clock.setFixedTime(epoch + 335_250);
   await expect(gates(page).first()).toHaveAttribute("data-lit", "true");
   await expect(gates(page).first()).toHaveAttribute("data-lowered", "0.00");
 
   // Halfway down.
-  await page.clock.setFixedTime(epoch + 340_000);
+  await page.clock.setFixedTime(epoch + 338_500);
   await expect
     .poll(async () => Number(await gates(page).first().getAttribute("data-lowered")))
     .toBeGreaterThan(0.2);
   expect(Number(await gates(page).first().getAttribute("data-lowered"))).toBeLessThan(0.8);
 
   // The train passes between two lowered booms.
-  await page.clock.setFixedTime(epoch + 353_250);
+  await page.clock.setFixedTime(epoch + 348_250);
   for (const gate of await gates(page).all()) {
     await expect(gate).toHaveAttribute("data-lowered", "1.00");
     await expect(gate).toHaveAttribute("data-lit", "true");
   }
   await expect.poll(() => trainBetweenGates(page)).toBe(true);
-  await page.clock.setFixedTime(epoch + 353_750);
+  await page.clock.setFixedTime(epoch + 348_750);
   await expect(gates(page).first()).toHaveAttribute("data-lit", "false");
 
-  await page.clock.setFixedTime(epoch + 362_250);
+  await page.clock.setFixedTime(epoch + 355_250);
   await expect(gates(page).first()).toHaveAttribute("data-lowered", "0.00");
   await expect(gates(page).first()).toHaveAttribute("data-lit", "false");
   expect(await trainBetweenGates(page)).toBe(false);

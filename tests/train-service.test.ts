@@ -54,41 +54,37 @@ test("the rendered coaches meet at their shared coupler on bends", () => {
   }
 });
 
-test("the through trains change cabs beyond both edges and use the same platforms in return", () => {
+test("each train reverses on its branch and returns to the same platform", () => {
   expect(turnbacks.period).toBe(WORLD_LOOP_SECONDS);
-  for (const train of trains.filter(({ id }) => id !== "bodo")) {
+  const calls = {
+    ice: [0, 180, 360, 720],
+    arverio: [0, 360, 540, 720],
+    bodo: [5, 185, 365, 545, 725],
+  };
+  for (const train of trains) {
     const { stop } = station.services[train.routeIndex];
-    const limits = turnbacks.services[train.id];
-    const terminals = train.id === "ice" ? [limits.far, limits.near] : [limits.near, limits.far];
-    for (const [i, terminal] of terminals.entries()) {
-      if (terminal === null) throw new Error("Missing through-train turnback");
-      const arrival = (i * WORLD_LOOP_SECONDS) / 2;
+    const timetable = calls[train.id];
+    for (const [i, arrival] of timetable.slice(0, -1).entries()) {
+      const next = timetable[i + 1];
+      const short = next - arrival === 180;
+      const reversal = (arrival + next + turnbacks.services[train.id].dwell) / 2;
       expect(train.position(arrival)).toBe(stop);
       expect(train.position(arrival + 10)).toBe(stop);
-      for (const delta of [184, 188, 192]) expect(train.position(arrival + delta)).toBe(terminal);
-      for (const { x, y } of ends(train, terminal)) expect(containsPoint(x, y)).toBe(false);
-      const direction = Math.sign(terminal - stop);
-      expect(
-        direction * (train.position(arrival + 150) - train.position(arrival + 149)),
-      ).toBeGreaterThan(0);
-      expect(
-        direction * (train.position(arrival + 230) - train.position(arrival + 229)),
-      ).toBeLessThan(0);
-      expect(train.position(arrival + 359.9)).toBeCloseTo(stop, 1);
+      const terminal = train.position(reversal);
+      if (short) {
+        expect(terminal).toBeGreaterThan(stop + 500);
+        expect(train.followPoint(reversal)).toBeDefined();
+        for (const { x, y } of ends(train, terminal)) expect(containsPoint(x, y)).toBe(true);
+      } else {
+        expect(terminal).toBeLessThan(-5000);
+      }
+      expect(train.position(reversal - 3)).toBe(terminal);
+      expect(train.position(reversal + 3)).toBe(terminal);
+      const approach = train.position(reversal - 20);
+      expect(Math.abs(approach - stop)).toBeLessThan(Math.abs(terminal - stop));
+      expect(train.position(reversal + 20)).toBeCloseTo(approach);
+      expect(train.position(next - 0.1)).toBeCloseTo(stop, 1);
     }
-  }
-});
-
-test("the bodo stops in Kißlegg and retraces its inbound path on the Reute branch", () => {
-  const train = trains.find(({ id }) => id === "bodo");
-  if (!train) throw new Error("Missing bodo service");
-  const { stop } = station.services[train.routeIndex];
-  for (const time of [16, 376]) {
-    expect(train.position(time - 30)).toBeGreaterThan(stop);
-    expect(train.position(time)).toBe(stop);
-    expect(train.position(time + 18)).toBe(stop);
-    expect(train.position(time + 48)).toBeCloseTo(train.position(time - 30));
-    expect(train.position(time + 187)).toBe(turnbacks.services.bodo.far);
   }
 });
 
@@ -108,14 +104,10 @@ test("each coach advances continuously through the world boundary, including the
 });
 
 test("the camera waits for both ends of each returning formation to clear the clouds", () => {
-  // The committed cloud raster has a clear centre but an obscured outer cab
-  // at each of these approach timings. The bare formation still follows its rail.
+  // The southern turn is on land, but within the camera's cloud margin.
   for (const [id, underCloud, clear] of [
-    ["ice", 216, 260.375],
-    ["ice", 572.25, 588.5],
-    ["arverio", 213.625, 229.25],
-    ["arverio", 577.875, 620.75],
-    ["bodo", 230.375, 266.625],
+    ["ice", 558, 565.375],
+    ["arverio", 198, 205.5],
   ] as const) {
     const train = trains.find((candidate) => candidate.id === id);
     if (!train) throw new Error(`Missing ${id}`);

@@ -4,7 +4,7 @@ import residentArt from "../../src/data/resident-art.json";
 import { painted, toggleMotion } from "./neighbourhood-helpers";
 
 // The fox in the meadow beside the Reute branch and the bodo shuttle that
-// passes it four times per world loop.
+// passes it eight times per world loop.
 const fox = [-596.75, 301.625];
 const [start, duration, code] = cues.actors["-596.75,301.625"];
 const epoch = Date.parse("2026-01-01T10:00:00Z");

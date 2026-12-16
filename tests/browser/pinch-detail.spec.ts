@@ -18,7 +18,7 @@ test.use({
 for (const [view, selector, cell, radius] of [
   ["1941,1051,5.5", ".party-guest", party.cell, 75],
   ["1046,-89,6", ".train-car", station.cell, 30],
-  ["8161,5272,6", ".road-vehicle", roads.cell, 17],
+  ["7345,4579,6", ".road-vehicle", roads.cell, 17],
 ] as const) {
   test(`newly revealed ${selector} sprites paint from the preview until pinch release`, async ({
     page,

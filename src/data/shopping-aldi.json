@@ -10,16 +10,16 @@
       "id": "aldi-customer-car",
       "length": 1075,
       "offset": 0,
-      "period": 720,
-      "phase": 0.05,
+      "period": 144,
+      "phase": 0.2361111111111111,
       "samplePeriod": 134.375
     },
     {
       "id": "aldi-driver",
       "length": 1075,
       "offset": 1075,
-      "period": 720,
-      "phase": 0.05,
+      "period": 144,
+      "phase": 0.2361111111111111,
       "samplePeriod": 134.375
     },
     {
@@ -27,7 +27,7 @@
       "length": 550,
       "offset": 2150,
       "period": 72,
-      "phase": 0.7743055555555556,
+      "phase": 0.5138888888888888,
       "samplePeriod": 68.64175780152692
     },
     {

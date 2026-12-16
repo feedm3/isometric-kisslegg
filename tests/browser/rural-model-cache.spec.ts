@@ -25,9 +25,9 @@ for (const zoom of [2.5, 3]) {
     const start = new Date("2026-01-01T10:00:00Z");
     await page.clock.install({ time: start });
     await page.clock.pauseAt(new Date(+start + 1000));
-    await page.goto(`/?view=-695,435,${zoom}`);
+    await page.goto(`/?view=-575,650,${zoom}`);
     await expect(page.locator(".rural-coach").first()).toBeAttached();
-    await page.clock.fastForward(694500);
+    await page.clock.fastForward(406000);
     // In this overlap, the model textures exceed the shared cache's retention
     // budget. The ICE and bodo must each show actual multi-material artwork.
     await expect

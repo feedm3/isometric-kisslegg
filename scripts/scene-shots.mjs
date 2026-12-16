@@ -163,7 +163,7 @@ sceneShots.bahnuebergang = {
   selector: ".level-crossing",
   width: 170,
   offsetY: 8,
-  captureTime: new Date(353250),
+  captureTime: new Date(348250),
 };
 sceneShots.graugaense = {
   view: "?view=1975,990,5",

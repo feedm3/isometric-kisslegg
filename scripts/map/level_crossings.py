@@ -3,6 +3,7 @@
 import gzip
 import json
 import math
+from itertools import pairwise
 from pathlib import Path
 
 from roads import ROAD
@@ -22,7 +23,7 @@ def road_at(point, ways):
     for tags, lines in ways:
         if "highway" not in tags:
             continue
-        for (ax, ay), (bx, by) in zip(lines, lines[1:], strict=False):
+        for (ax, ay), (bx, by) in pairwise(lines):
             dx, dy = bx - ax, by - ay
             length = dx * dx + dy * dy
             if not length:
@@ -36,6 +37,19 @@ def road_at(point, ways):
     return best[1], best[2]
 
 
+def crossing_groups(crossings):
+    """Tracks behind the same pair of gates share one road reservation."""
+    groups = []
+    for crossing in crossings:
+        for group in groups:
+            if math.dist(crossing["point"], group[0]["point"]) <= SHARED_ROAD_METRES:
+                group.append(crossing)
+                break
+        else:
+            groups.append([crossing])
+    return groups
+
+
 def level_crossings():
     with gzip.open(REGION) as source:
         ways = [
@@ -43,43 +57,31 @@ def level_crossings():
             for tags, geometry in json.load(source)
             for line in (geometry if isinstance(geometry[0][0], list) else [geometry])
         ]
-    groups = []
-    for crossing in json.loads(SURVEY.read_text()):
-        tags, bearing = road_at(crossing["point"], ways)
+    roads = []
+    for group in crossing_groups(json.loads(SURVEY.read_text())):
+        origin = group[0]["point"]
+        tags, bearing = road_at(origin, ways)
         angle = math.radians(bearing)
-        for group in groups:
-            x, y = group["point"]
-            dx, dy = crossing["point"][0] - x, crossing["point"][1] - y
-            if math.hypot(dx, dy) > SHARED_ROAD_METRES:
-                continue
-            along = dx * math.cos(group["angle"]) + dy * math.sin(group["angle"])
-            group["tracks"].append({"osm": crossing["osm"], "along": round(along, 2), **crossing})
-            break
-        else:
-            groups.append(
+        tracks = []
+        for crossing in group:
+            dx, dy = (b - a for a, b in zip(origin, crossing["point"], strict=True))
+            along = dx * math.cos(angle) + dy * math.sin(angle)
+            tracks.append(
                 {
-                    "point": crossing["point"],
-                    "angle": angle,
-                    "bearing": round(bearing, 1),
-                    "road": " · ".join(
-                        filter(None, (tags.get("name"), tags.get("ref")))
-                    ),
-                    "width": ROAD[tags["highway"]],
-                    "tracks": [{"osm": crossing["osm"], "along": 0, **crossing}],
+                    "osm": crossing["osm"],
+                    "along": round(along, 2) if tracks else 0,
+                    "distances": crossing["distances"],
                 }
             )
-    return [
-        {
-            "road": group["road"],
-            "bearing": group["bearing"],
-            "width": group["width"],
-            "tracks": [
-                {"osm": track["osm"], "along": track["along"], "distances": track["distances"]}
-                for track in group["tracks"]
-            ],
-        }
-        for group in groups
-    ]
+        roads.append(
+            {
+                "road": " · ".join(filter(None, (tags.get("name"), tags.get("ref")))),
+                "bearing": round(bearing, 1),
+                "width": ROAD[tags["highway"]],
+                "tracks": tracks,
+            }
+        )
+    return roads
 
 
 if __name__ == "__main__":

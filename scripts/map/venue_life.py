@@ -16,6 +16,7 @@ from venue_bake import Scene
 from venue_fixtures import basin_bridges, swimming_pool
 from venue_survey import pixel, world
 from venue_tours import back_out, tour
+from world_time import WORLD_LOOP_SECONDS
 
 
 # Ground anchors are native survey pixels, fitted to the visible lawns, basin
@@ -250,6 +251,7 @@ def pizza(scene, reservations, *, reservations_only=False):
             ([atlas_point(*p) for p in bay], [atlas_point(*p) for p in walk])
             for bay, walk in deliveries
         ],
+        speed=7.1,
         reservations=reservations,
         reservations_only=reservations_only,
     )
@@ -286,6 +288,8 @@ def groceries(scene, reservations, *, reservations_only=False):
                 ],
             )
         ],
+        speed=5.8,
+        period=240,
         reservations=reservations,
         reservations_only=reservations_only,
     )
@@ -302,6 +306,7 @@ ERRANDS = {
         "foot": [(-3.8, -22.75), (-0.85, -22.75), (-0.85, -10.5), *ALDI_APPROACH],
         "colour": 5,
         "phase": 63,
+        "speed": 5.85,
     },
     "netto": {
         "origin": [(-29, 216), (-30.3, 210), (-38, 206.6), (-48.3, 202.7)],
@@ -317,6 +322,7 @@ ERRANDS = {
         ],
         "colour": 1,
         "phase": 110,
+        "speed": 5.1,
     },
     "edeka": {
         "origin": [(399.4, 34.2), (395, 34.2), (394.9, 29), (394.9, 23)],
@@ -325,11 +331,12 @@ ERRANDS = {
         "foot": [(-13.4, 25.75), (-10.5, 25.75), (-10.5, 6), (-4, 3.8), (0, -0.5)],
         "colour": 3,
         "phase": 12,
+        "speed": 7.3,
     },
 }
 
 
-def errand(scene, key, reservations, *, reservations_only=False):
+def shop_stop(key):
     site, plan = SITES[key], ERRANDS[key]
     angle = math.radians(site["angle"])
     cs, sn = math.cos(angle), math.sin(angle)
@@ -351,19 +358,31 @@ def errand(scene, key, reservations, *, reservations_only=False):
             (rounded(plan["foot"], 0.4), 0.35),
         ],
     )
-    bay = lot(*local_bay)
+    return [lot(*p) for p in arrival], [lot(*p) for p in plan["foot"]]
+
+
+def errand(scene, key, reservations, *, reservations_only=False):
+    plan = ERRANDS[key]
+    first = shop_stop(key)
+    stops = [first]
+    if key == "netto":
+        # Pick up the rest of the groceries next door before driving home.
+        stops.append(shop_stop("edeka"))
     tour(
         scene,
         "tour-car",
         plan["colour"],
         [atlas_point(*p) for p in plan["origin"]],
         [atlas_point(*p) for p in plan["door"]],
-        [([bay, *(lot(*p) for p in plan["aisle"])], [lot(*p) for p in plan["foot"]])],
+        stops,
+        speed=plan["speed"],
+        period=240 if key == "edeka" else WORLD_LOOP_SECONDS,
         reservations=reservations,
         start_seconds=plan["phase"],
         reservations_only=reservations_only,
     )
-    return bay
+    approach, _ = first
+    return approach[0]
 
 
 def resident_and_parked_reservations():

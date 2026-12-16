@@ -10,16 +10,16 @@
       "id": "edeka-customer-car",
       "length": 710,
       "offset": 0,
-      "period": 720,
-      "phase": 0.030555555555555555,
+      "period": 120,
+      "phase": 0.48333333333333334,
       "samplePeriod": 88.75
     },
     {
       "id": "edeka-driver",
       "length": 710,
       "offset": 710,
-      "period": 720,
-      "phase": 0.030555555555555555,
+      "period": 120,
+      "phase": 0.48333333333333334,
       "samplePeriod": 88.75
     },
     {
@@ -27,7 +27,7 @@
       "length": 531,
       "offset": 1420,
       "period": 72,
-      "phase": 0.04861111111111111,
+      "phase": 0.4548611111111111,
       "samplePeriod": 66.27639980579555
     },
     {

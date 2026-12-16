@@ -37,12 +37,13 @@ def journey(name, manifest, driver):
     )
     for key in ("phase", "length", "samplePeriod", "period"):
         assert driver[key] == car[key], (name, key)
-    assert car["period"] == WORLD_LOOP_SECONDS
+    period = car["period"]
+    assert WORLD_LOOP_SECONDS % period == 0
     poses = read_poses(ROOT / "public/map" / name / "actors.bin")
     length = car["length"]
     fps = round(length / car["samplePeriod"])
     assert length == fps * car["samplePeriod"]
-    ticks = WORLD_LOOP_SECONDS * fps
+    ticks = period * fps
 
     def track(route):
         return poses[route["offset"] : route["offset"] + length]
@@ -107,7 +108,8 @@ def journey(name, manifest, driver):
     return {
         "car": car["id"],
         "driver": driver["id"],
-        "phase": round(car["phase"] * WORLD_LOOP_SECONDS, 6),
+        "period": period,
+        "phase": round(car["phase"] * period, 6),
         "outbound": outbound / fps,
         "visits": visits,
         "home": home / fps,

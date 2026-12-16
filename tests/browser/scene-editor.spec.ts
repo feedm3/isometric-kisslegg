@@ -308,17 +308,19 @@ test("the editor replays a shopping trip, including the walk, the stop and the r
   const slider = timeline.getByRole("slider");
   await slider.fill("100");
   await expect(timeline).toContainText("Zu Fuß zum Laden");
-  await slider.fill("180");
+  await slider.fill("135");
   await expect(timeline).toContainText("Einkauf in der Herrenstraße");
   await expect(timeline).toContainText("Halt 00:16");
   await expect(page.locator(".route-stop").first()).toBeAttached();
   await expect(page.locator(".route-arrow").first()).toBeAttached();
-  await slider.fill("240");
+  await slider.fill("190");
   await expect(timeline).toContainText("Zurück zum Auto");
-  await slider.fill("360");
+  await slider.fill("265");
   await expect(timeline).toContainText("Auf dem Heimweg");
-  await slider.fill("500");
+  await slider.fill("305");
   await expect(timeline).toContainText("Wieder daheim");
+  await slider.fill("495");
+  await expect(timeline).toContainText("Einkauf in der Herrenstraße");
   await timeline.getByRole("combobox").selectOption("12");
   await timeline.getByRole("button", { name: "Strecke abspielen" }).click();
   await expect.poll(async () => Number(await slider.inputValue())).toBeGreaterThan(505);
@@ -340,7 +342,7 @@ test("a direct car selection keeps the parking position while its driver shops",
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/?editMode=true#einkauf-im-viertel");
   const slider = page.getByRole("slider");
-  await slider.fill("500");
+  await slider.fill("305");
   await page.getByRole("button", { name: "Folgen", exact: true }).click();
   const car = page.locator('canvas[data-route="einkauf-im-viertel"]');
   await car.click();
@@ -348,14 +350,14 @@ test("a direct car selection keeps the parking position while its driver shops",
     "aria-pressed",
     "false",
   );
-  await expect(slider).toHaveValue("500");
+  await expect(slider).toHaveValue("305");
   await slider.fill("100");
   const ring = page.locator(".actor-highlight");
   const parked = await ring.boundingBox();
   expect(parked).not.toBeNull();
-  await slider.fill("180");
+  await slider.fill("135");
   await expect(page.locator(".route-heading")).toContainText("Einkauf in der Herrenstraße");
-  await expect(page.locator(".route-heading")).toContainText("Halt 03:47");
+  await expect(page.locator(".route-heading")).toContainText("Halt 03:28");
   expect(await ring.boundingBox()).toEqual(parked);
 });
 

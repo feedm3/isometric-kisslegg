@@ -39,7 +39,7 @@ for (const drive of drives) {
         "kleine-feierabendrunde": 180,
         "grosse-landpartie": 360,
         "besuch-beim-gartenfest": 180,
-        "einkauf-im-viertel": WORLD_LOOP_SECONDS,
+        "einkauf-im-viertel": 360,
       }[drive.id],
     );
     expect(car.period).toBe(drive.period);

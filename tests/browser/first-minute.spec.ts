@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
 import encounters from "../../src/data/encounters.json";
 import party from "../../src/data/party.json";
-import station from "../../src/data/station.json";
 import { arrival } from "../../src/lib/arrival";
 import { homeView } from "../../src/lib/home-view";
 import { openingRolls, openingScenes } from "../../src/lib/surprise";
@@ -17,7 +16,7 @@ const followScale = Math.SQRT2;
 test("a train link shortly before arrival waits where the ICE comes out of the mist", async ({
   page,
 }) => {
-  const opened = 228;
+  const opened = 534;
   const left = wait(opened);
   expect(left).toBeGreaterThan(20);
   expect(left).toBeLessThan(45);
@@ -41,14 +40,16 @@ test("a train link shortly before arrival waits where the ICE comes out of the m
   await expect(caption).toHaveText("ICE");
 });
 
-test("a train link long before arrival waits at the station", async ({ page }) => {
-  const opened = 150;
-  const left = wait(opened);
-  expect(left).toBeGreaterThan(100);
-  await page.clock.setFixedTime(epoch + opened * 1000);
+test("a train link keeps the ICE in view through the eastern reversal", async ({ page }) => {
+  await page.clock.setFixedTime(epoch + 77_000);
   await page.goto("/#ice");
-  await expect(page.locator(".drive-follow")).toHaveText("ICE");
-  await expectSameView(page, { x: station.point[0], y: station.point[1], scale: followScale });
+  for (const second of [77, 97, 117]) {
+    const point = ice.followPoint(second);
+    if (!point) throw Error("The ICE disappeared during its turn");
+    await page.clock.setFixedTime(epoch + second * 1000);
+    await expectSameView(page, { x: point[0], y: point[1], scale: followScale });
+    await expect(page.locator('.rural-coach[data-route="ice"]').first()).toBeInViewport();
+  }
 });
 
 test("the first dice rolls visit crowd-pullers from the scene list", async ({ page }) => {

@@ -12,7 +12,7 @@ from road_lanes import permission
 from shapely import LineString, Point
 from shopping import rounded
 from sources import ROOT
-from venue_models import BOX_REACH
+from venue_models import BOX_REACH, cast
 from venue_survey import pixel, world
 from world_time import WORLD_LOOP_SECONDS
 
@@ -80,7 +80,7 @@ def back_out(points):
     return rounded([bay, aisle, behind], 2.4)
 
 
-def leg(start, end, speed):
+def leg(start, end, speed, heading_span):
     road = directed_road(start[-1], end[-1])
     reverse = back_out([world(p) for p in start[:3]])
     behind = reverse.coords[-1]
@@ -108,16 +108,16 @@ def leg(start, end, speed):
             distance = forward.length - speed * (driving - t) ** 2 / 4
         else:
             distance = speed * (t - 1)
-        return sample(forward, distance / forward.length)
+        return sample(forward, distance / forward.length, heading_span)
 
     return duration, pose
 
 
-def sample(line, fraction):
+def sample(line, fraction, span=0.1):
     d = np.clip(fraction, 0, 1) * line.length
     xy = line.interpolate(d).coords[0]
-    a = line.interpolate(max(0, d - 0.1))
-    b = line.interpolate(min(line.length, d + 0.1))
+    a = line.interpolate(max(0, d - span))
+    b = line.interpolate(min(line.length, d + span))
     h = round(math.atan2(b.y - a.y, b.x - a.x) * 32 / math.tau)
     return *pixel(xy), h
 
@@ -131,14 +131,18 @@ def tour(
     stops,
     *,
     reservations,
+    speed,
+    period=WORLD_LOOP_SECONDS,
     start_seconds=None,
     reservations_only=False,
 ):
     pizza = car_role == "punto"
-    speed = 7.1 if pizza else 30 / 3.6
     bays = [start, *(bay for bay, _ in stops)]
     # Index incoming legs by destination, including the return to bay zero.
-    legs = [leg(bays[i - 1], bay, speed) for i, bay in enumerate(bays)]
+    # Follow the chord between the axles of the estate car. A short
+    # tangent can swing sideways for one frame at a tight driveway bend.
+    heading_span = 1.25 if cast(car_role, colour, 0, 0)[0] == "wagon" else 0.1
+    legs = [leg(bays[i - 1], bay, speed, heading_span) for i, bay in enumerate(bays)]
     walks = [
         rounded([world(p) for p in points], 0.4)
         for points in [walk_start, *(walk for _, walk in stops)]
@@ -170,8 +174,8 @@ def tour(
         )
     stages.extend([("drive", legs[0][0], 0), ("home", home_walk, 0), ("park", 6, 0)])
     times = np.cumsum([0, *(duration for _, duration, _ in stages)])
-    if times[-1] + 1 / FPS >= WORLD_LOOP_SECONDS:
-        raise ValueError(f"Venue tour {scene.key} exceeds the world loop")
+    if times[-1] + 1 / FPS >= period:
+        raise ValueError(f"Venue tour {scene.key} exceeds its {period}s slot")
     cars, people, receivers = [], [], []
     for tick in range(math.ceil(times[-1] * FPS) + 1):
         elapsed = min(tick / FPS, times[-1] - 1e-6)
@@ -236,7 +240,7 @@ def tour(
     jump = np.max(np.linalg.norm(np.diff(poses[:, :2], axis=0), axis=1))
     if jump > speed / FPS + 0.3:
         raise ValueError(f"Disconnected path for {scene.key}: {jump:.2f} m")
-    phase, stream = schedule_phase(poses, start_seconds or 0, reservations, scene.key)
+    phase, stream = schedule_phase(poses, start_seconds or 0, reservations, scene.key, period)
     reservations.append(stream)
     print(
         scene.key, "returns home at", round(times[-1], 1), "s; phase", phase, flush=True
@@ -250,5 +254,5 @@ def tour(
     ):
         if not samples:
             continue
-        scene.track(name, WORLD_LOOP_SECONDS, samples, sample_period=len(samples) / FPS)
-        scene.routes[-1]["phase"] = phase / WORLD_LOOP_SECONDS
+        scene.track(name, period, samples, sample_period=len(samples) / FPS)
+        scene.routes[-1]["phase"] = phase / period

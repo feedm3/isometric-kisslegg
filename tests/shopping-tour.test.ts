@@ -79,18 +79,43 @@ function sweptClearance(a: Track, b: Track, first: number, last: number) {
   return Math.hypot(x + fraction * dx, y + fraction * dy);
 }
 
+test("the two EDEKA tours take turns in the same bay", async () => {
+  const local = await track("besorgung-edeka", "besorgung-edeka-car", edekaTour);
+  const returning = await track("besorgung-netto", "besorgung-netto-car", nettoTour);
+  // Centre of the reserved EDEKA bay in native pixels.
+  const [x, y] = [4753, 1062.5];
+  const parked = (car: Track, t: number) => {
+    const [u, v] = car.at(t);
+    return Math.hypot(x - u, y - v) < 1;
+  };
+  let first = 0;
+  let second = 0;
+  for (let tick = 0; tick < WORLD_LOOP_SECONDS * 8; tick++) {
+    const t = tick / 8;
+    const atShop = parked(local, t);
+    const onWayHome = parked(returning, t);
+    if (atShop) first++;
+    if (onWayHome) second++;
+    if (atShop || onWayHome)
+      expect(sweptClearance(local, returning, t, t + 1 / 8)).toBeGreaterThan(4.8);
+  }
+  expect(first / 8).toBeGreaterThan(3 * 60);
+  expect(second / 8).toBeGreaterThan(60);
+});
+
 const visits = [
   ["feneberg", "einkaufsfahrt", "tour-car", feneberg, hotel],
   ["aldi", "besorgung-aldi", "besorgung-aldi-car", aldi, aldiTour],
   ["netto", "besorgung-netto", "besorgung-netto-car", netto, nettoTour],
+  ["edeka", "besorgung-netto", "besorgung-netto-car", edeka, nettoTour],
   ["edeka", "besorgung-edeka", "besorgung-edeka-car", edeka, edekaTour],
 ] as const;
 for (const [shop, folder, car, forecourt, trip] of visits) {
-  test(`both customers clear the shared aisle at ${shop} on every trip`, async () => {
+  test(`both customers clear the shared aisle at ${shop} on every ${folder} trip`, async () => {
     const guest = await track(folder, car, trip);
     const local = await track(`shopping-${shop}`, `${shop}-customer-car`, forecourt);
-    expect(guest.period).toBe(WORLD_LOOP_SECONDS);
-    expect(local.period).toBe(WORLD_LOOP_SECONDS);
+    expect(guest.period).toBe(guest.declaredPeriod);
+    expect(local.period).toBe(local.declaredPeriod);
     const guestOnFoot = await track(folder, `${folder}-driver`, trip);
     const localOnFoot = await track(`shopping-${shop}`, `${shop}-driver`, forecourt);
     let carSeparation = Infinity;
@@ -117,7 +142,7 @@ for (const [shop, folder, car, forecourt, trip] of visits) {
     expect(pedestrianSeparation).toBeGreaterThan(carRadius + 0.35);
   });
 
-  test(`all three pedestrians have room to walk at ${shop} throughout the world loop`, async () => {
+  test(`all three pedestrians have room to walk at ${shop} with ${folder} throughout the world loop`, async () => {
     const walking = await Promise.all([
       track(folder, `${folder}-driver`, trip),
       track(`shopping-${shop}`, `${shop}-driver`, forecourt),

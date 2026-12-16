@@ -95,13 +95,15 @@ for (const drive of drives) {
     const origin = await worldPoint();
     await toggleMotion(page);
     // Visit every parking interval, plus moving points on opposite sides of the circuit.
+    const after = (local: number) => (local - drive.phase + drive.period) % drive.period;
+    const [first, home] = drive.stops;
     const visits = [
-      { after: drive.period * 0.25 },
-      { after: drive.period * 0.75 },
+      { after: after(home ? first.start / 2 : first.start * 0.25) },
+      { after: after(home ? (first.end + home.start) / 2 : first.start * 0.75) },
       ...drive.stops
         .filter((stop) => stop.end - stop.start > 1)
         .map((stop) => ({
-          after: ((stop.start + stop.end) / 2 - drive.phase + drive.period) % drive.period,
+          after: after((stop.start + stop.end) / 2),
           stop,
         })),
       { after: drive.period + 0.12 },

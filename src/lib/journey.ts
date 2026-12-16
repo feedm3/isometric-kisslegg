@@ -1,6 +1,5 @@
 import journeys from "../data/driver-journeys.json";
 import type drives from "../data/resident-drives.json";
-import { WORLD_LOOP_SECONDS } from "./map-clock";
 import { driveCamera, driverPosition } from "./resident-drives-camera";
 
 export type StoryAt = (elapsed: number) => { point: number[]; status: string; actor?: string };
@@ -70,7 +69,7 @@ export function venueJourney(name: string, route?: string) {
   const pizza = name === "pizza-express";
   const local = name.startsWith("shopping-");
   return story((elapsed) => {
-    const time = (elapsed + trip.phase) % WORLD_LOOP_SECONDS;
+    const time = (elapsed + trip.phase) % trip.period;
     const point = driveCamera(trip.camera, time);
     if (time < trip.outbound)
       return {

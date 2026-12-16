@@ -6,7 +6,7 @@ import { openingRolls, openingScenes, surprisePicker } from "../src/lib/surprise
 
 test.each([
   ["kreuzung", 510, 45],
-  ["zaisenhofen-verkehr", 135, 580],
+  ["zaisenhofen-verkehr", 30, 580],
 ] as const)("skip %s while the street is empty on a phone", (id, quiet, busy) => {
   const street = mapActivities(sceneBounds).filter((a) => a.id === id);
   const next = surprisePicker(street);
@@ -69,7 +69,7 @@ test("the first rolls open crowd-pullers that are on stage, then the round widen
     return state / 2147483647;
   };
   const opened = new Set<string>();
-  // The ICE is beyond the map edge from second 114 to 260.
+  // Include the southern ICE turn inside the camera margin at second 560.
   for (const elapsed of [0, 90, 130, 250, 300, 480, 560, 700]) {
     for (let visit = 0; visit < 12; visit++) {
       const next = surprisePicker(scenes, random);
@@ -96,9 +96,9 @@ test("the first rolls open crowd-pullers that are on stage, then the round widen
     }
   }
   expect(opened.size).toBeGreaterThanOrEqual(openingScenes.length - 1);
-  // While the ICE is away it never opens a visit.
+  // While the ICE turns at the southern edge it never opens a visit.
   for (let visit = 0; visit < 40; visit++) {
     const next = surprisePicker(scenes, random);
-    for (let roll = 0; roll < openingRolls; roll++) expect(next(150)?.id).not.toBe("ice");
+    for (let roll = 0; roll < openingRolls; roll++) expect(next(547)?.id).not.toBe("ice");
   }
 });

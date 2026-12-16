@@ -24,10 +24,10 @@ test("barriers follow the closure windows reserved in the road bake", () => {
   // K 8008 south of Wallmusried, the example from the traffic schedule.
   const k8008 = surveyed.find(({ tracks }) => tracks[0].osm === 255328110);
   expect(k8008 && closures(k8008.tracks)).toEqual([
-    [143.375, 151.375],
-    [224.75, 232.75],
-    [502.125, 510.875],
-    [583.25, 592],
+    [166.5, 177.875],
+    [198.25, 209.625],
+    [524.625, 538.25],
+    [555.875, 569.5],
   ]);
   for (const { tracks } of surveyed) {
     const spans = barrierSpans(closures(tracks));
@@ -59,12 +59,15 @@ test("barriers follow the closure windows reserved in the road bake", () => {
   }
 });
 
-test("a barrier stays down between two trains a second apart", () => {
-  // The Arverio and the ICE pass Schloßstraße on neighbouring tracks.
-  const schloss = surveyed.find(({ road }) => road.startsWith("Schloßstraße"));
-  const raw = schloss ? closures(schloss.tracks) : [];
+test("a barrier stays down between closely spaced trains", () => {
+  // Two passages separated by one second, then a longer gap.
+  const raw = [
+    [30, 39],
+    [40, 49],
+    [65, 75],
+  ];
   const gaps = raw.slice(1).map(([from], i) => from - raw[i][1]);
-  expect(Math.min(...gaps)).toBeLessThan(2);
+  expect(Math.min(...gaps)).toBeLessThan(holdSeconds);
   const spans = barrierSpans(raw);
   expect(spans.length).toBeLessThan(raw.length);
   for (const [i, gap] of gaps.entries()) {

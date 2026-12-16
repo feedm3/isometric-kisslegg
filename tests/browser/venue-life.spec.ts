@@ -27,9 +27,9 @@ test("venue art loads at its location and paints recognizable close-up actors", 
   for (const [id, route, point] of [
     ["pizza-express", "punto", venues["pizza-express"].point],
     ["einkaufsfahrt", "tour-car", venues.einkaufsfahrt.point],
-    ["besorgung-aldi", "besorgung-aldi-car", [6284, 2367.75]],
-    ["besorgung-netto", "besorgung-netto-car", [3741, 1159.25]],
-    ["besorgung-edeka", "besorgung-edeka-car", [3360.75, 1053.75]],
+    ["besorgung-aldi", "besorgung-aldi-car", [5934.5, 2480.25]],
+    ["besorgung-netto", "besorgung-netto-car", [2591, 1112.5]],
+    ["besorgung-edeka", "besorgung-edeka-car", [4760.75, 1071.5]],
     ["hotel-yoga", "yoga-0", venues["hotel-yoga"].point],
     ["klaeranlage", "sample-bottle", [5232, 3132]],
     ["schlosspark-spielplatz", "swing", venues["schlosspark-spielplatz"].point],
@@ -94,7 +94,7 @@ test("the playground stays visible while close artwork is unavailable", async ({
 
 for (const [id, carId, arrive, wait, returnHome] of [
   ["pizza-express", "punto", 330, 4, 704],
-  ["einkaufsfahrt", "tour-car", 62, 3, 194],
+  ["einkaufsfahrt", "tour-car", 82, 3, 230],
 ] as const) {
   test(`${id} follows the car to a stop and home while its driver runs the errand`, async ({
     page,

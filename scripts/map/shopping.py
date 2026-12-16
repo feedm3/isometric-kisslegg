@@ -42,6 +42,7 @@ SITES = {
         "arrival": [(-31, 39.5), (-8.1, 39.5), (-8.1, 22.55)],
         "visitor_bays": {"customer": (1, 3), "hotel": (0, 2), "waiting": (1, 0)},
         "local_aisle": -10.1,
+        "customer_timetable": (120, 25),
         "shopper_period": 72,
         # Clear both sides of the incoming hotel's tight west-row manoeuvre.
         "relocated": {(0, 1): (0, 4), (0, 3): (2, 1)},
@@ -65,7 +66,8 @@ SITES = {
         "arrival": [(28, -11.6), (2.8, -11.6), (2.8, -38.35)],
         "visitor_bays": {"customer": (2, 9), "errand": (1, 14), "waiting": (1, 1)},
         "local_turn": 1.6,
-        "shopper_timetable": (72, 55.75),
+        "customer_timetable": (144, 34),
+        "shopper_timetable": (72, 37),
         # Keep the existing parking reservation on the longer walk east.
         "walk_seconds": 34.35434831334872,
         "shopper_speed": 1.45,
@@ -86,6 +88,7 @@ SITES = {
         "arrival": [(-56, 20.8), (-27.3, 20.8), (-27.3, -13.45)],
         "visitor_bays": {"customer": (1, 3), "errand": (1, 11), "waiting": (1, 1)},
         "local_turn": 2.2,
+        "customer_timetable": (120, 24),
         "shopper_timetable": (80, 5.5),
         "walk": [
             (-20.9, -12.15),
@@ -109,7 +112,8 @@ SITES = {
         "arrival": [(-7, 34), (-7, 18.55)],
         "visitor_bays": {"customer": (0, 3), "errand": (1, 6), "waiting": (0, 5)},
         "local_aisle": -8.0,
-        "shopper_timetable": (72, 3.5),
+        "customer_timetable": (120, 58),
+        "shopper_timetable": (72, 32.75),
         "walk": [(-1.5, 17.3), (-4.6, 17.3), (-4.6, 5), (0, 2), (0, -0.5)],
         "other": [(-13.4, 11.3), (-10, 11.3), (-10, 4), (0, 2), (0, -0.5)],
         "focus": (-8, 14),
@@ -480,8 +484,11 @@ def plan_customer(key, site, reservations):
     )
     if np.linalg.norm(samples[0, :2] - samples[-1, :2]) > 1e-8:
         raise ValueError(f"{site['name']}: local car must return to its bay")
-    if len(samples) > WORLD_LOOP_SECONDS * FPS:
-        raise ValueError(f"{site['name']}: local customer exceeds the world loop")
+    # Seconds per circuit and offset from the world clock. Keep each walk
+    # clear of other shoppers as well as arriving and departing cars.
+    period, preferred_phase = site["customer_timetable"]
+    if len(samples) > period * FPS:
+        raise ValueError(f"{site['name']}: local customer exceeds its {period}s slot")
     if (
         np.max(np.linalg.norm(np.diff(samples[:, :2], axis=0), axis=1))
         > 2.5 / FPS + 1e-3
@@ -504,15 +511,14 @@ def plan_customer(key, site, reservations):
         overlaps(parked, active) for parked in stationary for active in reservations
     ):
         raise ValueError(f"{site['name']}: authored route hits a parked car")
-    preferred_phase = round(drive_time + 2 + walking * 0.42)
-    phase, scheduled = schedule_phase(samples, preferred_phase, reservations, key)
+    phase, scheduled = schedule_phase(samples, preferred_phase, reservations, key, period)
     reservations.extend([scheduled, *stationary])
     print(site["name"], "local customer phase", phase, flush=True)
-    return car_trip, driver_trip, length, phase
+    return car_trip, driver_trip, length, phase, period
 
 
 def bake(key, site, court, folder, timetable):
-    car_trip, driver_trip, length, phase = timetable
+    car_trip, driver_trip, length, phase, period = timetable
     site_angle = math.radians(site["angle"])
     other = rounded(site["other"], 0.7)
     frames, binary, routes = {}, bytearray(), []
@@ -551,8 +557,8 @@ def bake(key, site, court, folder, timetable):
             "id": f"{key}-{name}",
             "length": count,
             "offset": len(binary) // 6,
-            "period": WORLD_LOOP_SECONDS if shared else duration,
-            "phase": phase / WORLD_LOOP_SECONDS if shared else phase,
+            "period": period if shared else duration,
+            "phase": phase / period if shared else phase,
         }
         if shared:
             route["samplePeriod"] = count / FPS

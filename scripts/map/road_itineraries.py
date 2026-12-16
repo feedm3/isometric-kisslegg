@@ -551,20 +551,41 @@ def fleet(routes, external):
         for slot in range(data[-1])
     )
     # Different starts can leave isolated gaps in the twelve-minute clock.
-    # Retry a few offsets and maximize the fraction placed on the least-served course before
-    # comparing fleet totals. The swept geometry is shared across attempts.
+    # Retry offsets and maximize the fraction placed on the least-served
+    # course before comparing fleet totals. The swept geometry is shared across attempts.
     best_score = (0.0, 0)
     if not prepared:
         raise ValueError("No feasible traffic courses in the illustrated region")
+    # The fixed journeys have phase zero. Compute their forbidden starts
+    # once too, so retries can spend the gaps left by the gate closures.
     available = [np.ones(samples, bool) for _ in prepared]
-    for attempt in range(6):
+    for i, (route, data, _) in enumerate(prepared):
+        _, points, heading, _, reserved, _ = data
+        tree, active = trees[i]
+        for other, direction, size in reserved:
+            visible = np.flatnonzero(np.isfinite(other[:, 0]))
+            # A gate reserves the road behind the boom plus one tick of travel.
+            nose = 3.6 if route[2] == "truck" else 2.2
+            radius = size + nose + 3 + MAX_CRUISE_SPEED / FPS if direction is None else 11
+            pairs = tree.sparse_distance_matrix(
+                cKDTree(other[visible]), radius, output_type="coo_matrix"
+            )
+            x, y = active[pairs.row], visible[pairs.col]
+            if direction is not None:
+                hit = touching(other[y] - points[x], heading[x], route[2], direction[y], size)
+                x, y = x[hit], y[hit]
+            available[i][(x - y) % samples] = False
+
+    priority = np.ones(len(prepared))
+    for attempt in range(48):
         valid = [mask.copy() for mask in available]
         placements = [[] for _ in prepared]
-        for _, i, slot in requests:
+        # Give routes that lost slots at busy crossings an earlier choice
+        # on the next pass. Still place one of each before any repeats.
+        for _, i, slot in sorted(requests, key=lambda row: row[0] / priority[row[1]]):
             route, data, _ = prepared[i]
             offsets = placements[i]
-            key, _, kind, *_ = route
-            _, points, heading, _, reserved, count = data
+            key, count = route[0], data[-1]
             # Space requested passages evenly but let blocked crossings and
             # occupied junctions move a departure anywhere in the period.
             step = samples / count
@@ -573,24 +594,16 @@ def fleet(routes, external):
             )
             choices = np.flatnonzero(valid[i])
             gap = np.abs((choices - preferred + samples // 2) % samples - samples // 2)
-            for phase in choices[np.argsort(gap, kind="stable")]:
-                index = (ticks + phase) % samples
-                locations, direction = points[index], heading[index]
-                if any(
-                    conflict(locations, direction, kind, p, h, k)
-                    for p, h, k in reserved
-                ):
-                    available[i][phase] = False
-                    valid[i][phase] = False
+            if not len(choices):
+                continue
+            phase = choices[np.argmin(gap)]
+            offsets.append((slot + 1, int(phase)))
+            for j, (_, other, _) in enumerate(prepared):
+                if len(placements[j]) >= other[-1]:
                     continue
-                offsets.append((slot + 1, int(phase)))
-                for j, (_, other, _) in enumerate(prepared):
-                    if len(placements[j]) >= other[-1]:
-                        continue
-                    invalid = clashes(j, i)
-                    if invalid is not None:
-                        valid[j][(invalid + phase) % samples] = False
-                break
+                invalid = clashes(j, i)
+                if invalid is not None:
+                    valid[j][(invalid + phase) % samples] = False
         score = (
             min(len(p) / data[-1] for p, (_, data, _) in zip(placements, prepared)),
             sum(map(len, placements)),
@@ -599,6 +612,8 @@ def fleet(routes, external):
             best_score = score
             for (_, _, offsets), chosen in zip(prepared, placements):
                 offsets[:] = chosen
+        for i, (_, data, _) in enumerate(prepared):
+            priority[i] *= 1 + (1 - len(placements[i]) / data[-1])
         if best_score[0] >= 0.90:
             break
     if best_score[0] < 0.85:
@@ -631,22 +646,6 @@ def fleet(routes, external):
         f"Road fleet: {sum(len(v) for _, _, v in prepared)}/{requested} requested vehicles placed",
         flush=True,
     )
-
-
-def conflict(a, ha, ka, b, hb, kb):
-    displacement = b - a
-    if hb is None:
-        # Keep the vehicle behind the barrier throughout each closed window.
-        # kb covers the track, the body extends ahead of its anchor, and the
-        # setback allows 3 m to the barrier plus travel between bake ticks.
-        nose = 3.6 if ka == "truck" else 2.2
-        clearance = kb + nose + 3 + MAX_CRUISE_SPEED / FPS
-        return np.any(np.sum(displacement * displacement, axis=1) <= clearance**2)
-    near = np.sum(displacement * displacement, axis=1) < 11**2
-    if not near.any():
-        return False
-    d = displacement[near]
-    return bool(touching(d, ha[near], ka, hb[near], kb).any())
 
 
 def touching(d, ha, ka, hb, kb):

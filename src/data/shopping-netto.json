@@ -10,16 +10,16 @@
       "id": "netto-customer-car",
       "length": 782,
       "offset": 0,
-      "period": 720,
-      "phase": 0.03333333333333333,
+      "period": 120,
+      "phase": 0.2,
       "samplePeriod": 97.75
     },
     {
       "id": "netto-driver",
       "length": 782,
       "offset": 782,
-      "period": 720,
-      "phase": 0.03333333333333333,
+      "period": 120,
+      "phase": 0.2,
       "samplePeriod": 97.75
     },
     {

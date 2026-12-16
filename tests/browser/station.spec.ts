@@ -6,19 +6,19 @@ test("the guide flags absent trains before selection and follows the paused map 
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.clock.setFixedTime(+epoch + 188_000);
+  await page.clock.setFixedTime(+epoch + 547_000);
   await page.goto("/");
   const ice = page.getByRole("button", { name: /^ICE / });
   await expect(ice).toHaveAttribute("aria-pressed", "false");
-  await expect(ice).toHaveAccessibleDescription(/außerhalb der Karte/);
+  await expect(ice).toHaveAccessibleDescription(/wendet gerade am Kartenrand/);
   const clock = ice.locator(".lucide-clock-3");
   await expect(clock).toBeVisible();
-  await page.clock.setFixedTime(+epoch + 290_000);
+  await page.clock.setFixedTime(+epoch + 400_000);
   await page.getByRole("button", { name: "Optionen" }).click();
   await expect(clock).toBeVisible();
   await page.getByRole("switch", { name: "Leben auf der Karte" }).click();
   await expect(clock).toBeHidden();
-  await expect(ice).not.toHaveAccessibleDescription(/außerhalb der Karte/);
+  await expect(ice).not.toHaveAccessibleDescription(/wendet gerade am Kartenrand/);
   await page.clock.setFixedTime(+epoch + 548_000);
   await expect(clock).toBeVisible();
   await page.clock.setFixedTime(+epoch + 719_990);
@@ -84,10 +84,9 @@ test("the guide finds each moving train after time away and preserves a paused j
   expect(await visit("ice", "ICE")).toBe(away);
 });
 
-for (const [id, title, timeAtTurnback, timeUnderCloud, cars] of [
-  ["ice", "ICE", 188, 216, 4],
-  ["arverio", "Arverio", 188, 213.625, 4],
-  ["bodo", "bodo-Regionalzug", 203, 230.375, 2],
+for (const [id, title, timeAtTurnback, timeUnderCloud, returned, cars] of [
+  ["ice", "ICE", 547, 558, 575, 4],
+  ["arverio", "Arverio", 188, 198, 215, 4],
 ] as const) {
   test(`following ${title} waits for the same formation to return from its turnback`, async ({
     page,
@@ -100,7 +99,6 @@ for (const [id, title, timeAtTurnback, timeUnderCloud, cars] of [
     await expect(row).toContainText("Wartet");
     await expect(row.locator(".lucide-clock-3")).toBeVisible();
     const formation = page.locator(`.rural-coach[data-route="${id}"]:visible`);
-    await expect(formation).toHaveCount(0);
     await page.getByRole("button", { name: "Optionen" }).click();
     const motion = page.getByRole("switch", { name: "Leben auf der Karte" });
     await expect(motion).not.toBeChecked();
@@ -110,7 +108,7 @@ for (const [id, title, timeAtTurnback, timeUnderCloud, cars] of [
     await expect(motion).toBeChecked();
     // The train's centre is already inside the map while a cab is under clouds.
     await expect(row).toContainText("Wartet");
-    await page.clock.setFixedTime(new Date(+epoch + 290_000));
+    await page.clock.setFixedTime(new Date(+epoch + returned * 1000));
     await expect(row).toContainText("Stopp");
     await expect(row.locator(".lucide-clock-3")).toBeHidden();
     await expect(formation).toHaveCount(cars);

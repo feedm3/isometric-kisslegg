@@ -10,16 +10,16 @@
       "id": "feneberg-customer-car",
       "length": 792,
       "offset": 0,
-      "period": 720,
-      "phase": 0.034722222222222224,
+      "period": 120,
+      "phase": 0.20833333333333334,
       "samplePeriod": 99.0
     },
     {
       "id": "feneberg-driver",
       "length": 792,
       "offset": 792,
-      "period": 720,
-      "phase": 0.034722222222222224,
+      "period": 120,
+      "phase": 0.20833333333333334,
       "samplePeriod": 99.0
     },
     {

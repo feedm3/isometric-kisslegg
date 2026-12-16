@@ -581,8 +581,31 @@ between its two couplers. Adjacent cars therefore share a track point on
 a bend. The follow camera, turnbacks and crossing windows use the complete
 length, including both cab cars.
 
-ICE and Arverio arrive at their own platforms at phase 0 and 360 seconds
-and wait 14 and 16 seconds respectively. Between visits they use opposite single-track branches towards Wangen via Wallmusried and towards Leutkirch. The double-ended formations keep the same coaches and positions along the rail while changing direction. The bodo uses the Reute branch and dwells at the third platform for 18 seconds each visit. The signed ways at the switches are explicit in `scripts/map/railway.py`. Outside the yard the baker follows connected ways in the regional OSM extract. Each train slows, holds briefly and reverses on its existing track beyond the illustrated boundary, where its complete formation has cleared the painted area. The turnaround locations, service frequencies and speeds illustrate the atlas. The railway generator exports these points and the timetable in `src/data/railway-turnbacks.json`. Run `.venv/bin/python scripts/map/railway.py` and then `.venv/bin/python scripts/map/rail_masks.py` to rebuild from the survey. Use `railway.py --turnbacks-only` for timing changes that reuse the same track geometry.
+ICE calls at seconds 0, 180 and 360 and Arverio at 0, 360 and 540.
+They dwell for 14 and 16 seconds respectively. While one train takes the
+six-minute return trip towards Wangen via Wallmusried, the other makes
+two three-minute trips towards Leutkirch. They swap branches at 360 seconds.
+The bodo leaves its own platform after an 18-second stop starting at second
+5 of each three-minute trip towards Reute. Each formation brakes, changes
+cabs for eight seconds and retraces the same track with its coaches in order.
+The eastern and Reute turns are visible. Only the southern run reaches
+the camera's cloud margin, for less than 40 seconds per world loop.
+
+The signed ways at the switches are explicit in `scripts/map/railway.py`.
+Outside the yard the baker follows connected ways in the regional OSM
+extract. The turnaround locations, service frequencies and speeds illustrate
+the atlas. The railway generator exports these points and the timetable in
+`src/data/railway-turnbacks.json`. Run `.venv/bin/python scripts/map/railway.py`
+and then `.venv/bin/python scripts/map/rail_masks.py` to rebuild from the survey.
+Use `railway.py --turnbacks-only` for timing changes that reuse the same track
+geometry. Update the residents' reactions with `world_events.py` and
+`atlas_resident_art.py`.
+
+Scale check for the revised timetables at 3.8 native pixels per metre:
+at 2× and 16× sampling, saloons and estates span 17 and 16.75 native pixels
+(4.4 m). With coupler allowances the ICE spans 404.56 and 405.81 pixels
+(106.7 m), Arverio 284.56 and 284.06 (74.7 m), and bodo 194.28 and 194.03
+(51 m). All models retain their original scale.
 
 The camera waits for both ends of a followed train to clear the cloud bank.
 At each surveyed crossing, reserve another 8 m beyond each cab and 3 seconds
@@ -592,8 +615,8 @@ run the station, railway and rail mask generators in that order. Then run
 fixture with `pnpm exec biome format --write tests/fixtures/rail-crossing-windows.json`
 and regenerate `regional_traffic.py` and `footprint.py`. Check the Python
 reservation tests and TypeScript playback against every crossing window.
-Refresh the three guide images after the first build with
-`pnpm review:run node scripts/scene-previews.mjs ice arverio bodo` and rebuild.
+Refresh the train and crossing guide images after the first build with
+`pnpm review:run node scripts/scene-previews.mjs ice arverio bodo bahnuebergang` and rebuild.
 
 The regional build bakes the station. To rebuild it separately after the town
 depth cache is available, run `.venv/bin/python scripts/map/station.py`.
@@ -875,7 +898,8 @@ SÜD. At Erlenweg it follows the building edition shown on the map. Survey depth
 clips the cars, shoppers and fittings against buildings and tree crowns.
 Each forecourt customer drives from a reserved waiting bay to its own shopping
 bay and returns along the lot aisle. The driver shares the car's timetable and
-walks to the shop during the stop. Each of the 76 parked cars has a stable ID
+walks to the shop during the stop. ALDI repeats every 144 seconds and
+the other lots every 120 seconds. Each of the 76 parked cars has a stable ID
 and one pose. Their shadows remain part of the forecourt image. At Feneberg
 two parked cars use other marked bays to clear the named shopping tour's
 turn into the west row. The generator checks all vehicle footprints over the
@@ -930,7 +954,9 @@ pixels across the foreshortened stack. The nearly side-on Punto spans
 15 pixels at both densities, compared with 14.7 for 3.88 m parallel to
 the screen. The scene uses the existing models without enlargement.
 
-Four shopping tours use reserved bays at Feneberg, ALDI, Netto and EDEKA. Their times leave clearance for each store's forecourt customer. The 43 venue cars retain their existing IDs and one pose each. The generator checks their footprints against other parked cars in each scene, nearby through roads and the scheduled resident and venue drives.
+The hotel trip to Feneberg and the local trip to EDEKA repeat every four minutes.
+The longer ALDI tour and the two-stop tour to Netto and EDEKA use the full
+world loop. Each driver shares a clock with the car and follow camera. Their times leave clearance for each store's forecourt customer. The 43 venue cars retain their existing IDs and one pose each. The generator checks their footprints against other parked cars in each scene, nearby through roads and the scheduled resident and venue drives.
 
 The ordinary road generator reads the committed world-time reservations in
 `data/road-reservations`. Each pack contains local survey coordinates,
@@ -955,7 +981,7 @@ The neighbourhood has 35 surveyed residential buildings with a ground-footprint 
 
 After building the town height and depth caches, use `.venv/bin/python scripts/map/neighbourhood.py` to reproduce the household inventory, activity views, animation manifests and WebP sheets. To add a discovery, define its miniature in [neighbourhood_art.py](../scripts/map/neighbourhood_art.py) and associate its ID and period with a surveyed house in [neighbourhood.py](../scripts/map/neighbourhood.py). The site selector checks foreground visibility and surface evidence at the foot anchor. Flowers need planted ground, quiet activities need a side or back garden, and sweeping needs a front or side court with a clear patch of paving. Inspect the exported scene at zoom 6 and watch a complete cycle. A fixed household stores its ground anchor once. All artwork densities share that anchor and the same animation phase.
 
-The four neighbourhood drives start in the same district. A selected car keeps its identity on the road, in its parking space and on returning home. The Feierabendrunde and Gartenfest repeat every 180 seconds, the Sonntagsrunde every 360 seconds and the Herrenstraße shopping trip every 720 seconds. The camera follows the local timetable through parking intervals. The caption shows the scene title throughout. Use `.venv/bin/python scripts/map/resident_drives.py` to rebuild from the local survey cells and road extract. A new trip needs a connected outward and return route, a bay at each stop and a walking route for an errand or visit. The generator checks each pair across the 720-second world loop. It checks clearance continuously between consecutive baked poses, including the heading change halfway through each segment and the rounding of their ground anchors. It also checks that the car stays in its parking bay throughout every advertised stop. The browser suite exercises stop, resume, drive selection and a full cycle.
+The four neighbourhood drives start in the same district. A selected car keeps its identity on the road, in its parking space and on returning home. The Feierabendrunde and Gartenfest repeat every 180 seconds, the Sonntagsrunde and Herrenstraße shopping trip every 360 seconds. The camera follows the local timetable through parking intervals. The caption shows the scene title throughout. Use `.venv/bin/python scripts/map/resident_drives.py` to rebuild from the local survey cells and road extract. A new trip needs a connected outward and return route, a bay at each stop and a walking route for an errand or visit. The generator checks each pair across the 720-second world loop. It checks clearance continuously between consecutive baked poses, including the heading change halfway through each segment and the rounding of their ground anchors. It also checks that the car stays in its parking bay throughout every advertised stop. The browser suite exercises stop, resume, drive selection and a full cycle.
 
 Compare the touched district and an unrelated view before adding more streets. The [mobile measurements and reproduction commands](neighbourhood-performance.md) cover cold and repeat visits, touch panning, a moving follow camera, and extra on-screen garden artwork.
 
@@ -1221,7 +1247,8 @@ derives the closures from the train timetable exactly like
 car is between the booms. The lamp flashes amber at 1 Hz from 2.5 s before a
 closure, when a car may still clear the crossing, and red from its start. The
 boom takes 3 s each way and stays down when the next train is
-due within 10 s. Six crossings inside the atlas have barriers. Each gate
+due within 10 s. The road planner reserves all tracks behind the same
+barriers for that entire interval, including across the clock seam. Six crossings inside the atlas have barriers. Each gate
 stands back along the road until the boom clears every rail axis by 3.2 m.
 A gate beyond the track sorts 24 native pixels behind its post and a gate
 in front 24 ahead, because a train is one long sprite sorted by its centre.
@@ -1265,7 +1292,7 @@ pause, resume and the seam.
 [home-view.ts](../src/lib/home-view.ts) frames the Neues Schloss, the park
 party, the street in front of it and the weekly market on a 390 × 780 phone.
 The static opening and Leaflet share that camera, so keep the centre on a
-whole screen pixel at the opening zoom. A followed train that leaves the map
+whole screen pixel at the opening zoom. A followed train inside the cloud margin
 reports the seconds until the camera can pick it up again through
 [arrival.ts](../src/lib/arrival.ts). A link opened up to 45 seconds before the return waits at the pick-up
 point. The dice draw their first three rolls from `openingScenes` in

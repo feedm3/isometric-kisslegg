@@ -5,12 +5,14 @@ import hashlib
 import json
 
 import numpy as np
+from level_crossings import crossing_groups
 from sources import ROOT
 from world_time import WORLD_LOOP_SECONDS
 
 SURVEY = ROOT / "data/osm/rail-crossings.json"
 WITNESS = ROOT / "tests/fixtures/rail-crossing-windows.json"
 GATE_MARGIN_SECONDS = 3
+HOLD_SECONDS = 10
 TRACK_MARGIN_METRES = 8
 CROSSING_RADIUS_METRES = 3.6
 
@@ -60,14 +62,17 @@ def surveyed_crossings():
 
 
 def train_distances(times, stop, service, period, turnaround):
-    interval = period / len(service["excursions"])
     loop = (times - service["arrival"]) % period
-    within = loop % interval
-    dwell = service["dwell"]
-    duration = (interval - dwell - turnaround) / 2
-    travel = np.clip(np.minimum(within - dwell, interval - within), 0, duration)
     positions = np.full(times.shape, stop, dtype=float)
-    for index, excursion in enumerate(service["excursions"]):
+    start = 0
+    for excursion in service["excursions"]:
+        end = excursion["end"]
+        dwell = service["dwell"]
+        duration = (end - start - dwell - turnaround) / 2
+        mask = (loop >= start) & (loop < end)
+        time = loop[mask]
+        travel = np.clip(np.minimum(time - start - dwell, end - time), 0, duration)
+        start = end
         ramp = excursion["ramp"]
         progress = np.where(
             travel < ramp,
@@ -78,8 +83,7 @@ def train_distances(times, stop, service, period, turnaround):
                 duration - ramp - (duration - travel) ** 2 / (2 * ramp),
             ),
         ) / (duration - ramp)
-        mask = (loop >= index * interval) & (loop < (index + 1) * interval)
-        positions[mask] += (excursion["terminal"] - stop) * progress[mask]
+        positions[mask] += (excursion["terminal"] - stop) * progress
     return positions
 
 
@@ -110,8 +114,26 @@ def crossing_windows(fps):
         yield crossing, closed
 
 
+def barrier_windows(fps):
+    # All tracks behind the same pair of gates block the entire road.
+    # Mirror barrierSpans in level-crossing-state.ts, including the seam.
+    windows = list(crossing_windows(fps))
+    by_track = {record["osm"]: occupied for record, occupied in windows}
+    for group in crossing_groups(record for record, _ in windows):
+        tracks = [by_track[track["osm"]] for track in group]
+        closed = np.logical_or.reduce(tracks)
+        ticks = np.flatnonzero(closed)
+        for last, first in zip(ticks, np.roll(ticks, -1)):
+            gap = (first - last - 1) % len(closed)
+            if 0 < gap < HOLD_SECONDS * fps:
+                closed[(last + 1 + np.arange(gap)) % len(closed)] = True
+        for track in tracks:
+            track[:] = closed
+    return windows
+
+
 def rail_reservations(fps):
-    for crossing, occupied in crossing_windows(fps):
+    for crossing, occupied in barrier_windows(fps):
         if occupied.any():
             xy = np.full((len(occupied), 2), np.nan)
             xy[occupied] = crossing["point"]
@@ -124,7 +146,7 @@ def validate_authored_crossings(name, xy, radius, fps):
     steps = np.linalg.norm(xy - np.roll(xy, 1, axis=1), axis=2)
     padding = np.max(np.where(np.isfinite(steps), steps, 0), axis=1) / 2
     clearance = radius[:, None] + padding[:, None] + CROSSING_RADIUS_METRES
-    for crossing, occupied in crossing_windows(fps):
+    for crossing, occupied in barrier_windows(fps):
         distances = np.linalg.norm(xy[:, occupied] - crossing["point"], axis=2)
         conflicts = np.argwhere(distances <= clearance)
         if conflicts.size:

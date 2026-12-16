@@ -20,7 +20,6 @@ from sources import ROOT
 from traffic import path
 from venue_bake import Scene
 from venue_survey import elevation, pixel
-from world_time import WORLD_LOOP_SECONDS
 
 DATA = ROOT / "src/data"
 
@@ -137,8 +136,8 @@ TRIPS = (
         "Gartenstraße · Herrenstraße 7",
         Yard((-99.0, 346.0), (-101.4, 351.0)),
         5,
-        6.1,
-        WORLD_LOOP_SECONDS,
+        8.3,
+        360,
         via=((-64.0, 67.0), (-13.8, 88.0)),
         destination=SHOP,
         stop="Einkauf in der Herrenstraße",
@@ -304,7 +303,8 @@ class Schedule:
             self.returning = Movement(
                 roads, trip.destination, trip.home, (), trip.speed
             )
-        self.walk_time = self.walk.length / 1.35 if self.walk else 0
+        self.pace = 1.48 if trip.destination == SHOP else 1.35
+        self.walk_time = self.walk.length / self.pace if self.walk else 0
         self.at_bay = self.outward.duration
         self.leaving = self.at_bay + (
             2 * self.walk_time + trip.dwell + 2 if self.walk else 0
@@ -329,7 +329,7 @@ class Schedule:
         if s < 0 or s >= 2 * self.walk_time + self.trip.dwell:
             return None
         if s < self.walk_time:
-            return *pose(self.walk, s * 1.35), "courier", round(s * 10) % 12
+            return *pose(self.walk, s * self.pace), "courier", round(s * 10) % 12
         if s < self.walk_time + self.trip.dwell:
             if self.trip.destination == PARTY:
                 # Turn from the approach towards the table rather than
@@ -338,7 +338,7 @@ class Schedule:
                 angle = math.atan2(357.40 - y, -219.79 - x)
                 return x, y, angle, "guest", round(s * 3) % 12
             return None
-        d = (2 * self.walk_time + self.trip.dwell - s) * 1.35
+        d = (2 * self.walk_time + self.trip.dwell - s) * self.pace
         return (
             *pose(self.walk, d, reverse=True),
             "basket" if self.trip.destination == SHOP else "courier",
@@ -467,7 +467,7 @@ def bake(schedule, samples, shift):
         )
         path_xy = np.array(
             [
-                np.round(pixel(schedule.walk.interpolate(t * 1.35).coords[0]), 2)
+                np.round(pixel(schedule.walk.interpolate(t * schedule.pace).coords[0]), 2)
                 for t in times
             ]
         )

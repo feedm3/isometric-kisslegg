@@ -24,9 +24,9 @@ test("every train link counts down to the moment the camera can follow", () => {
       // It runs at one second per second.
       if (left > 1) expect(wait(seconds + 1), label).toBeCloseTo(left - 1, 6);
     }
-    // Each formation leaves the map twice per loop and is back within 2:30.
-    expect(waits).toBeGreaterThan(0);
-    expect(longest).toBeLessThan(150);
+    // Only the southern run reaches the cloud margin.
+    expect(waits > 0).toBe(train.id !== "bodo");
+    expect(longest).toBeLessThan(40);
   }
 });
 

@@ -23,7 +23,7 @@ export const trains = formations.map(({ id, title }) => {
   const service = timetable.services[id];
   const halfLength = coaches.reduce((sum, coach) => sum + coach.length, 0) / 2;
   // The through formations meet at separate platforms and use different single
-  // tracks between calls. The shuttle stays on the Reute branch in both halves.
+  // tracks between calls. The shuttle stays on the Reute branch.
   const position = trainService(stop, service);
 
   function railPose(distance: number) {

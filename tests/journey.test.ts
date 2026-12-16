@@ -40,6 +40,7 @@ for (const name of [
     }
     const statuses = new Set<string>();
     let shoppingSeconds = 0;
+    let lastDrive = -1;
     let maxStep = 0;
     let footError = 0;
     let carError = 0;
@@ -48,6 +49,7 @@ for (const name of [
       const elapsed = i / 8;
       const { point, status } = selected.storyAt(elapsed);
       statuses.add(status);
+      if (status === "Rückfahrt") lastDrive = elapsed;
       if (status === "Im Laden") shoppingSeconds += 1 / 8;
       maxStep = Math.max(maxStep, Math.hypot(point[0] - last[0], point[1] - last[1]));
       last = point;
@@ -79,9 +81,47 @@ for (const name of [
     else expect(shoppingSeconds).toBeGreaterThanOrEqual(name.startsWith("shopping-") ? 19 : 20);
     expect(statuses.has("Zurück zum Auto")).toBe(true);
     expect(statuses.has("Rückfahrt")).toBe(true);
-    expect(onFoot.storyAt(550).actor).toBe(`${name}/actors:${car.id}`);
+    expect(onFoot.storyAt(lastDrive).actor).toBe(`${name}/actors:${car.id}`);
   });
 }
+
+test("all nine shopping cameras keep moving between short stops, including across the clock seam", () => {
+  const local = drives.find((drive) => drive.id === "einkauf-im-viertel");
+  if (!local) throw Error("Missing neighbourhood shopper");
+  const neighbourhood = residentJourney(local);
+  if (!("storyAt" in neighbourhood)) throw Error("Missing walk to the shop");
+  const errands = [
+    ["einkauf-im-viertel", 2],
+    ["shopping-aldi", 5],
+    ["shopping-edeka", 6],
+    ["shopping-feneberg", 6],
+    ["shopping-netto", 6],
+    ["besorgung-aldi", 1],
+    ["besorgung-edeka", 3],
+    ["besorgung-netto", 2],
+    ["einkaufsfahrt", 3],
+  ] as const;
+  for (const [name, visits] of errands) {
+    const at = name === local.id ? neighbourhood.storyAt : venueJourney(name)?.storyAt;
+    if (!at) throw Error(`Missing journey ${name}`);
+    let previous = at(WORLD_LOOP_SECONDS - 1);
+    let stops = 0;
+    let still = 0;
+    let longest = 0;
+    // Include a minute of the following loop so a rest across the seam counts in full.
+    for (let second = 0; second < WORLD_LOOP_SECONDS + 60; second++) {
+      const current = at(second);
+      // Each time the driver steps inside, the camera stays outside at the door.
+      if (second < WORLD_LOOP_SECONDS && previous.actor && !current.actor) stops++;
+      const [x, y] = current.point;
+      still = Math.hypot(x - previous.point[0], y - previous.point[1]) < 0.1 ? still + 1 : 0;
+      longest = Math.max(longest, still);
+      previous = current;
+    }
+    expect(stops, name).toBe(visits);
+    expect(longest, name).toBeLessThan(45);
+  }
+});
 
 test("the pizza round reaches two Kißlegg doorsteps and stays active until the last half minute", () => {
   const trip = venueJourney("pizza-express");
