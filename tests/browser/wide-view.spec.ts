@@ -1,37 +1,34 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
-const opacities = (nodes: Element[]) =>
-  nodes.map((node) => {
-    const own = Number(getComputedStyle(node).opacity);
-    const scene = node.closest(".street-scene");
-    return own * Number(scene ? getComputedStyle(scene).opacity : 1);
+// Records every opacity transition with the value it ends at. Sampling the
+// opacity per frame instead would depend on the frame rate of the runner.
+async function recordFades(page: Page) {
+  await page.evaluate(() => {
+    const fades: { target: string; to: string }[] = [];
+    Object.assign(window, { fades });
+    document.addEventListener("transitionrun", (event) => {
+      const node = event.target as HTMLElement;
+      if (event.propertyName !== "opacity" || !node.closest(".street-scene")) return;
+      const target = node.dataset.route ?? (node.querySelector(".train-car") ? "station" : "scene");
+      // The inline value is where the running transition ends.
+      fades.push({ target, to: node.style.opacity || "1" });
+    });
   });
+}
+
+const fades = (page: Page) =>
+  page.evaluate(() => (window as unknown as { fades: { target: string; to: string }[] }).fades);
 
 test("station trains stay whole until the railway takes them over", async ({ page }) => {
   await page.clock.setFixedTime(new Date(0));
   await page.goto("/?view=1034,-80,0");
   const station = page.locator(".train-car:visible");
-  const railway = page.locator(".rural-coach:visible");
   await expect(station.first()).toBeVisible();
-  await page.evaluate(() => {
-    const seen: number[] = [];
-    Object.assign(window, { seen });
-    const sample = () => {
-      const car = [...document.querySelectorAll<HTMLElement>(".train-car")].find(
-        (node) => node.getClientRects().length,
-      );
-      const scene = car?.closest(".street-scene");
-      if (scene) seen.push(Number(getComputedStyle(scene).opacity));
-      requestAnimationFrame(sample);
-    };
-    sample();
-  });
+  await recordFades(page);
   await page.getByRole("button", { name: "Verkleinern", exact: true }).click();
   await expect(station).toHaveCount(0);
-  await expect(railway.first()).toBeVisible();
-  const seen = await page.evaluate(() => (window as unknown as { seen: number[] }).seen);
-  expect(seen.length).toBeGreaterThan(3);
-  expect(Math.min(...seen)).toBe(1);
+  await expect(page.locator(".rural-coach:visible").first()).toBeVisible();
+  expect((await fades(page)).filter(({ target }) => target === "station")).toEqual([]);
 });
 
 test("a driver fades during the zoom that removes them", async ({ page }) => {
@@ -39,22 +36,11 @@ test("a driver fades during the zoom that removes them", async ({ page }) => {
   await page.goto("/?view=7181,4126,2");
   const driver = page.locator('[data-route="aldi-driver"]');
   await expect(driver).toBeVisible();
-  expect((await driver.evaluateAll(opacities))[0]).toBe(1);
-  await driver.evaluate((node: HTMLElement) => {
-    const seen: number[] = [];
-    Object.assign(window, { seen });
-    const sample = () => {
-      if (node.hidden) return;
-      seen.push(Number(getComputedStyle(node).opacity));
-      requestAnimationFrame(sample);
-    };
-    sample();
-  });
+  await expect(driver).toHaveCSS("opacity", "1");
+  await recordFades(page);
   await page.getByRole("button", { name: "Verkleinern", exact: true }).click();
   await expect(driver).toBeHidden();
-  const seen = await page.evaluate(() => (window as unknown as { seen: number[] }).seen);
-  expect(seen.some((opacity) => opacity > 0.1 && opacity < 0.9)).toBe(true);
-  expect(seen.at(-1)).toBeLessThan(0.3);
+  expect(await fades(page)).toContainEqual({ target: "aldi-driver", to: "0" });
 });
 
 test("the moor hike lets go of the camera once its walkers are too small", async ({ page }) => {

@@ -145,20 +145,9 @@ test("geese fly on the world clock, stop with the map and cross the seam", async
   await page.clock.setFixedTime(epoch + 719_950);
   await page.goto(`/?view=${Math.round(at[0])},${Math.round(at[1] - 50)},4`);
   await expect(page.locator(".bird-flock")).toHaveCount(1);
-  const before = await skein(page);
-  expect(
-    Math.hypot(...expected(overSeam, epoch + 719_950).map((v, i) => v - [before.x, before.y][i])),
-  ).toBeLessThan(1);
+  // A tenth of a second apart is 4.4 pixels of flight: a skein that stopped or
+  // jumped at the seam misses the second position.
+  await onClock(page, overSeam);
   await page.clock.setFixedTime(epoch + 720_050);
-  await expect
-    .poll(async () => {
-      const after = await skein(page);
-      const [x, y] = expected(overSeam, epoch + 720_050);
-      return Math.hypot(after.x - x, after.y - y);
-    })
-    .toBeLessThan(1);
-  const after = await skein(page);
-  const moved = Math.hypot(after.x - before.x, after.y - before.y);
-  expect(moved).toBeGreaterThan(3);
-  expect(moved).toBeLessThan(6);
+  await onClock(page, overSeam);
 });
