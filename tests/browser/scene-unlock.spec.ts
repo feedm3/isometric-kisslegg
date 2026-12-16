@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { mapActivities } from "../../src/lib/map-activities";
 import { sceneBounds } from "../../src/lib/scene-bounds";
+import { formerGuideEntries } from "../former-guide-entries";
 
 // Everyday scenes stay on the map and out of the guide.
 const activities = mapActivities(sceneBounds).filter((a) => !a.minor);
@@ -37,7 +38,9 @@ test("the fourth logo click opens the complete guide once and remembers it acros
   expect(
     (await scenes.locator("button strong").allTextContents()).slice(0, original.length),
   ).toEqual(original);
-  await expect(scenes.getByText("Parkende Autos")).toHaveCount(0);
+  for (const title of ["Parkende Autos", ...Object.values(formerGuideEntries)]) {
+    await expect(scenes.getByText(title, { exact: true })).toHaveCount(0);
+  }
   await page.getByRole("button", { name: "Zu den Geheimtipps" }).click();
   const picks = page.getByRole("list", { name: "Geheimtipps" });
   await expect(picks.getByRole("button").first()).toBeInViewport({ ratio: 1 });

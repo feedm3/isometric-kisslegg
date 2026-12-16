@@ -15,7 +15,7 @@ const share = {
   url: mapAsset("brand/share.jpg"),
   width: 1200,
   height: 630,
-  alt: "Isometrische Karte der Ortsmitte von Kißlegg mit dem Neuen Schloss",
+  alt: "Isometrische Karte der Ortsmitte von Kißlegg mit Neuem Schloss, Wochenmarkt und Kirche",
 };
 export const metadata: Metadata = {
   other: process.env.ATLAS_RELEASE ? { "atlas-release": process.env.ATLAS_RELEASE } : {},

@@ -44,8 +44,7 @@ export type MapActivity = {
   discovery?: boolean;
   // Hidden from the guide until four logo clicks unlock it.
   ambient?: boolean;
-  // Everyday passers-by, small animals and traffic stay out of the unlocked
-  // guide too. The map, shared links and the dice still reach them.
+  // Omit from the unlocked guide too. The map, shared links and dice still work.
   minor?: boolean;
   excludeFromSurprise?: boolean;
   activeSeconds?: string;
@@ -204,7 +203,8 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       location: "Strandbad am Obersee",
       scenery: true,
       zoom: 4.5,
-      ambient: false,
+      ambient: true,
+      minor: true,
       manifest: () => import("../data/venues/strandbad.json"),
     },
     {
@@ -213,7 +213,8 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       location: "Spielplatz im Schlosspark",
       scenery: false,
       zoom: 5.5,
-      ambient: false,
+      ambient: true,
+      minor: true,
       manifest: () => import("../data/venues/schlosspark-spielplatz.json"),
     },
     {
@@ -283,7 +284,8 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       id: "spitalmauer",
       title: "Die alte Spitalmauer",
       location: "Bärenweiler",
-      ambient: false,
+      ambient: true,
+      minor: true,
       view: { bounds: wall.bounds },
       layer: {
         bounds: [wall.bounds],
@@ -361,6 +363,8 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
     },
     {
       id: "betonwerk",
+      ambient: true,
+      minor: true,
       title: "Betonwerk Rinninger",
       location: "Stolzenseeweg 9",
       view: { point: works.point, zoom: 4 },
@@ -409,6 +413,8 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
     })),
     {
       id: "schlosspark-enten",
+      ambient: true,
+      minor: true,
       title: "Enten auf dem Teich",
       location: "Schlosspark",
       view: { bounds: bounds.ducks },
@@ -542,8 +548,8 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
         "knapp-am-haken-vorbei",
         "notenflug",
         "torflore",
-        "ufo-landung",
       ].includes(id),
+      minor: id === "ufo-landung",
       discovery: true,
       groupBounds: bounds,
       // Leave space for the highlight ring on a narrow phone.

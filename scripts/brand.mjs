@@ -43,15 +43,25 @@ try {
   directory.writeUInt32LE(22, 18);
   await writeFile("public/favicon.ico", Buffer.concat([directory, small]));
 
-  // Photograph at double density and scale down, as a phone screen would show it.
-  const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 2 });
-  await page.goto(url);
-  await page.locator(".close-guide").click();
-  await page.locator(".leaflet-traffic-pane canvas").first().waitFor({ state: "attached" });
+  // Keep the palace, market and church together even in a square centre crop.
+  const page = await browser.newPage({
+    viewport: { width: 1200, height: 630 },
+    deviceScaleFactor: 2,
+    reducedMotion: "reduce",
+  });
+  await page.clock.setFixedTime(new Date("2026-01-01T10:00:10Z"));
+  await page.goto(`${url}/?view=1850,1235,2.75`);
+  await page.addStyleTag({
+    content: `
+      .masthead, .guide, .map-frame > :not(.map-canvas),
+      .leaflet-marker-pane, .leaflet-tooltip-pane { display: none !important; }
+    `,
+  });
+  const map = page.locator(".map-canvas");
+  await map.locator(".leaflet-tile-loaded").first().waitFor();
+  await map.locator(".party-guest").first().waitFor({ state: "attached" });
   await page.waitForLoadState("networkidle");
-  await page.waitForTimeout(8000);
-  await page.waitForLoadState("networkidle");
-  const large = await page.screenshot();
+  const large = await map.screenshot();
   await page.goto("about:blank");
   const jpeg = await page.evaluate(async (base64) => {
     const image = new Image();
@@ -63,7 +73,7 @@ try {
     const context = canvas.getContext("2d");
     context.imageSmoothingQuality = "high";
     context.drawImage(image, 0, 0, 1200, 630);
-    return canvas.toDataURL("image/jpeg", 0.8).split(",")[1];
+    return canvas.toDataURL("image/jpeg", 0.9).split(",")[1];
   }, large.toString("base64"));
   await writeFile(`${brand}/share.jpg`, Buffer.from(jpeg, "base64"));
 } finally {

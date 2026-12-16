@@ -17,7 +17,7 @@ test("the next club glider reaches the launch while Wallmusried is offscreen", a
   const dg = page.locator('.sailplane[data-model="DG 300"]');
   await expect(ask).toBeInViewport();
   const atStart = await ask.evaluate((n: HTMLElement) => n.style.transform);
-  await page.getByRole("button", { name: /Enten auf dem Teich/ }).click();
+  await page.getByRole("button", { name: /Parkfest mit Livemusik/ }).click();
   await expect(ask).toBeHidden();
   expect(await ask.evaluate((c: HTMLCanvasElement) => c.width)).toBe(1);
   await page.getByRole("button", { name: "Ebenen" }).click();

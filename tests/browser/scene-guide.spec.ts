@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { paintedFrame, sceneShots, shotTime } from "../../scripts/scene-shots.mjs";
 import { mapActivities } from "../../src/lib/map-activities";
 import { sceneBounds } from "../../src/lib/scene-bounds";
+import { formerGuideEntries } from "../former-guide-entries";
 
 const listed = mapActivities(sceneBounds).filter(({ ambient }) => !ambient);
 
@@ -14,6 +15,17 @@ for (const { id, title } of listed) {
     const row = scenes.getByRole("button").filter({ has: page.getByText(title, { exact: true }) });
     await expect(row).toHaveAttribute("aria-current", "location");
     await page.waitForFunction(paintedFrame, sceneShots[id]);
+  });
+}
+
+for (const [id, title] of Object.entries(formerGuideEntries)) {
+  test(`#${id} still opens on the map without a guide row`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.clock.setFixedTime(shotTime);
+    await page.goto(`/#${id}`);
+    await page.waitForFunction(paintedFrame, sceneShots[id]);
+    await expect(page.locator(".discovery-caption strong")).toHaveText(title);
+    await expect(page.getByRole("list", { name: "Szenen" }).getByText(title)).toHaveCount(0);
   });
 }
 
@@ -37,7 +49,6 @@ test("scene rows frame their activity and keep the guide ready for the next pick
     guide.getByText("Schau beim Heranzoomen auch in die Gärten, auf die Wiesen und ans Wasser."),
   ).toBeVisible();
   await expect(scenes.getByText("Pizza-Tour", { exact: true })).toBeVisible();
-  await expect(scenes.getByText("Badetag", { exact: true })).toBeVisible();
   await expect(
     scenes.getByRole("list", { name: "Segelflug Wallmusried" }).getByRole("button"),
   ).toHaveCount(4);
@@ -141,7 +152,7 @@ test("the guide fetches distant previews only when approaching their rows", asyn
   await expect.poll(() => requests.size).toBeGreaterThan(0);
   await page.waitForLoadState("networkidle");
   expect(requests.size).toBeLessThan(listed.length * 0.7);
-  expect([...requests].some((file) => file.startsWith("ufo-landung-"))).toBe(false);
-  await list.getByRole("button", { name: /Einmal Allgäuer/ }).scrollIntoViewIfNeeded();
-  await expect.poll(() => [...requests].some((file) => file.startsWith("ufo-landung-"))).toBe(true);
+  expect([...requests].some((file) => file.startsWith("torflore-"))).toBe(false);
+  await list.getByRole("button", { name: /Ein Maulwurf fährt mit/ }).scrollIntoViewIfNeeded();
+  await expect.poll(() => [...requests].some((file) => file.startsWith("torflore-"))).toBe(true);
 });

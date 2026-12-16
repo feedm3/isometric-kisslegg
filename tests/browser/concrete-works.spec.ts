@@ -12,16 +12,12 @@ test("the loading bay keeps its base while detail arrives and the shift follows 
   await page.clock.install({ time: new Date(-1000) });
   await page.clock.pauseAt(new Date(0));
   await page.goto("/");
-  const scene = page.getByRole("button", {
-    name: "Betonwerk Rinninger Stolzenseeweg 9 Zum Ort",
-    exact: true,
-  });
-  await expect(scene).toBeVisible();
+  await expect(page.getByRole("list", { name: "Szenen" })).toBeVisible();
   expect(requests).toEqual([]);
 
   const details = /\/map\/concrete-works\/-?\d+_-?\d+\.webp$/;
   await page.route(details, (route) => route.abort());
-  await scene.click();
+  await page.goto("/#betonwerk");
   await page.clock.runFor(64);
   await page.getByRole("button", { name: "Vergrößern" }).click();
   await page.clock.runFor(64);
@@ -66,7 +62,7 @@ test("the loading bay keeps its base while detail arrives and the shift follows 
   await page.getByRole("button", { name: /Parkfest mit Livemusik/ }).click();
   await page.clock.runFor(64);
   await expect(mixer).toBeHidden();
-  await scene.click();
+  await page.goto("/#betonwerk");
   await page.clock.runFor(64);
   await expect(mixer).toBeInViewport();
   await page.waitForLoadState("networkidle");

@@ -59,7 +59,7 @@ hamlets and farmsteads. At zoom 4 and above the map hides all place names.
 
 Choose **Überrasch mich** (the dice in the header) to visit a listed or hidden
 activity. The first three rolls go to crowd-pullers from the scene list, such
-as the park party, the lido or a train that is on the map at that moment.
+as the park party, the Bärenexpress or a train that is on the map at that moment.
 After that the picker varies the activity before repeating a garden routine at
 another address. Look for a dog catching a disc in Burg, a football
 game at Am Sonnenbühl and a lakeside picnic by the Zellersee.
@@ -69,9 +69,9 @@ game at Am Sonnenbühl and a lakeside picnic by the Zellersee.
 
 Activate the Kißlegg logo four times within three seconds to reveal the
 dinosaurs and the other hidden stories. The public list stays first. Use
-**Zu den Geheimtipps** to jump to the first of four chapters. Everyday
-passers-by, small animals and traffic (`minor` in the activity registry)
-stay out of the guide. They remain on the map, in shared links and in the dice.
+**Zu den Geheimtipps** to jump to the first of four chapters. Activities marked
+`minor`, including the park ducks and the lido, stay out of both lists.
+They remain on the map, in shared links and in the dice.
 Search by title, place or words from a scene link to open matching groups. The [editorial order](src/lib/scene-guide.ts)
 is independent of the map layers and dice. The browser remembers the unlock
 in `localStorage` under `isometric-kisslegg.all-scenes`. With storage blocked,
@@ -233,9 +233,9 @@ from the atlas and those hashes only. The top-level `404.html` prevents
 missing files from being served as the application. Check the live release
 marker, a versioned tile and a removed tile after changing the hosting rules.
 
-After changing the emblem or the opening view, run `pnpm build`,
-`node scripts/brand.mjs` and `pnpm build` again. The script redraws the icons
-and photographs the export for link previews.
+After changing the emblem or town centre artwork, run `pnpm build`,
+`pnpm review:run node scripts/brand.mjs` and `pnpm build` again. The script redraws
+the icons and captures the town centre without the atlas controls for link previews.
 
 ## Contribute
 

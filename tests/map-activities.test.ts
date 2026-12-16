@@ -7,6 +7,7 @@ import { readMapLink } from "../src/lib/map-url";
 import { places } from "../src/lib/places";
 import { sceneBounds } from "../src/lib/scene-bounds";
 import { hiddenChapters } from "../src/lib/scene-guide";
+import { formerGuideEntries } from "./former-guide-entries";
 
 const activities = mapActivities(sceneBounds);
 
@@ -27,7 +28,9 @@ test("every baked venue has a registered activity", () => {
 
 test("all scenes in the complete guide have a capture and three published thumbnail sizes", () => {
   const listed = activities.filter(({ minor }) => !minor).map(({ id }) => id);
-  expect(Object.keys(sceneShots).sort()).toEqual(listed.sort());
+  // Former guide entries keep their capture settings for shared-link checks.
+  const captures = [...listed, ...Object.keys(formerGuideEntries)];
+  expect(Object.keys(sceneShots).sort()).toEqual(captures.sort());
   for (const id of listed) {
     for (const density of [1, 2, 3]) {
       const path = `public/map/guide/${id}-${density}.webp`;
