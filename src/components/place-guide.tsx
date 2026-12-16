@@ -5,6 +5,7 @@ import {
   Car,
   ChevronDown,
   ChevronRight,
+  Clock3,
   LocateFixed,
   MapPin,
   PartyPopper,
@@ -24,6 +25,7 @@ import { beaverInterview, hiddenChapters } from "../lib/scene-guide";
 
 type GuideProps = {
   activities: MapActivity[];
+  waitingTrains: ReadonlySet<string>;
   unlocked: boolean;
   watched: string | null;
   tracking: Tracking;
@@ -85,13 +87,18 @@ function SceneRow({
   tracking,
   watch,
   compact,
+  away,
 }: SceneProps & {
   activity: MapActivity;
   compact?: boolean;
+  away?: boolean;
 }) {
   const following = !!activity.pointAt && watched === activity.id && !!tracking;
   const active = activity.pointAt ? following : watched === activity.id;
-  const ActionIcon = following ? Pause : activity.pointAt ? LocateFixed : MapPin;
+  const waiting = activity.group === "rail" && (following ? tracking === "waiting" : away);
+  const ActionIcon = waiting ? Clock3 : following ? Pause : activity.pointAt ? LocateFixed : MapPin;
+  const waitHint = waiting ? "Der Zug ist gerade außerhalb der Karte." : undefined;
+  const description = waitHint ? `${activity.location}. ${waitHint}` : activity.location;
   const action = activity.pointAt ? "Folgen" : "Zum Ort";
   return (
     <li>
@@ -101,8 +108,8 @@ function SceneRow({
         ref={active ? revealSelection : undefined}
         aria-current={active ? "location" : undefined}
         aria-pressed={activity.pointAt ? following : undefined}
-        aria-description={activity.pointAt ? activity.location : undefined}
-        title={following ? "Verfolgung beenden" : undefined}
+        aria-description={activity.pointAt ? description : undefined}
+        title={following ? "Verfolgung beenden" : waitHint}
         onClick={() => watch(activity)}
       >
         <GuideThumbnail id={activity.id} />
@@ -144,8 +151,9 @@ function revealSelection(button: HTMLButtonElement | null) {
 function SceneGuide({
   activities,
   unlocked,
+  waitingTrains,
   ...actions
-}: SceneProps & Pick<GuideProps, "activities" | "unlocked">) {
+}: SceneProps & Pick<GuideProps, "activities" | "unlocked" | "waitingTrains">) {
   const [query, setQuery] = useState("");
   const term = query.trim().toLowerCase().replaceAll("ß", "ss");
   const chapters = useMemo(
@@ -212,7 +220,13 @@ function SceneGuide({
               </h2>
               <ul aria-label={name}>
                 {members.map((activity) => (
-                  <SceneRow key={activity.id} activity={activity} compact {...actions} />
+                  <SceneRow
+                    key={activity.id}
+                    activity={activity}
+                    compact
+                    away={waitingTrains.has(activity.id)}
+                    {...actions}
+                  />
                 ))}
               </ul>
             </li>
@@ -252,6 +266,7 @@ export function PlaceGuide({
   selected,
   showScenes,
   activities,
+  waitingTrains,
   unlocked,
   watched,
   tracking,
@@ -302,6 +317,7 @@ export function PlaceGuide({
       <SceneGuide
         unlocked={unlocked}
         activities={activities}
+        waitingTrains={waitingTrains}
         watched={watched}
         tracking={tracking}
         watch={watch}

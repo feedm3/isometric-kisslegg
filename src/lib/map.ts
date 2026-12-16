@@ -861,6 +861,7 @@ export function createMap(node: HTMLElement, options: Options) {
       }, true),
     showRegion,
     activities,
+    seconds: clock.seconds,
     surprise: (current?: string) => surprise(clock.seconds(), current),
     watch,
     showNames: (enabled: boolean) => {

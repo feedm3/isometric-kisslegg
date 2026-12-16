@@ -195,11 +195,23 @@ test("fullscreen keeps the map interactive and a tap on clear ground restores co
   await reader.tap();
   await expect(page.locator(".actor-highlight")).toBeAttached();
   await expect(page.locator(".discovery-caption")).toBeHidden();
+  const name = page
+    .getByText("Noch eine Seite auf der Gartenbank", { exact: true })
+    .filter({ visible: true });
+  await expect(name).toBeInViewport();
+  await expect(name).toHaveCount(0);
+  await expect(options).toBeHidden();
+  await expect(page.locator(".actor-highlight")).toBeAttached();
   const selected = page.url();
   await page.touchscreen.tap(45, 80);
   await expect(options).toBeVisible();
   await expect(page).toHaveURL(selected);
   await expect(page.locator(".discovery-caption")).toHaveText("Noch eine Seite auf der Gartenbank");
+  await options.tap();
+  await page.getByRole("button", { name: "Vollbild", exact: true }).tap();
+  await expect(name).toHaveCount(0);
+  await reader.tap();
+  await expect(name).toBeInViewport();
 });
 
 test("double tapping clear ground in fullscreen zooms without bringing back the toolbar", async ({

@@ -18,6 +18,8 @@ import { EditorTools, SceneEditor } from "./scene-editor";
 import { SceneCelebration, useSceneUnlock } from "./scene-unlock";
 import { ViewOptions } from "./view-options";
 
+type Fullscreen = { title?: string } | null;
+
 export default function Atlas({
   sceneBounds,
   version,
@@ -48,9 +50,10 @@ export default function Atlas({
   const [playing, setPlaying] = useState(false);
   const [sceneErrors, setSceneErrors] = useState<string[]>([]);
   const [activities, setActivities] = useState<MapActivity[] | null>(null);
+  const [waitingTrains, setWaitingTrains] = useState<Set<string>>(new Set());
   const { unlocked, celebrating, tryUnlock } = useSceneUnlock();
   const [tracking, setTracking] = useState<Tracking>(false);
-  const [fullscreen, setFullscreen] = useState(false);
+  const [fullscreen, setFullscreen] = useState<Fullscreen>(null);
   const [watchedActivity, setWatchedActivity] = useState<MapActivity | null>(null);
   const placeIdeas = useCallback((value: boolean) => {
     api.current?.editor?.setPlacing(value);
@@ -110,7 +113,7 @@ export default function Atlas({
       api.current?.motion(!motion.matches);
     }
     function syncLocation(moveCamera: boolean) {
-      setFullscreen(false);
+      setFullscreen(null);
       const { target, view } = readMapLink(new URL(window.location.href));
       const activity = api.current?.activities.find((entry) => entry.id === target);
       const id = places.find((p) => p.id === target)?.id;
@@ -136,9 +139,12 @@ export default function Atlas({
         sceneBounds,
         initial: target,
         initialView: view,
-        pickActivity: openActivity,
+        pickActivity: (activity) => {
+          openActivity(activity);
+          setFullscreen((mode) => mode && { title: activity.title });
+        },
         routeChanged: setRoute,
-        emptyTap: () => setFullscreen(false),
+        emptyTap: () => setFullscreen(null),
         village: () => {
           replaceMapTarget("");
           select(null);
@@ -180,6 +186,25 @@ export default function Atlas({
   useEffect(() => {
     if (ready) api.current?.showNames(labels);
   }, [ready, labels]);
+  useEffect(() => {
+    const map = api.current;
+    if (!map || !activities || editor) return;
+    const trains = activities.filter((activity) => activity.group === "rail");
+    // Match the camera's pickup point, including the cloud margin.
+    const update = () => {
+      const now = map.seconds();
+      const away = trains.filter((train) => !train.pointAt?.(now)).map((train) => train.id);
+      setWaitingTrains((previous) =>
+        previous.size === away.length && away.every((id) => previous.has(id))
+          ? previous
+          : new Set(away),
+      );
+    };
+    update();
+    if (!playing) return;
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [activities, editor, playing]);
   function showInfo(showCredits: boolean) {
     const dialog = info.current;
     if (!dialog) return;
@@ -192,7 +217,7 @@ export default function Atlas({
     } else dialog.scrollTop = 0;
   }
   const exitFullscreen = useCallback(() => {
-    setFullscreen(false);
+    setFullscreen(null);
     host.current?.focus({ preventScroll: true });
   }, []);
   function dismiss() {
@@ -215,7 +240,7 @@ export default function Atlas({
   }
   return (
     <main
-      data-fullscreen={fullscreen || undefined}
+      data-fullscreen={!!fullscreen || undefined}
       className={editor ? (placing ? "atlas editing placing" : "atlas editing") : "atlas"}
     >
       <header className="masthead">
@@ -289,7 +314,7 @@ export default function Atlas({
                 : "Karte wird geladen …"}
             </div>
           )}
-          <FullscreenExit active={fullscreen} exit={exitFullscreen} />
+          <FullscreenOverlay mode={fullscreen} exit={exitFullscreen} />
           {releaseChanged && !fullscreen && (
             <div className="release-notice" role="status">
               Eine neue Kartenversion ist verfügbar.
@@ -331,7 +356,7 @@ export default function Atlas({
                 editor
                   ? undefined
                   : () => {
-                      setFullscreen(true);
+                      setFullscreen({});
                       host.current?.focus({ preventScroll: true });
                     }
               }
@@ -435,6 +460,7 @@ export default function Atlas({
             <PlaceGuide
               selected={selected}
               activities={activities ?? []}
+              waitingTrains={waitingTrains}
               unlocked={unlocked}
               tracking={tracking}
               watch={(activity) => {
@@ -458,27 +484,29 @@ export default function Atlas({
   );
 }
 
-function FullscreenExit({ active, exit }: { active: boolean; exit: () => void }) {
+function FullscreenOverlay({ mode, exit }: { mode: Fullscreen; exit: () => void }) {
   const [hint, setHint] = useState(false);
+  useEffect(() => {
+    if (!mode) return;
+    setHint(true);
+    const timeout = window.setTimeout(() => setHint(false), mode.title ? 2400 : 3500);
+    return () => window.clearTimeout(timeout);
+  }, [mode]);
+  const active = !!mode;
   useEffect(() => {
     if (!active) return;
     function onKey(event: KeyboardEvent) {
       if (event.key === "Escape") exit();
     }
-    setHint(true);
-    const timeout = window.setTimeout(() => setHint(false), 3500);
     window.addEventListener("keydown", onKey);
-    return () => {
-      window.clearTimeout(timeout);
-      window.removeEventListener("keydown", onKey);
-    };
+    return () => window.removeEventListener("keydown", onKey);
   }, [active, exit]);
   return (
     <>
       <div aria-live="polite">
-        {active && hint && (
-          <div className="fullscreen-hint">
-            Zum Beenden auf eine freie Stelle tippen oder Esc drücken.
+        {mode && (
+          <div className="fullscreen-hint" aria-hidden={!hint}>
+            {mode.title ?? "Zum Beenden auf eine freie Stelle tippen oder Esc drücken."}
           </div>
         )}
       </div>

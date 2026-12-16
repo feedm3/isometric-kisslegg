@@ -21,9 +21,9 @@ export function AtlasInfo({
         </button>
       </div>
       <p>
-        Entdecke Kißlegg, Zaisenhofen und die Weiler im illustrierten Ortsatlas von{" "}
-        <a href="https://www.dietenberger.me/">Fabian Dietenberger</a>. Schau beim Parkfest vorbei
-        oder folge einem Zug.
+        Ich bin <a href="https://www.dietenberger.me/">Fabian Dietenberger</a> und habe diese Karte
+        aus Freude an Kißlegg gemacht. Ich hoffe, du hast beim Entdecken genauso viel Spaß wie ich
+        beim Gestalten.
       </p>
       <a className="town-app" href="https://www.kisslegg.app/">
         <span>
@@ -33,10 +33,10 @@ export function AtlasInfo({
         <ArrowUpRight size={22} aria-hidden="true" />
       </a>
       <section className="map-feedback">
-        <h3>Was fehlt auf der Karte?</h3>
+        <h3>Ideen und Feedback</h3>
         <p>
-          Du hast eine Idee für einen Ort oder eine Szene? Schreib mir an{" "}
-          <a href="mailto:fabian@dietenberger.me?subject=Idee%20f%C3%BCr%20den%20Ortsatlas%20Ki%C3%9Flegg">
+          Was gefällt dir, was fehlt dir auf der Karte? Schreib mir an{" "}
+          <a href="mailto:fabian@dietenberger.me?subject=Feedback%20zum%20Ortsatlas%20Ki%C3%9Flegg">
             fabian@dietenberger.me
           </a>
           .

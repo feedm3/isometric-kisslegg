@@ -619,6 +619,17 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
 .fullscreen-hint {
   pointer-events: none;
 }
+.fullscreen-hint[aria-hidden="true"] {
+  opacity: 0;
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fullscreen-hint[aria-hidden="true"] {
+    transition:
+      opacity 250ms ease-out,
+      visibility 250ms;
+  }
+}
 .map-frame:has(.fullscreen-exit:focus) .fullscreen-hint {
   display: none;
 }
