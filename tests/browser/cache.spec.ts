@@ -37,7 +37,7 @@ test("the export revalidates HTML, caches versioned artwork and never caches mis
   }
 });
 
-test("the published region keeps the western fringe and skips a sky-only neighbour", async ({
+test("the published region keeps the fringe but skips sky and tiles covered by town", async ({
   page,
   request,
 }) => {
@@ -46,6 +46,9 @@ test("the published region keeps the western fringe and skips a sky-only neighbo
   const base = (await tile).url().split("/map/region/")[0];
   expect((await request.head(`${base}/map/region/1/-9/3.webp`)).status()).toBe(200);
   expect((await request.head(`${base}/map/region/1/-10/3.webp`)).status()).toBe(404);
+  // At level 1 the town has its own raster. At level 0 the regional tile is essential.
+  expect((await request.head(`${base}/map/region/1/0/0.webp`)).status()).toBe(404);
+  expect((await request.head(`${base}/map/region/0/0/0.webp`)).status()).toBe(200);
 });
 
 test("Eggen opens without a cold start of the regional traffic simulator", async ({ page }) => {

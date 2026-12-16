@@ -4,6 +4,9 @@ Maintain a self-contained, static German-language town atlas. Use English
 identifiers and documentation. Use pnpm, TypeScript, React, Next.js App Router
 and Biome for the browser application.
 
+- By default, commit and push the task's changes directly after the required
+  checks pass, without asking for confirmation. If the changes need the user's
+  review, wait for that review first. A push to `main` publishes to Cloudflare Pages.
 - The whole atlas runs on one [12-minute UTC loop](docs/rendering.md#the-12-minute-world-loop) (720 seconds). Synchronize every animation, journey, interaction between actors and follow camera with the shared map clock. Fit shorter cycles into 720 seconds an exact number of times. Verify continuity across 719.99 → 0.01 seconds, pause and live resume.
 - Before finishing a task that changes the repository, bump `version` in `package.json` once for the whole task. Use a patch for fixes, performance, artwork or maintenance, a minor for new features, and a major for breaking changes. Check the latest base branch to avoid reusing a version. Verify the fresh export shows that version in the “Über die Karte” dialog and include the bump when committing the task.
 - Run `pnpm test:lint`, `pnpm test:types`, `pnpm test` and `pnpm build` for application changes. Run `pnpm test:e2e` against the fresh export for interaction or rendering changes.

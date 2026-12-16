@@ -1,12 +1,16 @@
 import { spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { checkExport, measureExport, protectDocument } from "./export-checks.mjs";
 import { headersFile } from "./hosting.mjs";
+import { homeView, minimumZoom } from "../src/lib/home-view.ts";
 import { terrainCoverage } from "../src/lib/map-footprint.ts";
+import { maximumTileZoom, tileSource } from "../src/lib/map-tile-source.ts";
 import atlas from "../src/data/atlas.json" with { type: "json" };
 import footprint from "../src/data/footprint.json" with { type: "json" };
+import geometry from "../src/data/geometry.json" with { type: "json" };
+import tracks from "../src/data/network-tracks.json" with { type: "json" };
 
 // Fingerprint filenames and contents together so an old manifest can never address
 // new pixels or poses under its immutable URL. Keep the lookup proportional to
@@ -26,32 +30,59 @@ const groups = readdirSync("public/map").sort();
 const versions = Object.fromEntries(
   groups.map((name) => [name, digest(join("public/map", name)).slice(0, 20)]),
 );
-// The renderer clips signed tiles against the curved outline. All survey
-// images remain in public/ for the offline bakers. Keep the unaddressable
-// part of Next's rectangular copy in the build directory, outside out/.
-function publishRegionalTiles(source, target) {
-  let skipped = 0;
-  let bytes = 0;
-  for (const zoom of readdirSync(source)) {
-    const span = 256 * 2 ** (atlas.nativeZoom - Number(zoom));
-    for (const column of readdirSync(join(source, zoom))) {
-      const left = Number(column) * span;
-      for (const filename of readdirSync(join(source, zoom, column))) {
-        const top = Number.parseInt(filename, 10) * span;
-        const path = join(source, zoom, column, filename);
-        if (terrainCoverage(left, top, left + span, top + span) === "outside") {
-          skipped++;
-          bytes += statSync(path).size;
-        } else {
-          const directory = join(target, zoom, column);
-          mkdirSync(directory, { recursive: true });
-          renameSync(path, join(directory, filename));
+// Use the browser's tile selector, including the raster fallback for a failed
+// geometry load. Above maximumTileZoom Leaflet magnifies this same grid.
+function reachableTiles() {
+  const paths = new Set(["regional-geometry/trees.pack"]);
+  const [west, north, east, south] = footprint.bounds;
+  for (let z = minimumZoom; z <= maximumTileZoom; z++) {
+    const span = 256 * 2 ** (atlas.nativeZoom - z);
+    for (let x = Math.floor(west / span); x < Math.ceil(east / span); x++) {
+      for (let y = Math.floor(north / span); y < Math.ceil(south / span); y++) {
+        const left = x * span;
+        const top = y * span;
+        if (terrainCoverage(left, top, left + span, top + span) === "outside") continue;
+        const tile = tileSource({ x, y, z });
+        paths.add(tile.path);
+        if (tile.geometry) {
+          const col = Math.floor(left / geometry.span);
+          const row = Math.floor(top / geometry.span);
+          paths.add(`regional-geometry/${col}/${row}.pack`);
         }
       }
     }
   }
-  renameSync(source, join(".next", "outside-region"));
-  console.log(`Outside the atlas: ${skipped} tiles, ${bytes} bytes omitted from deployment`);
+  for (const [level, cells] of Object.entries(tracks)) {
+    for (const cell of cells) paths.add(`network-tracks/${level}/${cell}.webp`);
+  }
+  return paths;
+}
+
+// Keep the full survey in public/ for offline bakers. The opening HTML paints
+// its own patch before Leaflet starts, so preserve that entire town level.
+function omitUnusedTiles() {
+  const needed = reachableTiles();
+  const opening = String(Math.round(homeView.zoom));
+  let skipped = 0;
+  let bytes = 0;
+  const tileGroups = ["region", "inspection", "inspection-region", "regional-geometry", "network-tracks"];
+  for (const group of groups) {
+    if (!/^\d+$/.test(group) && !tileGroups.includes(group)) continue;
+    const directory = join("out/map", group);
+    for (const file of readdirSync(directory, { recursive: true, withFileTypes: true })) {
+      if (!file.isFile()) continue;
+      const path = join(file.parentPath, file.name);
+      const key = relative("out/map", path).split(sep).join("/");
+      if (needed.delete(key) || group === opening) continue;
+      const target = join(".next/unused-tiles", key);
+      mkdirSync(dirname(target), { recursive: true });
+      skipped++;
+      bytes += statSync(path).size;
+      renameSync(path, target);
+    }
+  }
+  if (needed.size) throw Error(`Missing atlas tiles: ${[...needed].slice(0, 5).join(", ")}`);
+  console.log(`Unused tiles: ${skipped} files, ${bytes} bytes omitted from deployment`);
 }
 
 const regionalHash = createHash("sha256").update(versions.region).update(JSON.stringify(footprint.terrain));
@@ -67,12 +98,12 @@ for (const name of groups) {
   if (!digest(join("out/map", name)).startsWith(versions[name]))
     throw Error(`Map asset changed during build: ${name}`);
 }
+omitUnusedTiles();
 for (const name of groups) {
   const source = join("out/map", name);
   const target = join("out/_atlas", published[name], "map", name);
   mkdirSync(dirname(target), { recursive: true });
-  if (name === "region") publishRegionalTiles(source, target);
-  else renameSync(source, target);
+  renameSync(source, target);
 }
 writeFileSync("out/atlas-release.json", JSON.stringify({ release }) + "\n");
 for (const name of readdirSync("out")) {

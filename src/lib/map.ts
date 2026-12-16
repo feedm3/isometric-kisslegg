@@ -16,7 +16,8 @@ import { followCamera, type Tracking } from "./map-follow";
 import { containsPoint, limitToLand, needsClouds } from "./map-footprint";
 import { activateMarker } from "./map-marker";
 import { highlightDiameter, mapSelection, sceneCircle } from "./map-selection";
-import { AtlasTiles, maximumTileZoom } from "./map-tiles";
+import { maximumTileZoom } from "./map-tile-source";
+import { AtlasTiles } from "./map-tiles";
 import {
   type MapView,
   mapViewAt,

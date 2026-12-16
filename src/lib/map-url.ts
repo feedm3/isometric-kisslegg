@@ -2,11 +2,11 @@ import catalog from "../../data/places.json";
 import atlas from "../data/atlas.json";
 import footprint from "../data/footprint.json";
 import region from "../data/region.json";
+import { maximumZoom, minimumZoom } from "./home-view";
 import { containsPoint } from "./map-footprint";
 import { points } from "./places";
 
-export const minimumZoom = -5;
-export const maximumZoom = 8;
+export { maximumZoom, minimumZoom };
 
 export type MapView = { x: number; y: number; zoom: number };
 

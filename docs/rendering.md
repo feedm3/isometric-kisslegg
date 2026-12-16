@@ -1062,9 +1062,12 @@ and refresh scene previews from the fresh export using
 the thumbnails. Use the [browser witnesses](../tests/browser/encounters.spec.ts)
 to check painting, picking, motion preferences and close-up bytes.
 
-The export applies the client's convex outline test to regional tiles at each
-signed zoom. It keeps survey inputs intact and moves unreachable build copies
-outside the published directory. The footprint manifest records transparent
+The export runs the browser's [tile selector](../src/lib/map-tile-source.ts)
+at every grid position within the terrain outline, from the minimum zoom to
+the last native tile level. It keeps the opening raster level, regional
+geometry and its raster fallbacks, and every track tile listed in the track
+manifest. A missing required file fails the build. Only unused build copies
+move outside the published directory. The footprint manifest records transparent
 spans in the decoded mist alpha with a two-texel safety margin. At zooms 4
 and 5 town tiles use WebP quality 87, method 6. Regional geometry packs keep
 complete triangles for each face intersecting the cell's padded viewport.

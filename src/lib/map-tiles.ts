@@ -1,67 +1,14 @@
 import * as L from "leaflet";
 import atlas from "../data/atlas.json";
-import closeZoom from "../data/detail-zoom.json";
 import footprint from "../data/footprint.json";
-import townInspection from "../data/inspection.json";
-import regionalInspection from "../data/inspection-region.json";
-import region from "../data/region.json";
 import { BufferedGridLayer } from "./buffered-grid-layer";
 import { mapAsset, mapImage } from "./map-asset";
 import { terrainCoverage } from "./map-footprint";
 import { checkMapRelease } from "./map-release";
+import { maximumTileZoom, tileSource } from "./map-tile-source";
 import type { RegionalGeometry } from "./regional-geometry";
 
 const { terrain: outline } = footprint;
-// Higher camera levels magnify this grid, including regional geometry.
-export const maximumTileZoom = 6;
-
-type Runs = Record<string, number[][]>;
-function covered(manifest: { span: number; rows: Runs }, x: number, y: number) {
-  const col = Math.floor(x / manifest.span);
-  return manifest.rows[Math.floor(y / manifest.span)]?.some(([l, r]) => col >= l && col < r);
-}
-
-type Tile = { url: string; scale: number; x: number; y: number; geometry?: boolean };
-function source({ x, y, z }: L.Coords): Tile {
-  const span = 256 * 2 ** (atlas.nativeZoom - z);
-  const left = x * span,
-    top = y * span;
-  const core =
-    z >= 1 && left >= 0 && top >= 0 && left + span <= atlas.width && top + span <= atlas.height;
-  function tile(path: string, scale: number, geometry = false) {
-    const col = Math.floor(x / scale),
-      row = Math.floor(y / scale);
-    return {
-      url: mapAsset(`${path}/${col}/${row}.webp`),
-      scale,
-      x: x - col * scale,
-      y: y - row * scale,
-      geometry,
-    };
-  }
-  if (z >= 4) {
-    if (covered(regionalInspection, left, top))
-      return tile(`inspection-region/${z}`, z === 6 ? 2 : 1);
-    const [west, north, east, south] = closeZoom.bounds;
-    if (left >= west && top >= north && left + span <= east && top + span <= south) {
-      if (z === 6 && covered(townInspection, left, top)) return tile("inspection", 2);
-      const level = Math.min(z, 5);
-      return tile(`${level}`, 2 ** (z - level));
-    }
-  }
-  const baseZoom = Math.min(z, atlas.nativeZoom);
-  const parentSpan = 256 * 2 ** (atlas.nativeZoom - baseZoom);
-  const parentLeft = Math.floor(left / parentSpan) * parentSpan,
-    parentTop = Math.floor(top / parentSpan) * parentSpan;
-  const detailed =
-    core ||
-    baseZoom <= 1 ||
-    region.detailBounds.some(
-      ([l, t, r, b]) => parentLeft >= l && parentTop >= t && parentLeft < r && parentTop < b,
-    );
-  const level = detailed ? baseZoom : 1;
-  return tile(`${core ? "" : "region/"}${level}`, 2 ** (z - level), z >= 4 && !core);
-}
 
 // GridLayer uses these private hooks to evict tiles after camera changes.
 const grid = L.GridLayer.prototype as L.GridLayer & {
@@ -233,7 +180,7 @@ export class AtlasTiles extends BufferedGridLayer {
   createTile(coords: L.Coords, done: L.DoneCallback) {
     const tile = document.createElement("div");
     const image = mapImage();
-    const src = source(coords);
+    const src = tileSource(coords);
     // Let the first sharp tile at the camera centre precede the drag margin.
     const center = this._map.project(this._map.getCenter(), coords.z).divideBy(256).floor();
     if (coords.x === center.x && coords.y === center.y) image.fetchPriority = "high";
@@ -258,7 +205,7 @@ export class AtlasTiles extends BufferedGridLayer {
     image.onload = () => done(undefined, tile);
     image.onerror = () => done(new Error("Missing atlas tile"), tile);
     const fallback = () => {
-      image.src = src.url;
+      image.src = mapAsset(src.path);
       tile.append(image);
     };
     if (src.geometry) {
