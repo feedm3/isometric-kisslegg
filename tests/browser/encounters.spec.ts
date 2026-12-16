@@ -7,7 +7,7 @@ const beaver = "der-biber-sitzt-am-laengeren-hebel";
 // Published colours: the painters' poster tones after the atlas light grade
 // (`sun.tones` in scripts/map/sun.py).
 const details = [
-  [beaver, "Der Biber sitzt am längeren Hebel", [232, 44, 72]], // red microphone
+  [beaver, "Biberproblem gelöst!", [232, 44, 72]], // red microphone
   ["flunkyball", "Flunkyball – drei gegen drei", [245, 110, 49]], // ball
   ["endlich-da", "Da bist du ja!", [215, 64, 87]], // heart balloon
   ["baerenexpress", "Einmal um den Bären, bitte!", [199, 63, 56]], // locomotive
@@ -80,7 +80,7 @@ for (const [id, title, colour] of details) {
           (canvas: HTMLCanvasElement) => canvas.width / canvas.getBoundingClientRect().width,
         ),
       )
-      .toBeCloseTo(id === "flunkyball" || id === beaver ? 1 : 1.5, 1); // 8 or 12 detail samples per 8 CSS pixels
+      .toBeCloseTo(id === "flunkyball" ? 1 : 1.5, 1); // 8 or 12 detail samples per 8 CSS pixels
     for (const tier of ["actors", "close"]) {
       expect(
         responses.some((r) =>
@@ -136,7 +136,7 @@ for (const [id, title, colour] of details) {
       // 48 poses of the loaded trolley each carry their own sun shadow: 72.0 KB.
       expect(bytes - scenery).toBeLessThan(73_000);
     } else if (id === beaver) {
-      // The base and close sheets cover all 216 poses of the interview.
+      // The base and close sheets cover all 96 poses of the press conference.
       expect(bytes).toBeLessThan(140_000);
     } else if (id === "flunkyball") {
       // Two throws, 96 poses of six players with their shadows.
@@ -323,11 +323,11 @@ test.describe("Burgermoos on Retina screens", () => {
   });
 });
 
-test("the first scene opens the interview, with the punchline folded away", async ({ page }) => {
+test("the press conference opens first and only loads its cartoon on demand", async ({ page }) => {
   await page.clock.setFixedTime(new Date(719990));
   await page.goto("/");
   const first = page.getByRole("list", { name: "Szenen" }).getByRole("button").first();
-  await expect(first).toHaveAccessibleName(/Der Biber sitzt am längeren Hebel/);
+  await expect(first).toHaveAccessibleName(/Biberproblem gelöst!/);
   await first.click();
   await expect(page).toHaveURL(new RegExp(`#${beaver}$`));
   const actor = page.locator(`canvas[data-map-activity="${beaver}"]`);
@@ -345,10 +345,17 @@ test("the first scene opens the interview, with the punchline folded away", asyn
   await page.clock.setFixedTime(new Date(720010));
   await afterPaint();
   expect(await frame()).toBe(before);
-  const lastLine = page.getByText("Unser Mikrofon ebenfalls nicht.");
+  const lastLine = page.getByText(/aus technischen Gründen/);
   await expect(lastLine).toBeHidden();
   await page.getByText("Bildschirmzeitung · Satire").click();
   await expect(lastLine).toBeVisible();
+  const cartoon = page.getByRole("dialog", { name: /Biberproblem gelöst/ });
+  await expect(page.locator(".press-cartoon img")).toHaveJSProperty("naturalWidth", 0);
+  await page.getByRole("button", { name: "Karikatur ansehen" }).click();
+  await expect(cartoon.getByRole("img")).toHaveJSProperty("naturalWidth", 1536);
+  await page.keyboard.press("Escape");
+  await expect(cartoon).toBeHidden();
+  await expect(page.getByRole("button", { name: "Karikatur ansehen" })).toBeFocused();
   await page.getByText("Bildschirmzeitung · Satire").click();
   await page.getByRole("button", { name: "Optionen", exact: true }).click();
   const motion = page.getByRole("switch", { name: "Leben auf der Karte" });
@@ -364,7 +371,7 @@ for (const [width, height] of [
   [320, 640],
   [375, 550],
 ]) {
-  test(`the satirical report leaves the interview visible on a ${width}×${height} phone`, async ({
+  test(`the satirical report leaves the press conference visible on a ${width}×${height} phone`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height });
@@ -374,11 +381,11 @@ for (const [width, height] of [
     await summary.click();
     const note = page.locator(".press-note");
     const actor = page.locator(`canvas[data-map-activity="${beaver}"]`);
-    await expect(actor).toBeInViewport();
-    await expect(note.getByText("Unser Mikrofon ebenfalls nicht.")).toBeInViewport({ ratio: 1 });
+    await expect(actor).toBeInViewport({ ratio: 0.99 });
+    await expect(note.getByText(/aus technischen Gründen/)).toBeInViewport({ ratio: 1 });
     const article = await note.boundingBox();
     const scene = await actor.boundingBox();
-    if (!article || !scene) throw Error("Interview missing");
+    if (!article || !scene) throw Error("Press conference missing");
     expect(article.y + article.height).toBeLessThan(scene.y);
   });
 }

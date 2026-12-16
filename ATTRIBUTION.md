@@ -109,12 +109,15 @@ The neighbourhood uses the LGL LoD2 residential building footprints, terrain and
 
 ### Outdoor encounters
 
-The [beaver interview](docs/waterside-scenes.md#the-interview-by-the-railway)
-uses the credited OpenStreetMap ditch and LGL terrain for an illustrative
-site. The [Bildschirmzeitung report](https://diebildschirmzeitung.de/kisslegg/sorgen-wegen-biberaktivitaeten-am-bahndamm-nach-aulendorf-haben-sogar-bruessel-erreicht-257648/)
-inspired the setting and quotes Erhard Bolender in the line used as the
-scene title. The fictional press note, characters, props, animation and
-previews are original (CC BY 4.0). No press photograph or logo was used.
+The [press conference](docs/waterside-scenes.md#the-press-conference-at-the-neues-schloss)
+is satire inspired by [local reporting on beavers near Kißlegg](https://diebildschirmzeitung.de/kisslegg/sorgen-wegen-biberaktivitaeten-am-bahndamm-nach-aulendorf-haben-sogar-bruessel-erreicht-257648/).
+The fictional speech, miniature characters, van, props and animation are
+original (CC BY 4.0). The paper's name appears in plain lettering.
+The separate static cartoon was generated with OpenAI using the illustrated
+atlas lawn and the [municipality's portrait of Dieter Krattenmacher](https://www.kisslegg.de/buerger/rathaus-service/rathaus/buergermeister)
+as references. The crest is a simplified interpretation of the
+[description in LEO-BW](https://www.leo-bw.de/de/web/guest/detail-gis/-/Detail/details/ORT/labw_ortslexikon/19597/Ki%C3%9Flegg).
+The newspaper did not publish the fictional report or cartoon.
 
 The [Cornell Lab mallard measurements](https://www.allaboutbirds.org/guide/Mallard/id)
 guide the revised Schlosspark birds (about 62 cm long). The

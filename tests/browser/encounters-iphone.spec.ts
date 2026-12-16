@@ -25,7 +25,7 @@ for (const { id, title, point } of encounters) {
           (canvas: HTMLCanvasElement) => canvas.width / canvas.getBoundingClientRect().width,
         ),
       )
-      .toBeCloseTo(id === "flunkyball" || id === "der-biber-sitzt-am-laengeren-hebel" ? 1 : 1.5, 1);
+      .toBeCloseTo(id === "flunkyball" ? 1 : 1.5, 1);
     await page.waitForLoadState("networkidle");
     const box = await artwork.boundingBox();
     if (!box) throw Error(`Missing ${id} artwork`);
@@ -52,6 +52,9 @@ for (const { id, title, point } of encounters) {
     await page.touchscreen.tap(box.x + tap[0] * box.width, box.y + tap[1] * box.height);
     await expect(page.locator(".discovery-caption")).toContainText(title);
     await expect(page).toHaveURL(new RegExp(`#${id}$`));
+    if (id === "der-biber-sitzt-am-laengeren-hebel") {
+      await expect(artwork).toBeInViewport({ ratio: 0.99 });
+    }
     if (id === "wald-dinos") {
       await expect(actors).toHaveCount(10);
       for (const animal of await actors.all()) await expect(animal).toBeInViewport({ ratio: 0.99 });

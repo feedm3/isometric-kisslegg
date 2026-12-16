@@ -1,16 +1,22 @@
-"""A fictional press call at the ditch above the railway near Hahnensteig."""
+"""A twelve-second press conference on the lawn by the Neues Schloss."""
 
 import math
+from functools import lru_cache
 
 from lakeside_scene import smooth as ease
-from neighbourhood_art import HONEY, INK, LINEN, WOOD, person
-from waterside_scenes import beaver, spray
+from neighbourhood_art import INK, WOOD, person
+from PIL import Image, ImageDraw, ImageFont
 
-PERIOD = 36
-FRAMES = 6 * PERIOD
+PERIOD = 12
+FRAMES = PERIOD * 8
 RED = "#ed193c"
 STEEL = "#263c48"
-PAW = "#583724"
+GOLD = "#ffbc21"
+PAPER = "#fffdf1"
+CHESTNUT = "#904a23"
+OAK = "#ba672f"
+LIGHT = "#f5b960"
+HI_VIS = "#ff770e"
 
 
 def window(t, a, b, c, d):
@@ -21,292 +27,466 @@ def mix(a, b, u):
     return tuple(x + (y - x) * u for x, y in zip(a, b, strict=True))
 
 
-def brook(p, t):
-    # The stream runs diagonally down the map towards the culvert.
-    p.ground()
-    for width, colour in [(1.1, "#598c85"), (1, "#76aca3")]:
-        for i in range(24):
-            u = i / 23
-            x, y = -8.5 + 15.5 * u, -5.8 + 10.6 * u
-            size = math.sin(math.pi * u) ** 0.48 * width
-            p.oval(x, y, 3.25 * size, 1.4 * size, colour)
-    for x, y in [(-7.3, -3.1), (-5.9, -2.5), (3.4, 4.4), (5.6, 3.6), (-2.4, -3.6)]:
-        for i in range(-2, 3):
-            p.line(
-                [(x, y), (x + 0.44 * i, y - 1.4 + 0.27 * abs(i))],
-                "#58723d" if i % 2 else "#94ac4c",
-                0.18,
-            )
-        p.line([(x, y - 1.42), (x, y - 1.95)], WOOD, 0.24)
-    for i in range(2, 11):
-        f = (i + 0.3 * math.sin(i + t * math.pi)) / 13
-        x, y = -7.5 + 14 * f + 1.2 * math.sin(7 * i), -5.2 + 10 * f
-        p.line([(x, y), (x + math.sin(f * math.pi), y - 0.07)], "#b9ded0", 0.1, 0)
-    for x, y in [(-3, 0.7), (-2.4, 1.25), (2, 0), (1.55, -0.5), (1, 3.4), (5, 2)]:
-        p.oval(x, y, 0.64, 0.34, "#666c57")
-        p.oval(x, y - 0.14, 0.51, 0.25, "#aaa68c")
+@lru_cache
+def legend(text, width, height):
+    """Fit the bundled typeface to the face of the van or banner."""
+    font = ImageFont.load_default(size=48)
+    # Pillow's built-in Latin subset has no ö. Place the two dots over its o.
+    umlaut = text.find("ö")
+    text = text.replace("ö", "o")
+    l, t, r, b = font.getbbox(text, stroke_width=1)
+    ink = Image.new("L", (r - l, b - t))
+    ImageDraw.Draw(ink).text((-l, -t), text, fill=255, font=font, stroke_width=1)
+    if umlaut >= 0:
+        center = font.getlength(text[:umlaut]) + font.getlength("o") / 2 - l
+        for offset in (-5, 5):
+            ImageDraw.Draw(ink).circle((center + offset, 4), 3.2, fill=255)
+    return ink.resize((width, height), Image.Resampling.LANCZOS)
 
 
-def shrub(p, x, y):
+def label(p, text, x, y, width, height, ink):
+    shape = legend(text, round(width * p.d), round(height * p.d))
+    p.image.paste(ink, p.xy(x, y), shape)
+
+
+def press_van(p):
+    """Broadside to the reader. Both inscriptions stay in the static crop."""
+    p.ground(-0.2)
+    for x in (-15.3, -8.67):
+        for size, colour in ((1.05, "#21242a"), (0.63, "#959da1"), (0.32, STEEL)):
+            p.oval(x, -1.26, size, size, colour, 0.3)
+    p.poly(
+        [
+            (-17.8, -1.7),
+            (-17.8, -3.6),
+            (-16.4, -5.9),
+            (-14, -7.7),
+            (-6.3, -7.7),
+            (-3.65, -6.22),
+            (-3.65, -1.7),
+        ],
+        "#d9d8c9",
+        1.2,
+    )
+    p.poly(
+        [(-17.8, -3.6), (-16.4, -5.9), (-14, -7.7), (-11.8, -6.22), (-13.4, -3.6)],
+        STEEL,
+        1.4,
+    )
+    p.poly(
+        [(-17.5, -3.68), (-16.2, -5.75), (-13.1, -5.75), (-14.35, -3.68)],
+        "#5d8596",
+        1.4,
+    )
+    p.poly(
+        [
+            (-17.8, -3.55),
+            (-14.34, -3.55),
+            (-12.63, -6.22),
+            (-3.65, -6.22),
+            (-3.65, -1.7),
+            (-14.15, -1.7),
+        ],
+        PAPER,
+        1,
+    )
+    p.poly(
+        [(-13.9, -3.78), (-12.56, -5.88), (-12.39, -5.88), (-12.39, -3.78)], STEEL, 1.35
+    )
+    p.poly([(-11.8, -6.22), (-14, -7.7), (-6.3, -7.7), (-3.65, -6.22)], "#fffef9", 2.1)
+    p.line([(-17.8, -1.72), (-3.7, -1.72)], STEEL, 0.27, 0.4)
+    p.line([(-17.75, -2.62), (-3.73, -2.62)], "#c22732", 0.48, 0.65)
+    p.line([(-17.68, -3), (-16.42, -3)], "#ffd467", 0.33, 0.85)
+    p.line([(-13.78, -3.51), (-13.78, -2.92)], STEEL, 0.33, 0.8)
+    p.line([(-3.93, -3.45), (-3.93, -2.82)], RED, 0.3, 0.86)
+    label(p, "Bildschirmzeitung", -12.14, -5.28, 8.29, 1.36, "#aa0f20")
+    p.line([(-8.0, -7.1), (-8.0, -10.65)], STEEL, 0.14, 2.4)
+    p.oval(-8.0, -10.68, 0.17, 0.17, RED, 3)
+    p.line([(-10.2, -6.9), (-10.2, -8.4)], STEEL, 0.48, 2.25)
+    p.line([(-11.35, -6.91), (-9.13, -6.91)], STEEL, 0.33, 2)
+    p.oval(-10.2, -9.27, 1.84, 1.47, "#7c8794", 2.65)
+    p.poly(
+        [
+            (-11.56, -8.24),
+            (-8.67, -10.28),
+            (-8.44, -9.56),
+            (-8.9, -8.5),
+            (-10.19, -7.76),
+        ],
+        "#e5e9e9",
+        2.68,
+    )
+    p.line([(-10.35, -9.25), (-11.74, -10.91)], STEEL, 0.18, 2.7)
+    p.oval(-11.74, -10.91, 0.34, 0.34, RED, 3)
+
+
+def banner(p):
+    p.ground(-3.55)
+    for x in (-3.1, 13.55):
+        p.line([(x, -3.55), (x, -11.9)], WOOD, 0.28, 1.4)
+        p.oval(x, -11.98, 0.29, 0.29, GOLD, 2.7)
+    p.poly(
+        [
+            (-3.1, -11.51),
+            (5, -11.21),
+            (13.55, -11.51),
+            (13.55, -7.51),
+            (5, -7.29),
+            (-3.1, -7.51),
+        ],
+        "#ffe5a7",
+        2.25,
+    )
+    p.poly(
+        [
+            (-2.87, -11.42),
+            (5, -11.16),
+            (13.32, -11.42),
+            (13.32, -7.72),
+            (5, -7.51),
+            (-2.87, -7.72),
+        ],
+        PAPER,
+        2.25,
+    )
+    label(p, "Biberproblem gelöst!", -2.28, -10.46, 15, 2.01, "#134629")
+
+
+def speaker(p, t):
+    # A fictional official. His raised hand follows the flying speech notes.
+    surprise = window(t, 6.24, 6.62, 8.75, 10.65)
+    wave = window(t, 0.1, 1.7, 5.38, 6.24)
+    hand = mix((-1.15, -3.13), (-2.46, -5.98 + 0.29 * math.sin(5 * t)), wave)
+    hand = mix(hand, (-0.98, -5.57), surprise)
+    other = mix((1.09, -2.8), (1.6, -5.08), surprise)
+    step_aside = window(t, 6.7, 8.56, 10.36, 11.91)
+    at = person(
+        p,
+        1.14 - 2.67 * step_aside,
+        -0.07 - 0.31 * step_aside,
+        3,
+        hands=(hand, other),
+        lean=0.36 * surprise - 0.18 * wave,
+        gaze=0.33 * surprise,
+        step=0.46 * math.sin(step_aside * 3 * math.pi),
+    )
+    p.poly(
+        [at(-0.68, -4.53), at(0.61, -4.46), at(0.8, -2.49), at(-0.64, -2.36)],
+        "#1f3967",
+        1.05,
+    )
+    p.poly([at(-0.45, -4.5), at(0.46, -4.5), at(0.05, -3.24)], PAPER, 1.2)
+    p.line([at(0, -4.29), at(0.03, -3.45)], "#bb262a", 0.22, 1.25)
+    chain = [
+        at(-0.64, -4.48),
+        at(-0.49, -3.72),
+        at(0.04, -3.35),
+        at(0.59, -3.77),
+        at(0.65, -4.42),
+    ]
+    p.line(chain, GOLD, 0.22, 1.16)
+    for bead in chain:
+        p.oval(*bead, 0.13, 0.13, "#fff191", 1.2)
+    p.oval(*chain[2], 0.35, 0.35, GOLD, 1.12)
+    p.oval(*chain[2], 0.19, 0.19, "#a7660b", 1.14)
+    # A dark swept quiff and full moustache.
+    p.oval(*at(0.19, -5.98), 0.63, 0.29, "#352b2b", 1.85)
+    p.line(
+        [at(0.18, -4.92 + 0.18 * surprise), at(0.69, -4.89 + 0.18 * surprise)],
+        "#362324",
+        0.18,
+        1.49,
+    )
+    for x, y in (hand, other):
+        p.oval(*at(x, y), 0.29, 0.27, "#d18a61", 1.16)
+
+
+def lectern(p, x, y, tip=0, notch=0, mic=False):
+    """The stem pivots about the cut, leaving the foot on the lawn."""
     p.ground(y)
-    for i in range(12):
-        a = i * 2.4
-        u, v = x + 1.7 * math.cos(a), y - 1.1 + math.sin(a)
-        p.oval(u, v, 1.55, 1.19, "#426245", 0.4)
-        p.oval(u, v - 0.35, 1.36, 0.96, "#638344", 0.6)
-        p.oval(u - 0.4, v - 0.68, 0.77, 0.45, "#86a74d", 0.75)
+    p.poly(
+        [
+            (x - 1.42, y - 0.17),
+            (x - 0.69, y - 0.72),
+            (x + 1.4, y - 0.44),
+            (x + 0.99, y + 0.22),
+            (x - 1.42, y + 0.02),
+        ],
+        "#7e421f",
+        0.08,
+    )
+    p.line([(x - 1.26, y - 0.25), (x + 1.12, y - 0.1)], LIGHT, 0.22, 0.12)
+    p.line([(x, y - 0.23), (x, y - 1.21)], OAK, 0.86, 0.25)
+    c, s = math.cos(tip), math.sin(tip)
+
+    def pt(u, v):
+        return x + c * u + s * (v + 1.15), y - 1.15 - s * u + c * (v + 1.15)
+
+    p.poly(
+        [
+            pt(-0.49, -1.09),
+            pt(-0.49, -3.05),
+            pt(0.49, -3.05),
+            pt(0.49, -1.64),
+            pt(0.46 - 0.8 * notch, -1.25),
+            pt(0.43, -1),
+        ],
+        OAK,
+        0.6,
+    )
+    p.line([pt(-0.36, -1.27), pt(-0.36, -2.44)], LIGHT, 0.14, 0.55)
+    if notch:
+        p.poly(
+            [
+                (x + 0.5, y - 1.58),
+                (x + 0.48 - 0.8 * notch, y - 1.19),
+                (x + 0.5, y - 0.86),
+            ],
+            "#ffdb89",
+            0.46,
+        )
+    p.poly(
+        [pt(-1.3, -3.73), pt(1.42, -3.42), pt(1, -2.14), pt(-0.97, -2.35)],
+        "#894823",
+        0.95,
+    )
+    p.poly(
+        [pt(-1.27, -3.65), pt(1.03, -3.35), pt(0.7, -2.26), pt(-0.94, -2.48)],
+        "#c77d3d",
+        1,
+    )
+    p.line([pt(-1.55, -3.75), pt(1.5, -3.36)], WOOD, 0.42, 1.18)
+    p.line([pt(-1.56, -3.89), pt(1.53, -3.51)], LIGHT, 0.23, 1.22)
+    p.poly(
+        [
+            pt(-0.61, -3.42),
+            pt(0.37, -3.3),
+            pt(0.33, -2.73),
+            pt(-0.08, -2.46),
+            pt(-0.58, -2.83),
+        ],
+        PAPER,
+        1.08,
+    )
+    p.poly(
+        [pt(-0.58, -2.83), pt(0.37, -3.3), pt(0.33, -2.73), pt(-0.08, -2.46)],
+        "#12783e",
+        1.09,
+    )
+    p.line([pt(-0.31, -3.26), pt(0.04, -2.89), pt(-0.17, -2.72)], "#232523", 0.18, 1.1)
+    if mic:
+        p.line([pt(-0.9, -3.87), pt(-0.89, -4.72), pt(-0.23, -5.14)], STEEL, 0.14, 1.42)
+        p.oval(*pt(-0.22, -5.14), 0.32, 0.24, "#171f27", 1.56)
 
 
-def branch(p, x, y, tilt, length=2.2):
-    a, b = math.cos(tilt), math.sin(tilt)
-    start, end = (x - length * a, y - length * b), (x + length * a, y + length * b)
-    p.line([(x, y), (x + a * 0.5, y - 0.68), (x + 1, y - 0.84)], WOOD, 0.21, 0.4)
-    p.line([start, end], "#533a29", 0.48, 0.4)
-    p.line([start, end], "#a56636", 0.31, 0.45)
-    p.line([start, (x, y)], HONEY, 0.11, 0.49)
-    for u, v in (start, end):
-        p.oval(u, v, 0.19, 0.19, "#ffda8b", 0.45)
+def press(p, t):
+    # The reporter and the lens turn from the speech to the culprit.
+    pan = window(t, 4.9, 6.6, 9.3, 11.23)
+    hand = mix((1.18, -3.45), (2.28, -4.44), 1 - pan)
+    at = person(
+        p,
+        -5.92,
+        4.14,
+        0,
+        hands=((-0.86, -2.36), hand),
+        lean=0.51 + 0.32 * pan,
+        step=0.59,
+        gaze=0.1 * pan,
+    )
+    p.oval(*at(-0.49, -5.7), 0.52, 0.5, "#78452c", 1.77)
+    p.line([at(*hand), at(hand[0] + 0.75, hand[1] - 0.87)], STEEL, 0.23, 1.27)
+    p.oval(*at(hand[0] + 0.75, hand[1] - 0.87), 0.46, 0.5, RED, 1.53)
+    p.oval(*at(hand[0] + 0.58, hand[1] - 1.04), 0.14, 0.12, "#ff9194", 1.55)
+    person(
+        p,
+        -9.41,
+        7.27,
+        5,
+        hands=((0.62, -3.7), (1.72, -4.41)),
+        lean=0.27,
+        shirt_colour=3,
+        step=0.56,
+    )
+    p.oval(-9.45, 2.1, 0.42, 0.55, STEEL, 1.6)
+    p.ground(7.5)
+    for dx in (-1.35, 0, 1.26):
+        p.line(
+            [(-7.04, 3.54), (-7.04 + dx, 7.35 - 0.21 * abs(dx))], "#29333a", 0.19, 0.56
+        )
+    p.line([(-8.57, 2.22), (-7.48, 2.26)], INK, 0.46, 1.56)
+    p.poly([(-8.04, 1.7), (-6.07, 1.7), (-5.92, 3.51), (-8.04, 3.51)], "#212c37", 1.5)
+    p.line([(-7.97, 1.77), (-6.15, 1.77)], "#6a7c8e", 0.32, 1.75)
+    p.oval(-6.92, 1.47, 0.2, 0.18, RED, 1.85)
+    lens = (-5.27, 2.18 + 0.94 * pan)
+    p.line([(-6.44, 2.55), lens], STEEL, 0.81, 1.51)
+    p.oval(*lens, 0.35, 0.62, "#101a23", 1.55)
+    p.oval(*lens, 0.19, 0.41, "#7da8ba", 1.58)
+    if any(abs(t - s) < 0.12 for s in (6.5, 7.33)):
+        for i in range(4):
+            a = math.pi * i / 4
+            dx, dy = math.cos(a), math.sin(a)
+            p.line(
+                [(lens[0] - dx, lens[1] - dy), (lens[0] + dx, lens[1] + dy)],
+                PAPER,
+                0.15,
+                1.6,
+            )
 
 
-def mayor(p, t):
-    # The wrist drives the lifted timber until it leaves the hand.
-    work = next((t - a for a in (2, 11, 31) if a <= t < a + 4), -1)
-    bend = window(work, 0, 1, 1.35, 2.2)
-    swing = window(work, 1.4, 2.6, 2.75, 3.9)
-    despair = window(t, 18.7, 19.6, 22.1, 23.1) + window(t, 27, 27.5, 30, 30.8)
-    wipe = window(t, 15, 15.5, 16, 16.5)
-    x = -4.6 + 1.05 * bend
-    wrist = mix((1.1, -2.65), (1.9, -2.3), bend)
-    wrist = mix(wrist, (-1.6, -5.5), swing)
-    wrist = mix(wrist, (0.75, -5.83), despair + wipe)
-    other = mix((-0.92, -2.8), (-0.63, -5.88), despair)
-    lean = 0.7 * bend - 0.52 * swing + 0.09 * math.sin(t * math.pi)
+def beaver(p, t):
+    # Follow the broken timber, back up as the replacement arrives.
+    away = window(t, 6.12, 7.85, 9.75, 11.96)
+    bite = window(t, 0.9, 2.1, 6.3, 7.3)
+    gnaw = math.sin(5 * math.pi * t) * bite
+    x = 2.05 + 2.86 * away - 0.26 * bite + 0.11 * gnaw
+    y = 3.0 + 2.46 * away
+    p.ground(y)
+    tail = x + 3.46
+    p.poly(
+        [
+            (x + 1.4, y - 0.85),
+            (tail, y - 0.64),
+            (tail + 1.17, y - 0.12),
+            (tail + 1.06, y + 0.28),
+            (tail, y + 0.45),
+            (x + 1.32, y - 0.24),
+        ],
+        "#4e302a",
+        0.14,
+    )
+    for i in range(3):
+        p.line(
+            [(tail - 0.65 + i * 0.52, y - 0.55), (tail - 0.19 + i * 0.52, y + 0.18)],
+            "#997056",
+            0.1,
+            0.16,
+        )
+    p.oval(x + 0.76, y - 1.11, 1.52, 1.16, "#763818", 0.38)
+    p.oval(x + 0.59, y - 1.27, 1.23, 1, "#a45b2a", 0.49)
+    p.oval(x + 0.5, y - 0.14, 0.7, 0.22, WOOD, 0.14)
+    head = y - 1.9 + 0.31 * bite + 0.11 * gnaw - 0.43 * away
+    p.oval(x - 0.22, head, 1.05, 0.91, CHESTNUT, 0.67)
+    p.oval(x + 0.35, head - 0.68, 0.34, 0.34, WOOD, 0.72)
+    p.oval(x + 0.35, head - 0.68, 0.17, 0.17, "#d98d51", 0.74)
+    p.oval(x - 0.97, head + 0.21, 0.53, 0.41, "#d78d52", 0.71)
+    p.oval(x - 1.36, head + 0.02, 0.22, 0.17, "#201914", 0.75)
+    p.oval(x - 0.71, head - 0.25, 0.19, 0.19, "#191417", 0.81)
+    p.oval(x - 0.76, head - 0.31, 0.055, 0.055, PAPER, 0.85)
+    for dx in (-1.36, -1.13):
+        p.line(
+            [(x + dx, head + 0.42), (x + dx - 0.08, head + 0.86)], "#fff8d7", 0.19, 0.61
+        )
+    p.line([(x + 0.42, y - 1.22), (x - 0.89, y - 0.65)], "#61371f", 0.35, 0.35)
+
+
+def repairs(p, t):
+    # Carry the front spare in from the right. The next one slides out
+    # from behind the stack as the worker walks back.
+    deliver = ease(t, 7.66, 9.58)
+    leave = ease(t, 9.87, 11.95)
+    travel = deliver - leave
+    lift = window(t, 7.18, 7.74, 9.3, 9.8)
+    x, y = 8.71 - 6.64 * travel, 0.58 + 1.84 * travel
+    walk = math.sin(5 * math.pi * travel)
+    reach = window(t, 6.58, 7.38, 9.7, 10.05)
+    hand = mix((0.65, -3.58), (2.1, -2.03 - 0.48 * lift), reach)
     at = person(
         p,
         x,
-        1,
-        3,
-        lean=lean,
-        hands=(other, wrist),
-        step=0.32 * bend,
-        seated=bend,
-        gaze=0.12 - 0.24 * despair,
-    )
-    p.poly([at(-0.49, -4.5), at(0.6, -4.49), at(0.32, -3.2)], LINEN, 1.2)
-    p.line([at(0.12, -4.4), at(0.23, -3.29)], "#923735", 0.22, 1.25)
-    for side in (-1, 1):
-        foot = side * (0.42 + 0.176 * bend) + 0.65 * bend
-        p.line([at(foot, -0.95), at(foot, -0.23)], STEEL, 0.6, 0.2)
-        p.oval(*at(foot + 0.14, -0.16), 0.5, 0.21, STEEL, 0.1)
-    return at(*wrist)
-
-
-def reporter(p, t, reach):
-    photo = sum(window(t, s - 0.6, s, s + 0.32, s + 0.95) for s in (1, 9.5, 19.5))
-    hand = mix((0.82, -2.48), (2.24, -2.82), reach)
-    camera = mix((-0.22, -3.08), (0.9, -5.17), photo)
-    at = person(
-        p,
-        5.65 - 1.99 * reach,
-        1.25,
-        1,
+        y,
+        2,
         facing=-1,
-        seated=reach,
-        lean=-0.65 * reach,
-        hands=(camera, hand),
-        hat=True,
-        gaze=0.12,
+        hands=((0.48, -3.37), hand),
+        lean=-0.26 * reach,
+        step=0.7 * walk,
     )
-    p.line([at(-0.55, -4.38), at(*camera), at(0.34, -4.35)], INK, 0.13, 1)
     p.poly(
-        [at(-0.7, -4.04), at(-0.08, -4.04), at(-0.08, -3.52), at(-0.7, -3.52)],
-        LINEN,
-        1.1,
+        [at(-0.67, -4.47), at(0.61, -4.52), at(0.68, -2.22), at(-0.61, -2.25)],
+        HI_VIS,
+        1.08,
     )
-    p.line([at(-0.65, -3.95), at(-0.12, -3.95)], "#bf3444", 0.15, 1.12)
-    x, y = at(*camera)
-    p.line([(x - 0.65, y), (x + 0.57, y)], "#222933", 0.92, 1.3)
-    p.oval(x - 0.28, y, 0.43, 0.43, "#a9bfbb", 1.4)
-    p.oval(x - 0.28, y, 0.29, 0.29, STEEL, 1.41)
-    if any(abs(t - s) < 0.1 for s in (1, 9.5, 19.5)):
-        p.ground()
-        for i in range(4):
-            a = i * math.pi / 4
-            dx, dy = 1.28 * math.cos(a), 1.28 * math.sin(a)
-            p.line([(x - 1 - dx, y - dy), (x - 1 + dx, y + dy)], "#fff9ce", 0.22, 1.5)
-    return at(*hand)
+    for k in (-3.81, -2.79):
+        p.line([at(-0.64, k), at(0.65, k)], PAPER, 0.24, 1.12)
+    p.line([at(-0.46, -4.23), at(*hand)], HI_VIS, 0.46, 1.13)
+    p.oval(*at(*hand), 0.3, 0.28, STEEL, 0.92)
+    p.oval(*at(0, -5.81), 0.86, 0.61, HI_VIS, 1.97)
+    p.line([at(-0.86, -5.63), at(1.13, -5.63)], "#ffab34", 0.25, 1.95)
+    px, py = mix((6.41, 1.03), (0, 3), deliver)
+    if t < 9.83:
+        lectern(p, px, py - 0.58 * lift + 0.09 * walk, mic=True)
+    if t >= 9.83:
+        stock = ease(t, 9.83, 11.96)
+        lectern(p, *mix((11.28, -0.81), (6.41, 1.03), stock), mic=True)
 
 
-def builder(p, x, y, facing, stride, paw, slap):
-    """The upright beaver in a hard hat, anchored at its boots."""
-    p.ground(y)
-    g = p.moved(x, y)
-    if facing < 0:
-        g = g.mirrored(0)
-    g.line([(-0.5, -0.62), (-2.4, -0.42 - slap)], "#4d3832", 0.62, 0.22)
-    for i in range(3):
-        g.line(
-            [(-1.6 - i * 0.26, -0.66 - slap), (-1.8 - i * 0.26, -0.31 - slap)],
-            WOOD,
-            0.12,
-            0.23,
-        )
-    for side in (-1, 1):
-        g.oval(side * (0.38 + stride * 0.26), -0.17, 0.45, 0.21, INK)
-    g.oval(-0.1, -1.32, 0.97, 1.28, "#75472f", 0.45)
-    g.oval(0.27, -1.29, 0.53, 0.88, "#b97340", 0.5)
-    g.oval(0.14, -2.51, 0.99, 0.87, "#814928", 0.8)
-    g.oval(0.84, -2.29, 0.52, 0.34, "#d69864", 0.77)
-    g.oval(1.23, -2.44, 0.22, 0.19, INK, 0.8)
-    for i in (0.86, 1.09):
-        g.line([(i, -2.2), (i, -1.86)], "#fff5db", 0.16, 0.7)
-    g.oval(0.59, -2.73, 0.17, 0.17, "#201d20", 0.9)
-    g.oval(0.64, -2.79, 0.06, 0.06, LINEN, 0.92)
-    g.oval(0, -3.22, 0.97, 0.65, "#fbb318", 1)
-    g.line([(-0.97, -3.16), (1.3, -3.1)], "#ffdb37", 0.23, 1.08)
-    g.line([(-0.22, -3.82), (0.31, -3.81)], LINEN, 0.15, 1.12)
-    if paw is not None:
-        g.line([(-0.4, -1.76), paw], PAW, 0.44, 0.55)
+def speech_notes(p, t):
+    p.ground()
+    for i in range(2):
+        u = ease(t, 5.48 + i * 0.23, 8.35 + i * 0.42)
+        if 0 < u < 1:
+            x, y = -0.21 - (3.87 + i) * u, -0.75 + 5 * u - 4.9 * math.sin(math.pi * u)
+            angle = 4.5 * u + 0.63 * i
+            c, s = math.cos(angle), math.sin(angle)
 
+            def page(a, b, x=x, y=y, c=c, s=s):
+                return x + a * c - b * s, y + a * s + b * c
 
-def wheelbarrow(p, t):
-    travel = window(t, 15, 18.5, 31, 34.8)
-    x = 10.1 - 10.35 * travel
-    y = -3.15
-    tip = window(t, 18.5, 19.6, 20, 21)
-    walk = math.sin(travel * math.pi * 8)
-    leave = window(t, 21, 23.8, 29, 31)
-    bx, by = mix((x + 3.4, y), (-0.74, -0.15), leave)
-    if 15 < t < 34.8:
-        # Pivot around the axle. The beaver follows the handles up.
-        p.ground(y)
-        angle = -tip * 0.76
-
-        def cart(u, v):
-            return x + u * math.cos(angle) - v * math.sin(
-                angle
-            ), y - 0.51 + u * math.sin(angle) + v * math.cos(angle)
-
-        p.oval(x, y - 0.51, 0.57, 0.57, STEEL, 0.2)
-        p.oval(x, y - 0.51, 0.28, 0.28, LINEN, 0.22)
-        p.line([cart(0, 0), cart(0.92, -0.68), cart(2.83, -0.81)], STEEL, 0.22, 0.4)
-        p.poly(
-            [cart(-0.9, -1.64), cart(2, -1.64), cart(1.42, -0.49), cart(0, -0.49)],
-            "#e5991e",
-            0.52,
-        )
-        p.line([cart(-0.95, -1.65), cart(2.08, -1.65)], "#ffda36", 0.32, 0.6)
-        handle = cart(2.83, -0.81)
-        paw = mix((bx - handle[0], handle[1] - by), (0.89, -1.67), leave)
-        builder(
-            p,
-            bx,
-            by,
-            1 if leave > 0.78 else -1,
-            walk + math.sin(leave * 16),
-            None if 24 <= t <= 27.5 else paw,
-            window(t, 27.8, 28.5, 28.6, 29),
-        )
-    return x, y
-
-
-def timber(p, take, wrist, index, source=None, progress=1, tossed=False):
-    """From mouth or cart to the dam, then over the bank with the Schultes."""
-    angle = -0.46 + index * 0.19
-    log = (-0.83, -0.44 - index * 0.19, angle)
-    if source:
-        log = mix(source, log, progress)
-        if tossed:
-            log = (log[0], log[1] - math.sin(math.pi * progress), log[2])
-    if take >= 1:
-        log = mix(log, (*wrist, angle), ease(take, 1, 1.42))
-    if take > 2.6:
-        flight = ease(take, 2.6, 3.88)
-        log = mix((-6.68, -4.5, angle), (-10, 0, angle - 2.6), flight)
-        log = (log[0], log[1] - 2.0 * math.sin(math.pi * flight), log[2])
-    branch(p, *log, 1.65 if tossed and index else 2.05)
+            p.poly(
+                [
+                    page(-0.52, -0.73),
+                    page(0.52, -0.73),
+                    page(0.52, 0.73),
+                    page(-0.52, 0.73),
+                ],
+                PAPER,
+                1.23,
+            )
+            for k in (-0.38, -0.08, 0.22):
+                p.line([page(-0.35, k), page(0.32, k)], "#949a9d", 0.09, 1.24)
 
 
 def interview(p, phase):
     t = phase * PERIOD
-    brook(p, t)
-    # First repair. Surface upstream, bring two sticks, duck out again.
-    swim = ease(t, 5.2, 8.5)
-    if 5 < t < 10:
-        p.ground()
-        beaver(
-            p,
-            -5.6 + 4.65 * swim,
-            -4.15 + 2.92 * swim,
-            1,
-            0.86,
-            6 * t,
-            depth=2 * (1 - window(t, 5, 5.7, 9, 10)),
-        )
-    spray(p, -5.6, -4.1, t - 5)
-    spray(p, -2, -1.2, t - 9)
-    if 5.3 <= t < 9:
-        p.ground()
-        for i in range(2):
-            muzzle = (-5.6 + 4.65 * swim, -4.15 + swim * 2.92, 0.14 + i * 0.19)
-            timber(p, -1, None, i, muzzle, ease(t, 8.5, 9))
-    x, y = wheelbarrow(p, t)
+    press_van(p.moved(0.75, -1.68))
+    banner(p.moved(0.94, 0))
+    lectern(p, 14.44, 0.57)
+    lectern(p, 11.28, -0.81, mic=True)
+    speaker(p, t)
+    press(p, t)
+    cut = ease(t, 1.25, 5.91)
+    tip = 0.46 * ease(t, 2.3, 5.83) + 1.08 * ease(t, 5.9, 6.73)
+    if t < 9.83:
+        # The splintered top falls left and crumbles under the next bite.
+        left = 1 - ease(t, 7.04, 8.35)
+        if left:
+            lectern(p.scaled(left, 0, 3), 0, 3, tip, cut, True)
+    else:
+        lectern(p, 0, 3, mic=True)
+    repairs(p, t)
+    beaver(p, t)
     p.ground()
-    spray(p, -3.1, -0.57, t - 28.9, 0.72)
-    wrist = mayor(p, t)
-    offered = window(t, 22, 24.5, 26.6, 27.5) + window(t, 30, 31.5, 32, 33.5)
-    grip = reporter(p, t, offered)
-    p.ground(1.6)
-    for i in range(6):
-        branch(
-            p, -0.65 + 0.3 * math.sin(i), 1.34 - i * 0.31, -0.39 + 0.13 * (i % 3), 2.5
-        )
-    # The bottom stick of the last delivery stays until the next lap.
-    if t < 6:
-        timber(p, t - 2, wrist, 0)
-    if 9 <= t < 15:
-        for i in range(2):
-            timber(p, t - 11, wrist, i)
-    if t > 15:
-        for i in range(5):
-            if t >= 35 and i:
-                continue
-            spill = ease(t, 18.7 + 0.11 * i, 19.8 + 0.11 * i)
-            load = (x + 0.38, y - 2.33 - i * 0.17, -0.16 + 0.19 * i)
-            timber(p, t - 31 if i else -1, wrist, i, load, spill, tossed=True)
-    # The reporter retrieves the very same microphone after the silent beat.
-    p.ground(1.6)
-    grab = window(t, 25.4, 26.6, 31.5, 32)
-    base = mix(grip, (-0.75, 0.64), grab)
-    head = mix(
-        (grip[0] - 0.45 - 0.12 * offered, grip[1] - 1.43 - 0.46 * offered),
-        (0.62, -0.65),
-        grab,
-    )
-    # Reach across the sticks, grip the shaft and let go only once planted.
-    if 24 <= t <= 27.5:
-        hold = window(t, 24, 25.25, 26.7, 27.5)
-        paw = mix((0.15, -1.82), mix(base, head, 0.63), hold)
-        p.line([(-1.14, -1.91), paw], PAW, 0.44, 0.55)
-        p.oval(*paw, 0.34, 0.34, PAW, 0.59)
-    p.line([base, head], "#192934", 0.32, 0.61)
-    p.oval(*head, 0.52, 0.54, RED, 0.88)
-    p.oval(head[0] - 0.13, head[1] - 0.18, 0.23, 0.14, "#ff8590", 0.94)
-    shrub(p, -10.14, 1.59)
-    shrub(p, -10.54, -0.75)
-    shrub(p, 10.3, -4.7)
-    shrub(p, 13.95, -4.6)
-    shrub(p, 10.4, -2.35)
-    shrub(p, 13.95, -2.1)
+    for i in range(17):
+        start = 1.02 + i * 0.34
+        if start <= t < 9.1 + i * 0.13:
+            u = ease(t, start, start + 0.82)
+            x = 0.25 - (0.76 + i % 5 * 0.58) * u
+            y = 1.84 + (1.15 + (i % 7) * 0.34) * u - 2.21 * math.sin(u * math.pi)
+            p.line(
+                [(x, y), (x + 0.28, y + 0.19 * math.cos(i))],
+                "#ffe091" if i % 2 else LIGHT,
+                0.18,
+                0.14,
+            )
+    speech_notes(p, t)
 
 
 SCENES = [
     (
         "der-biber-sitzt-am-laengeren-hebel",
-        "Der Biber sitzt am längeren Hebel",
-        "Am Bahndamm bei Hahnensteig",
-        (-1688, 869),
+        "Biberproblem gelöst!",
+        "Am Neuen Schloss",
+        (43.3, 160.1),
         PERIOD,
         interview,
-    )
+    ),
 ]

@@ -435,9 +435,7 @@ def bake(destination, only=()):
                 flunkyball.match: 96,
                 beaver_interview.interview: beaver_interview.FRAMES,
             }.get(draw, FRAMES),
-            close=8
-            if draw in (flunkyball.match, beaver_interview.interview)
-            else CLOSE,
+            close=8 if draw is flunkyball.match else CLOSE,
         )
         if visible < 0.99:
             raise ValueError(f"{key} lost its open site")

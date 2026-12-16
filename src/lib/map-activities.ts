@@ -559,7 +559,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
         id === "wald-dinos"
           ? { bounds }
           : id === beaverInterview
-            ? { point, zoom: 7.25, around: bounds }
+            ? { point: [point[0] - 0.5, point[1] - 4.5], zoom: 7, around: bounds }
             : {
                 point: id === "eisnase" ? [point[0] - 8, point[1] + 14] : point,
                 zoom:

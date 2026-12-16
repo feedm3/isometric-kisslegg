@@ -9,9 +9,9 @@ import airfield from "../src/data/gliders.json" with { type: "json" };
 export const sceneShots = {
   "der-biber-sitzt-am-laengeren-hebel": {
     selector: 'canvas[data-route="der-biber-sitzt-am-laengeren-hebel"]',
-    width: 310,
-    offsetX: -22,
-    captureTime: new Date(18500),
+    width: 558,
+    offsetX: -11,
+    captureTime: new Date(5350),
   },
   spitalmauer: {
     selector: 'img[src*="/spital-wall/"]',

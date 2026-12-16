@@ -434,36 +434,24 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
 }
 .press-note article {
   border-top: 2px solid #983333;
-  padding: 9px 0;
-  max-height: clamp(120px, 50dvh - 205px, 205px);
-  overflow-y: auto;
-}
-.press-note h2 {
-  font:
-    18px / 1.1 "DM Serif Text",
-    Georgia,
-    serif;
-  margin: 0;
+  padding-top: 6px;
 }
 .press-note p {
-  margin: 6px 0 0;
+  margin: 0;
 }
-@media (max-height: 610px) {
-  .press-note {
-    line-height: 1.25;
-  }
-  .press-note article {
-    padding: 4px 0;
-  }
-  .press-note p {
-    margin-top: 3px;
-  }
+.press-note button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  font-weight: 700;
+  color: #983333;
 }
 .discovery-caption strong,
 .drive-follow strong {
   font-size: 13px;
 }
-.discovery-caption button,
+.discovery-caption > button,
 .drive-follow button {
   display: grid;
   place-items: center;
@@ -1009,6 +997,30 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
   padding: 24px;
   color: var(--ink);
   background: var(--paper);
+}
+.press-cartoon.info-dialog {
+  width: min(940px, 94vw);
+  padding: 8px 14px 14px;
+}
+.press-cartoon .dialog-heading h2 {
+  font-size: clamp(20px, 5vw, 30px);
+}
+.press-cartoon small {
+  display: block;
+  font:
+    bold 12px / 1.5 "DM Sans",
+    system-ui,
+    sans-serif;
+  color: #983333;
+  letter-spacing: normal;
+}
+.press-cartoon img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 72dvh;
+  object-fit: contain;
+  border-radius: 6px;
 }
 .info-dialog::backdrop {
   background: #152c28a8;
@@ -1943,9 +1955,7 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
   }
   .press-note {
     font-size: 12px;
-  }
-  .press-note h2 {
-    font-size: 16px;
+    line-height: 1.25;
   }
   .editing .compass,
   .mast-divider {

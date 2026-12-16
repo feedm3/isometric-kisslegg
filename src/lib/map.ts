@@ -423,9 +423,8 @@ export function createMap(node: HTMLElement, options: Options) {
         scene?.groupBounds,
       );
       if ("point" in view) {
-        const zoom = activity.picked
-          ? Math.max(map.getZoom(), view.zoom)
-          : zoomAround(view.point, view.zoom, view.around, map.getSize().x);
+        const framed = zoomAround(view.point, view.zoom, view.around, map.getSize().x);
+        const zoom = activity.picked ? Math.max(map.getZoom(), framed) : framed;
         if (route && pointAt) {
           if (!interactive) map.setView(coord(view.point), zoom, { animate: false });
           else {
