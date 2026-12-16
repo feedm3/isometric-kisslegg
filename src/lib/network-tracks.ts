@@ -1,7 +1,8 @@
 import type * as L from "leaflet";
 import manifest from "../data/network-tracks.json";
 import { BufferedGridLayer } from "./buffered-grid-layer";
-import { mapAsset, mapImage } from "./map-asset";
+import { mapImage } from "./map-asset";
+import { loadTile, unloadTile } from "./map-bundle-loader";
 import { maximumZoom } from "./map-url";
 
 const tiles = new Map(Object.entries(manifest).map(([z, cells]) => [Number(z), new Set(cells)]));
@@ -16,6 +17,7 @@ export class NetworkTracks extends BufferedGridLayer {
       zIndex: 2,
       noWrap: true,
     });
+    this.on("tileunload", ({ tile }: L.TileEvent) => unloadTile(tile as HTMLImageElement));
   }
 
   protected _isValidTile({ x, y, z }: L.Coords) {
@@ -31,7 +33,7 @@ export class NetworkTracks extends BufferedGridLayer {
     image.onerror = () => {
       if (image.isConnected) done(new Error("Missing network track tile"), image);
     };
-    image.src = mapAsset(`network-tracks/${z}/${x}/${y}.webp`);
+    loadTile(image, `network-tracks/${z}/${x}/${y}.webp`);
     return image;
   }
 }

@@ -74,7 +74,7 @@ test("the closest view magnifies the town grid and keeps regional tracks on relo
   });
   await page.reload();
   await expect(zoomIn).toBeDisabled();
-  const tracks = page.locator('img.leaflet-tile-loaded[src$="/map/network-tracks/5/16/69.webp"]');
+  const tracks = page.locator('img.leaflet-tile-loaded[data-tile="network-tracks/5/16/69.webp"]');
   await expect(tracks).toBeInViewport();
   await expect.poll(() => tracks.evaluate((tile) => tile.getBoundingClientRect().width)).toBe(2048);
   expect(missing).toEqual([]);

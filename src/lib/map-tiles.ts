@@ -2,7 +2,8 @@ import * as L from "leaflet";
 import atlas from "../data/atlas.json";
 import footprint from "../data/footprint.json";
 import { BufferedGridLayer } from "./buffered-grid-layer";
-import { mapAsset, mapImage } from "./map-asset";
+import { mapImage } from "./map-asset";
+import { loadTile, unloadTile } from "./map-bundle-loader";
 import { terrainCoverage } from "./map-footprint";
 import { checkMapRelease } from "./map-release";
 import { maximumTileZoom, tileSource } from "./map-tile-source";
@@ -159,7 +160,7 @@ export class AtlasTiles extends BufferedGridLayer {
     // A late completion for an evicted image would mark a new tile with the
     // same coordinates ready and prune its fallback before it has painted.
     const image = tile.querySelector("img");
-    if (image) image.onload = image.onerror = null;
+    if (image) unloadTile(image);
     const controller = this.regionTiles.get(tile);
     if (!controller) return;
     controller.abort();
@@ -205,7 +206,7 @@ export class AtlasTiles extends BufferedGridLayer {
     image.onload = () => done(undefined, tile);
     image.onerror = () => done(new Error("Missing atlas tile"), tile);
     const fallback = () => {
-      image.src = mapAsset(src.path);
+      loadTile(image, src.path);
       tile.append(image);
     };
     if (src.geometry) {

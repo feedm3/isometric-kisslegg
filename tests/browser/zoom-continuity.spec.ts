@@ -20,14 +20,14 @@ test("reversing wheel zoom keeps painted town tiles under the pointer", async ({
     await map.dispatchEvent("wheel", { clientX: center.x, clientY: center.y, deltaY });
     await page.clock.runFor(450);
   };
-  const fineImage = page.locator('.leaflet-tile img[src$="/map/5/28/15.webp"]');
+  const fineImage = page.locator('.leaflet-tile img[data-tile="5/28/15.webp"]');
 
   // Hold the finer artwork so an overview flash cannot hide behind a fast local response.
   let resume = () => {};
   const paused = new Promise<void>((resolve) => {
     resume = resolve;
   });
-  await page.route("**/map/5/**/*.webp", async (route) => {
+  await page.route("**/map/5/**/*.bundle", async (route) => {
     await paused;
     await route.continue();
   });
@@ -73,7 +73,7 @@ test("reversing wheel zoom keeps painted town tiles under the pointer", async ({
   }
   await page.unrouteAll({ behavior: "wait" });
   // Once the gesture settles at another tier, the old grid is freed.
-  const fine = page.locator('.leaflet-tile-loaded:has(img[src$="/map/5/28/15.webp"])');
+  const fine = page.locator('.leaflet-tile-loaded:has(img[data-tile="5/28/15.webp"])');
   await expect(fine).toBeVisible();
   await expect(centerTile).toHaveCount(0);
 });
@@ -81,7 +81,7 @@ test("reversing wheel zoom keeps painted town tiles under the pointer", async ({
 test("a fast reversal restores the same fine tile after the camera settles", async ({ page }) => {
   await page.goto("/?view=1838,1016,5");
   const map = page.locator(".map-canvas");
-  const fine = page.locator('.leaflet-tile-loaded:has(img[src$="/map/5/28/15.webp"])');
+  const fine = page.locator('.leaflet-tile-loaded:has(img[data-tile="5/28/15.webp"])');
   await expect(fine).toBeVisible();
   const original = await fine.elementHandle();
   if (!original) throw Error("Missing fine tile");

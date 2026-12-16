@@ -1,4 +1,5 @@
 import { fetchMapAsset, mapAsset, mapImage } from "./map-asset";
+import { bundledBytes } from "./map-bundle-loader";
 
 export type MapTexture = HTMLImageElement | HTMLCanvasElement;
 
@@ -54,7 +55,9 @@ function packBlob(path: string) {
   return pack;
 }
 
-async function packedPart(path: string) {
+async function packedPart(path: string, signal?: AbortSignal) {
+  const bytes = bundledBytes(path, signal);
+  if (bytes) return new Blob([await bytes], { type: "image/webp" });
   const [pack, part] = path.split("#");
   if (!part) return;
   const [start, length] = part.split(",").map((value) => Number.parseInt(value, 10));
@@ -64,7 +67,7 @@ async function packedPart(path: string) {
 }
 
 export async function loadMapTexture(path: string, signal?: AbortSignal): Promise<MapTexture> {
-  const [straight, part] = await Promise.all([straightAlphaNeeded(path), packedPart(path)]);
+  const [straight, part] = await Promise.all([straightAlphaNeeded(path), packedPart(path, signal)]);
   signal?.throwIfAborted();
   if (straight) {
     let source = part;

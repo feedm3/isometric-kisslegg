@@ -61,3 +61,25 @@ test("Eggen opens without a cold start of the regional traffic simulator", async
   await page.waitForLoadState("networkidle");
   expect(traffic).toEqual([]);
 });
+
+test("town detail shares an immutable download and decodes each original tile", async ({
+  page,
+  request,
+}) => {
+  const bundle = page.waitForResponse("**/map/5/28/7.bundle");
+  await page.goto("/?view=1838,1016,5");
+  const response = await bundle;
+  expect(response.status()).toBe(200);
+  expect(response.headers()["cache-control"]).toBe("public, max-age=31536000, immutable");
+  const url = new URL(response.url());
+  expect(url.pathname).toMatch(/^\/_atlas\/[a-f0-9]+\/map\/5\/28\/7\.bundle$/);
+  for (const y of [14, 15]) {
+    const tile = page.locator(`.leaflet-tile-loaded img[data-tile="5/28/${y}.webp"]`);
+    await expect(tile).toBeInViewport();
+    expect(await tile.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(512);
+    expect((await request.head(new URL(`${y}.webp`, url).href)).status()).toBe(404);
+  }
+  expect(await page.evaluate((path) => performance.getEntriesByName(path).length, url.href)).toBe(
+    1,
+  );
+});

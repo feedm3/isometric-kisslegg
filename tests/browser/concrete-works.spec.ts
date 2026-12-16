@@ -42,7 +42,7 @@ test("the loading bay keeps its base while detail arrives and the shift follows 
   await expect
     .poll(() =>
       requests.some((url) =>
-        /\/_atlas\/[a-f0-9]+\/map\/concrete-works\/models\/\d+\.rgba\.webp/.test(url),
+        /\/_atlas\/[a-f0-9]+\/map\/concrete-works\/models\/\d+\.bundle/.test(url),
       ),
     )
     .toBe(true);

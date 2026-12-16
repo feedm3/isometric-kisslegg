@@ -846,7 +846,7 @@ fastest walk, and zooming in returns to the current pose at once.
 2. Build the ordinary-zoom representation first. Reuse headings or animation phases across actors, keep poses separate from artwork, and include deterministic depth witnesses where actors pass behind scenery. Use a cropped rectangle and a stable ground anchor so changing detail never moves an actor.
 3. At close zoom select detail from the physical size on screen (camera scale × device pixel ratio). Partition large scenery by position and model art by the heading, gait or group a visitor can see. Keep a working base image during loading. Bound decoded pixels as well as downloaded bytes, and release offscreen detail.
 4. Register the scene, its error message and bounds in `src/lib/map-activities.ts`. Use the shared map clock and motion setting. Keep high-detail art and pose data in the lazy renderer. Pass asset paths relative to `public/map` through `mapAsset`. Put related files in one top-level directory when their format or contents change together.
-5. The static export fingerprints the names and bytes in each group and rewrites its public path. Unrelated groups keep their URLs across releases. Release HTML and assets from the same build. Configure a new host to revalidate HTML and cache successful `/_atlas/` and `/_next/static/` responses as immutable for a year. Return missing assets with HTTP 404 and `Cache-Control: no-store`. A plain static file host is sufficient.
+5. The static export fingerprints the names and bytes in each group and rewrites its public path. See [static delivery](#static-delivery) for tile and model exceptions. Unrelated groups keep their URLs across releases. Release HTML and assets from the same build. Configure a new host to revalidate HTML and cache successful `/_atlas/` and `/_next/static/` responses as immutable for a year. Return missing assets with HTTP 404 and `Cache-Control: no-store`. A plain static file host is sufficient.
 6. In a browser test, visit an unrelated area first and verify zero requests for the new asset. At maximum zoom check a recognizable painted feature, retained detail and transfer size. Exercise pan-away, return, pause and slow/failing loads where applicable. Use the iPhone WebKit scenario to inspect the actual captured image and the existing Chromium performance cases for frame timing.
 
 ## Wallmusried gliders
@@ -1062,6 +1062,8 @@ and refresh scene previews from the fresh export using
 the thumbnails. Use the [browser witnesses](../tests/browser/encounters.spec.ts)
 to check painting, picking, motion preferences and close-up bytes.
 
+### Static delivery
+
 The export runs the browser's [tile selector](../src/lib/map-tile-source.ts)
 at every grid position within the terrain outline, from the minimum zoom to
 the last native tile level. It keeps the opening raster level, regional
@@ -1071,6 +1073,27 @@ move outside the published directory. The footprint manifest records transparent
 spans in the decoded mist alpha with a two-texel safety margin. At zooms 4
 and 5 town tiles use WebP quality 87, method 6. Regional geometry packs keep
 complete triangles for each face intersecting the cell's padded viewport.
+
+The [export packer](../scripts/map-bundles.mjs) combines adjacent pairs
+of town level-5 tiles in a column, sparse 2 × 2 patches of level-5 railway
+track, and pairs of consecutive model strips at the cycling school and
+concrete works. A four-entry little-endian uint32 table gives the end offsets
+of the original WebP streams, starting at byte 16. Empty slots repeat the
+previous offset. The export verifies each stream byte for byte. It keeps
+the individual files in the checkout for development and offline bakers.
+The opening level needs direct URLs and cannot be bundled.
+
+The [browser loader](../src/lib/map-bundle-loader.ts) shares pending requests
+and decodes only the requested members. Magnified subtiles share one image
+URL until the last consumer leaves. The same straight-alpha decoder still
+handles transparent artwork. A cold request can transfer adjacent bytes.
+Keep the groups small and compare phone loads before extending them.
+
+Town level-5 bundles and regional geometry each use four-column cache groups.
+The common tree library has its own version. Keep geometry cells individually
+addressable. At high zoom a single cell can fill the screen and neighbouring
+cells would compete with the visible mesh. Track bundles and each model
+family also have separate versions from their base artwork.
 
 Traffic still streams by patch. At export time a 384-native-pixel grid bounds
 the actual consecutive vehicle samples, including sprite padding. Those

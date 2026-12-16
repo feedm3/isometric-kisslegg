@@ -24,7 +24,7 @@ test("the three approaches show station-style tracks away from the platform scen
     const col = Math.floor(x / 64);
     const row = Math.floor(y / 64);
     const tile = page.locator(
-      `img.leaflet-tile-loaded[src$="/network-tracks/5/${col}/${row}.webp"]`,
+      `img.leaflet-tile-loaded[data-tile="network-tracks/5/${col}/${row}.webp"]`,
     );
     await expect(tile).toBeInViewport();
     // Read a cross section around a known train position in the exported artwork.
@@ -74,12 +74,12 @@ test("painted track survives a wheel zoom while finer sleepers load", async ({ p
   const hold = new Promise<void>((resolve) => {
     resume = resolve;
   });
-  await page.route("**/map/network-tracks/5/**/*.webp", async (route) => {
+  await page.route("**/map/network-tracks/5/**/*.bundle", async (route) => {
     await hold;
     await route.continue();
   });
   try {
-    const pending = page.waitForRequest("**/map/network-tracks/5/**/*.webp");
+    const pending = page.waitForRequest("**/map/network-tracks/5/**/*.bundle");
     const map = page.locator(".map-canvas");
     const rect = await map.boundingBox();
     if (!rect) throw Error("Missing map viewport");
@@ -95,7 +95,7 @@ test("painted track survives a wheel zoom while finer sleepers load", async ({ p
     resume();
   }
   await expect(
-    page.locator('img.leaflet-tile-loaded[src$="/network-tracks/5/-76/20.webp"]'),
+    page.locator('img.leaflet-tile-loaded[data-tile="network-tracks/5/-76/20.webp"]'),
   ).toBeInViewport();
   await expect(tile).toHaveCount(0);
 });
