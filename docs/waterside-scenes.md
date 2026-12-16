@@ -31,13 +31,13 @@ The banner and broadcast van identify the scene throughout the loop.
 Rebuild with `.venv/bin/python scripts/map/encounters.py der-biber-sitzt-am-laengeren-hebel`.
 All 96 poses passed the town depth check. Each twelve-second cycle repeats
 60 times per world loop. The lectern breaks at the bite and a worker brings
-a spare. The speaker steps aside on the way in. The separate cartoon is a
-static illustration in the satirical article. Its WebP uses the original
-1536 × 1024 artwork at quality 86.
+a spare. The speaker steps aside on the way in. The [concept illustration](biberproblem.webp) is kept here for reference.
+The map caption shows only the headline.
 
-At 16 samples per native pixel the standing speaker measures 6.38 native
+At 16 samples per native pixel the standing speaker measures 6.56 native
 pixels against 6.19 for a garden adult and 5.39 for a projected 1.80 m
-person. The lectern stands 4.25 pixels high, including the sloped desk.
+person. The slightly larger head keeps the round glasses and smile
+readable. The lectern stands 4.25 pixels high, including the sloped desk.
 The van is 14.25 pixels long (3.75 m). The beaver is deliberately enlarged
 to 3.13 pixels high and 6.31 from nose to tail to make the teeth and cut
 visible at phone scale. The [pose tests](../scripts/map/test_beaver_interview.py)

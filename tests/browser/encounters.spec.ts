@@ -323,7 +323,9 @@ test.describe("Burgermoos on Retina screens", () => {
   });
 });
 
-test("the press conference opens first and only loads its cartoon on demand", async ({ page }) => {
+test("the press conference opens first with just its headline and follows the world clock", async ({
+  page,
+}) => {
   await page.clock.setFixedTime(new Date(719990));
   await page.goto("/");
   const first = page.getByRole("list", { name: "Szenen" }).getByRole("button").first();
@@ -345,18 +347,9 @@ test("the press conference opens first and only loads its cartoon on demand", as
   await page.clock.setFixedTime(new Date(720010));
   await afterPaint();
   expect(await frame()).toBe(before);
-  const lastLine = page.getByText(/aus technischen Gründen/);
-  await expect(lastLine).toBeHidden();
-  await page.getByText("Bildschirmzeitung · Satire").click();
-  await expect(lastLine).toBeVisible();
-  const cartoon = page.getByRole("dialog", { name: /Biberproblem gelöst/ });
-  await expect(page.locator(".press-cartoon img")).toHaveJSProperty("naturalWidth", 0);
-  await page.getByRole("button", { name: "Karikatur ansehen" }).click();
-  await expect(cartoon.getByRole("img")).toHaveJSProperty("naturalWidth", 1536);
-  await page.keyboard.press("Escape");
-  await expect(cartoon).toBeHidden();
-  await expect(page.getByRole("button", { name: "Karikatur ansehen" })).toBeFocused();
-  await page.getByText("Bildschirmzeitung · Satire").click();
+  const caption = page.locator(".discovery-caption");
+  await expect(caption).toHaveText("Biberproblem gelöst!");
+  await expect(caption.getByRole("button")).toHaveAccessibleName("Szenentitel schließen");
   await page.getByRole("button", { name: "Optionen", exact: true }).click();
   const motion = page.getByRole("switch", { name: "Leben auf der Karte" });
   await motion.click();
@@ -371,21 +364,20 @@ for (const [width, height] of [
   [320, 640],
   [375, 550],
 ]) {
-  test(`the satirical report leaves the press conference visible on a ${width}×${height} phone`, async ({
+  test(`the headline leaves the press conference visible on a ${width}×${height} phone`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height });
     await page.clock.setFixedTime(new Date(25000));
     await page.goto(`/#${beaver}`);
-    const summary = page.getByText("Bildschirmzeitung · Satire");
-    await summary.click();
-    const note = page.locator(".press-note");
+    const caption = page.locator(".discovery-caption");
+    await expect(caption).toHaveText("Biberproblem gelöst!");
+    await expect(caption).toBeInViewport({ ratio: 1 });
     const actor = page.locator(`canvas[data-map-activity="${beaver}"]`);
     await expect(actor).toBeInViewport({ ratio: 0.99 });
-    await expect(note.getByText(/aus technischen Gründen/)).toBeInViewport({ ratio: 1 });
-    const article = await note.boundingBox();
+    const headline = await caption.boundingBox();
     const scene = await actor.boundingBox();
-    if (!article || !scene) throw Error("Press conference missing");
-    expect(article.y + article.height).toBeLessThan(scene.y);
+    if (!headline || !scene) throw Error("Press conference missing");
+    expect(headline.y + headline.height).toBeLessThan(scene.y);
   });
 }

@@ -152,12 +152,42 @@ def banner(p):
     label(p, "Biberproblem gelöst!", -2.28, -10.46, 15, 2.01, "#134629")
 
 
+def portrait(p, center, surprise):
+    """The contributor's portrait, facing the press, then looking down at the bite."""
+    # Snap the face as one unit so the pupils don't change shape as he walks.
+    x0, y0 = (round(value * p.d) / p.d for value in center)
+
+    def at(x, y):
+        return x0 + x, y0 + y
+
+    skin, cheek, rim = "#f3b280", "#d6815e", "#161c29"
+    for side in (-1, 1):
+        p.oval(*at(0.94 * side, -5.17), 0.16, 0.29, cheek, 1.53)
+        p.oval(*at(0.78 * side, -5.54), 0.19, 0.49, "#85817c", 1.65)
+    p.oval(*at(0, -5.35), 0.88, 1.06, cheek, 1.7)
+    p.oval(*at(-0.06, -5.42), 0.82, 1.01, skin, 1.72)
+    p.oval(*at(-0.24, -6.08), 0.36, 0.14, "#ffcb98", 1.86)
+
+    # Keep both rims and their bridge legible on a 20-pixel face.
+    y = round((-5.37 + 0.15 * surprise) * p.d) / p.d
+    p.line([at(-0.93, y - 0.1), at(0.93, y - 0.1)], rim, 0.15, 1.62)
+    for x in (-0.50, 0.33):
+        p.oval(*at(x, y), 0.4, 0.34, rim, 1.63)
+        p.oval(*at(x, y), 0.24, 0.21, "#ffd2a0", 1.64)
+        p.oval(*at(x - 0.04, y + 0.04), 0.06, 0.06, rim, 1.65)
+    p.oval(*at(-0.1, y + 0.27), 0.16, 0.12, "#db7850", 1.56)
+    if surprise > 0.5:
+        p.oval(*at(-0.08, -4.69), 0.13, 0.15, "#823d32", 1.44)
+    else:
+        p.oval(*at(-0.1, -4.79), 0.42, 0.17, "#993e30", 1.44)
+        p.line([at(-0.42, -4.84), at(-0.1, -4.77), at(0.22, -4.84)], PAPER, 0.13, 1.45)
+
+
 def speaker(p, t):
-    # A fictional official. His raised hand follows the flying speech notes.
     surprise = window(t, 6.24, 6.62, 8.75, 10.65)
     wave = window(t, 0.1, 1.7, 5.38, 6.24)
     hand = mix((-1.15, -3.13), (-2.46, -5.98 + 0.29 * math.sin(5 * t)), wave)
-    hand = mix(hand, (-0.98, -5.57), surprise)
+    hand = mix(hand, (-1.25, -5.57), surprise)
     other = mix((1.09, -2.8), (1.6, -5.08), surprise)
     step_aside = window(t, 6.7, 8.56, 10.36, 11.91)
     at = person(
@@ -165,18 +195,26 @@ def speaker(p, t):
         1.14 - 2.67 * step_aside,
         -0.07 - 0.31 * step_aside,
         3,
-        hands=(hand, other),
+        hands=(None, None),
         lean=0.36 * surprise - 0.18 * wave,
-        gaze=0.33 * surprise,
         step=0.46 * math.sin(step_aside * 3 * math.pi),
     )
+    navy = "#203963"
+    for side, (x, y) in zip((-1, 1), (hand, other), strict=True):
+        shoulder = at(side * 0.66, -4.24)
+        elbow = at((x + side * 0.66) / 2 + side * 0.23, (y - 4.24) / 2 + 0.27)
+        palm = at(x, y)
+        p.line([shoulder, elbow, palm], navy, 0.54, 1.13)
+        p.oval(*mix(elbow, palm, 0.68), 0.23, 0.22, PAPER, 1.14)
+        p.oval(*palm, 0.27, 0.27, "#f3b280", 1.16)
+
     p.poly(
-        [at(-0.68, -4.53), at(0.61, -4.46), at(0.8, -2.49), at(-0.64, -2.36)],
-        "#1f3967",
+        [at(-0.84, -4.48), at(0.76, -4.5), at(0.8, -2.35), at(-0.76, -2.33)],
+        navy,
         1.05,
     )
-    p.poly([at(-0.45, -4.5), at(0.46, -4.5), at(0.05, -3.24)], PAPER, 1.2)
-    p.line([at(0, -4.29), at(0.03, -3.45)], "#bb262a", 0.22, 1.25)
+    p.poly([at(-0.52, -4.5), at(0.48, -4.5), at(0, -3.27)], PAPER, 1.2)
+    p.poly([at(-0.29, -4.48), at(0.22, -4.48), at(-0.05, -4.01)], "#e59a70", 1.25)
     chain = [
         at(-0.64, -4.48),
         at(-0.49, -3.72),
@@ -189,16 +227,7 @@ def speaker(p, t):
         p.oval(*bead, 0.13, 0.13, "#fff191", 1.2)
     p.oval(*chain[2], 0.35, 0.35, GOLD, 1.12)
     p.oval(*chain[2], 0.19, 0.19, "#a7660b", 1.14)
-    # A dark swept quiff and full moustache.
-    p.oval(*at(0.19, -5.98), 0.63, 0.29, "#352b2b", 1.85)
-    p.line(
-        [at(0.18, -4.92 + 0.18 * surprise), at(0.69, -4.89 + 0.18 * surprise)],
-        "#362324",
-        0.18,
-        1.49,
-    )
-    for x, y in (hand, other):
-        p.oval(*at(x, y), 0.29, 0.27, "#d18a61", 1.16)
+    portrait(p, (at(0, -5)[0], at(0, 0)[1]), surprise)
 
 
 def lectern(p, x, y, tip=0, notch=0, mic=False):

@@ -25,6 +25,20 @@ class ConferenceTests(unittest.TestCase):
         self.assertTrue(0.6 < extent(lectern, 0, 0)[1] / adult < 0.75)
         self.assertTrue(3.6 < extent(press_van)[0] / SCALE < 4.8)
 
+    def test_glasses_remain_visible_as_the_speaker_steps_aside(self):
+        loop = LOOPS[KEY]
+        density = loop["density"] * loop["details"][-1]["scale"]
+        centres = []
+        for i, frame in enumerate(frames(KEY)):
+            rows, columns = np.where(painted(frame, "#161c29"))
+            # The frames must span both eyes, even with a hand at the temple.
+            self.assertGreater(len(rows), 0, i)
+            self.assertGreater(np.ptp(columns) / density, 1.6, i)
+            self.assertLess(np.ptp(rows) / density, 0.85, i)
+            centres.append(columns.mean() / density)
+        self.assertGreater(centres[0] - min(centres), 2)
+        self.assertAlmostEqual(centres[0], centres[-1], delta=0.1)
+
     def test_teeth_reach_the_cut_and_the_worker_replaces_the_fallen_lectern(self):
         loop = LOOPS[KEY]
         route = loop["routes"][0]
