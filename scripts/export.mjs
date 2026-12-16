@@ -5,6 +5,7 @@ import { dirname, join, relative, sep } from "node:path";
 import { checkExport, measureExport, protectDocument } from "./export-checks.mjs";
 import { prepareBundles } from "./map-bundles.mjs";
 import { headersFile } from "./hosting.mjs";
+import { prioritizeOpening } from "./opening.mjs";
 import { homeView, minimumZoom } from "../src/lib/home-view.ts";
 import { terrainCoverage } from "../src/lib/map-footprint.ts";
 import { maximumTileZoom, tileSource } from "../src/lib/map-tile-source.ts";
@@ -127,7 +128,8 @@ writeFileSync("out/atlas-release.json", JSON.stringify({ release }) + "\n");
 for (const name of readdirSync("out")) {
   if (!name.endsWith(".html")) continue;
   const path = join("out", name);
-  writeFileSync(path, protectDocument(readFileSync(path, "utf8")));
+  const html = readFileSync(path, "utf8");
+  writeFileSync(path, protectDocument(name === "index.html" ? prioritizeOpening(html, published) : html));
 }
 // Cloudflare Pages reads header rules from the published directory.
 writeFileSync("out/_headers", headersFile());

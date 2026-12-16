@@ -6,6 +6,11 @@ test("the opening paints the visible town tiles before hydration and reuses them
   page,
 }) => {
   const waiting = Promise.withResolvers<void>();
+  const styles = Promise.withResolvers<void>();
+  await page.route("**/_next/static/chunks/*.css", async (route) => {
+    await styles.promise;
+    await route.continue();
+  });
   await page.route("**/_next/static/chunks/*.js", async (route) => {
     await waiting.promise;
     await route.continue();
@@ -15,8 +20,25 @@ test("the opening paints the visible town tiles before hydration and reuses them
   const opening = page.locator(".opening-map img");
   let tiles: { src: string; x: number; y: number }[];
   try {
+    const early: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().includes("/map/4/")) early.push(request.url());
+    });
     await page.goto("/", { waitUntil: "commit" });
+    // The centre can download before layout. The rest depends on the screen size.
+    await expect.poll(() => early.length).toBe(1);
+    const [center] = early;
+    styles.resolve();
     await expect(opening.first()).toBeVisible();
+    const host = await page.locator(".opening-map").boundingBox();
+    const tile = await page
+      .locator(`.opening-map img[src="${new URL(center).pathname}"]`)
+      .boundingBox();
+    if (!host || !tile) throw Error("Missing opening map");
+    expect(host.x + host.width / 2).toBeGreaterThanOrEqual(tile.x);
+    expect(host.x + host.width / 2).toBeLessThan(tile.x + tile.width);
+    expect(host.y + host.height / 2).toBeGreaterThanOrEqual(tile.y);
+    expect(host.y + host.height / 2).toBeLessThan(tile.y + tile.height);
     tiles = await opening.evaluateAll(async (nodes) =>
       Promise.all(
         (nodes as HTMLImageElement[]).map(async (image) => {
@@ -28,6 +50,7 @@ test("the opening paints the visible town tiles before hydration and reuses them
     );
     await expect(page.locator(".leaflet-container")).toHaveCount(0);
   } finally {
+    styles.resolve();
     waiting.resolve();
   }
   for (const tile of tiles) {

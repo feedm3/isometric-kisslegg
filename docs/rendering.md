@@ -320,8 +320,11 @@ town pixel spans eight CSS pixels at zoom 6 and 32 at zoom 8. Above zoom 6,
 Leaflet enlarges the last terrain grid and keeps the track overlay on its
 zoom-5 grid. Actors retain their map scale and use the best available art
 when the display exceeds its resolution. No extra tile levels are needed.
-The opening view paints its visible central tiles from the static HTML while the
-interactive map loads. Shared links start directly at their destination. From
+The exported home page preloads the single tile under the camera centre before
+the stylesheet arrives. Once layout is known, the static HTML paints the visible
+patch in its usual order. Leaflet reuses the same versioned WebPs. The export
+gives the scripts needed for interaction high priority while leaving scene
+imports on demand. Shared links skip both the preload and the opening patch. From
 zoom 3, the half-tile drag margin starts on map contact or keyboard interaction.
 Regional overviews warm their margin once visible tiles have loaded.
 
