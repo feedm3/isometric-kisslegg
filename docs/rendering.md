@@ -809,6 +809,37 @@ Side-on checks at 16 samples per native pixel give 4.41 m for the passenger
 car, 3.88 m for the delivery car and 6.99 m for the mixer. See the
 [train dimensions](#kißlegg-station) for coupled vehicles.
 
+## How far out a scene stays visible
+
+Size on the screen decides what a wide view shows, not a zoom level chosen for
+each scene. [scene-visibility.ts](../src/lib/scene-visibility.ts) holds the
+limits. They count CSS pixels on the longer side.
+
+| What | Limit | Where it applies |
+| --- | --- | --- |
+| A place with scenery | 24 px, zoom 2.5 at the latest | `placeZoom(bounds)` as the layer's `minZoom` in `map-activities.ts` |
+| A story without scenery around it | 4 px, zoom 2 at the latest | `objectZoom` of its box |
+| A vehicle or climbing frame without scenery around it | 4 px, about zoom 1 | `vehicleZoom` |
+| One person, animal, stall or car inside a place | 4 px, zoom 2 at the latest | Measured from the sprite sheet by `streetSprite` when its route is passed as `poses` |
+
+Below its limit an object fades out over half a zoom level. Give a new place
+`placeZoom` with the bounds of its scenery. Its moving parts need no entry.
+Household, wildlife and walking layers spread over the whole map and keep a
+fixed limit, so that a wide view does not download artwork it cannot show.
+
+Set `handsOver` on a layer when another layer draws the same actors below its
+limit, as the railway does for the station's trains. Such a layer switches
+without a fade, so no actor appears twice. A follow camera lets go as soon as
+the figure it follows is too small to show, even while its place remains.
+A tapped actor brings its own limit. A linked camera whose place outlasts its
+figures sets `followMinZoom`.
+
+A wide view shows the same world time as a close one. Never replace a moving
+scene with a still image: a dinosaur strays up to 80 native pixels from any
+fixed pose, 47 CSS pixels at zoom 2.25. The woodland renderer repaints less
+often instead. `poseHold` allows half a CSS pixel of lag at that animal's
+fastest walk, and zooming in returns to the current pose at once.
+
 ## Adding models and scenes
 
 1. Keep metre-based geometry, survey archives and baking tools on the contributor side. Ship a small camera target and bounds for discovery. A scene may have a second, cheaper representation for the regional overview.

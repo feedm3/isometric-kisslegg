@@ -18,6 +18,7 @@ import { lazyLoop } from "./lazy-loop";
 import type { FollowPoint } from "./map-follow";
 import { residentDiscovery, residentMinZoom } from "./resident-discoveries";
 import { driveCamera } from "./resident-drives-camera";
+import { figureZoom, objectZoom, placeZoom, storyZoom, vehicleZoom } from "./scene-visibility";
 import type { StationHandoff } from "./station";
 import type { StreetScene } from "./street-sprites";
 import { railBounds, trainMaskZoom, trains } from "./train-routes";
@@ -36,6 +37,8 @@ export type MapActivity = {
     loadRoute?: (signal: AbortSignal) => Promise<FollowPoint>;
     anchor?: number[];
   };
+  // The widest view in which the followed figure shows, if its place outlasts it.
+  followMinZoom?: number;
   drive?: { phase: number; period: number; stops: { start: number; end: number; label: string }[] };
   discovery?: boolean;
   // Hidden from the guide until four logo clicks unlock it.
@@ -52,12 +55,16 @@ export type MapActivity = {
 
 type StreetLayer = {
   displayRate?: boolean;
+  // Hands its actors to another layer at `minZoom`, so it must end there at once.
+  handsOver?: boolean;
   load: (
     pane: HTMLElement,
     signal: AbortSignal,
     refresh: () => void,
     report: (failed: boolean) => void,
   ) => Promise<StreetScene>;
+  // The widest view with the whole scene. Below it the scene fades out. A place
+  // with scenery derives it from its bounds. See scene-visibility.ts.
   minZoom: number;
   bounds: number[][];
   error: string;
@@ -93,6 +100,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
   const handoff: StationHandoff = {};
   const stationLayer: StreetLayer = {
     displayRate: true,
+    handsOver: true,
     load: (pane, signal) =>
       import("./station").then(({ stationTrains }) => stationTrains(pane, signal, handoff)),
     minZoom: trainMaskZoom,
@@ -175,6 +183,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       id: "hotel-yoga",
       title: "Yoga im Hotelgarten",
       location: "Hotel Sonnenstrahl",
+      scenery: false,
       zoom: 5.25,
       ambient: false,
       manifest: () => import("../data/venues/hotel-yoga.json"),
@@ -183,6 +192,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       id: "klaeranlage",
       title: "Kontrollgang an den Klärbecken",
       location: "Kläranlage Kißlegg · Löhle 4",
+      scenery: true,
       zoom: 4.75,
       ambient: false,
       manifest: () => import("../data/venues/klaeranlage.json"),
@@ -191,6 +201,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       id: "strandbad",
       title: "Badetag",
       location: "Strandbad am Obersee",
+      scenery: true,
       zoom: 4.5,
       ambient: false,
       manifest: () => import("../data/venues/strandbad.json"),
@@ -199,6 +210,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       id: "schlosspark-spielplatz",
       title: "Schaukeln und Rutschen",
       location: "Spielplatz im Schlosspark",
+      scenery: false,
       zoom: 5.5,
       ambient: false,
       manifest: () => import("../data/venues/schlosspark-spielplatz.json"),
@@ -207,6 +219,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       id: "pizza-express",
       title: "Pizza-Tour",
       location: "Da Salvatore · Steinbeisstraße 7/1",
+      scenery: false,
       zoom: 5.25,
       ambient: false,
       manifest: () => import("../data/venues/pizza-express.json"),
@@ -215,6 +228,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       id: "einkaufsfahrt",
       title: "Vom Hotel zum Einkauf",
       location: "Sonnenstrahl · Feneberg",
+      scenery: false,
       zoom: 5,
       ambient: true,
       minor: true,
@@ -224,6 +238,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       id: "besorgung-aldi",
       title: "Einkaufsfahrt zu ALDI",
       location: "Siemensstraße",
+      scenery: false,
       zoom: 5,
       ambient: true,
       minor: true,
@@ -233,6 +248,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       id: "besorgung-netto",
       title: "Einkaufsfahrt zu Netto",
       location: "Erlenweg",
+      scenery: false,
       zoom: 5,
       ambient: true,
       minor: true,
@@ -242,6 +258,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       id: "besorgung-edeka",
       title: "Einkaufsfahrt zu EDEKA",
       location: "Erlenweg",
+      scenery: false,
       zoom: 5,
       ambient: true,
       minor: true,
@@ -252,6 +269,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       title: "Parkende Autos",
       excludeFromSurprise: true,
       location: "Besucherparkplätze",
+      scenery: false,
       zoom: 4,
       ambient: true,
       minor: true,
@@ -271,7 +289,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       view: { point, zoom: 5.5 },
       layer: {
         bounds,
-        minZoom: 2.5,
+        minZoom: discovery ? placeZoom(bounds[0]) : storyZoom,
         load: async (pane: HTMLElement, signal: AbortSignal, refresh: () => void) => {
           const [{ default: loops }, { loopingScene }] = await Promise.all([
             import("../data/neighbourhood-loops.json"),
@@ -300,7 +318,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       view: { point: drive.point, zoom: 4.5 },
       layer: {
         bounds: drive.bounds,
-        minZoom: 1.5,
+        minZoom: vehicleZoom,
         displayRate: true,
         load: async (
           pane: HTMLElement,
@@ -321,7 +339,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       view: { bounds: bounds.parkfest },
       layer: {
         load: lazyLoop(() => import("../data/party.json"), "party", "party-decor", "party-guest"),
-        minZoom: 2.5,
+        minZoom: placeZoom(bounds.parkfest),
         bounds: [bounds.parkfest],
         error: "Das Parkfest konnte nicht geladen werden.",
       },
@@ -338,7 +356,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
           "concrete-works/plant-decor",
           "works-actor",
         ),
-        minZoom: 1.5,
+        minZoom: placeZoom(works.bounds),
         bounds: [works.bounds],
         error: "Das Betonwerk konnte nicht geladen werden.",
       },
@@ -398,7 +416,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
           "schoolyard-decor",
           "schoolyard-person",
         ),
-        minZoom: 2,
+        minZoom: placeZoom(bounds.schoolyard.bounds),
         bounds: [bounds.schoolyard.bounds],
         error: "Der Pausenhof konnte nicht geladen werden.",
       },
@@ -415,7 +433,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
           "cycling-school-markings",
           "cycling-lesson",
         ),
-        minZoom: 2.5,
+        minZoom: placeZoom(bounds.cyclingSchool),
         bounds: [bounds.cyclingSchool],
         error: "Die Fahrradschule konnte nicht geladen werden.",
       },
@@ -432,7 +450,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
         error: "Der Bikepark konnte nicht geladen werden.",
       },
     },
-    ...venuesAndTrips.map(({ id, zoom, manifest, ...details }) => {
+    ...venuesAndTrips.map(({ id, zoom, scenery, manifest, ...details }) => {
       const site = venues[id];
       type VenueManifest = Awaited<ReturnType<typeof manifest>>["default"];
       return {
@@ -447,7 +465,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
             `${id}/forecourt.rgba`,
             "venue-actor",
           ),
-          minZoom: 2.5,
+          minZoom: scenery ? placeZoom(site.bounds[0]) : vehicleZoom,
           bounds: site.bounds,
           error: `Die Szene „${details.title}“ konnte nicht geladen werden.`,
         },
@@ -465,7 +483,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
         view: { point, zoom: 6 },
         layer: {
           load: lazyLoop(manifest, `${id}/actors`, undefined, "venue-actor"),
-          minZoom: 2.5,
+          minZoom: storyZoom,
           bounds,
           error: `Die Szene „${title}“ konnte nicht geladen werden.`,
         },
@@ -487,7 +505,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
             `${folder}/forecourt.rgba`,
             "shopping-actor",
           ),
-          minZoom: 2,
+          minZoom: placeZoom(shopping[key].bounds),
           bounds: [shopping[key].bounds],
           error: `Die Szene „${title}“ konnte nicht geladen werden.`,
         },
@@ -521,7 +539,11 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
             },
       layer: {
         bounds: [sceneryBounds ?? bounds],
-        minZoom: 2.5,
+        // Without scenery the box holds just the figures, so it counts as one object.
+        minZoom:
+          sceneryBounds || id === "wald-dinos"
+            ? placeZoom(sceneryBounds ?? bounds)
+            : objectZoom(Math.max(bounds[2] - bounds[0], bounds[3] - bounds[1])),
         load: async (pane: HTMLElement, signal: AbortSignal, refresh: () => void) => {
           if (id === "wald-dinos") {
             const { woodland } = await import("./woodland");
@@ -590,9 +612,11 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
         minor: id !== "burgermoos",
         view: { point: camera[0].slice(1), zoom: 6 },
         pointAt: (elapsed: number) => driveCamera(camera, elapsed),
+        followMinZoom: figureZoom,
         layer: {
           bounds,
-          minZoom: 2.5,
+          // The timber trail is scenery, its walkers are not.
+          minZoom: id === "burgermoos" ? 1.5 : storyZoom,
           load: async (pane: HTMLElement, signal: AbortSignal, refresh: () => void) =>
             (await import("./hiking")).hiking(id, pane, signal, refresh),
           error: `Die Wanderung „${title}“ konnte nicht geladen werden.`,
@@ -634,7 +658,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       layer: {
         load: async (pane) => (await import("./bird-flock")).birdFlock(pane),
         displayRate: true,
-        minZoom: 2,
+        minZoom: 1.5,
         bounds: flockBounds,
         error: "Die Graugänse konnten nicht geladen werden.",
       },
@@ -649,7 +673,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       layer: {
         load: async (pane) => (await import("./level-crossings")).levelCrossings(pane),
         displayRate: true,
-        minZoom: 2,
+        minZoom: vehicleZoom,
         bounds: bounds.crossing.bounds,
         error: "Die Bahnschranken konnten nicht geladen werden.",
       },

@@ -50,7 +50,8 @@ can be picked like any actor and shows the story's title.
 - A cell stays under the 60 KB of an ordinary encounter over all three
   tiers. `pack_motion` stores the still part once, so keep the moving parts
   of a cell close together and let the rest stand still.
-- Nothing is requested until the camera reaches the story at zoom 2.5.
+- Nothing is requested until the dressed scene covers about 17 CSS pixels.
+  See [how far out a scene stays visible](rendering.md#how-far-out-a-scene-stays-visible).
   Two dressings lie in the opening view of the town. The market costs that
   view two requests and 19.0 KB of base tier, the ice-cream terrace beside
   it two requests and 5.8 KB.

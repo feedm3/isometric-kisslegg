@@ -1,5 +1,6 @@
 import { fetchMapAsset } from "./map-asset";
 import { loadMapTexture } from "./map-texture";
+import { poseHold } from "./scene-visibility";
 import { groundOrder, type StreetScene, type View } from "./street-sprites";
 import { type Itinerary, woodlandMotion } from "./woodland-motion";
 
@@ -302,7 +303,9 @@ export async function woodland(
       canvas.hidden = false;
       const requested = view.density ?? 1;
       const padding = view.padding ?? 0;
+      const hold = poseHold(view.scale ?? 1);
       if (
+        hold ||
         requested <= 1 ||
         l > view.right - padding ||
         t > view.bottom - padding ||
@@ -325,14 +328,14 @@ export async function woodland(
             /* The low-poly gait remains available until the next visit. */
           });
       }
-      const density = detail ? Math.min(12, Math.ceil(requested)) : 2;
+      const density = detail ? Math.min(12, Math.ceil(requested)) : hold && requested <= 1 ? 1 : 2;
       if (!image || canvas.width !== width * density) {
         canvas.width = width * density;
         canvas.height = height * density;
         image = ctx.createImageData(canvas.width, canvas.height);
         depth = new Float32Array(canvas.width * canvas.height);
         stationaryDepth = undefined;
-      } else if (lastTime === elapsed) return;
+      } else if (lastTime === elapsed || Math.abs(elapsed - lastTime) < hold) return;
       lastTime = elapsed;
       const model = detail ?? route.base;
       const length = (model.poses[0].length / 3) * 7;

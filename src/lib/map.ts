@@ -29,6 +29,7 @@ import { NetworkTracks } from "./network-tracks";
 import { type PlaceId, places, points } from "./places";
 import { type RouteState, routePreview } from "./route-preview";
 import { sceneIdeaLayer } from "./scene-idea-layer";
+import { figureZoom, storyZoom, visibility } from "./scene-visibility";
 import { streetLife } from "./street-life";
 import { surprisePicker } from "./surprise";
 import { enableWheelZoom } from "./wheel-zoom";
@@ -410,8 +411,12 @@ export function createMap(node: HTMLElement, options: Options) {
     navigate(() => {
       const { view, pointAt, drive, storyAt } = activity;
       const scene = activities.find((entry) => entry.id === activity.id);
-      const minZoom =
-        activity.picked?.minZoom ?? scene?.routeLayer?.minZoom ?? scene?.layer.minZoom;
+      // A place outlasts its figures on the way out. Follow them only while they show.
+      const minZoom = Math.max(
+        (scene?.routeLayer ?? scene?.layer)?.minZoom ?? -Infinity,
+        activity.picked?.minZoom ?? -Infinity,
+        activity.followMinZoom ?? (storyAt ? figureZoom : -Infinity),
+      );
       const anchor = selection.select(
         activity,
         route && pointAt ? -Infinity : minZoom,
@@ -696,8 +701,12 @@ export function createMap(node: HTMLElement, options: Options) {
         const width = settlement.name.length * 8 + 9;
         let offset = 0;
         for (const story of stories) {
-          if (zoom < story.minZoom) continue;
-          const radius = highlightDiameter(story.span, scale) / 2;
+          if (!visibility(zoom, story.minZoom)) continue;
+          // The highlight ring has a minimum size. A wide view only keeps the
+          // artwork itself clear, so that names stay close to their place.
+          const diameter =
+            zoom < storyZoom ? story.span * scale : highlightDiameter(story.span, scale);
+          const radius = diameter / 2;
           const dx = (story.x - x) * scale,
             dy = (story.y - y) * scale;
           if (dx - radius > width || dx + radius < -5) continue;

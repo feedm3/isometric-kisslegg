@@ -1,8 +1,10 @@
+import atlas from "../data/atlas.json";
 import region from "../data/region.json";
 import type { CastShadow } from "./cast-shadow";
 import { fetchMapAsset } from "./map-asset";
 import { loadMapTexture } from "./map-texture";
 import { type DetailModel, modelPainter } from "./model-art";
+import { figureZoom, objectZoom, visibility } from "./scene-visibility";
 import { spritePoses } from "./sprite-poses";
 
 // Native map pixels throughout. The anchors in both sprite books are at ground level.
@@ -12,6 +14,8 @@ export type View = {
   right: number;
   bottom: number;
   scale?: number;
+  // The scale a running zoom ends at. `scale` is the closer of its two ends.
+  targetScale?: number;
   density?: number;
   // Keep the original Retina artwork during a zoom out, but use the base
   // sheet for newly exposed actors until the camera settles or reverses.
@@ -101,6 +105,37 @@ export async function loadSprites(
   return { data: new DataView(buffer), sheet, ...manifest };
 }
 
+let scratch: CanvasRenderingContext2D | null | undefined;
+
+// The painted size of a frame in sheet pixels. Cells are mostly transparent.
+function paintedExtent(
+  book: Pick<Book, "cell" | "columns" | "frame"> & { sheet: CanvasImageSource },
+  frame: number,
+) {
+  const { cell } = book;
+  scratch ??= document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  if (!scratch) return 0;
+  if (scratch.canvas.width !== cell || scratch.canvas.height !== cell)
+    scratch.canvas.width = scratch.canvas.height = cell;
+  else scratch.clearRect(0, 0, cell, cell);
+  copySheetFrame(scratch, book, frame);
+  const { data } = scratch.getImageData(0, 0, cell, cell);
+  let left = cell,
+    top = cell,
+    right = -1,
+    bottom = -1;
+  for (let i = 3, pixel = 0; i < data.length; i += 4, pixel++) {
+    if (data[i] < 128) continue;
+    const x = pixel % cell,
+      y = Math.floor(pixel / cell);
+    left = Math.min(left, x);
+    right = Math.max(right, x);
+    top = Math.min(top, y);
+    bottom = Math.max(bottom, y);
+  }
+  return Math.max(right - left, bottom - top) + 1;
+}
+
 export function streetSprite(
   book: Awaited<ReturnType<typeof loadSprites>> & {
     paintFrame?: (ctx: CanvasRenderingContext2D, frame: number) => void;
@@ -123,6 +158,7 @@ export function streetSprite(
     viewPadding = 0,
     activity,
     fixedPoint,
+    poses,
     actorScope = className,
   }: {
     density?: number;
@@ -133,6 +169,9 @@ export function streetSprite(
     viewPadding?: number;
     activity?: { id: string; title: string };
     fixedPoint?: number[];
+    // The poses of this route. With them a wide view drops the sprite once it
+    // is too small to make out.
+    poses?: { offset: number; length: number };
     actorScope?: string;
   } = {},
 ) {
@@ -202,9 +241,42 @@ export function streetSprite(
     lastY = Number.NaN,
     lastAlpha = Number.NaN;
   const anchor = [0, 0];
+  const frameAt = (pose: number) => (fixedPoint ? pose : data.getUint16(pose * 6 + 4, true));
+  let limit: number | undefined;
+  function widestZoom() {
+    if (limit !== undefined || !poses) return limit ?? -Infinity;
+    let extent = book.fixed ? Math.max(width, height) : 0;
+    // Trees hide parts of a walk. The largest of a few poses is the whole figure.
+    // A driver spends most of the trip unseen in the car, so look closer then.
+    for (const samples of [5, 40]) {
+      if (extent) break;
+      for (let i = 0; i < samples; i++) {
+        const pose = poses.offset + Math.floor(((i + 0.5) / samples) * poses.length);
+        extent = Math.max(extent, paintedExtent(book, frameAt(pose)));
+      }
+    }
+    limit = extent ? objectZoom(extent / density) : figureZoom;
+    return limit;
+  }
+  let sizedView: View | undefined;
+  let sizeAlpha = 1;
+  let tooSmall = false;
+  function sizeVisibility(scale: number) {
+    const zoom = atlas.nativeZoom + Math.log2(scale);
+    return zoom < figureZoom ? visibility(zoom, widestZoom()) : 1;
+  }
   function draw(pose: number, alpha: number, view: View, next = pose, mix = 0) {
+    if (sizedView !== view) {
+      sizedView = view;
+      const scale = view.scale ?? 1;
+      // Zooming out fades a sprite on the way and removes it on arrival.
+      tooSmall = !sizeVisibility(scale);
+      sizeAlpha = sizeVisibility(view.targetScale ?? scale);
+    }
+    alpha *= sizeAlpha;
     const [x, y] = fixedPoint ?? spritePoint(data, positionScale, pose, next, mix, anchor);
     const hidden =
+      tooSmall ||
       x < view.left - viewPadding ||
       x > view.right + viewPadding ||
       y < view.top - viewPadding ||
@@ -226,7 +298,7 @@ export function streetSprite(
       lastAlpha = alpha;
     }
     const sampled = mix < 0.5 ? pose : next;
-    const frame = fixedPoint ? sampled : data.getUint16(sampled * 6 + 4, true);
+    const frame = frameAt(sampled);
     if (detail) {
       if (!view.deferDetail) detailActive = book.needsDetail?.(frame, x, y, view) ?? true;
       detail(frame, detailActive ? (view.density ?? density) : density, sampled);
@@ -244,6 +316,7 @@ export function streetSprite(
   }
   return Object.assign(draw, {
     canvas: node,
+    widestZoom,
     hide() {
       node.hidden = true;
       detailActive = false;

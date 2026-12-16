@@ -72,11 +72,14 @@ test("a linked journey releases the camera when its driver leaves the visible zo
   await expect(driver).toBeInViewport();
   await expect(page.locator(".drive-follow")).toContainText("Einkauf bei ALDI SÜD");
   await zoomOut.tap();
-  await expect(driver).toBeHidden();
   await expect(page.locator(".drive-follow,.actor-highlight")).toHaveCount(0);
   await expect(page).toHaveURL(
     (url) => !url.hash && url.searchParams.get("view")?.endsWith(",1.75") === true,
   );
+  // The forecourt outlasts the driver, who is too small to make out from here.
+  await zoomOut.tap();
+  await expect(driver).toBeHidden();
+  await expect(page.locator(".shopping-aldi\\/forecourt\\.rgba")).toBeVisible();
 });
 
 test("dismissing a pending follow preserves the next zoom input", async ({ page }) => {

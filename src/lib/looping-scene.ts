@@ -154,6 +154,7 @@ function actors(
     const draw = streetSprite(book, pane, className, route.id, {
       ...style,
       fixedPoint: route.point,
+      poses: route,
     });
     if (route.repeatDistance !== undefined)
       draw.canvas.dataset.repeatDistance = String(route.repeatDistance);
@@ -167,6 +168,8 @@ function actors(
       bindActor(draw.canvas, {
         title: style.sceneTitle,
         point: route.point,
+        // The camera lets go of a figure that the wide view no longer shows.
+        minZoom: draw.widestZoom,
         pointAt: route.point ? undefined : pointAt,
         ...journey,
         loadRoute: vehicle ? async () => pointAt : undefined,

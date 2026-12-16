@@ -5,6 +5,7 @@ import { framePace, lowEndDevice } from "./frame-pace";
 import type { RegisteredActivity } from "./map-activities";
 import type { MapClock } from "./map-clock";
 import { checkMapRelease } from "./map-release";
+import { visibility } from "./scene-visibility";
 import type { StreetScene, View } from "./street-sprites";
 import { shareStreetView } from "./street-view";
 
@@ -23,6 +24,7 @@ export function streetLife(
   );
   function containerFor(group: RegisteredActivity["layer"]) {
     const container = document.createElement("div");
+    container.className = "street-scene";
     const owners = activities.filter((activity) => activity.layer === group);
     if (owners.length === 1) {
       container.dataset.sceneId = owners[0].id;
@@ -46,7 +48,7 @@ export function streetLife(
   let trafficFrame = 0;
   let playing = false;
   let view: View;
-  let transition: { view: View; zoom: number } | undefined;
+  let transition: { view: View; zoom: number; target: number } | undefined;
   let startingDensity = 0;
 
   // Tell the map once the first visible scenes have their artwork or have failed.
@@ -59,6 +61,9 @@ export function streetLife(
   }
 
   type Scene = (typeof scenes)[number];
+  function sceneOpacity(scene: Scene, zoom: number) {
+    return scene.handsOver ? Number(zoom >= scene.minZoom) : visibility(zoom, scene.minZoom);
+  }
   const animatedScenes: Scene[] = [];
   const trafficScenes: Scene[] = [];
   function failed(scene: Scene) {
@@ -143,6 +148,7 @@ export function streetLife(
     const to = viewport(event.center, event.zoom);
     transition = {
       zoom: Math.max(map.getZoom(), event.zoom),
+      target: event.zoom,
       view: {
         density: Math.max(from.density ?? 1, to.density ?? 1),
         deferDetail: to.deferDetail,
@@ -196,16 +202,19 @@ export function streetLife(
     // that a small overshoot doesn't tear down and reload visible artwork.
     // Projection, viewport bounds and display density still follow the fingers.
     const snap = map.options.zoomSnap;
-    const level = transition?.zoom ?? zoom;
-    const visibleZoom = snap ? Math.round(level / snap) * snap : level;
+    const settled = (level: number) => (snap ? Math.round(level / snap) * snap : level);
+    const visibleZoom = settled(transition?.zoom ?? zoom);
+    // A scene that ends at the destination fades while the camera travels.
+    const targetZoom = settled(transition?.target ?? zoom);
     view.scale = 2 ** (visibleZoom - atlas.nativeZoom);
+    view.targetScale = 2 ** (targetZoom - atlas.nativeZoom);
     shareStreetView(view);
     const elapsed = clock.seconds();
     animatedScenes.length = trafficScenes.length = 0;
     for (const scene of scenes) {
       const wasVisible = scene.visible;
       scene.visible =
-        visibleZoom >= scene.minZoom &&
+        sceneOpacity(scene, visibleZoom) > 0 &&
         scene.bounds.some(
           ([left, top, right, bottom]) =>
             right >= view.left && bottom >= view.top && left <= view.right && top <= view.bottom,
@@ -216,6 +225,12 @@ export function streetLife(
         if (scene.failedLoad) scene.requested = false;
         continue;
       }
+      // Full opacity stays unset: it would give the scene its own stacking
+      // context and break the depth order with the traffic around it.
+      // A layer that hands over stays whole until the next one takes its actors.
+      const opacity = scene.handsOver ? 1 : sceneOpacity(scene, targetZoom);
+      const style = opacity < 1 ? String(opacity) : "";
+      if (scene.container.style.opacity !== style) scene.container.style.opacity = style;
       draw(scene, elapsed);
       if (scene.paint && (scene.paint.active?.() ?? true)) {
         (scene.displayRate ? trafficScenes : animatedScenes).push(scene);

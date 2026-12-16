@@ -19,6 +19,8 @@ test("venue art loads at its location and paints recognizable close-up actors", 
   await page.goto("/#segelflug");
   await expect(page.locator(".sailplane").first()).toBeAttached();
   for (const id of Object.keys(venues)) {
+    // The airfield's view takes in the cars parked at an inn nearby.
+    if (id === "venue-parking") continue;
     expect([...requests].some((url) => url.includes(`/map/${id}/`))).toBe(false);
   }
 
