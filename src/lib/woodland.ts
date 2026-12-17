@@ -1,5 +1,6 @@
 import { fetchMapAsset } from "./map-asset";
 import { loadMapTexture } from "./map-texture";
+import { sceneRefresh } from "./scene-refresh";
 import { poseHold } from "./scene-visibility";
 import { groundOrder, type StreetScene, type View } from "./street-sprites";
 import { type Itinerary, woodlandMotion } from "./woodland-motion";
@@ -247,19 +248,7 @@ export async function woodland(
     height: `${bottom - top}px`,
   });
   pane.append(decor);
-  // Meshes often arrive together. A normal animation tick can also paint
-  // them before the queued frame, including when a gesture ends.
-  let refreshFrame: number | undefined;
-  function requestRefresh() {
-    refreshFrame ??= requestAnimationFrame(() => {
-      refreshFrame = undefined;
-      refresh();
-    });
-  }
-  function cancelRefresh() {
-    if (refreshFrame !== undefined) cancelAnimationFrame(refreshFrame);
-    refreshFrame = undefined;
-  }
+  const meshes = sceneRefresh(refresh);
   const walkers = survey.routes.map((route) => {
     restore(route.base);
     const canvas = document.createElement("canvas");
@@ -301,7 +290,7 @@ export async function woodland(
         depth = vertices = new Float32Array(0);
       }
     }
-    function draw(elapsed: number, view: View, maxDensity: number) {
+    function draw(elapsed: number, view: View) {
       const motion = woodlandMotion(route, route.track.length, elapsed);
       const { cursor } = motion;
       const index = Math.floor(cursor);
@@ -339,17 +328,21 @@ export async function woodland(
             if (controller.signal.aborted) return;
             detail = restore(mesh);
             lastTime = -1;
-            requestRefresh();
+            meshes.request();
           })
           .catch(() => {
             /* The low-poly gait remains available until the next visit. */
           });
       }
-      const density = detail
-        ? Math.min(maxDensity, Math.ceil(requested))
+      const target = detail
+        ? Math.min(closeDensity, Math.ceil(requested))
         : hold && requested <= 1
           ? 1
           : 2;
+      const density = view.zooming ? Math.min(zoomDensity, target) : target;
+      // Reuse a paused pose if it already meets the preview resolution.
+      // New mesh arrivals invalidate lastTime above.
+      if (view.zooming && detail && lastTime === elapsed && canvas.width >= width * density) return;
       if (!image || canvas.width !== width * density) {
         canvas.width = width * density;
         canvas.height = height * density;
@@ -406,36 +399,15 @@ export async function woodland(
     }
     return { draw, hide };
   });
-  let previous: View | undefined;
-  let settleTimer: number | undefined;
-  function cancelSettle() {
-    if (settleTimer !== undefined) window.clearTimeout(settleTimer);
-    settleTimer = undefined;
-  }
   const hide = () => {
-    cancelRefresh();
-    cancelSettle();
-    previous = undefined;
+    meshes.cancel();
     for (const actor of walkers) actor.hide();
   };
   signal.addEventListener("abort", hide, { once: true });
   return Object.assign(
     (elapsed: number, view: View) => {
-      cancelRefresh();
-      // Wheel steps each end with moveend. Group discrete density changes
-      // locally, but restore detail immediately on release of a live pinch.
-      if (view.zooming || previous?.zooming || (view.density ?? 1) <= zoomDensity) {
-        cancelSettle();
-      } else if (previous && previous.density !== view.density) {
-        cancelSettle();
-        settleTimer = window.setTimeout(() => {
-          settleTimer = undefined;
-          requestRefresh();
-        }, 120);
-      }
-      previous = view;
-      const maxDensity = view.zooming || settleTimer !== undefined ? zoomDensity : closeDensity;
-      for (const actor of walkers) actor.draw(elapsed, view, maxDensity);
+      meshes.cancel();
+      for (const actor of walkers) actor.draw(elapsed, view);
     },
     { hide },
   );

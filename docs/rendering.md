@@ -953,15 +953,29 @@ fixed pose, 47 CSS pixels at zoom 2.25. The woodland renderer repaints less
 often instead. `poseHold` allows half a CSS pixel of lag at that animal's
 fastest walk, and zooming in returns to the current pose at once.
 
-The woodland renderer keeps the same models and clock while zooming. During
-a live zoom it draws at up to six samples per native pixel. The settled
-`moveend` restores up to twelve. Discrete changes such as wheel steps settle
-after 120 ms without another density change, even on a paused map. Meshes
-finishing together share a repaint. Before drawing each animal, copy adjacent
+The camera marks live zooms in the shared street view. After the first wheel
+step, each wheel event extends the preview by 200 ms. Interrupting a WebKit
+correction starts the same timer. This covers
+the 160 ms wheel interval and two frames at 60 Hz. The map restores full
+detail after the last step even when paused. Ordinary pinches settle on
+`moveend`. The timer only controls rendering quality. Each pose still reads
+the shared map clock.
+
+The woodland renderer keeps the same models while zooming. It draws moving
+animals at up to six samples per native pixel and restores up to twelve at
+rest. A paused animal can keep its existing sharp canvas. Meshes finishing
+together share a repaint. Before drawing each animal, copy adjacent
 depth rows only when they sample the same row of the two-sample canopy mask.
 The mesh then writes its own depth into each row independently.
 Run `pnpm review:run node scripts/benchmark/mobile-pinch.mjs webkit dinosaurs`
 to measure the zoom from level 6 to 4, including the hold and release.
+
+Moving coaches use up to eight samples during zoom without changing track
+selection. Bike ramps keep their canvases and the park scales its existing
+artwork until the gesture settles. The Burgermoos trail retains visible
+segments within each of its two resolution tiers. Groups of detailed sprites
+such as the schoolyard share a repaint when their sheets finish together.
+Their previews stay attached until the new sprites have been painted.
 
 ## Adding models and scenes
 

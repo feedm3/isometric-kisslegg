@@ -287,8 +287,18 @@ export async function stationTrains(
     const pose = index.routes[route].offset + Math.round(distance / index.step);
     book.cleanFrame(ctx, data.getUint16(pose * 6 + 4, true));
   }
+  let lastTime = -1;
+  let coachDensity = 0;
   const paint: StreetScene = (elapsed, view) => {
     showTracks(view);
+    // Keep track selection independent. Paused trains can keep sharper
+    // cached frames while moving trains use a smaller backing store.
+    const target = view.density ?? 1;
+    const previewDensity = Math.min(8, target);
+    if (!view.zooming) coachDensity = target;
+    else if (elapsed !== lastTime || coachDensity < previewDensity) coachDensity = previewDensity;
+    lastTime = elapsed;
+    const coachView = coachDensity === target ? view : { ...view, density: coachDensity };
     for (const { position, coaches, length } of services) {
       const center = position(elapsed);
       for (const { shift, offset, draw } of coaches) {
@@ -302,7 +312,7 @@ export async function stationTrains(
         draw(
           offset + whole,
           1,
-          view,
+          coachView,
           offset + Math.min(whole + 1, length / index.step),
           pose - whole,
         );
@@ -315,6 +325,7 @@ export async function stationTrains(
     }
   };
   paint.hide = () => {
+    lastTime = -1;
     previous = undefined;
     visibleTier = undefined;
     for (const track of tracks.values()) track.remove();

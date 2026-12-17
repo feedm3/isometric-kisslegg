@@ -24,8 +24,8 @@ const wheel = Array.from({ length: 20 }, (_, i) => {
   return [0.33 * Math.cos(angle), 0.35 + 0.33 * Math.sin(angle)];
 });
 
-function drawRamps(pane: HTMLElement, density: number) {
-  for (const jump of jumps) {
+function createRamps(pane: HTMLElement) {
+  return jumps.map((jump) => {
     const route = routes[jump.route];
     const next = route.findIndex((point) => point[2] >= jump.lip);
     const [x, y, d] = route[next - 1];
@@ -35,41 +35,43 @@ function drawRamps(pane: HTMLElement, density: number) {
     const canvas = document.createElement("canvas");
     canvas.className = "bike-ramp";
     canvas.setAttribute("aria-hidden", "true");
-    canvas.width = canvas.height = 20 * density;
     canvas.style.left = `${x + dx * (jump.lip - d) - 10}px`;
     canvas.style.top = `${y + dy * (jump.lip - d) - 10}px`;
     const ctx = canvas.getContext("2d");
-    if (!ctx) continue;
-    // Draw the dirt wedge once. Local x follows the approach, local y crosses the track.
-    const length = Math.hypot(dx, dy);
-    const wx = (-dy / length) * 3;
-    const wy = (dx / length) * 3;
-    const bx = -dx * runUp;
-    const by = -dy * runUp;
-    ctx.setTransform(density, 0, 0, density, 10 * density, 10 * density);
-    ctx.fillStyle = "#98734d";
-    ctx.beginPath();
-    ctx.moveTo(bx - wx, by - wy);
-    ctx.lineTo(-wx, -wy);
-    ctx.lineTo(wx, wy);
-    ctx.lineTo(bx + wx, by + wy);
-    ctx.fill();
-    ctx.fillStyle = "#a88055";
-    ctx.beginPath();
-    ctx.moveTo(-wx, -wy);
-    ctx.lineTo(-wx, -wy - lipHeight);
-    ctx.lineTo(wx, wy - lipHeight);
-    ctx.lineTo(wx, wy);
-    ctx.fill();
-    ctx.fillStyle = "#c8a373";
-    ctx.beginPath();
-    ctx.moveTo(bx - wx, by - wy);
-    ctx.lineTo(-wx, -wy - lipHeight);
-    ctx.lineTo(wx, wy - lipHeight);
-    ctx.lineTo(bx + wx, by + wy);
-    ctx.fill();
     pane.prepend(canvas);
-  }
+    return (density: number) => {
+      canvas.width = canvas.height = 20 * density;
+      if (!ctx || !density) return;
+      // Draw the dirt wedge once. Local x follows the approach, local y crosses the track.
+      const length = Math.hypot(dx, dy);
+      const wx = (-dy / length) * 3;
+      const wy = (dx / length) * 3;
+      const bx = -dx * runUp;
+      const by = -dy * runUp;
+      ctx.setTransform(density, 0, 0, density, 10 * density, 10 * density);
+      ctx.fillStyle = "#98734d";
+      ctx.beginPath();
+      ctx.moveTo(bx - wx, by - wy);
+      ctx.lineTo(-wx, -wy);
+      ctx.lineTo(wx, wy);
+      ctx.lineTo(bx + wx, by + wy);
+      ctx.fill();
+      ctx.fillStyle = "#a88055";
+      ctx.beginPath();
+      ctx.moveTo(-wx, -wy);
+      ctx.lineTo(-wx, -wy - lipHeight);
+      ctx.lineTo(wx, wy - lipHeight);
+      ctx.lineTo(wx, wy);
+      ctx.fill();
+      ctx.fillStyle = "#c8a373";
+      ctx.beginPath();
+      ctx.moveTo(bx - wx, by - wy);
+      ctx.lineTo(-wx, -wy - lipHeight);
+      ctx.lineTo(wx, wy - lipHeight);
+      ctx.lineTo(bx + wx, by + wy);
+      ctx.fill();
+    };
+  });
 }
 
 function drawRider(
@@ -194,6 +196,7 @@ function bikeTrack(style: (typeof styles)[number]) {
 }
 
 export function bikeRiders(pane: HTMLElement): StreetScene {
+  const ramps = createRamps(pane);
   const riders = styles.map((style, index) => {
     const shadow = document.createElement("span");
     shadow.className = "bike-shadow";
@@ -258,10 +261,12 @@ export function bikeRiders(pane: HTMLElement): StreetScene {
     }
   }
   function paint(elapsed: number, view: View) {
-    const density = Math.max(1, Math.min(24, Math.ceil(view.density ?? 1)));
+    const target = Math.max(1, Math.min(24, Math.ceil(view.density ?? 1)));
+    // Scale existing artwork during a gesture. A newly revealed park
+    // starts with enough samples to recognize the riders and ramps.
+    const density = view.zooming ? Math.max(6, paintedDensity) : target;
     if (paintedDensity !== density) {
-      for (const ramp of pane.querySelectorAll(".bike-ramp")) ramp.remove();
-      drawRamps(pane, density);
+      for (const drawRamp of ramps) drawRamp(density);
       for (const rider of riders) {
         rider.canvas.width = rider.canvas.height = 22 * density;
         rider.lastPose = -1;
@@ -278,7 +283,7 @@ export function bikeRiders(pane: HTMLElement): StreetScene {
   return Object.assign(paint, {
     hide() {
       if (!paintedDensity) return;
-      for (const ramp of pane.querySelectorAll(".bike-ramp")) ramp.remove();
+      for (const drawRamp of ramps) drawRamp(0);
       for (const rider of riders) rider.canvas.width = rider.canvas.height = 1;
       paintedDensity = 0;
     },

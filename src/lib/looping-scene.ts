@@ -7,6 +7,7 @@ import { loadMapTexture } from "./map-texture";
 import { detailCodes } from "./model-art";
 import { minimumRepeatDistance } from "./resident-spacing";
 import { type DecorTile, sceneDecor } from "./scene-decor";
+import { sceneRefresh } from "./scene-refresh";
 import { shadowedSprites } from "./shadowed-sprites";
 import {
   copySheetFrame,
@@ -234,9 +235,11 @@ function detailGroup(
   let current: Detail | undefined;
   let loading: AbortController | undefined;
   let paint = preview;
+  let ready: { container: HTMLElement; paint: typeof preview } | undefined;
   function select(detail?: Detail) {
     if (current === detail) return;
     current = detail;
+    ready = undefined;
     loading?.abort();
     loading = undefined;
     if (!detail) {
@@ -260,14 +263,14 @@ function detailGroup(
           anchorY: manifest.anchorY * scale,
           density: manifest.density * scale,
         };
-        paint = actors(
+        const next = actors(
           { ...style, columns: detail.columns, data, sheet: target, frame: group.frame },
           container,
           actorClass,
           localRoutes,
           style,
         );
-        slot.replaceChildren(container);
+        ready = { container, paint: next };
         refresh();
       })
       .catch(() => {
@@ -291,7 +294,15 @@ function detailGroup(
       );
     },
     hide: () => select(),
-    draw: (elapsed: number, view: View) => paint(elapsed, view),
+    draw(elapsed: number, view: View) {
+      // Keep the old image attached until the replacement has pixels.
+      if (ready) {
+        ready.paint(elapsed, view);
+        slot.replaceChildren(ready.container);
+        paint = ready.paint;
+        ready = undefined;
+      } else paint(elapsed, view);
+    },
   };
 }
 
@@ -358,8 +369,9 @@ export function loopingScene<M extends LoopManifest>(
     const plain = details.length
       ? undefined
       : actors(book, pane, actorClass, manifest.routes, style);
+    const sheets = sceneRefresh(refresh);
     const groups = (details[0]?.groups ?? []).map((_, i) =>
-      detailGroup(book, pane, actorClass, style, i, details, signal, refresh),
+      detailGroup(book, pane, actorClass, style, i, details, signal, sheets.request),
     );
     let previous: View | undefined;
     let decorSource = baseDecor;
@@ -370,6 +382,7 @@ export function loopingScene<M extends LoopManifest>(
     }
     if (decor) decor.onerror = () => setDecor(baseDecor);
     function paint(elapsed: number, view: View) {
+      sheets.cancel();
       if (previous !== view) {
         previous = view;
         const density = view.density ?? 1;
@@ -393,6 +406,7 @@ export function loopingScene<M extends LoopManifest>(
       for (const group of groups) group.draw(elapsed, view);
     }
     function hide() {
+      sheets.cancel();
       previous = undefined;
       scenery?.hide();
       plain?.hide();

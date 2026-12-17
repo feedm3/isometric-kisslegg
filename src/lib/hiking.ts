@@ -17,7 +17,9 @@ function trailDetails(pane: HTMLElement) {
   }
   function select(view: View) {
     if (previous === view) return;
-    if (previous?.density !== view.density) hide();
+    // Each segment has just two tiers. Fractional steps within a tier
+    // leave the already decoded base and detail images in place.
+    if (previous && (previous.density ?? 1) > 2 !== (view.density ?? 1) > 2) hide();
     previous = view;
     const margin = view.padding ?? 0;
     for (const tile of trail) {

@@ -251,11 +251,19 @@ export function createMap(node: HTMLElement, options: Options) {
     keyboard: false, // Handle keys once, including before the map has focus.
   });
   // Finish before Leaflet reads the starting scale and anchor of a new gesture.
-  node.addEventListener("touchstart", () => map.finishZoom(), {
-    capture: true,
-    passive: true,
-    signal: abort.signal,
-  });
+  node.addEventListener(
+    "touchstart",
+    () => {
+      // The first finger of a new pinch can arrive before the second.
+      if (map.zoomInProgress()) map.fire("zoompreview");
+      map.finishZoom();
+    },
+    {
+      capture: true,
+      passive: true,
+      signal: abort.signal,
+    },
+  );
   map.constrainDrag();
   const coord = (pixel: number[]) => map.unproject(L.point(pixel[0], pixel[1]), atlas.nativeZoom);
   const selection = mapSelection(map, coord);

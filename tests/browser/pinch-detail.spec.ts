@@ -27,10 +27,14 @@ test("the moving T. rex keeps a small canvas through a reversing pinch and regai
   const start = await rex.evaluate((c) => c.style.transform);
   await touch(page, "touchstart", 120);
   await touch(page, "touchmove", 30);
-  await expect.poll(density).toBe(6);
+  await expect.poll(() => rex.evaluate((c) => c.getBoundingClientRect().width)).toBeLessThan(150);
+  // Give the 24 Hz scene tick time to consume the camera move.
+  await page.waitForTimeout(100);
+  expect(await density()).toBe(12);
   await expect.poll(() => painted(rex)).toBe(true);
   await page.clock.setFixedTime(new Date(2500));
   await expect.poll(() => rex.evaluate((c) => c.style.transform)).not.toBe(start);
+  expect(await density()).toBe(6);
   await touch(page, "touchmove", 119);
   await expect
     .poll(() => rex.evaluate((c) => c.getBoundingClientRect().width))
@@ -39,6 +43,152 @@ test("the moving T. rex keeps a small canvas through a reversing pinch and regai
   await touch(page, "touchend", 0);
   await expect.poll(density).toBe(12);
   await expect.poll(() => painted(rex)).toBe(true);
+});
+
+test("re-grabbing a pinch and slow wheel steps avoid intermediate full-size dinosaur paints", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date(0) });
+  await page.clock.pauseAt(new Date(1500));
+  await page.goto("/?view=-5015,-957,6");
+  const rex = page.locator('canvas[data-route="t-rex"]');
+  await rex.waitFor();
+  await page.waitForLoadState("networkidle");
+  const density = () => rex.evaluate((c: HTMLCanvasElement) => c.width / parseFloat(c.style.width));
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(32);
+      return density();
+    })
+    .toBe(12);
+  await touch(page, "touchstart", 80);
+  await touch(page, "touchmove", 86);
+  await page.clock.runFor(100);
+  expect(await density()).toBe(6);
+  await touch(page, "touchend", 0);
+  await page.clock.runFor(32);
+  await touch(page, "touchstart", 80);
+  expect(await density()).toBe(6);
+  await touch(page, "touchmove", 76);
+  await page.clock.runFor(64);
+  await touch(page, "touchend", 0);
+  await page.clock.runFor(300);
+  expect(await density()).toBe(12);
+  for (let step = 0; step < 3; step++) {
+    await page
+      .locator(".map-canvas")
+      .dispatchEvent("wheel", { clientX: 195, clientY: 330, deltaY: -22 });
+    await page.clock.runFor(155);
+    expect(await density()).toBe(6);
+  }
+  // Six tiny deltas make one step. The intermediate ones keep the gesture alive.
+  for (let i = 0; i < 6; i++) {
+    await page
+      .locator(".map-canvas")
+      .dispatchEvent("wheel", { clientX: 195, clientY: 330, deltaY: -4 });
+    await page.clock.runFor(50);
+    expect(await density()).toBe(6);
+  }
+  await page.clock.runFor(240);
+  expect(await density()).toBe(12);
+  // Trackpad momentum past the zoom limit must not delay the final paint.
+  const map = page.locator(".map-canvas");
+  await map.dispatchEvent("wheel", { clientX: 195, clientY: 330, deltaY: -176 });
+  for (let i = 0; i < 6; i++) {
+    await page.clock.runFor(50);
+    await map.dispatchEvent("wheel", { clientX: 195, clientY: 330, deltaY: -4 });
+  }
+  await expect(page).toHaveURL((url) => url.searchParams.get("view")?.endsWith(",8") === true);
+  expect(await density()).toBe(12);
+});
+
+test("the trail keeps its decoded detail and the bike ramps reuse their canvases", async ({
+  page,
+}) => {
+  for (const [view, selector] of [
+    ["-3450,2830,4", 'img.scene-decor-tile[src*="/trail/56699497-0."]'],
+    ["3721,3318,4", ".bike-ramp"],
+  ]) {
+    await page.goto(`/?view=${view}`);
+    const piece = page.locator(selector).first();
+    await expect(piece).toBeVisible();
+    const original = await piece.elementHandle();
+    const samePiece = () => piece.evaluate((node, start) => node === start, original);
+    await touch(page, "touchstart", 36);
+    await touch(page, "touchmove", 144);
+    await expect
+      .poll(() =>
+        page
+          .locator(".leaflet-traffic-pane")
+          .evaluate((n) => new DOMMatrix(getComputedStyle(n).transform).a),
+      )
+      .toBeCloseTo(4);
+    expect(await samePiece()).toBe(true);
+    await touch(page, "touchend", 0);
+    await expect(page).toHaveURL((url) => url.searchParams.get("view")?.endsWith(",6") === true);
+    expect(await samePiece()).toBe(true);
+    if (selector === ".bike-ramp") await expect(piece).toHaveAttribute("width", "480");
+  }
+});
+
+test("station coaches keep a paused image and limit moving detail until zoom settles", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date(0));
+  await page.goto("/?view=1046,-89,6");
+  const coaches = page.locator('.train-car[data-route="ice"]:visible');
+  const largest = () =>
+    coaches.evaluateAll((nodes) => Math.max(...nodes.map((n) => (n as HTMLCanvasElement).width)));
+  await expect.poll(largest).toBeGreaterThan(600);
+  await page.waitForLoadState("networkidle");
+  const full = await largest();
+  const width = () => coaches.first().evaluate((node) => node.getBoundingClientRect().width);
+  const start = await width();
+  await touch(page, "touchstart", 80);
+  await touch(page, "touchmove", 76);
+  await expect.poll(width).toBeLessThan(start);
+  await page.waitForTimeout(100);
+  expect(await largest()).toBe(full);
+  await page.clock.setFixedTime(new Date(50));
+  await expect.poll(largest).toBeLessThan(full);
+  await expect.poll(() => painted(coaches)).toBe(true);
+  await touch(page, "touchend", 0);
+  await expect.poll(largest).toBe(full);
+});
+
+test("the paused schoolyard keeps painted previews until the next detail frame", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install({ time: new Date(-1000) });
+  await page.clock.pauseAt(new Date(0));
+  // Observe completed sheets even while their new sprites are still detached.
+  await page.addInitScript(() => {
+    const append = Element.prototype.append;
+    const groups = new Set<Element>();
+    Element.prototype.append = function (...nodes) {
+      append.apply(this, nodes);
+      const sprite = nodes[0];
+      if (
+        sprite instanceof HTMLCanvasElement &&
+        sprite.matches('.schoolyard-person[width="264"]')
+      ) {
+        groups.add(this);
+        document.documentElement.dataset.readyGroups = String(groups.size);
+      }
+    };
+  });
+  await page.goto("/?view=3147,879,6");
+  const preview = page.locator('.schoolyard-person[width="66"]');
+  const detail = page.locator('.schoolyard-person[width="264"]');
+  await expect
+    .poll(() => page.locator("html").evaluate((n) => Number(n.dataset.readyGroups)))
+    .toBeGreaterThan(1);
+  await expect.poll(() => painted(preview)).toBe(true);
+  await expect(detail).toHaveCount(0);
+  await page.clock.runFor(16);
+  expect(await detail.count()).toBeGreaterThan(1);
+  expect(await painted(detail)).toBe(true);
 });
 
 test("the solar park waits for pinch release before fetching newly exposed panels", async ({

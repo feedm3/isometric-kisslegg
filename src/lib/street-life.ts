@@ -8,6 +8,7 @@ import { checkMapRelease } from "./map-release";
 import { visibility } from "./scene-visibility";
 import type { StreetScene, View } from "./street-sprites";
 import { shareStreetView } from "./street-view";
+import { wheelGestureGap } from "./wheel-zoom";
 
 export function streetLife(
   map: L.Map,
@@ -50,6 +51,16 @@ export function streetLife(
   let view: View;
   let transition: { view: View; zoom: number; target: number } | undefined;
   let startingDensity = 0;
+  // Wheel steps and interrupted WebKit corrections emit moveend in the
+  // middle of a gesture. Allow another step plus two frames of scheduling.
+  let previewTimer: number | undefined;
+  function holdPreview() {
+    window.clearTimeout(previewTimer);
+    previewTimer = window.setTimeout(() => {
+      previewTimer = undefined;
+      if (!startingDensity && view?.zooming) requestSync();
+    }, wheelGestureGap + 40);
+  }
 
   // Tell the map once the first visible scenes have their artwork or have failed.
   let loading = 0;
@@ -208,7 +219,7 @@ export function streetLife(
     const targetZoom = settled(transition?.target ?? zoom);
     view.scale = 2 ** (visibleZoom - atlas.nativeZoom);
     view.targetScale = 2 ** (targetZoom - atlas.nativeZoom);
-    view.zooming = startingDensity > 0;
+    view.zooming = startingDensity > 0 || previewTimer !== undefined;
     shareStreetView(view);
     const elapsed = clock.seconds();
     animatedScenes.length = trafficScenes.length = 0;
@@ -293,6 +304,7 @@ export function streetLife(
   map
     .on("move", cameraMoved)
     .on("moveend resize", sync)
+    .on("zoompreview", holdPreview)
     .on("zoomstart", zoomStarted)
     .on("zoomanim", zooming)
     .on("zoomend", zoomed);
@@ -302,6 +314,7 @@ export function streetLife(
     "abort",
     () => {
       clearTimeout(timer);
+      window.clearTimeout(previewTimer);
       cancelAnimationFrame(cameraFrame);
       cancelAnimationFrame(trafficFrame);
       for (const scene of scenes) clearTimeout(scene.retry);
@@ -309,6 +322,7 @@ export function streetLife(
       map
         .off("move", cameraMoved)
         .off("moveend resize", sync)
+        .off("zoompreview", holdPreview)
         .off("zoomstart", zoomStarted)
         .off("zoomanim", zooming)
         .off("zoomend", zoomed);
