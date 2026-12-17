@@ -83,6 +83,7 @@ outline they belong to.
 
 | Site | Marks |
 | --- | --- |
+| `beinschuss` | DOP20-fitted 105 × 66 m field, two goals, running lanes, throwing area, jump pit and adjacent courts |
 | `glanzparade` | Chalk of a 105 m by 68 m field, mowing stripes, two goals with nets, worn goal mouths |
 | `doppelpass` | Chalk of a 44.6 m by 23.4 m field with two youth goals of 3 m by 2 m |
 | `heuballett` | A mown strip, five rows of hay and the wheel tracks to the yard |
@@ -92,8 +93,10 @@ outline they belong to.
 `.venv/bin/python scripts/map/vector_region.py --publish` adds them to the
 published geometry packs, above the land cover and below the terrain light.
 The survey cache stays free of them. Run it after a change of a mark or of
-the scene site it starts from. The markings and the youth goals are
-authored, not surveyed.
+the scene site it starts from. The school field follows aerial markings.
+Other pitch lines and youth goals are illustrative. After publishing new
+goals, run `.venv/bin/python scripts/map/runners.py` so both runners pass
+behind the west goal. See the [rebuild notes](rendering.md#realschule-and-school-sports-ground) for unrelated runner mask changes.
 
 Vehicles come from [dressing_models.py](../scripts/map/dressing_models.py):
 depth-tested meshes in the map's own projection, for any heading. Use it for
@@ -105,6 +108,15 @@ props.
 Offsets are native pixels about the story's anchor unless stated. Sizes
 follow the [scale check](rendering.md#checking-model-scale): 3.8 native
 pixels per metre across, 2.34 into the scene and 2.99 upwards.
+
+### `realschule`, `pausenaufsicht` and `beinschuss`
+
+[School grounds, sources, scale and rebuild](rendering.md#realschule-and-school-sports-ground).
+The paper pilot has a chalk runway, hopscotch squares, three bikes and two
+spectators on a bench at (−18, 8). The jump-rope scene includes the snack
+hut and queue 8 m east and 13 m north. Three supporters at (7, −15) cheer
+each time the ball passes the teacher. The beach rally has no companion
+cells. Its net belongs to the regional geometry.
 
 ### `ufo-landung`
 

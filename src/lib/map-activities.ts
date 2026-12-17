@@ -546,6 +546,10 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
         "eisnase",
         "endlich-da",
         "flunkyball",
+        "realschule",
+        "pausenaufsicht",
+        "beinschuss",
+        "sandkoepfe",
         "strohhutdieb",
         "knapp-am-haken-vorbei",
         "notenflug",
@@ -561,7 +565,12 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
           : id === beaverInterview
             ? { point: [point[0] - 0.5, point[1] - 4.5], zoom: 7, around: bounds }
             : {
-                point: id === "eisnase" ? [point[0] - 8, point[1] + 14] : point,
+                point:
+                  id === "eisnase"
+                    ? [point[0] - 8, point[1] + 14]
+                    : id === "pausenaufsicht"
+                      ? [point[0], point[1] - 12]
+                      : point,
                 zoom:
                   id === "torflore"
                     ? 5

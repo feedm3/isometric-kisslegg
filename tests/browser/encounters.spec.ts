@@ -9,6 +9,10 @@ const beaver = "der-biber-sitzt-am-laengeren-hebel";
 const details = [
   [beaver, "Biberproblem gelöst!", [232, 44, 72]], // red microphone
   ["flunkyball", "Flunkyball – drei gegen drei", [245, 110, 49]], // ball
+  ["realschule", "Landeplatz Lehrerfrisur", [255, 249, 232]], // paper
+  ["pausenaufsicht", "Die Pausenaufsicht hebt ab", [174, 59, 112]], // skipping rope
+  ["beinschuss", "Zweimal ausgetrickst!", [237, 95, 61]], // left player's bib
+  ["sandkoepfe", "Kopfball beim Volleyball", [250, 214, 57]], // volleyball
   ["endlich-da", "Da bist du ja!", [215, 64, 87]], // heart balloon
   ["baerenexpress", "Einmal um den Bären, bitte!", [199, 63, 56]], // locomotive
   ["glanzparade", "Den hält doch keiner!", [255, 249, 238]], // football

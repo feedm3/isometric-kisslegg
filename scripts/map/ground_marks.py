@@ -5,7 +5,7 @@ metres in the survey's plane, clipped to the mapped outline they belong to,
 and are projected onto the surveyed terrain. `vector_region.py --publish`
 adds them to the geometry packs of the cells they touch, above the land
 cover and below the terrain light, every building, tree and actor. The survey
-cache stays free of them. Nothing here is surveyed.
+cache stays free of them. See school_grounds.py for the DOP20-based additions.
 """
 
 import gzip
@@ -15,6 +15,7 @@ from functools import cache
 from itertools import pairwise
 
 import numpy as np
+import school_grounds
 import sun
 from raster import project
 from scene_dressing import metres
@@ -29,6 +30,7 @@ EARTH = "#a08d62"
 # in metres: the Rötenbacher Straße ground takes a regulation field, the
 # Bolzplatz Am Sonnenbühl a kick-about with youth goals.
 PITCHES = {
+    "beinschuss": {"size": (105.0, 66.0), "goal": (7.32, 2.44, 2.0)},
     "glanzparade": {"size": (105.0, 68.0), "goal": (7.32, 2.44, 2.0)},
     "doppelpass": {"size": (44.6, 23.4), "goal": (3.0, 2.0, 1.2)},
 }
@@ -66,6 +68,8 @@ def meadow(key):
 @cache
 def outline(key):
     """The four corners of a surveyed pitch, long side first."""
+    if key == "beinschuss":
+        return np.array(school_grounds.FIELD)
     (points,) = [
         points[:4]
         for tags, points, _ in json.loads(OSM.read_text())
@@ -356,6 +360,7 @@ def sites():
     from pasture_dressing import TO_FARM
 
     return {
+        "beinschuss": school_grounds.surfaces() + pitch("beinschuss"),
         "glanzparade": pitch("glanzparade"),
         "doppelpass": pitch("doppelpass"),
         "heuballett": hayfield(),
@@ -383,10 +388,10 @@ def projected(shape):
 
 
 def furniture():
-    """Faces of the goals and the ground their frames darken."""
+    """Goal faces, their ground shadows and the school architecture."""
     from venue_survey import elevation
 
-    faces, shadows = [], []
+    faces, shadows, school_shadows = [], [], []
     for key in PITCHES:
         for end in (-1, 1):
             foot, out, across = goal_line(key, end)
@@ -418,9 +423,15 @@ def furniture():
                         list(zip(x + sun.EAST * h, y + sun.NORTH * h, strict=True))
                     ).convex_hull
                     if cast.area > 1e-4:
-                        shadows.append(cast)
-    ground = unary_union(shadows)
-    return faces, [orient(p, sign=1) for p in projected(ground)]
+                        target = school_shadows if key == "beinschuss" else shadows
+                        target.append(cast)
+    faces.extend(school_grounds.details())
+    # Separate unions keep the published shadow paths of distant sites stable.
+    return faces, [
+        orient(p, sign=1)
+        for group in (shadows, school_shadows)
+        for p in projected(unary_union(group))
+    ]
 
 
 @cache

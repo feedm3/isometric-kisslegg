@@ -110,6 +110,10 @@ sceneShots.hofrennen.captureTime = new Date(0);
 sceneShots.hofrennen.offsetY = 16;
 const moments = {
   flunkyball: 2875,
+  realschule: 2750,
+  pausenaufsicht: 2667,
+  beinschuss: 3000,
+  sandkoepfe: 750,
   froschkoenig: 3500,
   huehnerzirkus: 2250,
   maulwurfspost: 4875,

@@ -556,6 +556,59 @@ and standing teachers are original figures. The atlas motion switch pauses play.
 The town build exports the scene. To rebuild just this location with an existing
 town height/depth cache, run `.venv/bin/python scripts/map/schoolyard.py`.
 
+## Realschule and school sports ground
+
+[School sources and credits](../ATTRIBUTION.md). For the aerial reference
+use the RGB WMS parameters in `orthophotos.py` with EPSG:25832 bounds
+566600,5292860,566950,5293080 and 1750 × 1100 pixels. SHA-256 of the JPEG
+on 2026-12-17 was `8b83e282e1d8fa8c0246df262ef245d53aa87eb2d01c417dc24cdba7a5a7b4b8`.
+The four corners of the painted football field fit about 105 × 66 m inside
+the larger OSM polygon. The grass runners keep their circuit inside it.
+The six sprint lanes run along its north edge. The eastern runway ends in
+sand. The red all-weather court and beach field are south of the pitch.
+
+`school_grounds.py` fits array fields to seven areas of the surveyed roofs.
+The classroom bands, west doorway, arcade details and module divisions are
+illustrative. The kiosk stands slightly forward of the covered walk to
+keep its counter visible. The exact bay, court lines on the smaller fields,
+net and equipment could not be established from DOP20 or the school photos.
+The extra faces and paths ship with the regional geometry. Distant raster
+views and the fallback keep the simpler surveyed buildings and land cover.
+
+Rebuild the geometry before the stories so their foreground tests see the
+new details. With the regional geometry cache and town survey in place:
+
+```sh
+.venv/bin/python scripts/map/vector_region.py --publish
+.venv/bin/python scripts/map/runners.py
+.venv/bin/python scripts/map/encounters.py realschule pausenaufsicht beinschuss sandkoepfe
+pnpm build
+pnpm review:run node scripts/scene-previews.mjs realschule pausenaufsicht beinschuss sandkoepfe
+pnpm build
+```
+
+The runner command rebuilds all four routes. In this survey edition it also
+changes older foreground masks at `parklauf` and `lauf-zellersee`. Review
+those separately. Only the `sportplatzrunde` sheet, pose stream and model
+index depend on the school goals. This unlisted route has no guide preview.
+
+All four stories have 48 poses. At 2.75 seconds the paper plane rests on
+the teacher's hair. At 2.67 seconds the supervisor makes the third and
+highest jump. At 1 and 3 seconds the football passes between the teacher's
+feet and then above his head. At 0.75 and 2.25 seconds the volleyball lands
+on the middle pupil's hair. The bench, snack queue and cheering pupils share
+their respective clocks. See `test_realschule.py` for the published contacts.
+
+Measured from the foot anchor to the opaque hair at 2× and 12× density,
+the teacher is 6.00 and 6.08 native pixels and the middle volleyball player
+4.50 and 4.83, beside the 5.8 px street walker. The other pupils use 0.79
+to 0.84 of the adult. The bench is 2.2 m long and the kiosk front 2.63 m
+wide with a 2.64 m ridge. The rope spans 2.8 m. The parked bicycles use the 1.7 m market model. The 7.32 × 2.44 m goals
+use the keeper model and the beach net stands 2.28 m high. The football
+and volleyball span about 1.08 and 1.25 native pixels and the folded plane
+about 2 px (0.53 m). The balls, pretzels and paper wings are enlarged for
+legibility. Compare `?view=4660,804,3.55` with the four direct links.
+
 ## Kißlegg station
 
 The scene list has one entry per train. Open `#ice`, `#arverio` or `#bodo` to follow that formation. The legacy `#bahnhof` link opens the ICE. The guide waits for both ends of a selected formation to clear the painted edge and its clouds before following. Selecting a formation preserves the world time. The signed OSM way lists in

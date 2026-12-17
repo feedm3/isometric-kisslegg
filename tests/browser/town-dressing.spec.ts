@@ -5,6 +5,9 @@ import { painted } from "./neighbourhood-helpers";
 // A companion cell of each dressed town scene, the story it belongs to and
 // a moment, in milliseconds, at which the cell reacts to the story.
 const scenes = [
+  ["realschule", "bank", "Landeplatz Lehrerfrisur", 2750],
+  ["pausenaufsicht", "pausenverkauf", "Die Pausenaufsicht hebt ab", 1250],
+  ["beinschuss", "jubel", "Zweimal ausgetrickst!", 1500],
   ["glanzparade", "reihe", "Den hält doch keiner!", 2500],
   ["doppelpass", "zaungast", "Doppelpass auf dem Bolzplatz", 2500],
   ["hochzeitsfoto", "gaeste", "Alle mal lächeln!", 3000],

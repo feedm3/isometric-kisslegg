@@ -37,6 +37,7 @@ import paddock_dressing
 import pasture_dressing
 import pasture_scene
 import peat_workings
+import realschule
 import scene_dressing
 import station_dressing
 import stork_scene
@@ -307,6 +308,7 @@ def coffee(p, phase):
 # Camera target, projected from the reviewed lawn, pitch and lakeshore sites.
 SCENES = [
     *town_scenes.SCENES,
+    *realschule.SCENES,
     (
         "flunkyball",
         "Flunkyball – drei gegen drei",
@@ -362,6 +364,7 @@ FRAMES = 48
 # What stands and lives around a story scene: see scene_dressing.py.
 DRESSINGS = {**cosmic_dressing.DRESSING, **market_dressing.DRESSING}
 DRESSINGS |= paddock_dressing.DRESSING | pasture_dressing.DRESSING
+DRESSINGS |= realschule.DRESSING
 DRESSINGS |= haymaking_dressing.DRESSING
 DRESSINGS |= keeper_dressing.DRESSING | kickabout_dressing.DRESSING
 DRESSINGS |= wedding_dressing.DRESSING | cafe_dressing.DRESSING
