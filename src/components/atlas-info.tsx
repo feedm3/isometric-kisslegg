@@ -21,9 +21,13 @@ export function AtlasInfo({
         </button>
       </div>
       <p>
-        Ich bin <a href="https://www.dietenberger.me/">Fabian Dietenberger</a> und habe diese Karte
-        aus Freude an Kißlegg gemacht. Ich hoffe, du hast beim Entdecken genauso viel Spaß wie ich
-        beim Gestalten.
+        Hier kannst du Kißlegg im Allgäu im Kleinformat entdecken. Schau dich in Ruhe um, folge den
+        Zügen oder beobachte das Treiben im Schlosspark. Vielleicht entdeckst du sogar etwas
+        Unerwartetes.
+        <small className="map-author">
+          Aus Freude an Kißlegg gestaltet von{" "}
+          <a href="https://www.dietenberger.me/">Fabian Dietenberger</a>.
+        </small>
       </p>
       <a className="town-app" href="https://www.kisslegg.app/">
         <span>

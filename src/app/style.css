@@ -914,6 +914,16 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
   border-radius: 3px;
   text-underline-offset: 0.16em;
 }
+.map-author {
+  display: block;
+  margin-top: 8px;
+  font-size: 12px;
+  text-wrap: balance;
+}
+.map-author a {
+  color: inherit;
+  white-space: nowrap;
+}
 .town-app {
   display: flex;
   align-items: center;
