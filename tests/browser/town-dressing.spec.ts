@@ -6,7 +6,6 @@ import { painted } from "./neighbourhood-helpers";
 // a moment, in milliseconds, at which the cell reacts to the story.
 const scenes = [
   ["realschule", "bank", "Landeplatz Lehrerfrisur", 2750],
-  ["pausenaufsicht", "pausenverkauf", "Die Pausenaufsicht hebt ab", 1250],
   ["beinschuss", "jubel", "Zweimal ausgetrickst!", 1500],
   ["glanzparade", "reihe", "Den hält doch keiner!", 2500],
   ["doppelpass", "zaungast", "Doppelpass auf dem Bolzplatz", 2500],

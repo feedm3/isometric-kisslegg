@@ -93,7 +93,7 @@ outline they belong to.
 `.venv/bin/python scripts/map/vector_region.py --publish` adds them to the
 published geometry packs, above the land cover and below the terrain light.
 The survey cache stays free of them. Run it after a change of a mark or of
-the scene site it starts from. For school marks also run
+the scene site it starts from. For any of the football pitches also run
 `.venv/bin/python scripts/map/region.py --scenery-only` to refresh the
 overview tiles and loading backdrop. The school field follows aerial markings.
 Other pitch lines and youth goals are illustrative. After publishing new
@@ -115,10 +115,9 @@ pixels per metre across, 2.34 into the scene and 2.99 upwards.
 
 [School grounds, sources, scale and rebuild](rendering.md#realschule-and-school-sports-ground).
 The paper pilot has a chalk runway, hopscotch squares, three bikes and two
-spectators on a bench at (−18, 8). The jump-rope scene includes the snack
-hut and queue 8 m east and 13 m north. Three supporters at (7, −15) cheer
-each time the ball passes the teacher. The beach rally has no companion
-cells. Its net belongs to the regional geometry.
+spectators on a bench at (−18, 8). Three supporters at (7, −15) cheer
+each time the ball passes the teacher. The jump-rope scene and beach rally have no
+companion cells. The beach net belongs to the regional geometry.
 
 ### `ufo-landung`
 

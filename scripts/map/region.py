@@ -94,10 +94,10 @@ class Scene:
         )
         self.marks, self.faces = SpatialIndex(), SpatialIndex()
 
-    def add_school(self):
+    def add_schools_and_pitches(self):
         from ground_marks import catalogue
 
-        surfaces, faces, shadows = catalogue(school_only=True)
+        surfaces, faces, shadows = catalogue(overview=True)
         for tone, part in surfaces:
             self.marks.add(part.bounds, (tone, part))
         for part in shadows:
@@ -105,6 +105,12 @@ class Scene:
         for quad, colour in faces:
             xy = quad[:, :2]
             self.faces.add((*xy.min(0), *xy.max(0)), (quad, np.asarray(colour)))
+
+    def detail_blocks(self):
+        """Keep both ends of a pitch sharp where the village detail grid ends."""
+        for index in (self.marks, self.faces):
+            for (l, t, r, b), _ in index.items:
+                yield from blocks((math.floor(l), math.floor(t), r, b), 512)
 
     def paint_marks(self, image, rect, density):
         # A chalk line is narrower than one sample. Supersample its coverage,
@@ -318,7 +324,7 @@ def main(*, scenery_only=False):
         bake_rail_masks(terrain, objects)
         bake_school(terrain, objects, shadows)
     scene = Scene(terrain, ground, objects, shadows)
-    scene.add_school()
+    scene.add_schools_and_pitches()
     if not (CACHE / "town-detail.png").exists():
         build_town(scenery_only=scenery_only)
     with Image.open(CACHE / "town-detail.png") as original:
@@ -349,6 +355,9 @@ def main(*, scenery_only=False):
             ]
         )
     detail = {block for rect in detail_bounds for block in blocks(rect, 512)}
+    for x, y in sorted(set(scene.detail_blocks()) - detail):
+        detail_bounds.append([x * 512, y * 512, (x + 1) * 512, (y + 1) * 512])
+        detail.add((x, y))
     for i, (x, y) in enumerate(blocks(BOUNDS, 1024)):
         l, t = x * 1024, y * 1024
         core = 0 <= l < WIDTH and 0 <= t < HEIGHT

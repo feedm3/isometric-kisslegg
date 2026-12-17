@@ -12,10 +12,14 @@ import numpy as np
 import town_scenes
 from dressing_checks import CENTRE, SITES, feet, size, track
 from neighbourhood_art import AX, HONEY, LINEN, SKINS, Paint, person
+from PIL import Image
+from raster import SCALE, D
 from scene_dressing import metres
 from shapely import Point, Polygon
+from sources import ROOT
 from test_scene_dressing import painted, tint
 from vector_region import OUT, SPAN, paths
+from venue_survey import pixel
 
 
 def facing_right(act):
@@ -24,6 +28,33 @@ def facing_right(act):
 
 
 class Pitches(unittest.TestCase):
+    def test_overview_tiles_show_both_crossbars_and_the_halfway_line(self):
+        bounds = json.loads((ROOT / "src/data/region.json").read_text())["detailBounds"]
+
+        def patch(zoom, point):
+            # Sample pale paint against the grass, allowing for antialiasing and
+            # WebP compression. Floor also selects the right tile west of town.
+            u, v = np.floor(np.asarray(point) * 2 ** (zoom - 2)).astype(int)
+            path = ROOT / f"public/map/region/{zoom}/{u // 512}/{v // 512}.webp"
+            with Image.open(path) as tile:
+                i, j = u % 512, v % 512
+                return np.asarray(tile.crop((i - 2, j - 2, i + 3, j + 3)), float)[:, :, 2]
+
+        for key, field in ground_marks.PITCHES.items():
+            centre, _, across = ground_marks.frame(key)
+            for end in (-1, 1):
+                foot, _, _ = ground_marks.goal_line(key, end)
+                x, y = pixel(foot)
+                bar = (x, y - field["goal"][1] * SCALE * D)
+                line = pixel(centre + end * across * field["size"][1] * 0.26)
+                with self.subTest(pitch=key, end=end):
+                    # The tile selector falls back to zoom 1 outside these bounds.
+                    self.assertTrue(any(l <= x < r and t <= y < b for l, t, r, b in bounds))
+                    for zoom in (1, 2, 3):
+                        self.assertGreater(patch(zoom, bar).max(), 135 + 15 * zoom)
+                        chalk = patch(zoom, line)
+                        self.assertGreater(chalk.max() - np.median(chalk), 4)
+
     def test_the_chalk_fits_the_surveyed_outline(self):
         for key in ground_marks.PITCHES:
             field = Polygon(ground_marks.outline(key))

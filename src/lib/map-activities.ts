@@ -607,12 +607,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
           : id === beaverInterview
             ? { point: [point[0] - 0.5, point[1] - 4.5], zoom: 7, around: bounds }
             : {
-                point:
-                  id === "eisnase"
-                    ? [point[0] - 8, point[1] + 14]
-                    : id === "pausenaufsicht"
-                      ? [point[0], point[1] - 12]
-                      : point,
+                point: id === "eisnase" ? [point[0] - 8, point[1] + 14] : point,
                 zoom: encounterZoom[id] ?? 6,
                 around: dressed ? sceneryBounds : undefined,
               },

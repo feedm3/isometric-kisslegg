@@ -14,6 +14,7 @@ import math
 from functools import cache
 from itertools import pairwise
 
+import albert_schweitzer
 import numpy as np
 import school_grounds
 import sun
@@ -354,8 +355,12 @@ def worn(line, width, tone):
     ]
 
 
-def school_surfaces():
-    return school_grounds.surfaces() + pitch("beinschuss")
+def schools_and_pitches():
+    """Keep the raster fields and the close-up geometry in the same order."""
+    fields = {key: pitch(key) for key in PITCHES}
+    fields["beinschuss"] = school_grounds.surfaces() + fields["beinschuss"]
+    fields["albert-schweitzer-schule"] = albert_schweitzer.grounds()
+    return fields
 
 
 def sites():
@@ -364,9 +369,7 @@ def sites():
     from pasture_dressing import TO_FARM
 
     return {
-        "beinschuss": school_surfaces(),
-        "glanzparade": pitch("glanzparade"),
-        "doppelpass": pitch("doppelpass"),
+        **schools_and_pitches(),
         "heuballett": hayfield(),
         "strohhutdieb": worn(curve("strohhutdieb", TO_LANE), 1.1, EARTH),
         "hatschi": [("#8a8f5a8c", track(curve("hatschi", TO_FARM), 1.8, 0.3))],
@@ -391,12 +394,12 @@ def projected(shape):
     ]
 
 
-def furniture(pitches=PITCHES):
+def furniture():
     """Goal faces, their ground shadows and the school architecture."""
     from venue_survey import elevation
 
     faces, shadows, school_shadows = [], [], []
-    for key in pitches:
+    for key in PITCHES:
         for end in (-1, 1):
             foot, out, across = goal_line(key, end)
             base = elevation(*onto_map([foot])[0])
@@ -439,16 +442,16 @@ def furniture(pitches=PITCHES):
 
 
 @cache
-def catalogue(*, school_only=False):
+def catalogue(*, overview=False):
     """Marks, faces and shadows in native map pixels."""
-    groups = [school_surfaces()] if school_only else sites().values()
+    groups = schools_and_pitches() if overview else sites()
     surfaces = [
         (tone, part)
-        for marks in groups
+        for marks in groups.values()
         for tone, shape in marks
         for part in projected(shape)
     ]
-    return surfaces, *furniture(["beinschuss"] if school_only else PITCHES)
+    return surfaces, *furniture()
 
 
 def cells(span):

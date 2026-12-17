@@ -4,7 +4,7 @@ import math
 
 from keeper_dressing import ball, bench, bib, bottle, kit_bag, window
 from market_dressing import bike
-from neighbourhood_art import BLUE, CORAL, GOLD, HONEY, INK, LINEN, WOOD, person
+from neighbourhood_art import BLUE, CORAL, GOLD, LINEN, person
 from scene_dressing import Dressing, Part, metres
 
 PAPER = "#fffdf2"
@@ -182,36 +182,6 @@ def skipping(p, t):
         rope()
 
 
-def kiosk(p, t):
-    """A pale timber snack hut with a gable, pretzels and a short queue."""
-    p.ground(0)
-    p.poly([(-5, 0), (5, 0), (5, -6.2), (-5, -6.2)], HONEY, 1.2)
-    p.poly([(5, 0), (8, -1.6), (8, -7.8), (5, -6.2)], WOOD, 1.2)
-    for i in range(10):
-        p.line([(-5 + i, -6), (-5 + i, 0)], "#b7864e", 0.1)
-    p.poly([(-5, -6), (0, -7.9), (5, -6)], "#e8c48a", 2)
-    p.poly([(0, -7.9), (3, -9.5), (8.6, -7.7), (5.6, -6)], "#977459", 2.3)
-    p.line([(-5.6, -6), (0, -7.9), (5.6, -6)], LINEN, 0.38, 2.4)
-    p.poly([(-4, -5.8), (3.9, -5.8), (3.9, -2.6), (-4, -2.6)], INK, 1.3)
-    person(p, -1, 0.5, 2, size=0.95)
-    p.poly([(-4, -2.7), (4, -2.7), (4, 0), (-4, 0)], HONEY, 0.5)
-    p.line([(-4.4, -2.68), (4.4, -2.68)], LINEN, 0.3)
-    for x in (1, 2, 3):
-        for dx in (-0.17, 0.17):
-            p.oval(x + dx, -3.14, 0.23, 0.29, "#de8c38", 1)
-            p.oval(x + dx, -3.14, 0.10, 0.12, INK, 1)
-    for x, shade in ((-3.1, 0), (0.25, 3), (3.5, 1)):
-        person(
-            p,
-            x,
-            3 + x * 0.28,
-            shade,
-            size=0.81,
-            facing=-1,
-            hands=((-0.64, -2.66), (1.17, -3.7 - 0.54 * math.sin(math.tau * t + x))),
-        )
-
-
 def tunnel(p, t):
     """The second pass goes over the teacher's head while he guards his feet."""
     bend = window(t, 0.25, 0.39, 0.82, 0.96)
@@ -350,6 +320,5 @@ DRESSING = {
         ground=chalk,
         parts=(Part("bank", metres(-18, 8), spectators),),
     ),
-    "pausenaufsicht": Dressing(parts=(Part("pausenverkauf", (8, 13), kiosk, 24),)),
     "beinschuss": Dressing(parts=(Part("jubel", metres(7, -15), fans),)),
 }

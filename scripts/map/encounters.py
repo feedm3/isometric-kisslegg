@@ -390,6 +390,8 @@ def bake(destination, only=()):
         if only and key not in only:
             views.append(published[key])
             continue
+        # A partial rebake must also retire a removed companion scene.
+        cells.pop(key, None)
         folder = destination / "encounters" / key
         folder.mkdir(parents=True, exist_ok=True)
         # The town DGM's one-metre cells are centred on half metres.

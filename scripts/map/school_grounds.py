@@ -1,5 +1,6 @@
-"""Realschule and school sports ground. DOP20 registration: docs/rendering.md."""
+"""Kißlegg schools and sports ground. DOP20 registration: docs/rendering.md."""
 
+import albert_schweitzer
 import numpy as np
 from raster import project
 from shapely import LineString, Point, Polygon, box
@@ -214,4 +215,5 @@ def details():
     for x in np.arange(-4.6, 4.6, 0.28):
         net(x, 1.15, x + 0.035, 2.2, "6f6454")
     net(-4.65, 2.15, 4.65, 2.28, "fff6da")
+    albert_schweitzer.building(quad, plane)
     return faces

@@ -556,6 +556,37 @@ and standing teachers are original figures. The atlas motion switch pauses play.
 The town build exports the scene. To rebuild just this location with an existing
 town height/depth cache, run `.venv/bin/python scripts/map/schoolyard.py`.
 
+## Football pitches in the overview
+
+The regional raster and close-up geometry use the same fields, lines and
+goals from `ground_marks.PITCHES`. The raster bake includes every 512-pixel
+block touched by the grounds or goal frames in `region.detailBounds`. This
+keeps the Rötenbacher Straße field at one resolution across the western
+edge of the town detail grid. Rebuild with `vector_region.py --publish`
+followed by `region.py --scenery-only` as below.
+
+At zoom 3 the 105 × 68 m Rötenbacher Straße pitch has 7.32 × 2.44 m goals
+with the bar 7.3 native pixels above the goal line. The 44.6 × 23.4 m
+Sonnenbühl pitch has 3 × 2 m goals with the bar 6.0 pixels above the line.
+Both heights double at zoom 4. The chalk keeps its 12 cm width.
+
+## Albert-Schweitzer-Schule
+
+[Credits](../ATTRIBUTION.md). The RGB DOP20 reference uses the same WMS
+parameters as the Realschule with EPSG:25832 bounds
+566830,5292820,567070,5293020 at 1200 × 1000 pixels. SHA-256 on 2026-12-17
+was `29a7ffe8931b9304e931c02cbfc4723b009afd2965e1e15fe28921ec70e57b9a`.
+
+The survey represents the connected wings as one roof at 21.4 m above
+the atlas datum. [The school model](../scripts/map/albert_schweitzer.py)
+follows its perimeter and the roof divisions in DOP20. The planted west
+roof has five lights. Its 24.6 m south edge spans about 90 native pixels.
+A 1.14 m light spans 4.3 pixels across, compared with a 5.4 pixel standing
+adult. Compare `?view=5335,745,3` and `?view=5335,745,4.25`.
+The falls, central lantern height, entrance bay, window spacing and garden
+surfaces are illustrative. This is static scenery, rebuilt with the same
+two regional commands as the pitches above.
+
 ## Realschule and school sports ground
 
 [School sources and credits](../ATTRIBUTION.md). For the aerial reference
@@ -569,8 +600,7 @@ sand. The red all-weather court and beach field are south of the pitch.
 
 `school_grounds.py` fits array fields to seven areas of the surveyed roofs.
 The classroom bands, west doorway, arcade details and module divisions are
-illustrative. The kiosk stands slightly forward of the covered walk to
-keep its counter visible. The exact bay, court lines on the smaller fields,
+illustrative. The court lines on the smaller fields,
 net and equipment could not be established from DOP20 or the school photos.
 The regional geometry and the raster pyramid share the school paths and
 faces from `ground_marks.py`. The raster bake samples the painted lines at
@@ -600,17 +630,17 @@ All four stories have 48 poses. At 2.75 seconds the paper plane rests on
 the teacher's hair. At 2.67 seconds the supervisor makes the third and
 highest jump. At 1 and 3 seconds the football passes between the teacher's
 feet and then above his head. At 0.75 and 2.25 seconds the volleyball lands
-on the middle pupil's hair. The bench, snack queue and cheering pupils share
+on the middle pupil's hair. The bench and cheering pupils share
 their respective clocks. See `test_realschule.py` for the published contacts.
 
 Measured from the foot anchor to the opaque hair at 2× and 12× density,
 the teacher is 6.00 and 6.08 native pixels and the middle volleyball player
 4.50 and 4.83, beside the 5.8 px street walker. The other pupils use 0.79
-to 0.84 of the adult. The bench is 2.2 m long and the kiosk front 2.63 m
-wide with a 2.64 m ridge. The rope spans 2.8 m. The parked bicycles use the 1.7 m market model. The 7.32 × 2.44 m goals
+to 0.84 of the adult. The bench is 2.2 m long. The rope spans 2.8 m.
+The parked bicycles use the 1.7 m market model. The 7.32 × 2.44 m goals
 use the keeper model and the beach net stands 2.28 m high. The football
 and volleyball span about 1.08 and 1.25 native pixels and the folded plane
-about 2 px (0.53 m). The balls, pretzels and paper wings are enlarged for
+about 2 px (0.53 m). The balls and paper wings are enlarged for
 legibility. Compare `?view=4660,804,3.55` with the four direct links.
 
 ## Kißlegg station

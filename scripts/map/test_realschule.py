@@ -9,10 +9,11 @@ from neighbourhood_art import AY, INK, SKINS, Paint, person
 from PIL import Image
 from pose_stream import read_poses
 from realschule import LEMON, PAPER, ROPE
-from shapely import Point, Polygon
+from region_sources import inverse
+from shapely import LineString, Point, Polygon, union_all
 from sources import OSM, ROOT
 from test_encounter_art import LOOPS, frames, painted, sheet_frames
-from venue_survey import cell, elevation, world
+from venue_survey import SPAN, cell, elevation, world
 
 
 def pixels(key, frame, colour=None, *, base=False):
@@ -28,17 +29,50 @@ def pixels(key, frame, colour=None, *, base=False):
     )
 
 
+def patch(zoom, x, y):
+    u, v = (int(p * 2 ** (zoom - 2)) for p in (x, y))
+    path = ROOT / f"public/map/region/{zoom}/{u // 512}/{v // 512}.webp"
+    with Image.open(path) as tile:
+        i, j = u % 512, v % 512
+        return np.asarray(tile.crop((i - 2, j - 2, i + 3, j + 3)), float)
+
+
 class School(unittest.TestCase):
+    def test_albert_schweitzer_green_roof_and_five_skylights(self):
+        for zoom in (2, 3):
+            with self.subTest(zoom=zoom):
+                _, green, blue = patch(zoom, 5193, 730).mean((0, 1))
+                self.assertGreater(green - blue, 30)
+                for x, y in (
+                    (5209, 742),
+                    (5207, 730),
+                    (5220, 734),
+                    (5230, 734),
+                    (5247, 732),
+                ):
+                    self.assertGreater(patch(zoom, x, y)[:, :, 2].max() - blue, 90)
+
+    def test_south_windows_do_not_cover_their_own_transoms_at_close_zoom(self):
+        # Flatten the published panes on the 27 m south wall into wall coordinates.
+        # Overlapping panes at equal depth flicker even if the raster looks fine.
+        wall = LineString([(919.9, -114.7), (946.7, -110.1)])
+        glass, transoms = [], []
+        for points, _, colour, *_ in cell(10, 1)[0]:
+            if colour not in ([80, 107, 118], [147, 181, 188]):
+                continue
+            u, v, z, _ = np.reshape(points, (-1, 4)).T
+            x, y = inverse(u + 10 * SPAN, v + SPAN, z)
+            if wall.distance(Point(x.mean(), y.mean())) < 0.4:
+                panes = glass if colour == [80, 107, 118] else transoms
+                panes.append(Polygon(np.column_stack((x, z))))
+        lower, upper = union_all(glass), union_all(transoms)
+        self.assertGreater(lower.area, 20)
+        self.assertGreater(upper.area, 7)
+        self.assertLess(lower.intersection(upper).area, 0.01)
+
     def test_overview_keeps_the_track_courts_and_solar_roof(self):
         # Sample fixed native landmarks in the published raster pyramid, including
         # the level used as fallback when the close-up geometry cannot load.
-        def patch(zoom, x, y):
-            u, v = (int(p * 2 ** (zoom - 2)) for p in (x, y))
-            path = ROOT / f"public/map/region/{zoom}/{u // 512}/{v // 512}.webp"
-            with Image.open(path) as tile:
-                i, j = u % 512, v % 512
-                return np.asarray(tile.crop((i - 2, j - 2, i + 3, j + 3)), float)
-
         for zoom in range(-1, 4):
             with self.subTest(zoom=zoom):
                 for x, y in ((4384, 764), (4683, 926)):
@@ -56,7 +90,9 @@ class School(unittest.TestCase):
     def test_loading_backdrop_matches_the_school_in_the_regional_tiles(self):
         # The backdrop is a second, lossy encoding of the zoom -3 tiles.
         # At this scale the campus spans about 30 by 15 pixels.
-        left, top, *_ = json.loads((ROOT / "src/data/footprint.json").read_text())["bounds"]
+        left, top, *_ = json.loads((ROOT / "src/data/footprint.json").read_text())[
+            "bounds"
+        ]
         folder = ROOT / "public/map"
         with Image.open(folder / "region/-3/0/0.webp") as tile:
             campus = np.asarray(tile.crop((131, 16, 161, 31)), float)
