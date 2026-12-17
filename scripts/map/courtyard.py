@@ -6,7 +6,8 @@ from dressing_models import IRON, STEEL, Mesh, heading
 from neighbourhood_art import GOLD, LINEN, WOOD
 from sun import RISE
 
-RED, BLUE, YELLOW = (231, 53, 38), (31, 135, 174), (245, 180, 39)
+RED, TEAL, YELLOW = (231, 53, 38), (37, 157, 145), (245, 180, 39)
+BERRY, HAIR = (207, 72, 117), (107, 62, 39)
 SHOES, JEANS, SKIN = (55, 55, 59), (54, 80, 110), (247, 185, 138)
 DECK = 8.2
 LIP = -2.0
@@ -51,7 +52,7 @@ class Kart(Mesh):
         super().face(raised, colour, **options)
 
 
-def pilot(m, seat, grip, feet, shirt, helmet, small=False):
+def pilot(m, seat, grip, feet, shirt, helmet, small=False, *, ponytail=False):
     x, h = seat
     size = 0.77 if small else 1
     shoulder = (x + 0.055, h + 0.32 * size)
@@ -78,6 +79,11 @@ def pilot(m, seat, grip, feet, shirt, helmet, small=False):
         m.rod(elbow, hand, 0.038 * size, SKIN)
     # Rounded helmet with a contrasting band and a short sun visor.
     cx, cz = shoulder[0] + 0.035, shoulder[1] + 0.164 * size
+    if ponytail:
+        # A short lock tied just under the rear rim of the helmet.
+        tie = (cx - 0.17, 0, cz)
+        m.rod((cx - 0.08, 0, cz + 0.02), tie, 0.069, HAIR)
+        m.rod(tie, (cx - 0.31, 0, cz - 0.135), 0.048, HAIR)
     m.lathe(
         [
             (cx + a * size, r * size)
@@ -127,7 +133,7 @@ def bicycle(m, phase, small):
     r, axle, seat, bar = (
         (0.155, 0.285, 0.37, 0.57) if small else (0.23, 0.4, 0.63, 0.85)
     )
-    colour = YELLOW if small else BLUE
+    colour = YELLOW if small else TEAL
     for end in (-axle, axle):
         # Open rims reveal the frame, legs and road between the spokes.
         ring = [
@@ -153,7 +159,9 @@ def bicycle(m, phase, small):
     ]:
         m.rod(a, b, 0.027, colour)
     m.rod((neck[0], -0.15, bar), (neck[0], 0.15, bar), 0.022, IRON)
-    pedal = math.tau * 6 * phase
+    # Local x points forward and z up. The leading pedal descends,
+    # and the balance rider pushes back while the shoe is on the ground.
+    pedal = -math.tau * 6 * phase
     feet = {}
     for s in (-1, 1):
         if small:
@@ -163,11 +171,20 @@ def bicycle(m, phase, small):
             )
         else:
             feet[s] = (
-                0.025 + 0.102 * s * math.cos(pedal),
-                r + 0.102 * s * math.sin(pedal),
+                low[0] + 0.102 * s * math.cos(pedal),
+                low[2] + 0.102 * s * math.sin(pedal),
             )
             m.rod(low, (feet[s][0], s * 0.095, feet[s][1]), 0.018, IRON)
-    pilot(m, (-0.11, seat), (neck[0], bar), feet, RED if small else BLUE, colour, small)
+    pilot(
+        m,
+        (-0.11, seat),
+        (neck[0], bar),
+        feet,
+        RED if small else BERRY,
+        YELLOW if small else BERRY,
+        small,
+        ponytail=not small,
+    )
 
 
 def course(p, phase):

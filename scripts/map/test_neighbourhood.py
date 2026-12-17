@@ -2,6 +2,7 @@
 
 import json
 import unittest
+from unittest.mock import Mock
 
 import courtyard
 import numpy as np
@@ -27,6 +28,28 @@ def pixels(frame, colour):
 
 
 class NeighbourhoodTests(unittest.TestCase):
+    def test_bicycle_shoes_drive_forward_and_balance_bike_pushes_back(self):
+        for small in (False, True):
+            shoes = {-1: [], 1: []}
+            for frame in range(courtyard.FRAMES):
+                mesh = Mock()
+                courtyard.bicycle(mesh, frame / courtyard.FRAMES, small)
+                for call in mesh.box.call_args_list:
+                    rear, front, left, right, bottom, _, colour = call.args
+                    if colour == courtyard.SHOES:
+                        shoes[np.sign(left + right)].append(
+                            ((rear + front) / 2, bottom)
+                        )
+            for track in shoes.values():
+                self.assertEqual(len(track), courtyard.FRAMES)
+                x, z = np.array(track).T
+                # Both feet travel forward when raised and back when low.
+                # Check the step across the loop boundary too.
+                dx = np.roll(x, -1) - np.roll(x, 1)
+                self.assertGreater(np.ptp(z), 0.1)
+                self.assertTrue(np.all(dx[z > z.max() - 0.04] > 0))
+                self.assertTrue(np.all(dx[z < z.min() + 0.001] < 1e-10))
+
     def test_the_kart_jumps_twice_and_passes_both_riders_without_contact(self):
         path = np.array(
             [[courtyard.route(i, t) for i in range(3)] for t in np.arange(960) / 960]
