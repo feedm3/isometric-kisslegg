@@ -2,6 +2,7 @@ import { devices, expect, test } from "@playwright/test";
 import roads from "../../public/map/road-life/index.json";
 import station from "../../public/map/station/index.json";
 import party from "../../src/data/party.json";
+import { painted } from "./neighbourhood-helpers";
 import { touch } from "./pinch";
 
 const { viewport, deviceScaleFactor, isMobile, hasTouch, userAgent } = devices["iPhone 13"];
@@ -13,6 +14,31 @@ test.use({
   isMobile,
   hasTouch,
   userAgent,
+});
+
+test("the moving T. rex keeps a small canvas through a reversing pinch and regains Retina detail", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date(1500));
+  await page.goto("/?view=-5015,-957,6");
+  const rex = page.locator('canvas[data-route="t-rex"]');
+  const density = () => rex.evaluate((c: HTMLCanvasElement) => c.width / parseFloat(c.style.width));
+  await expect.poll(density).toBe(12);
+  const start = await rex.evaluate((c) => c.style.transform);
+  await touch(page, "touchstart", 120);
+  await touch(page, "touchmove", 30);
+  await expect.poll(density).toBe(6);
+  await expect.poll(() => painted(rex)).toBe(true);
+  await page.clock.setFixedTime(new Date(2500));
+  await expect.poll(() => rex.evaluate((c) => c.style.transform)).not.toBe(start);
+  await touch(page, "touchmove", 119);
+  await expect
+    .poll(() => rex.evaluate((c) => c.getBoundingClientRect().width))
+    .toBeGreaterThan(500);
+  expect(await density()).toBe(6);
+  await touch(page, "touchend", 0);
+  await expect.poll(density).toBe(12);
+  await expect.poll(() => painted(rex)).toBe(true);
 });
 
 test("the solar park waits for pinch release before fetching newly exposed panels", async ({

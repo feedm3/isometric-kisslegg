@@ -17,6 +17,8 @@ export type View = {
   // The scale a running zoom ends at. `scale` is the closer of its two ends.
   targetScale?: number;
   density?: number;
+  // Live camera transform, ending with a full-resolution moveend paint.
+  zooming?: boolean;
   // Keep the original Retina artwork during a zoom out, but use the base
   // sheet for newly exposed actors until the camera settles or reverses.
   deferDetail?: boolean;

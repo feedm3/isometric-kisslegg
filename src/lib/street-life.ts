@@ -208,6 +208,7 @@ export function streetLife(
     const targetZoom = settled(transition?.target ?? zoom);
     view.scale = 2 ** (visibleZoom - atlas.nativeZoom);
     view.targetScale = 2 ** (targetZoom - atlas.nativeZoom);
+    view.zooming = startingDensity > 0;
     shareStreetView(view);
     const elapsed = clock.seconds();
     animatedScenes.length = trafficScenes.length = 0;

@@ -5,6 +5,36 @@ import { painted } from "./neighbourhood-helpers";
 const animals = 'canvas[data-map-activity="wald-dinos"]';
 const tyrannosaur = 'canvas[data-route="t-rex"]';
 
+test("wheel zoom restores full detail even when the herd is paused", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(new Date(1500));
+  await page.goto("/?view=-5015,-957,5");
+  const rex = page.locator(tyrannosaur);
+  const density = () => rex.evaluate((c: HTMLCanvasElement) => c.width / parseFloat(c.style.width));
+  await expect.poll(density).toBe(4);
+  const initial = await rex.evaluate((c) => c.style.transform);
+  const preview = await rex.evaluate(async (c: HTMLCanvasElement) => {
+    const map = document.querySelector(".map-canvas");
+    if (!map) throw Error("Missing map");
+    const rect = map.getBoundingClientRect();
+    map.dispatchEvent(
+      new WheelEvent("wheel", {
+        bubbles: true,
+        cancelable: true,
+        clientX: rect.x + rect.width / 2,
+        clientY: rect.y + rect.height / 2,
+        deltaY: -88,
+      }),
+    );
+    await new Promise(requestAnimationFrame);
+    return c.width / parseFloat(c.style.width);
+  });
+  expect(preview).toBe(6);
+  await expect.poll(density).toBe(8);
+  expect(await rex.evaluate((c) => c.style.transform)).toBe(initial);
+  expect(await painted(rex)).toBe(true);
+});
+
 test("the forest frames ten moving animals and opens from the T. rex", async ({ page }) => {
   const site = encounters.find((entry) => entry.id === "wald-dinos");
   if (!site) throw Error("Missing clearing");

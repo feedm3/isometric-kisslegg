@@ -19,6 +19,7 @@ const scenarios = [
   ["station", "1046,-89,6", ".train-car", 17],
   ["school", "3147,879,6", ".schoolyard-person", 17],
   ["road", "8190,5290,6", ".road-vehicle", 17],
+  ["dinosaurs", "-5015,-957,6", 'canvas[data-route="t-rex"]', 37.5],
 ];
 if (selectedScene && !scenarios.some(([name]) => name === selectedScene)) {
   throw Error(`Unknown scene: ${selectedScene}`);
@@ -100,7 +101,7 @@ try {
         const paths = resources.map(({ path }) => path);
         const transfers = resources.filter(({ transferSize }) => transferSize > 0);
         const files = await Promise.all(paths.map((path) => stat(`out${path}`)));
-        const actorDetail = /\/map\/(party-detail|schoolyard-close|vehicle-art)\//;
+        const actorDetail = /\/map\/(party-detail|schoolyard-close|vehicle-art|encounters\/wald-dinos)\//;
         const kib = (keep) =>
           Math.round(
             files.reduce((sum, file, index) => sum + (keep(paths[index]) ? file.size : 0), 0) /

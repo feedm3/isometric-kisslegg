@@ -40,6 +40,10 @@ function restore(mesh: Mesh) {
 }
 
 const folder = "encounters/wald-dinos";
+// Half the close-up sampling rate keeps a quarter of the pixels per animal.
+const closeDensity = 12;
+const zoomDensity = closeDensity / 2;
+
 async function unpack(name: string, signal: AbortSignal) {
   const response = await fetchMapAsset(`${folder}/${name}.pack`, { signal });
   if (!response.ok || !response.body) throw Error("Missing woodland geometry");
@@ -243,6 +247,19 @@ export async function woodland(
     height: `${bottom - top}px`,
   });
   pane.append(decor);
+  // Meshes often arrive together. A normal animation tick can also paint
+  // them before the queued frame, including when a gesture ends.
+  let refreshFrame: number | undefined;
+  function requestRefresh() {
+    refreshFrame ??= requestAnimationFrame(() => {
+      refreshFrame = undefined;
+      refresh();
+    });
+  }
+  function cancelRefresh() {
+    if (refreshFrame !== undefined) cancelAnimationFrame(refreshFrame);
+    refreshFrame = undefined;
+  }
   const walkers = survey.routes.map((route) => {
     restore(route.base);
     const canvas = document.createElement("canvas");
@@ -284,7 +301,7 @@ export async function woodland(
         depth = vertices = new Float32Array(0);
       }
     }
-    function draw(elapsed: number, view: View) {
+    function draw(elapsed: number, view: View, maxDensity: number) {
       const motion = woodlandMotion(route, route.track.length, elapsed);
       const { cursor } = motion;
       const index = Math.floor(cursor);
@@ -322,13 +339,17 @@ export async function woodland(
             if (controller.signal.aborted) return;
             detail = restore(mesh);
             lastTime = -1;
-            refresh();
+            requestRefresh();
           })
           .catch(() => {
             /* The low-poly gait remains available until the next visit. */
           });
       }
-      const density = detail ? Math.min(12, Math.ceil(requested)) : hold && requested <= 1 ? 1 : 2;
+      const density = detail
+        ? Math.min(maxDensity, Math.ceil(requested))
+        : hold && requested <= 1
+          ? 1
+          : 2;
       if (!image || canvas.width !== width * density) {
         canvas.width = width * density;
         canvas.height = height * density;
@@ -347,12 +368,21 @@ export async function woodland(
       if (motion.rest === 1 && stationaryDepth && cursor === lastStop) {
         depth.set(stationaryDepth);
       } else {
-        let offset = 0;
+        // The canopy has two samples per native pixel. Adjacent output
+        // rows often sample exactly the same heights before mesh painting.
+        let previousRow: number | undefined;
+        const stride = image.width;
         for (let row = 0; row < image.height; row++) {
           const start = Math.floor((t - top + (row + 0.5) / density) * 2) * (right - left) * 2;
-          for (let col = 0; col < image.width; col++) {
+          const offset = row * stride;
+          if (start === previousRow) {
+            depth.copyWithin(offset, offset - stride, offset);
+            continue;
+          }
+          previousRow = start;
+          for (let col = 0; col < stride; col++) {
             const value = canopy[start + Math.floor((l - left + (col + 0.5) / density) * 2)];
-            depth[offset++] = value ? value / 10 + 10 - z - 0.2 : -1;
+            depth[offset + col] = value ? value / 10 + 10 - z - 0.2 : -1;
           }
         }
         stationaryDepth = motion.rest === 1 ? depth.slice() : undefined;
@@ -376,13 +406,36 @@ export async function woodland(
     }
     return { draw, hide };
   });
+  let previous: View | undefined;
+  let settleTimer: number | undefined;
+  function cancelSettle() {
+    if (settleTimer !== undefined) window.clearTimeout(settleTimer);
+    settleTimer = undefined;
+  }
   const hide = () => {
+    cancelRefresh();
+    cancelSettle();
+    previous = undefined;
     for (const actor of walkers) actor.hide();
   };
   signal.addEventListener("abort", hide, { once: true });
   return Object.assign(
     (elapsed: number, view: View) => {
-      for (const actor of walkers) actor.draw(elapsed, view);
+      cancelRefresh();
+      // Wheel steps each end with moveend. Group discrete density changes
+      // locally, but restore detail immediately on release of a live pinch.
+      if (view.zooming || previous?.zooming || (view.density ?? 1) <= zoomDensity) {
+        cancelSettle();
+      } else if (previous && previous.density !== view.density) {
+        cancelSettle();
+        settleTimer = window.setTimeout(() => {
+          settleTimer = undefined;
+          requestRefresh();
+        }, 120);
+      }
+      previous = view;
+      const maxDensity = view.zooming || settleTimer !== undefined ? zoomDensity : closeDensity;
+      for (const actor of walkers) actor.draw(elapsed, view, maxDensity);
     },
     { hide },
   );

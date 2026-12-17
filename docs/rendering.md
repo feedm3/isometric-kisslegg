@@ -953,6 +953,16 @@ fixed pose, 47 CSS pixels at zoom 2.25. The woodland renderer repaints less
 often instead. `poseHold` allows half a CSS pixel of lag at that animal's
 fastest walk, and zooming in returns to the current pose at once.
 
+The woodland renderer keeps the same models and clock while zooming. During
+a live zoom it draws at up to six samples per native pixel. The settled
+`moveend` restores up to twelve. Discrete changes such as wheel steps settle
+after 120 ms without another density change, even on a paused map. Meshes
+finishing together share a repaint. Before drawing each animal, copy adjacent
+depth rows only when they sample the same row of the two-sample canopy mask.
+The mesh then writes its own depth into each row independently.
+Run `pnpm review:run node scripts/benchmark/mobile-pinch.mjs webkit dinosaurs`
+to measure the zoom from level 6 to 4, including the hold and release.
+
 ## Adding models and scenes
 
 1. Keep metre-based geometry, survey archives and baking tools on the contributor side. Ship a small camera target and bounds for discovery. A scene may have a second, cheaper representation for the regional overview.
