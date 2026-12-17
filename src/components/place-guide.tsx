@@ -23,7 +23,6 @@ import { mapAsset } from "../lib/map-asset";
 import type { Tracking } from "../lib/map-follow";
 import { type PlaceId, places } from "../lib/places";
 import { beaverInterview, hiddenChapters } from "../lib/scene-guide";
-import { SafariStart } from "./safari";
 
 type GuideProps = {
   activities: MapActivity[];
@@ -33,7 +32,6 @@ type GuideProps = {
   watch: (activity: MapActivity) => void;
   selected: PlaceId | null;
   showScenes: () => void;
-  startSafari?: () => void;
 };
 
 // Native lazy loading can fetch the entire guide on a fast connection.
@@ -152,13 +150,12 @@ function revealSelection(button: HTMLButtonElement | null) {
 
 function SceneGuide({
   activities,
-  startSafari,
   expanded,
   onExpand,
   waitingTrains,
   ...actions
 }: SceneProps &
-  Pick<GuideProps, "activities" | "waitingTrains" | "startSafari"> & {
+  Pick<GuideProps, "activities" | "waitingTrains"> & {
     expanded: boolean;
     onExpand: (value: boolean) => void;
   }) {
@@ -208,7 +205,6 @@ function SceneGuide({
           <output aria-label="Treffer">{count}</output>
         </div>
       )}
-      {startSafari && !term && <SafariStart start={startSafari} />}
       {expanded && !term && (
         <button type="button" className="jump-picks" onClick={jumpToPicks}>
           <Sparkles size={16} aria-hidden="true" /> Zu den Geheimtipps{" "}
@@ -291,7 +287,6 @@ const visibilityKey = "isometric-kisslegg.all-scenes";
 
 export function PlaceGuide({
   selected,
-  startSafari,
   showScenes,
   activities,
   waitingTrains,
@@ -361,7 +356,6 @@ export function PlaceGuide({
   return (
     <section className="place-index">
       <SceneGuide
-        startSafari={startSafari}
         expanded={expanded}
         onExpand={changeVisibility}
         activities={activities}

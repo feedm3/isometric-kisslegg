@@ -478,7 +478,6 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
     .zoom-tools,
     .open-guide,
     .compass,
-    .safari,
     .drive-follow,
     .discovery-caption
   ) {
@@ -594,144 +593,6 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
   list-style: none;
   padding: 0;
   margin: 0;
-}
-.safari-start {
-  --muted: #e4eee2;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  margin-bottom: 10px;
-  padding: 12px;
-  border-radius: 12px;
-  color: #fffdf3;
-  background: var(--green);
-  text-align: left;
-  font-size: 15px;
-  font-weight: 600;
-}
-.safari-start svg:where(:first-child) {
-  color: #ffda95;
-}
-.safari-start svg:where(:last-child) {
-  margin-left: auto;
-}
-.safari-start small {
-  font-weight: 400;
-}
-.safari {
-  position: absolute;
-  z-index: 500;
-  top: 14px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(386px, 100% - 24px);
-  padding: 12px 14px 14px;
-  border-radius: 14px;
-  background: var(--paper);
-  border: 1px solid #bbc6b6;
-  box-shadow: 0 3px 12px #26332626;
-}
-.safari-progress {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin-right: 28px;
-  color: var(--green);
-  font-size: 13px;
-  font-weight: 600;
-}
-.safari-progress svg {
-  flex: none;
-  color: #975022;
-}
-.safari .safari-close {
-  position: absolute;
-  right: 1px;
-  top: 1px;
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-}
-.safari h2 {
-  margin: 8px 18px 12px 0;
-  font: normal 20px / 1.15 var(--serif);
-  text-wrap: balance;
-  outline: none;
-}
-.safari-actions,
-.safari-actions button {
-  display: flex;
-  gap: 8px;
-}
-.safari-actions button {
-  flex: 1;
-  justify-content: center;
-  align-items: center;
-  min-height: 44px;
-  font-weight: 600;
-  font-size: 15px;
-  background: var(--ui-selected);
-  color: var(--green);
-}
-.safari-actions button:where(:only-child) {
-  background: var(--green);
-  color: white;
-}
-@media (max-width: 530px), (min-width: 761px) and (max-width: 820px), (max-height: 580px) {
-  .map-frame:has(.safari) .compass {
-    display: none;
-  }
-}
-@media (max-height: 580px) {
-  /* Reserve the question's height so the animal stays visible in landscape. */
-  .map-frame:has(.safari) {
-    display: flex;
-    flex-direction: column;
-  }
-  .map-frame:has(.safari) .map-canvas {
-    position: relative;
-    flex: 1;
-  }
-  .map-frame:has(.safari) .release-notice {
-    position: static;
-    order: -1;
-    transform: none;
-    width: 100%;
-    max-width: none;
-    padding: 0;
-    font-size: 13px;
-  }
-  .map-frame:has(.safari) .release-notice button {
-    display: inline;
-  }
-  .safari {
-    position: relative;
-    order: -1;
-    inset: auto;
-    transform: none;
-    width: 100%;
-    border-radius: 0;
-    padding-block: 6px;
-  }
-  .safari h2 {
-    font:
-      600 14px / 1.2 "DM Sans",
-      sans-serif;
-    margin-block: 3px 6px;
-  }
-}
-@media (max-height: 580px) and (min-width: 520px) {
-  .safari {
-    display: grid;
-    grid-template-columns: 1fr 206px;
-    align-items: center;
-    padding-right: 48px;
-  }
-  .safari-actions {
-    grid-area: 1 / 2 / 3;
-  }
 }
 .scene-search {
   position: sticky;
@@ -941,17 +802,6 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
   }
   .sidebar-hidden .scene-errors:not(:empty) {
     top: 69px;
-  }
-}
-/* A stale tab may show both messages. Keep the question and exit reachable. */
-.map-frame:has(.safari) .release-notice,
-.map-frame:has(.safari) .scene-errors:not(:empty) {
-  top: auto;
-  bottom: 86px;
-}
-@media (height > 580px) {
-  .map-frame:has(.safari):has(.release-notice) .scene-errors:not(:empty) {
-    bottom: 160px;
   }
 }
 .view-options button {

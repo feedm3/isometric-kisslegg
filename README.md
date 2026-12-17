@@ -51,9 +51,6 @@ and it confirms a newer release.
 The map opens on the Neues Schloss, the street in front of it and the weekly market. Drag, pinch, scroll or use the keyboard and zoom controls. After panning or zooming, copy the address to share the view. The `view=x,y,zoom` query stores the center in native atlas pixels and the zoom level, so another screen opens on the same spot.
 
 Open **Entdecken** to browse scenes. Existing place links such as `#palace` still open their details.
-Choose **Tiersafari starten** or open the [animal quiz](https://isometric-kisslegg.dietenberger.me/#tiersafari)
-for five observation questions. Take as long as you like, even with motion paused.
-Each stop shares its regular scene link. Your score stays in the current round.
 Choose **Optionen → Vollbild** to explore without controls. Tap empty ground or press Escape to bring the controls back.
 Open **Optionen** beside the zoom controls to change the map display. **Ortsnamen** controls
 clickable villages in the overview and smaller settlement labels down to

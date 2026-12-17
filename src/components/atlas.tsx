@@ -1,6 +1,6 @@
 "use client";
 import { BookOpen, Dices, Info, Map as MapIcon, Minus, Plus, X } from "lucide-react";
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { AtlasMap } from "../lib/map";
 import type { MapActivity, SceneBounds } from "../lib/map-activities";
@@ -14,12 +14,10 @@ import { ActivityCaption } from "./activity-caption";
 import { AtlasInfo } from "./atlas-info";
 import { PlaceGuide } from "./place-guide";
 import { RouteTimeline } from "./route-timeline";
-import { Safari, type SafariStep, safariScene } from "./safari";
 import { EditorTools, SceneEditor } from "./scene-editor";
 import { ViewOptions } from "./view-options";
 
 type Fullscreen = { title?: string } | null;
-type WatchedActivity = MapActivity & { safari?: SafariStep };
 
 export default function Atlas({
   sceneBounds,
@@ -54,7 +52,7 @@ export default function Atlas({
   const [waitingTrains, setWaitingTrains] = useState<Set<string>>(new Set());
   const [tracking, setTracking] = useState<Tracking>(false);
   const [fullscreen, setFullscreen] = useState<Fullscreen>(null);
-  const [watchedActivity, setWatchedActivity] = useState<WatchedActivity | null>(null);
+  const [watchedActivity, setWatchedActivity] = useState<MapActivity | null>(null);
   const placeIdeas = useCallback((value: boolean) => {
     api.current?.editor?.setPlacing(value);
     setPlacing(value);
@@ -83,12 +81,12 @@ export default function Atlas({
     setDrawer(true);
     api.current?.focus(id);
   }, []);
-  const openActivity = useCallback((activity: WatchedActivity, moveCamera = true) => {
+  const openActivity = useCallback((activity: MapActivity, moveCamera = true) => {
     if (api.current?.editor) {
       api.current.editor.setPlacing(false);
       setPlacing(false);
     }
-    if (!activity.safari) replaceMapTarget(activity.id);
+    replaceMapTarget(activity.id);
     select(null);
     setWatchedActivity(activity);
     setDrawer(false);
@@ -97,29 +95,6 @@ export default function Atlas({
       host.current?.focus({ preventScroll: true });
     }
   }, []);
-  // Keep the start hash intact until the first question mounts, including
-  // when Strict Mode runs map setup twice.
-  useEffect(() => {
-    if (watchedActivity?.safari) replaceMapTarget(watchedActivity.id);
-  }, [watchedActivity]);
-  const safariVisit = useRef(0);
-  const visitSafari = useCallback(
-    (index = 0, score = 0) => {
-      const map = api.current;
-      if (!map || map.editor) return;
-      openActivity({
-        ...safariScene(map.activities, index),
-        safari: { index, score, key: ++safariVisit.current },
-      });
-    },
-    [openActivity],
-  );
-  const pickActivity = useEffectEvent((activity: MapActivity) => {
-    // Tapping the animal in the question should not end the round.
-    if (watchedActivity?.safari && activity.id === watched) return;
-    openActivity(activity);
-    setFullscreen((mode) => mode && { title: activity.title });
-  });
   const openRegion = useCallback(() => {
     replaceMapTarget("region");
     select(null);
@@ -140,8 +115,7 @@ export default function Atlas({
       const { target, view } = readMapLink(new URL(window.location.href));
       const activity = api.current?.activities.find((entry) => entry.id === target);
       const id = places.find((p) => p.id === target)?.id;
-      if (target === "tiersafari" && !api.current?.editor) visitSafari();
-      else if (activity) openActivity(activity, moveCamera);
+      if (activity) openActivity(activity, moveCamera);
       else if (target === "region") openRegion();
       else if (id) openPlace(id);
       else {
@@ -163,7 +137,10 @@ export default function Atlas({
         sceneBounds,
         initial: target,
         initialView: view,
-        pickActivity,
+        pickActivity: (activity) => {
+          openActivity(activity);
+          setFullscreen((mode) => mode && { title: activity.title });
+        },
         routeChanged: setRoute,
         emptyTap: () => setFullscreen(null),
         village: () => {
@@ -203,7 +180,7 @@ export default function Atlas({
       api.current?.destroy();
       api.current = null;
     };
-  }, [openActivity, openPlace, openRegion, sceneBounds, visitSafari]);
+  }, [openActivity, openPlace, openRegion, sceneBounds]);
   useEffect(() => {
     if (ready) api.current?.showNames(labels);
   }, [ready, labels]);
@@ -359,14 +336,6 @@ export default function Atlas({
               preview={preview}
               dismiss={dismiss}
             />
-          ) : watchedActivity?.safari ? (
-            <Safari
-              key={watchedActivity.safari.key}
-              step={watchedActivity.safari}
-              location={watchedActivity.location}
-              visit={visitSafari}
-              dismiss={dismiss}
-            />
           ) : (
             <ActivityCaption activity={watchedActivity} tracking={tracking} dismiss={dismiss} />
           )}
@@ -479,7 +448,6 @@ export default function Atlas({
           ) : (
             <PlaceGuide
               selected={selected}
-              startSafari={ready && !watchedActivity?.safari ? () => visitSafari() : undefined}
               activities={activities ?? []}
               waitingTrains={waitingTrains}
               tracking={tracking}
