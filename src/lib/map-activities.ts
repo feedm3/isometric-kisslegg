@@ -616,7 +616,8 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
             : {
                 point: id === "eisnase" ? [point[0] - 8, point[1] + 14] : point,
                 zoom: encounterZoom[id] ?? 6,
-                around: dressed ? sceneryBounds : undefined,
+                // The terrier crosses the entire rail, including on narrow phones.
+                around: id === "skatepark" ? bounds : dressed ? sceneryBounds : undefined,
               },
       layer: {
         bounds: [sceneryBounds ?? bounds],

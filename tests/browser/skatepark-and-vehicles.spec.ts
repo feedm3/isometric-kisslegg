@@ -1,4 +1,16 @@
 import { expect, test } from "@playwright/test";
+import { painted } from "./neighbourhood-helpers";
+
+test("the full skateboard run fits on a narrow phone even at the turnaround", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(new Date(0));
+  await page.goto("/#skatepark");
+  // The canvas spans all 48 poses. At second zero the terrier is at the far left.
+  const run = page.locator('canvas[data-map-activity="skatepark"]');
+  await expect.poll(() => painted(run)).toBe(true);
+  await expect(run).toBeInViewport({ ratio: 1 });
+});
 
 test("transparent corners of large sites need no base image or detail", async ({ page }) => {
   const requests: string[] = [];
