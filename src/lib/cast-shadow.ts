@@ -295,7 +295,7 @@ function fillLayers(
 // few vehicles are in sight and their rasters would be large.
 type Raster = { canvas: HTMLCanvasElement; density: number; left: number; top: number };
 const rasters = new Map<number[][], Raster[]>();
-const rasterDensity = 4;
+export const shadowRasterDensity = 4;
 const rasterBudget = 1024 * 1024;
 let rasterSamples = 0;
 
@@ -339,7 +339,7 @@ export function paintShadow(
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = "destination-over";
-  if (density <= rasterDensity && Number.isInteger(x) && Number.isInteger(y)) {
+  if (density <= shadowRasterDensity && Number.isInteger(x) && Number.isInteger(y)) {
     const raster = shadowRaster(shadow, density);
     ctx.drawImage(raster.canvas, x + raster.left, y + raster.top);
   } else {

@@ -1266,6 +1266,13 @@ The soft rim is 0.8 native pixels drawn as stacked outlines.
 - Up to four samples per native pixel, `paintShadow` copies one raster per
   solid and heading, shared by every actor (1 MiB of samples at most). A
   turning car repaints with one blit. Closer views fill the outlines directly.
+  When a vehicle crosses a second foreground mask at the same heading,
+  [the model painter](../src/lib/model-art.ts) saves one full-size copy of
+  the body, tint and shadow before cutting. Each subsequent pose applies
+  its own mask to a fresh copy. The painter drops the saved canvas when
+  the artwork, column, shadow or density changes, clipping ends or the
+  vehicle leaves the view. Outside the yard, trains cut the shadow and body
+  separately and cannot use this combined image.
 - Story vehicles in looping scenes (shopping trips, the pizza delivery,
   resident drives, parked cars and the concrete mixers) use the same solids.
   `cast_frames.arrange` puts the whole frame of each vehicle in front of its

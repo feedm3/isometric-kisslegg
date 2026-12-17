@@ -1,4 +1,4 @@
-import { type CastShadow, paintShadow, shadowBounds } from "./cast-shadow";
+import { type CastShadow, paintShadow, shadowBounds, shadowRasterDensity } from "./cast-shadow";
 import { fetchMapAsset } from "./map-asset";
 import { loadMapTexture, type MapTexture } from "./map-texture";
 import { blockSprite } from "./sprite-occlusion";
@@ -98,6 +98,11 @@ export function modelPainter(
   let mask: HTMLCanvasElement | undefined;
   let revision = 0;
   let currentImage: ModelImage | undefined;
+  // A vehicle can cross dozens of foreground masks without turning. Keep
+  // just its current full-resolution body, tint and shadow, before the cut.
+  let unmasked: HTMLCanvasElement | undefined;
+  let lastCast: CastShadow | undefined;
+  let lastColumn: number | undefined;
 
   function base(frame: number) {
     if (canvas.width !== cell || canvas.height !== cell) {
@@ -131,11 +136,23 @@ export function modelPainter(
     const density = Math.min(artDensity, Math.max(baseDensity, Math.ceil(requested)));
     if (previous === frame && samples === density && lastDetail === detail?.path) return;
     if (lastDetail !== detail?.path) currentImage = undefined;
+    const cast = shadow?.(frame, pose);
+    // At low densities paintShadow already reuses a small shared raster.
+    const sameHeading =
+      detail?.clipped &&
+      cast &&
+      density > shadowRasterDensity &&
+      currentImage &&
+      samples === density &&
+      lastCast === cast &&
+      lastColumn === detail.column;
+    if (!sameHeading) unmasked = undefined;
+    lastCast = cast;
+    lastColumn = detail?.column;
     lastDetail = detail?.path;
     previous = frame;
     samples = density;
     const generation = ++revision;
-    const cast = shadow?.(frame, pose);
     if (!detail) {
       ground(frame, cast);
       return;
@@ -174,20 +191,38 @@ export function modelPainter(
       }
       canvas.style.boxSizing = "border-box";
       canvas.style.padding = `${padY - top}px ${padX - right}px ${padY - bottom}px ${padX - left}px`;
-      ctx.drawImage(
-        image,
-        (detail?.column ?? 0) * sourceWidth,
-        0,
-        sourceWidth,
-        image.height,
-        ox,
-        oy,
-        pw,
-        ph,
-      );
-      // The foreground cut below removes the hidden body and its shadow alike.
-      tint();
-      if (cast) paintShadow(ctx, cast, density, ox + pw / 2, oy + ph / 2);
+      if (unmasked) {
+        ctx.drawImage(unmasked, 0, 0);
+      } else {
+        ctx.drawImage(
+          image,
+          (detail?.column ?? 0) * sourceWidth,
+          0,
+          sourceWidth,
+          image.height,
+          ox,
+          oy,
+          pw,
+          ph,
+        );
+        tint();
+        if (cast) paintShadow(ctx, cast, density, ox + pw / 2, oy + ph / 2);
+        // Wait for a second pose so isolated clips and turns need no copy.
+        if (sameHeading) {
+          const copy = document.createElement("canvas");
+          copy.width = cw;
+          copy.height = ch;
+          const buffer = copy.getContext("2d");
+          if (buffer) {
+            buffer.drawImage(canvas, 0, 0);
+            unmasked = copy;
+            copy.addEventListener("contextlost", () => {
+              if (unmasked === copy) unmasked = undefined;
+            });
+          }
+        }
+      }
+      // Always cut the current pose, including its shadow.
       if (detail?.clipped) {
         mask ??= document.createElement("canvas");
         if (mask.width !== cell || mask.height !== cell) mask.width = mask.height = cell;
@@ -230,6 +265,7 @@ export function modelPainter(
     if (canvas.width !== cell || canvas.height !== cell) canvas.width = canvas.height = cell;
     canvas.style.padding = "";
     mask = undefined;
+    unmasked = undefined;
     currentImage = undefined;
   }
   return Object.assign(paint, { release });

@@ -18,7 +18,7 @@ const scenarios = [
   ["park", "1941,1051,5.5", ".party-guest", 30],
   ["station", "1046,-89,6", ".train-car", 17],
   ["school", "3147,879,6", ".schoolyard-person", 17],
-  ["road", "8161,5272,6", ".road-vehicle", 17],
+  ["road", "8190,5290,6", ".road-vehicle", 17],
 ];
 if (selectedScene && !scenarios.some(([name]) => name === selectedScene)) {
   throw Error(`Unknown scene: ${selectedScene}`);

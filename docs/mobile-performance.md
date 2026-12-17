@@ -208,6 +208,10 @@ until idle. All assets come from a local server.
 | Schoolyard | `3147,879,6` | 2.75 |
 | Wangener Straße | `8161,5272,6` | 2.75 |
 
+These are the original measurement positions. With the revised traffic
+schedule, the road trial starts at `8190,5290,6` to keep a moving vehicle
+on Wangener Straße in the initial viewport at phase zero.
+
 - The frame gaps measure successive animation callbacks in milliseconds.
   The p95 is calculated separately for each run. Callbacks do not establish
   which frames the device compositor presented.
@@ -227,3 +231,43 @@ until idle. All assets come from a local server.
 
 These are desktop browser profiles on macOS. Physical iPhone frame presentation,
 thermal throttling, battery cost and GPU memory remain unmeasured.
+
+## Reusing vehicle artwork in 0.38.1
+
+We compared the same local export (`662e8df1`) with the vehicle copy disabled
+and enabled. Both groups used Playwright script interception. The control
+forced `sameHeading` in [model-art.ts](../src/lib/model-art.ts) to false.
+Each pair of medians comes from six fresh contexts in the order off, on,
+on, off, off, on. Profiles were Chromium 159 (Pixel 7, 4× CPU slowdown)
+and WebKit 27.2 (iPhone 13) on a shared Mac.
+
+| Station pinch at phase zero | Gaps over 33.4 ms | p95 gap, ms | Longest gap, ms |
+| --- | ---: | ---: | ---: |
+| Chromium | 31 → 16 | 83.3 → 66.7 | 83.3 → 83.3 |
+| WebKit | 13 → 8 | 65 → 45 | 105 → 82 |
+
+Only the incoming bodo coach regularly changed masks in this view. The ICE
+and Arverio were stopped. WebKit varied from 5 to 13 long gaps without reuse
+and 4 to 9 with it. These samples do not predict frame rates on a phone.
+The benchmark counts attached canvases. The extra detached copy costs
+four bytes per pixel, about 4.7 MiB for that detailed coach. It is released
+when the heading changes or the coach leaves the close view.
+
+For the road checks we advanced the clock by 50 ms on each of 50 animation
+frames after network idle. Chromium's main-thread task time includes all
+page work and the counters for shadow fills and foreground cuts.
+
+| Camera and start time | Shadow fills | Mask cuts | Task time, ms |
+| --- | ---: | ---: | ---: |
+| Car, `1950,1156,6`, 370.7 s | 216 → 16 | 27 → 27 | 219 → 160 |
+| Truck, `-7280,2305,6`, 310.7 s | 312 → 16 | 39 → 39 | 511 → 370 |
+
+Both roads already ran at display rate. These straight, partly hidden
+sections favour reuse. A turn, a different model column or an uninterrupted
+view of the vehicle gives no such saving. Walkers, cyclists and ducks have
+no separately painted vehicle shadow and skip this cache.
+
+Across both engines we compared canvas pixel hashes, dimensions and positions
+with 0.38.0 at 14 station times at zooms 3.5 and 6, including 719.99 and
+0.01 seconds, and nine times each for a car, truck, pizza delivery and
+concrete mixer at zoom 6. All 128 comparisons matched within each engine.
