@@ -21,7 +21,7 @@ class ConferenceTests(unittest.TestCase):
 
         adult = extent(person, 0, 0, 3)[1]
         self.assertAlmostEqual(extent(speaker, 0)[1] / adult, 1, delta=0.07)
-        self.assertTrue(0.43 < extent(beaver, 3)[1] / adult < 0.55)
+        self.assertTrue(0.43 < extent(beaver, 4)[1] / adult < 0.55)
         self.assertTrue(0.6 < extent(lectern, 0, 0)[1] / adult < 0.75)
         self.assertTrue(3.6 < extent(press_van)[0] / SCALE < 4.8)
 
@@ -39,6 +39,29 @@ class ConferenceTests(unittest.TestCase):
         self.assertGreater(centres[0] - min(centres), 2)
         self.assertAlmostEqual(centres[0], centres[-1], delta=0.1)
 
+    def test_surprise_entrance_and_head_first_escape(self):
+        poses = list(frames(KEY))
+        fps = len(poses) / LOOPS[KEY]["routes"][0]["period"]
+        teeth, paddle, fur = "#fff8d7", "#4e302a", "#763818"
+
+        def columns(t, colour):
+            return np.where(painted(poses[round(t * fps)], colour))[1]
+
+        # No telltale paw or tail during the speech or the reset.
+        for i, pose in enumerate(poses):
+            if i / fps <= 1.5 or i / fps >= 8.5:
+                for colour in (teeth, paddle, fur):
+                    self.assertFalse(painted(pose, colour).any(), (i, colour))
+        self.assertTrue(len(columns(2, teeth)))
+        self.assertFalse(len(columns(2, paddle)))
+        self.assertFalse(len(columns(3.5, "#ffdb89")))
+        self.assertGreater(columns(2, teeth).min(), columns(3.25, teeth).max())
+        self.assertLess(columns(4, teeth).max(), columns(4, paddle).min())
+        self.assertGreater(columns(7.5, teeth).min(), columns(7.5, paddle).max())
+        self.assertGreater(columns(7.75, teeth).min(), columns(7.5, teeth).max())
+        self.assertFalse(len(columns(8, teeth)))
+        self.assertTrue(len(columns(8, paddle)))
+
     def test_teeth_reach_the_cut_and_the_worker_replaces_the_fallen_lectern(self):
         loop = LOOPS[KEY]
         route = loop["routes"][0]
@@ -50,7 +73,7 @@ class ConferenceTests(unittest.TestCase):
             frame = poses[round(second * len(poses) / route["period"])]
             return np.argwhere(painted(frame, colour)) / density
 
-        for t in (2, 3, 4, 5, 5.5):
+        for t in (4, 4.5, 5, 5.5, 5.875):
             teeth = ink(t, "#fff8d7").mean(axis=0)
             cut = ink(t, "#ffdb89")
             self.assertLess(np.linalg.norm(cut - teeth, axis=1).min(), 0.4, t)

@@ -152,7 +152,7 @@ def banner(p):
     label(p, "Biberproblem gelöst!", -2.28, -10.46, 15, 2.01, "#134629")
 
 
-def portrait(p, center, surprise):
+def portrait(p, center, surprise, speaking):
     """The contributor's portrait, facing the press, then looking down at the bite."""
     # Snap the face as one unit so the pupils don't change shape as he walks.
     x0, y0 = (round(value * p.d) / p.d for value in center)
@@ -178,6 +178,9 @@ def portrait(p, center, surprise):
     p.oval(*at(-0.1, y + 0.27), 0.16, 0.12, "#db7850", 1.56)
     if surprise > 0.5:
         p.oval(*at(-0.08, -4.69), 0.13, 0.15, "#823d32", 1.44)
+    elif speaking:
+        p.oval(*at(-0.1, -4.76), 0.3, 0.23, "#823d32", 1.44)
+        p.line([at(-0.3, -4.88), at(0.1, -4.88)], PAPER, 0.1, 1.45)
     else:
         p.oval(*at(-0.1, -4.79), 0.42, 0.17, "#993e30", 1.44)
         p.line([at(-0.42, -4.84), at(-0.1, -4.77), at(0.22, -4.84)], PAPER, 0.13, 1.45)
@@ -192,8 +195,8 @@ def speaker(p, t):
     step_aside = window(t, 6.7, 8.56, 10.36, 11.91)
     at = person(
         p,
-        1.14 - 2.67 * step_aside,
-        -0.07 - 0.31 * step_aside,
+        0.62 - 2.32 * step_aside,
+        1.77 - 2.15 * step_aside,
         3,
         hands=(None, None),
         lean=0.36 * surprise - 0.18 * wave,
@@ -227,7 +230,8 @@ def speaker(p, t):
         p.oval(*bead, 0.13, 0.13, "#fff191", 1.2)
     p.oval(*chain[2], 0.35, 0.35, GOLD, 1.12)
     p.oval(*chain[2], 0.19, 0.19, "#a7660b", 1.14)
-    portrait(p, (at(0, -5)[0], at(0, 0)[1]), surprise)
+    speaking = 0.25 < t < 5.9 and math.sin(13 * t) > 0 and not 2.1 < t < 2.6
+    portrait(p, (at(0, -5)[0], at(0, 0)[1]), surprise, speaking)
 
 
 def lectern(p, x, y, tip=0, notch=0, mic=False):
@@ -362,50 +366,116 @@ def press(p, t):
             )
 
 
+def thicket(p):
+    """The low hedge in front of the spare lecterns hides even the paddle."""
+    p.ground(4.9)
+    for x, y, r in ((10.8, 3.2, 1.9), (13, 2.8, 2.35), (15.36, 3.1, 1.88)):
+        p.oval(x, y, r + 0.25, r, "#354f32", 0.45)
+        p.oval(x - 0.1, y - 0.45, r, r * 0.85, "#527439", 0.69)
+        for i in range(7):
+            a = i * 2.4
+            dx, dy = math.cos(a) * r * 0.68, math.sin(a) * r * 0.63
+            p.oval(x + dx, y + dy - 0.46, 0.65, 0.51, "#658643", 0.76)
+            p.oval(x + dx - 0.18, y + dy - 0.71, 0.31, 0.16, "#9fae51", 0.84)
+
+
 def beaver(p, t):
-    # Follow the broken timber, back up as the replacement arrives.
-    away = window(t, 6.12, 7.85, 9.75, 11.96)
-    bite = window(t, 0.9, 2.1, 6.3, 7.3)
+    if t <= 1.5 or t >= 8.5:
+        return
+    # Peek out, hold the pose, then scurry to the stem.
+    peek = ease(t, 1.5, 2.12)
+    approach = ease(t, 2.5, 3.75)
+    recoil = ease(t, 6, 6.62)
+    escape = ease(t, 7.25, 8.75)
+    bite = window(t, 3.62, 3.88, 5.95, 6.25)
     gnaw = math.sin(5 * math.pi * t) * bite
-    x = 2.05 + 2.86 * away - 0.26 * bite + 0.11 * gnaw
-    y = 3.0 + 2.46 * away
+    stride = math.sin(math.tau * (2 * approach + 3 * escape))
+    x = 12.1 - 3.14 * peek - 6.41 * approach + 1.7 * recoil + 9 * escape
+    y = 3.64 + 0.5 * peek - 1.14 * approach + 1.14 * recoil - 0.5 * escape
     p.ground(y)
-    tail = x + 3.46
+
+    # Pivot around the planted hind feet. The paddle sweeps behind the body
+    # while the face turns through a front view towards the hedge.
+    turn = math.pi * ease(t, 6.88, 7.5)
+    side, front = math.cos(turn), math.sin(turn)
+
+    def tail(u, v):
+        return x + u * side, y + v - u * 0.59 * front + 0.05 * u * stride
+
     p.poly(
         [
-            (x + 1.4, y - 0.85),
-            (tail, y - 0.64),
-            (tail + 1.17, y - 0.12),
-            (tail + 1.06, y + 0.28),
-            (tail, y + 0.45),
-            (x + 1.32, y - 0.24),
+            tail(0.64, -0.85),
+            tail(2.7, -0.64),
+            tail(3.87, -0.12),
+            tail(3.76, 0.28),
+            tail(2.7, 0.45),
+            tail(0.56, -0.24),
         ],
         "#4e302a",
         0.14,
     )
     for i in range(3):
+        u = 2.05 + i * 0.52
+        p.line([tail(u, -0.55), tail(u + 0.46, 0.18)], "#997056", 0.1, 0.16)
+    bounce = 0.19 * abs(stride)
+    p.oval(x, y - 1.11 - bounce, 1.52 - 0.36 * front, 1.16, "#763818", 0.38)
+    p.oval(x - 0.17 * side, y - 1.27 - bounce, 1.23, 1, "#a45b2a", 0.49)
+    for foot in (-1, 1):
+        p.oval(
+            x + foot * (0.65 + 0.36 * stride),
+            y - 0.14 - 0.14 * max(0, foot * stride),
+            0.48,
+            0.22,
+            WOOD,
+            0.14,
+        )
+    lift = window(t, 1.8, 2.12, 2.5, 2.88) + recoil - escape
+    head = y - 1.9 + 0.31 * bite + 0.11 * gnaw - 0.39 * lift - bounce
+    hx = x - 0.98 * side + 0.11 * gnaw
+    p.oval(hx, head, 1.05, 0.91, CHESTNUT, 0.67)
+    for eye in (-1, 1):
+        if eye * side < -0.6:
+            continue
+        ear = hx + eye * (0.57 + 0.12 * front)
+        p.oval(ear, head - 0.68, 0.34, 0.34, WOOD, 0.72)
+        p.oval(ear, head - 0.68, 0.17, 0.17, "#d98d51", 0.74)
+        pupil = hx - 0.49 * side + eye * 0.46 * front
+        if 2.25 <= t < 2.375:
+            p.line(
+                [(pupil - 0.24, head - 0.25), (pupil + 0.21, head - 0.25)],
+                "#191417",
+                0.13,
+                0.81,
+            )
+            continue
+        p.oval(pupil, head - 0.25, 0.19, 0.19, "#191417", 0.81)
+        p.oval(pupil - 0.05, head - 0.31, 0.055, 0.055, PAPER, 0.85)
+    p.oval(hx - 0.75 * side, head + 0.21, 0.53, 0.41, "#d78d52", 0.71)
+    p.oval(hx - 1.14 * side, head + 0.02, 0.22, 0.17, "#201914", 0.75)
+    mouth = hx - side
+    for dx in (-0.12, 0.12):
         p.line(
-            [(tail - 0.65 + i * 0.52, y - 0.55), (tail - 0.19 + i * 0.52, y + 0.18)],
-            "#997056",
-            0.1,
+            [(mouth + dx, head + 0.42), (mouth + dx - 0.08 * side, head + 0.86)],
+            "#fff8d7",
+            0.19,
+            0.61,
+        )
+    if t >= 6:
+        p.line(
+            [(mouth - 0.67, head + 0.99), (mouth + 0.63, head + 0.54)], OAK, 0.38, 0.6
+        )
+        p.line(
+            [(mouth - 0.72, head + 0.88), (mouth + 0.57, head + 0.43)],
+            LIGHT,
             0.16,
+            0.66,
         )
-    p.oval(x + 0.76, y - 1.11, 1.52, 1.16, "#763818", 0.38)
-    p.oval(x + 0.59, y - 1.27, 1.23, 1, "#a45b2a", 0.49)
-    p.oval(x + 0.5, y - 0.14, 0.7, 0.22, WOOD, 0.14)
-    head = y - 1.9 + 0.31 * bite + 0.11 * gnaw - 0.43 * away
-    p.oval(x - 0.22, head, 1.05, 0.91, CHESTNUT, 0.67)
-    p.oval(x + 0.35, head - 0.68, 0.34, 0.34, WOOD, 0.72)
-    p.oval(x + 0.35, head - 0.68, 0.17, 0.17, "#d98d51", 0.74)
-    p.oval(x - 0.97, head + 0.21, 0.53, 0.41, "#d78d52", 0.71)
-    p.oval(x - 1.36, head + 0.02, 0.22, 0.17, "#201914", 0.75)
-    p.oval(x - 0.71, head - 0.25, 0.19, 0.19, "#191417", 0.81)
-    p.oval(x - 0.76, head - 0.31, 0.055, 0.055, PAPER, 0.85)
-    for dx in (-1.36, -1.13):
-        p.line(
-            [(x + dx, head + 0.42), (x + dx - 0.08, head + 0.86)], "#fff8d7", 0.19, 0.61
-        )
-    p.line([(x + 0.42, y - 1.22), (x - 0.89, y - 0.65)], "#61371f", 0.35, 0.35)
+    p.line(
+        [(x - 0.34 * side, y - 1.22), (x - (1.65 + 0.25 * stride) * side, y - 0.65)],
+        "#61371f",
+        0.35,
+        0.35,
+    )
 
 
 def repairs(p, t):
@@ -482,10 +552,10 @@ def interview(p, phase):
     lectern(p, 11.28, -0.81, mic=True)
     speaker(p, t)
     press(p, t)
-    cut = ease(t, 1.25, 5.91)
-    tip = 0.46 * ease(t, 2.3, 5.83) + 1.08 * ease(t, 5.9, 6.73)
+    cut = ease(t, 3.75, 5.91)
+    tip = 0.46 * ease(t, 4.75, 5.83) + 1.08 * ease(t, 5.9, 6.73)
     if t < 9.83:
-        # The splintered top falls left and crumbles under the next bite.
+        # The splintered top falls left and breaks up on the grass.
         left = 1 - ease(t, 7.04, 8.35)
         if left:
             lectern(p.scaled(left, 0, 3), 0, 3, tip, cut, True)
@@ -493,9 +563,10 @@ def interview(p, phase):
         lectern(p, 0, 3, mic=True)
     repairs(p, t)
     beaver(p, t)
+    thicket(p)
     p.ground()
-    for i in range(17):
-        start = 1.02 + i * 0.34
+    for i in range(12):
+        start = 3.88 + i * 0.19
         if start <= t < 9.1 + i * 0.13:
             u = ease(t, start, start + 0.82)
             x = 0.25 - (0.76 + i % 5 * 0.58) * u

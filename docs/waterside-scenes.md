@@ -30,8 +30,12 @@ The banner and broadcast van identify the scene throughout the loop.
 
 Rebuild with `.venv/bin/python scripts/map/encounters.py der-biber-sitzt-am-laengeren-hebel`.
 All 96 poses passed the town depth check. Each twelve-second cycle repeats
-60 times per world loop. The lectern breaks at the bite and a worker brings
-a spare. The speaker steps aside on the way in. The [concept illustration](biberproblem.webp) is kept here for reference.
+60 times per world loop. The speaker starts alone at the microphone.
+After 1.5 seconds the beaver peeks out of the hedge by the spare lecterns,
+blinks and runs to the stem. It gnaws from 3.75 seconds until the stem
+snaps at 6 seconds. It turns with a splinter in its teeth and disappears
+tail last by 8.5 seconds. The worker replaces the lectern while the
+speaker steps aside. The [concept illustration](biberproblem.webp) is kept here for reference.
 The map caption shows only the headline.
 
 At 16 samples per native pixel the standing speaker measures 6.56 native
@@ -40,5 +44,7 @@ person. The slightly larger head keeps the round glasses and smile
 readable. The lectern stands 4.25 pixels high, including the sloped desk.
 The van is 14.25 pixels long (3.75 m). The beaver is deliberately enlarged
 to 3.13 pixels high and 6.31 from nose to tail to make the teeth and cut
-visible at phone scale. The [pose tests](../scripts/map/test_beaver_interview.py)
-check that contact, the falling microphone and the replacement.
+visible at phone scale. The hedge spans 8.94 pixels (2.35 m) and its
+foliage covers 4.81 pixels vertically including depth. The
+[pose tests](../scripts/map/test_beaver_interview.py) check the reveal,
+tooth contact, turn, escape, falling microphone and replacement.
