@@ -977,13 +977,50 @@ stands 1.03 m high. The lamb measures 0.83 by 0.67 m. At zoom 6 the animals
 stand about 24 and 16 CSS pixels high. The mower spans 0.75 m. The flower
 and floating question mark are enlarged for legibility.
 
+## Skatepark and Zaisenhofen vehicle rows
+
+After the regional survey bake, run these from the checkout.
+
+```sh
+.venv/bin/python scripts/map/skatepark.py
+.venv/bin/python scripts/map/encounters.py skatepark
+.venv/bin/python scripts/map/vehicle_yard.py
+```
+
+The ramps and vehicle rows use the solar park’s viewport loading and
+2× base images. At close zoom the browser replaces them with 8× tiles.
+Check the quarter pipe at `?view=4958,904,8` and the red car beside
+Wangener Straße at `?view=7307.64,4618.31,8`. Rebuild the guide pictures
+with `pnpm review:run node scripts/scene-previews.mjs skatepark` between
+the first and second exports.
+
+The bright riding surface at atlas y = 905 measures 13.5 native pixels
+in the base image and 14 in detail. The 4.2 m lip spans 15.15 native
+pixels, or 121 CSS pixels at zoom 6. The grey estate at (7093.68, 4616.97)
+spans 17 native pixels in both tiers, or 136 CSS pixels at the same zoom.
+Its 4.4 m body and 1.3 m bumper project to 17.08 native pixels at 28°.
+The 146 vehicles leave gaps at entrances. The western hall carries eight
+additional groups of photovoltaic modules.
+
+The terrier rides a 0.88 m board along a 2.39 m rail, 0.44 m above
+the pad, and flips the deck on the return. The 48 frames repeat every
+six seconds, 120 times per world loop. Paws to helmet measure 0.83 m,
+about 20 CSS pixels at zoom 6 against a 43-pixel adult. The helmet,
+wheels and sparks are enlarged for readability.
+
 ## Supermarket forecourts
 
 After building the town height and depth caches, prepare the regional survey
 archives and run `.venv/bin/python scripts/map/shopping.py`. The generator fits
 rows and entrances in local metres for Feneberg, Netto, EDEKA Hammer and ALDI
 SÜD. EDEKA now occupies the north end of the shared lot at Erlenweg 1.
-Netto stands to the east and Rossmann to the south. The former shop across
+Netto stands to the east. At the south end, the 30 × 26 m Rossmann
+faces the EDEKA drinks market across two rows of eight parking spaces.
+Four parked cars from the west rows now occupy this aisle. A 23.7 m
+noise barrier closes the Buchenweg end. The front including its plinth
+measures 10.25 native pixels in detail and about 10 in the base image
+at x = 5168.48 (3.42 m, about 82 CSS pixels at zoom 6).
+The former shop across
 Erlenweg stays in the survey without a shopping scene. Survey depth
 clips the cars, shoppers and fittings against buildings and tree crowns.
 Each forecourt customer drives from a reserved waiting bay to its own shopping

@@ -7,6 +7,7 @@ const beaver = "der-biber-sitzt-am-laengeren-hebel";
 // Published colours: the painters' poster tones after the atlas light grade
 // (`sun.tones` in scripts/map/sun.py).
 const details = [
+  ["skatepark", "Sitz, Platz, Kickflip!", [246, 123, 55]], // terrier’s helmet
   ["schafweide", "Ein Lamm macht Freudensprünge", [254, 244, 213]],
   ["rasenmaeher", "Mäh gegen Maschine", [245, 112, 66]],
   [beaver, "Biberproblem gelöst!", [232, 44, 72]], // red microphone

@@ -85,6 +85,17 @@ and equipment are estimates. The lamb’s jump and mower gag are original fictio
 No imagery is distributed.
 © OpenStreetMap contributors · Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0
 
+### Skatepark and Zaisenhofen vehicle rows
+
+The 17 December 2026 revision uses LGL DOP20 cells 566-5292 and 566-5291
+for the skatepark layout on Gebrazhofer Straße, the rows of cars along
+Wangener Straße and the photovoltaic groups on the western hall.
+Google Maps satellite views served as a visual cross-check. The imagery
+dates were unavailable. Ramp profiles, railings, vehicle types, colours,
+occupancy and module divisions are illustrative. The skateboarder and
+terrier are original fiction. No aerial photographs are distributed.
+© OpenStreetMap contributors · Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0
+
 ### Supermarket forecourts
 
 The store names and services were checked on the branch pages on 2 December 2026.
@@ -92,7 +103,10 @@ Feneberg lists a bakery and rapid charging. The Siemensstraße branch is ALDI S�
 The 17 December 2026 revision follows the operator’s current address at Erlenweg 1.
 Local information identifies the vacant former market across Erlenweg and
 confirms Netto on the east side of the lot. The contributor’s aerial view
-guides the new north and south buildings and their roof arrays. The LGL
+guides the new north and south buildings and their roof arrays. Local
+observations identify the EDEKA drinks market opposite Rossmann and the
+noise barrier at the Buchenweg end of the parking aisle. The drinks market
+uses LGL LoD2 buildings 2745398742 and 26209918. The LGL
 photograph shows construction. Heights, glazing and door locations are
 illustrative. [Feneberg](https://www.feneberg.de/maerkte-service/markt/feneberg-kisslegg/) · [Netto](https://www.netto-online.de/filialen/kisslegg/erlenweg-3/7949) · [ALDI SÜD](https://www.aldi-sued.de/filialen/l/kisslegg/siemensstrasse-5/bl91) · [EDEKA Hammer, Erlenweg 1](https://www.edeka.de/maerkte/035375/)
 

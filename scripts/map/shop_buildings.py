@@ -293,18 +293,43 @@ def rossmann(faces):
     side.panel(-62, -36, 16.4, 17.15, "ab4139")
     side.glazing(-44, -36.5, 12.5, 16.25, 6)
     rear = Wall(faces, south=-62)
-    rear.cladding(-56, -2, 12.0, roof, "ddd9cd")
-    rear.panel(-56, -2, 16.4, 17.15, "bd4840")
-    rear.panel(-18, -15, 12.2, 15.6, "797f80")
-    rectangle(faces, -56, -62, 54, 26, lambda x, y: roof, "e3dfd1")
+    rear.cladding(-56, -26, 11.6, roof, "ddd9cd")
+    rear.panel(-56, -26, 16.4, 17.15, "bd4840")
+    rear.panel(-30, -27, 12.2, 15.6, "797f80")
+    rectangle(faces, -56, -62, 30, 26, lambda x, y: roof, "e3dfd1")
     for x in (-54, -39.5):
         for y in (-60, -49):
             pv_field(faces, x, y, 12, 5, roof)
     for x in (-48, -34):
         roof_light(faces, x, -50, lambda u, v: roof)
-    rectangle(faces, -24, -61, 21, 24, lambda x, y: roof + 0.05, "bcbcb1")
-    for x in (-21, -17, -13):
-        roof_light(faces, x, -41, lambda u, v: roof + 0.05)
+
+
+def beverage_market(faces):
+    # LoD2 2745398742 and 26209918. Retain the pitched canopy to the west
+    # and south. Two narrow light strips interrupt the darker flat roof.
+    rectangle(faces, 0.75, -63.5, 25.55, 34, lambda x, y: 18.86, "656669")
+    for y in (-57, -44):
+        rectangle(faces, 0.75, y, 25.55, 0.72, lambda x, y: 18.93, "d6d4c9")
+    front = Wall(faces, west=-2.32)
+    front.cladding(-63.5, -29.45, 12.4, 16.92, "d4cfc1")
+    front.glazing(-53, -37, 12.98, 15.42, 12)
+    front.doors(12.65, -44.8)
+    front.panel(-56, -34, 15.58, 16.4, "305987")
+    front.panel(-56, -34, 16.4, 16.63, "f3c94c")
+
+
+def sound_barrier(faces):
+    # Only the Buchenweg end is closed. Leave the north approach open.
+    west, east, y = -26, -2.3, -62
+    screen = Wall(faces, south=y)
+    screen.panel(west, east, 12.12, 15.54, "4c5357")
+    screen.panel(west, east, 12.12, 12.92, "9e9c90")
+    for z in np.arange(13.24, 15.5, 0.38):
+        screen.panel(west, east, z, z + 0.04, "656f72")
+    for x in np.linspace(west, east - 0.14, 9):
+        screen.panel(x, x + 0.14, 12.78, 15.54, "838988")
+    Wall(faces, west=west).panel(y, y + 0.32, 12.12, 15.54, "454a4e")
+    rectangle(faces, west, y, east - west, 0.32, lambda x, y: 15.54, "979b99")
 
 
 def edeka(faces, _axes):
@@ -357,6 +382,8 @@ def edeka(faces, _axes):
     for x in (-14, -5, 4):
         roof_light(faces, x, 48.1, lambda u, v: roof)
     rossmann(faces)
+    beverage_market(faces)
+    sound_barrier(faces)
 
 
 def building_mesh(key, axes):

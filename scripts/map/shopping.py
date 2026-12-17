@@ -109,9 +109,15 @@ SITES = {
         "colours": ("245487", "ffe04f"),
         "carts": (-22, 26.1),
         "flowers": (-12, 27.1),
-        "rows": [(-51, -17, "120314200000"), (-39.5, -17, "310201340000")],
-        # Extend the paved apron over the former grass strip to the west.
-        "apron": (-55, -29, -36, 19),
+        "rows": [
+            (-51, -17, "120314200000"),
+            (-39.5, -17, "310201340000"),
+            (-22, -60, "00000000"),
+            (-9.6, -60, "00000000"),
+        ],
+        # Spread four of the parked cars into the south aisle by Buchenweg.
+        "relocated": {(0, 1): (2, 6), (0, 4): (3, 3), (1, 0): (3, 5), (1, 3): (2, 2)},
+        "aprons": [(-55, -29, -36, 19), (-26, -62, -2, -23)],
         "arrival": [(-45.2, 20.8), (-45.2, 11.5)],
         "visitor_bays": {"customer": (0, 10), "errand": (1, 9), "waiting": (0, 8)},
         "customer_timetable": (120, 35),
@@ -272,9 +278,8 @@ class Court:
         self.face([(x + u + 0.36, y + v + 0.28, 0.08) for u, v in contour], "585449")
 
     def furnish(self):
-        if apron := self.site.get("apron"):
+        for west, south, east, north in self.site.get("aprons", ()):
             # Subdivide on sloping ground. Keep the paint below the bay markings.
-            west, south, east, north = apron
             for x in range(west, east, 2):
                 for y in range(south, north, 2):
                     end = min(x + 2, east)

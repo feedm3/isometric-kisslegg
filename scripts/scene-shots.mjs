@@ -13,6 +13,12 @@ export const sceneShots = {
     offsetX: -11,
     captureTime: new Date(5350),
   },
+  skatepark: {
+    selector: 'canvas[data-map-activity="skatepark"]',
+    width: 340,
+    offsetY: 10,
+    captureTime: new Date(1500),
+  },
   rasenmaeher: {
     selector: 'canvas[data-map-activity="rasenmaeher"]',
     width: 335,

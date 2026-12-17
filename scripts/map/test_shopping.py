@@ -63,6 +63,21 @@ class PaintedForecourts(unittest.TestCase):
                         self.sample("edeka", x, y, detail=detail), (62, 80, 97, 255)
                     )
 
+    def test_buchenweg_parking_aisle_ends_at_the_noise_barrier(self):
+        for detail in (False, True):
+            with self.subTest(detail=detail):
+                # The old Rossmann roof covered this aisle beside the drinks market.
+                for x, y in ((5142.91, 1273.6), (5159.45, 1289.08)):
+                    self.assertEqual(
+                        self.sample("edeka", x, y, detail=detail), (196, 190, 174, 255)
+                    )
+                r, g, b, a = self.sample("edeka", 5168.48, 1296.8, detail=detail)
+                self.assertEqual(a, 255)
+                self.assertTrue(r < g < b < 95)
+                r, _, b, a = self.sample("edeka", 5181.95, 1249.85, detail=detail)
+                self.assertEqual(a, 255)
+                self.assertGreater(b - r, 65)  # Blue band above the doors.
+
     def test_netto_gable_meets_the_roof(self):
         # Trace the formerly open wedge from the right eave towards the ridge.
         for x, y in (

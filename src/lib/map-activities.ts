@@ -8,9 +8,11 @@ import discoveries from "../data/resident-discoveries.json";
 import residentDrives from "../data/resident-drives.json";
 import runs from "../data/runs.json";
 import shopping from "../data/shopping.json";
+import skatepark from "../data/skatepark.json";
 import solar from "../data/solar-field.json";
 import wall from "../data/spital-wall.json";
 import station from "../data/station.json";
+import yard from "../data/vehicle-yard.json";
 import venues from "../data/venues/venue-views.json";
 import { arrival } from "./arrival";
 import { flockBounds, flockView } from "./bird-flight";
@@ -93,6 +95,7 @@ export type RegisteredActivity = MapActivity & {
 
 const encounterZoom: Record<string, number> = {
   rasenmaeher: 7.25,
+  skatepark: 7,
   schafweide: 6.5,
   torflore: 5,
   "platsch-am-obersee": 5.75,
@@ -100,6 +103,17 @@ const encounterZoom: Record<string, number> = {
 };
 
 export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
+  const places = [
+    ["solarpark", "Solarpark am Waldrand", "Östlich von Kißlegg", "solar-field", solar],
+    ["skaterampen", "Skaterampen", "Gebrazhofer Straße", "skatepark", skatepark],
+    [
+      "fahrzeugreihen",
+      "Fahrzeugreihen am Kreisverkehr",
+      "Zaisenhofen · Wangener Straße",
+      "vehicle-yard",
+      yard,
+    ],
+  ] as const;
   const followZoom = 3.5;
   const residentLayer: StreetLayer = {
     load: async (...args) => (await import("./atlas-residents")).atlasResidents(...args),
@@ -290,21 +304,23 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
   ] as const;
   return [
     ...discoveries.map((site) => ({ ...residentDiscovery(site), layer: residentLayer })),
-    {
-      id: "solarpark",
-      title: "Solarpark am Waldrand",
-      location: "Östlich von Kißlegg",
+    ...places.map(([id, title, location, directory, scene]) => ({
+      id,
+      title,
+      location,
       ambient: true,
       minor: true,
-      view: { bounds: solar.bounds },
+      // The terrier already represents the skatepark in the surprise picker.
+      excludeFromSurprise: id === "skaterampen",
+      view: { bounds: scene.bounds },
       layer: {
-        bounds: [solar.bounds],
-        minZoom: placeZoom(solar.bounds),
+        bounds: [scene.bounds],
+        minZoom: placeZoom(scene.bounds),
         load: async (pane: HTMLElement, signal: AbortSignal) =>
-          (await import("./static-scenery")).staticScenery(pane, signal, "solar-field", solar),
-        error: "Der Solarpark konnte nicht geladen werden.",
+          (await import("./static-scenery")).staticScenery(pane, signal, directory, scene),
+        error: `Die Ansicht „${title}“ konnte nicht geladen werden.`,
       },
-    },
+    })),
     {
       id: "spitalmauer",
       title: "Die alte Spitalmauer",
@@ -564,6 +580,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       ambient: ![
         beaverInterview,
         "rasenmaeher",
+        "skatepark",
         "schlossstoerche",
         "apfel-im-hut",
         "platsch-am-obersee",

@@ -36,6 +36,8 @@
       "!src/data/scene-dressing.json",
       "!src/data/spital-wall.json",
       "!src/data/solar-field.json",
+      "!src/data/skatepark.json",
+      "!src/data/vehicle-yard.json",
       "!src/data/atlas-residents.json",
       "!src/data/resident-discoveries.json",
       "!src/data/resident-art.json",

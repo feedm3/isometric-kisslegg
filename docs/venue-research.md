@@ -41,4 +41,10 @@ Feneberg lists its Kißlegg branch at **Pfarrer-Lohr-Straße 1**, with a bakery,
 
 ### Supermarket parking
 
+The contributor’s closer view of Buchenweg places Rossmann west of a
+second parking aisle. Local information identifies the building to its east
+as the EDEKA drinks market and the dark strip along Buchenweg as a noise
+barrier. Google Maps satellite imagery shows the gap. Its place labels
+do not establish the current tenants. The wall height is an estimate.
+
 We checked the four illustrated car parks against the LGL DOP20. At Netto, the paired rows flank the planted central strip. The shopper enters the west aisle and the driver walks through the break in the planting. The Feneberg guest parks in the third space from the south in the west row. The supermarket's own customer uses a separate row. At ALDI and EDEKA, the approach turns from the aisle into a perpendicular bay. The LGL photograph shows the Erlenweg construction site. The updated EDEKA approach follows the western parking rows in the contributor’s more recent aerial view. Both shops use the shared lot east of Erlenweg. Individual spaces and occupancy are illustrative. Outside the supermarkets, the same imagery places the station cars in forecourt bays, the school cars in its eastern parking area, and the Wallmusried cars beside the hangar. The Schloßstraße cars use the separate lot west of the road. [LGL aerial imagery](https://owsproxy.lgl-bw.de/owsproxy/ows/WMS_LGL-BW_ATKIS_DOP_20_C?SERVICE=WMS&REQUEST=GetCapabilities)
