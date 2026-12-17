@@ -9,7 +9,8 @@ type Clip = (
   width: number,
   height: number,
   shifts?: readonly (readonly [number, number])[],
-) => void;
+  prepared?: ImageData,
+) => ImageData | undefined;
 const inPlace = [[0, 0]] as const;
 
 const slots = 128 * 4;
@@ -18,7 +19,10 @@ const partIndex = { rear: 0, coach: 1, front: 2 };
 const available: Record<string, Set<number>> = Object.fromEntries(
   Object.entries(coverage).map(([kind, pages]) => [kind, new Set(pages)]),
 );
-const hidden: Clip = (ctx) => ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+export const hiddenCoach: Clip = (ctx) => {
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  return undefined;
+};
 
 function readPage(buffer: ArrayBuffer, scratch: HTMLCanvasElement) {
   const bytes = new Uint8Array(buffer);
@@ -43,22 +47,25 @@ function readPage(buffer: ArrayBuffer, scratch: HTMLCanvasElement) {
   return (pose: number): Clip | undefined => {
     const variant = variants.getUint16(pose * 2, true);
     if (variant === 0) return undefined;
-    if (variant === 1) return hidden;
+    if (variant === 1) return hiddenCoach;
     const cached = masks.get(variant);
     if (cached) return cached;
     const start = offsets[variant];
     const [x, y, w, h] = bytes.subarray(start, start + 4);
-    const clip: Clip = (ctx, width, height, shifts = inPlace) => {
+    const clip: Clip = (ctx, width, height, shifts = inPlace, prepared) => {
       // The visible artwork is symmetrically cropped around the ground anchor.
       // Map the cropped 2x visibility sample to the actual output backing store.
       if (scratch.width !== w) scratch.width = w;
       if (scratch.height !== h) scratch.height = h;
       const paint = scratch.getContext("2d");
       if (!paint) return;
-      const mask = paint.createImageData(w, h);
-      for (let i = 0; i < w * h; i++) {
-        if (bytes[start + 4 + (i >> 3)] & (1 << (i & 7))) mask.data[i * 4 + 3] = 255;
-      }
+      // Reuse the unpacked bits only within this coach paint. Both passes
+      // still upload to the shared scratch canvas before compositing.
+      const mask = prepared ?? paint.createImageData(w, h);
+      if (!prepared)
+        for (let i = 0; i < w * h; i++) {
+          if (bytes[start + 4 + (i >> 3)] & (1 << (i & 7))) mask.data[i * 4 + 3] = 255;
+        }
       paint.putImageData(mask, 0, 0);
       const scaleX = ctx.canvas.width / (2 * width);
       const scaleY = ctx.canvas.height / (2 * height);
@@ -74,6 +81,7 @@ function readPage(buffer: ArrayBuffer, scratch: HTMLCanvasElement) {
           h * scaleY,
         );
       ctx.restore();
+      return mask;
     };
     masks.set(variant, clip);
     return clip;

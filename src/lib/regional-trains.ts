@@ -1,8 +1,14 @@
-import { coachShadow, paintShadow, shadowBounds, shadowReach } from "./cast-shadow";
+import {
+  type CastShadow,
+  coachShadow,
+  paintShadow,
+  shadowBounds,
+  shadowReach,
+} from "./cast-shadow";
 import { bindActor } from "./map-actor";
 import { tileCoverage } from "./map-footprint";
-import { modelImage } from "./model-art";
-import { railMasks } from "./rail-masks";
+import { modelImage, vehicleArtDensity } from "./model-art";
+import { hiddenCoach, railMasks } from "./rail-masks";
 import type { StationHandoff } from "./station";
 import { groundOrder, type StreetScene, type View } from "./street-sprites";
 import { coachPadding, trainMaskScale, trains } from "./train-routes";
@@ -23,6 +29,7 @@ function ruralCoach(
   masks: ReturnType<typeof railMasks>,
   refresh: () => void,
   handoff: StationHandoff,
+  budget: { pixels: number },
 ) {
   const part = i === 0 ? "rear" : i === train.coaches.length - 1 ? "front" : "coach";
   const canvas = document.createElement("canvas");
@@ -43,9 +50,47 @@ function ruralCoach(
   let paintedSamples = 2;
   let previousMask: ReturnType<typeof masks.at>;
   let previousDensity = 0;
+  let previousCast: CastShadow | undefined;
+  let shadow: HTMLCanvasElement | undefined;
+  function releaseShadow() {
+    previousCast = undefined;
+    if (!shadow) return;
+    budget.pixels += shadow.width * shadow.height;
+    shadow.width = shadow.height = 1;
+    shadow = undefined;
+  }
+
+  function drawShadow(cast: CastShadow, density: number, reusable: boolean) {
+    const { width, height } = canvas;
+    if (!reusable || previousCast !== cast) releaseShadow();
+    if (shadow) {
+      ctx.drawImage(shadow, 0, 0);
+      return;
+    }
+    paintShadow(ctx, cast, density, width / 2, height / 2);
+    if (!reusable) return;
+    // Wait for a second paint at the same heading before allocating. Copy
+    // the entire uncut shadow at 1:1, including the soft rim at the ends.
+    if (previousCast === cast && width * height <= budget.pixels) {
+      const copy = document.createElement("canvas");
+      copy.width = width;
+      copy.height = height;
+      const target = copy.getContext("2d");
+      if (!target) return;
+      copy.addEventListener("contextlost", () => {
+        if (shadow === copy) releaseShadow();
+      });
+      target.drawImage(canvas, 0, 0);
+      shadow = copy;
+      budget.pixels -= width * height;
+    }
+    previousCast = cast;
+  }
+
   const { shift } = train.coaches[i];
   function hide() {
     if (!requested && canvas.hidden) return;
+    releaseShadow();
     canvas.hidden = true;
     canvas.width = canvas.height = 1;
     requested = fallback = painted = undefined;
@@ -74,7 +119,7 @@ function ruralCoach(
       const angle = part === "rear" ? (heading + 128) % 256 : heading;
       // Allow 25% enlargement of the small art before loading the 16x model.
       const detailed = masked && !inYard && (view.density ?? 1) > 2.5;
-      const sourceDensity = detailed ? 16 : 2;
+      const sourceDensity = detailed ? vehicleArtDensity : 2;
       const file = `${train.id}-${Number(part !== "coach")}-${angle}.webp`;
       const path = `${detailed ? "vehicle-art" : "railway-art"}/${file}`;
       // Each visible coach owns its heading. Its model can leave the shared
@@ -108,7 +153,7 @@ function ruralCoach(
         return;
       }
       const modelSamples = loaded ? (loaded === requested ? sourceDensity : 2) : paintedSamples;
-      const density = Math.max(1, Math.min(16, Math.ceil(view.density ?? 1)));
+      const density = Math.max(1, Math.min(vehicleArtDensity, Math.ceil(view.density ?? 1)));
       const mask = masked && !inYard ? masks.at(train.id, part, distance) : undefined;
       canvas.hidden = false;
       if (painted === model && previousMask === mask && previousDensity === density) return;
@@ -133,16 +178,18 @@ function ruralCoach(
       const w = artWidth + (2 * padX) / density;
       const h = artHeight + (2 * padY) / density;
       if (canvas.width !== width || canvas.height !== height) {
+        releaseShadow();
         canvas.width = width;
         canvas.height = height;
         canvas.style.width = `${w}px`;
         canvas.style.height = `${h}px`;
       } else ctx.clearRect(0, 0, width, height);
-      paintShadow(ctx, cast, density, width / 2, height / 2);
+      const full = density === vehicleArtDensity && modelSamples === vehicleArtDensity;
+      drawShadow(cast, density, full && !!mask && mask !== hiddenCoach);
       // Nothing hidden behind a tree or roof may shade the crown in front of it.
-      mask?.(ctx, w, h, hiddenShade);
+      const cut = mask?.(ctx, w, h, hiddenShade);
       ctx.drawImage(model.image, padX, padY, paintWidth, paintHeight);
-      mask?.(ctx, w, h);
+      mask?.(ctx, w, h, undefined, full ? cut : undefined);
     },
   };
 }
@@ -163,10 +210,12 @@ export async function regionalTrains(
     });
   }
   const masks = railMasks(signal, refreshWhenReady);
+  // At most 16 MiB of RGBA shadow pixels across all visible trains.
+  const budget = { pixels: 4 * 1024 * 1024 };
   const fleets = trains.map((train) => ({
     train,
     coaches: train.coaches.map((_, i) =>
-      ruralCoach(pane, train, i, masks, refreshWhenReady, handoff),
+      ruralCoach(pane, train, i, masks, refreshWhenReady, handoff, budget),
     ),
   }));
   const hide = () => {

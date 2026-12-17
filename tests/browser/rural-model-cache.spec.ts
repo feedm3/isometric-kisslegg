@@ -9,6 +9,70 @@ declare global {
 const { viewport, deviceScaleFactor, isMobile, hasTouch, userAgent } = devices["iPhone 13"];
 test.use({ viewport, deviceScaleFactor, isMobile, hasTouch, userAgent });
 
+for (const zoom of [5, 6]) {
+  test(`a rural ICE reuses its uncut shadow only at full resolution, zoom ${zoom}`, async ({
+    page,
+  }) => {
+    const epoch = Date.UTC(2026, 0, 1, 10) + 665500;
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.clock.setFixedTime(epoch);
+    await page.addInitScript(() => {
+      const proto = CanvasRenderingContext2D.prototype;
+      proto.fill = new Proxy(proto.fill, {
+        apply(fn, ctx: CanvasRenderingContext2D, args) {
+          if (
+            ctx.globalCompositeOperation === "destination-over" &&
+            ctx.canvas.dataset.route === "ice"
+          ) {
+            const data = ctx.canvas.dataset;
+            data.fills = String(Number(data.fills ?? 0) + 1);
+          }
+          return Reflect.apply(fn, ctx, args);
+        },
+      });
+      proto.drawImage = new Proxy(proto.drawImage, {
+        apply(fn, ctx: CanvasRenderingContext2D, args) {
+          if (
+            ctx.globalCompositeOperation === "destination-out" &&
+            ctx.canvas.dataset.route === "ice"
+          )
+            ctx.canvas.dataset.masked = "true";
+          return Reflect.apply(fn, ctx, args);
+        },
+      });
+    });
+    await page.goto(`/?view=279,2902,${zoom}`);
+    const coach = page.locator('.rural-coach[data-route="ice"]').first();
+    await expect(coach).toHaveAttribute("data-masked", "true");
+    const pixels = () =>
+      coach.evaluate(async (canvas: HTMLCanvasElement) => {
+        const ctx = canvas.getContext("2d");
+        if (!ctx) throw Error("Missing coach context");
+        const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", image.data)));
+      });
+    const advance = async (ms: number) => {
+      const transform = await coach.evaluate((c) => c.style.transform);
+      await page.clock.setFixedTime(epoch + ms);
+      await expect.poll(() => coach.evaluate((c) => c.style.transform)).not.toBe(transform);
+    };
+    // Same heading, different trees in front of the carriage.
+    await advance(150);
+    const before = await pixels();
+    const fills = Number(await coach.getAttribute("data-fills"));
+    expect(fills).toBeGreaterThan(0);
+    await advance(350);
+    const after = await pixels();
+    expect(after).not.toEqual(before);
+    const extra = Number(await coach.getAttribute("data-fills")) - fills;
+    if (zoom === 6) expect(extra).toBe(0);
+    else expect(extra).toBeGreaterThan(0);
+    await page.reload();
+    await expect(coach).toHaveAttribute("data-masked", "true");
+    await expect.poll(pixels).toEqual(after);
+  });
+}
+
 for (const zoom of [2.5, 3]) {
   test(`two rural trains retain decoded headings at zoom ${zoom}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });

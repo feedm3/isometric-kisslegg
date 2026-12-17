@@ -1345,8 +1345,15 @@ The soft rim is 0.8 native pixels drawn as stacked outlines.
   the body, tint and shadow before cutting. Each subsequent pose applies
   its own mask to a fresh copy. The painter drops the saved canvas when
   the artwork, column, shadow or density changes, clipping ends or the
-  vehicle leaves the view. Outside the yard, trains cut the shadow and body
-  separately and cannot use this combined image.
+  vehicle leaves the view.
+- Outside the yard, trains cut the shadow and body separately. When both
+  model and canvas use 16 samples per native pixel, a second partially
+  masked paint at the same heading and size saves the uncut shadow at 1:1.
+  All coaches share a limit of 4,194,304 RGBA pixels (16 MiB). A coach
+  releases its copy on a change of heading, size or density, a clear or
+  fully hidden pose, context loss or leaving the view. At full resolution
+  both passes share the unpacked mask only for this paint. Each uploads it
+  to the scratch canvas before applying its own offsets.
 - Story vehicles in looping scenes (shopping trips, the pizza delivery,
   resident drives, parked cars and the concrete mixers) use the same solids.
   `cast_frames.arrange` puts the whole frame of each vehicle in front of its
