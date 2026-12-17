@@ -45,6 +45,57 @@ test("the moving T. rex keeps a small canvas through a reversing pinch and regai
   await expect.poll(() => painted(rex)).toBe(true);
 });
 
+test("the herd restores sharp artwork over two frames without flashing or changing pose", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date(0) });
+  await page.clock.pauseAt(new Date(1500));
+  await page.goto("/?view=-5015,-957,4");
+  await page.waitForLoadState("networkidle");
+  const herd = page.locator('canvas[data-map-activity="wald-dinos"]:visible');
+  const snapshot = () =>
+    herd.evaluateAll((nodes) =>
+      nodes.flatMap((node) => {
+        if (!(node instanceof HTMLCanvasElement)) return [];
+        const pixels = node.getContext("2d")?.getImageData(0, 0, node.width, node.height).data;
+        return [
+          {
+            id: node.dataset.route,
+            density: node.width / parseFloat(node.style.width),
+            painted: pixels?.some((v, i) => i % 4 === 3 && v > 200),
+            position: node.style.transform,
+          },
+        ];
+      }),
+    );
+  await page.clock.runFor(64);
+  await touch(page, "touchstart", 36);
+  await touch(page, "touchmove", 144);
+  await page.clock.runFor(100);
+  const moving = await snapshot();
+  const releasedAt = await page.evaluate(() => Date.now());
+  await touch(page, "touchend", 0);
+  const first = await snapshot();
+  const waiting = first.filter((a) => a.density === 6 && a.painted);
+  expect(waiting.length).toBeGreaterThan(0);
+  expect(first.some((a) => a.density === 12 && a.painted)).toBe(true);
+  for (const actor of waiting) expect(moving).toContainEqual(actor);
+  await page.clock.runFor(32);
+  const settled = await snapshot();
+  for (const actor of waiting) {
+    expect(settled).toContainEqual(
+      expect.objectContaining({ id: actor.id, density: 12, painted: true }),
+    );
+  }
+  for (const actor of first.filter((a) => a.density === 12)) expect(settled).toContainEqual(actor);
+  // Compare both batches with a regular tick at the instant of release.
+  await page.evaluate((time) => {
+    Date.now = () => time;
+  }, releasedAt);
+  await page.clock.runFor(64);
+  expect(await snapshot()).toEqual(settled);
+});
+
 test("re-grabbing a pinch and slow wheel steps avoid intermediate full-size dinosaur paints", async ({
   page,
 }) => {

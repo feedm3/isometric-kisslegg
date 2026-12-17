@@ -966,7 +966,17 @@ animals at up to six samples per native pixel and restores up to twelve at
 rest. A paused animal can keep its existing sharp canvas. Meshes finishing
 together share a repaint. Before drawing each animal, copy adjacent
 depth rows only when they sample the same row of the two-sample canopy mask.
-The mesh then writes its own depth into each row independently.
+The mesh then writes its own depth into each row independently. Clip each
+row to the triangle's three edges at pixel centres. Projected shadows have
+constant depth and colour, so overlapping faces can reuse a shadow pixel.
+Keep the same depth comparisons for the body, shadows and trees.
+
+On release into a close view, sharpen one existing preview immediately and
+the rest after one paint opportunity at the same world time. Never defer
+the first paint of a newly visible animal. A new scene tick or camera
+update supersedes pending work. The shared 24 Hz scene timer counts paint
+time toward its interval and leaves at least half the interval for other
+work. The map clock remains the sole source of animation time.
 Run `pnpm review:run node scripts/benchmark/mobile-pinch.mjs webkit dinosaurs`
 to measure the zoom from level 6 to 4, including the hold and release.
 

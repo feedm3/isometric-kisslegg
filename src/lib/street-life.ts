@@ -105,15 +105,25 @@ export function streetLife(
       queueMicrotask(sync);
     }
   }
+  function scheduleTick(started: number) {
+    // Measure the interval between pose samples, including time spent painting.
+    // Leave room for input even when a slow frame has used the entire interval.
+    const interval = 1000 / 24;
+    const work = performance.now() - started;
+    // On slow devices rest for at least as long as the paint took,
+    // up to the original full interval.
+    timer = setTimeout(tick, Math.max(interval - work, Math.min(interval, work)));
+  }
   function tick() {
     if (cameraDirty) {
       timer = undefined;
       sync();
       return;
     }
+    const started = performance.now();
     const elapsed = clock.seconds();
     for (const scene of animatedScenes) draw(scene, elapsed);
-    timer = setTimeout(tick, 1000 / 24);
+    scheduleTick(started);
   }
   // A struggling phone steps display-rate scenes at 30 Hz. See frame-pace.ts.
   // Only Chromium reports a memory class.
@@ -174,6 +184,8 @@ export function streetLife(
   }
   function zoomStarted() {
     startingDensity = 2 ** (map.getZoom() - atlas.nativeZoom) * window.devicePixelRatio;
+    // A queued artwork callback may run before the first camera sync.
+    if (view) view.zooming = true;
   }
   function zoomed() {
     startingDensity = 0;
@@ -207,6 +219,7 @@ export function streetLife(
       return;
     }
     const zoom = map.getZoom();
+    const wasZooming = view?.zooming;
     view = transition?.view ?? viewport(map.getCenter(), zoom);
     // A pinch can dip below a scene boundary and snap straight back to it.
     // Cull layers and their individual actors at the same settled zoom so
@@ -221,6 +234,7 @@ export function streetLife(
     view.targetScale = 2 ** (targetZoom - atlas.nativeZoom);
     view.zooming = startingDensity > 0 || previewTimer !== undefined;
     shareStreetView(view);
+    const started = performance.now();
     const elapsed = clock.seconds();
     animatedScenes.length = trafficScenes.length = 0;
     for (const scene of scenes) {
@@ -287,8 +301,11 @@ export function streetLife(
       trafficFrame = 0;
     }
     if (playing && animatedScenes.length) {
-      if (timer === undefined) {
-        timer = setTimeout(tick, 1000 / 24);
+      // The settled camera just sampled every pose. Don't let an old zoom
+      // tick repaint it immediately while detail is still being restored.
+      if (timer === undefined || (wasZooming && !view.zooming)) {
+        clearTimeout(timer);
+        scheduleTick(started);
       }
     } else {
       clearTimeout(timer);

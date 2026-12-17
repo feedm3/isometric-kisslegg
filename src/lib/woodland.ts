@@ -44,6 +44,8 @@ const folder = "encounters/wald-dinos";
 // Half the close-up sampling rate keeps a quarter of the pixels per animal.
 const closeDensity = 12;
 const zoomDensity = closeDensity / 2;
+// Pack through the same clamped bytes as ImageData, in native byte order.
+const shadow = new Uint32Array(new Uint8ClampedArray([39, 42, 29, 81]).buffer)[0];
 
 async function unpack(name: string, signal: AbortSignal) {
   const response = await fetchMapAsset(`${folder}/${name}.pack`, { signal });
@@ -139,21 +141,15 @@ function paint(
     vertices[k + 5] = x;
     vertices[k + 6] = y;
   }
-  const pixels = image.data;
+  const pixels = new Uint32Array(image.data.buffer);
+  const rgba = new Uint8ClampedArray([0, 0, 0, 255]);
+  const colour = new Uint32Array(rgba.buffer);
   pixels.fill(0);
   const { width, height } = image;
   // Same depth convention as the atlas baker: highest world Z wins. The
   // buffer starts with the measured canopy, so a moving neck can emerge
   // above a young tree while its legs are still hidden.
-  function triangle(
-    i: number,
-    j: number,
-    k: number,
-    shade: number,
-    r: number,
-    g: number,
-    b: number,
-  ) {
+  function triangle(i: number, j: number, k: number, shade: number, ink: number) {
     const p = i + shade,
       q = j + shade,
       t = k + shade;
@@ -173,25 +169,55 @@ function paint(
     const y0 = Math.max(0, Math.ceil(Math.min(y, y1, y2) - 0.5));
     const right = Math.min(width - 1, Math.floor(Math.max(x, x1, x2) - 0.5));
     const bottom = Math.min(height - 1, Math.floor(Math.max(y, y1, y2) - 0.5));
+    if (right < x0 || bottom < y0) return;
     const z = vertices[i + 2],
       dz = vertices[j + 2] - z,
       ez = vertices[k + 2] - z;
     const du = ey / det,
       dv = -dy / det;
+    // Clip each scanline against the three barycentric half-planes.
+    // u, v and 1-u-v must all be >= -1e-6 at the pixel centre.
+    const dw = (dy - ey) / det;
+    const invU = 1 / du,
+      invV = 1 / dv,
+      invW = 1 / dw;
+    const span = right - x0;
     for (let row = y0; row <= bottom; row++) {
       let u = ((x0 + 0.5 - x) * ey - (row + 0.5 - y) * ex) / det;
       let v = ((row + 0.5 - y) * dx - (x0 + 0.5 - x) * dy) / det;
-      let index = row * width + x0;
-      for (let col = x0; col <= right; col++, index++, u += du, v += dv) {
-        if (u < -1e-6 || v < -1e-6 || u + v > 1.000001) continue;
-        const h = shade ? -0.1 : z + u * dz + v * ez;
+      let first = 0,
+        last = span;
+      const a = (-1e-6 - u) * invU;
+      const b = (-1e-6 - v) * invV;
+      const c = (u + v - 1.000001) * invW;
+      if (du > 0) first = Math.max(first, a);
+      else if (du < 0) last = Math.min(last, a);
+      if (dv > 0) first = Math.max(first, b);
+      else if (dv < 0) last = Math.min(last, b);
+      if (dw > 0) first = Math.max(first, c);
+      else if (dw < 0) last = Math.min(last, c);
+      first = Math.ceil(first);
+      last = Math.floor(last);
+      if (first > last) continue;
+      const base = row * width + x0;
+      const end = base + last;
+      if (shade) {
+        // A projected shadow has one colour and one height, even where
+        // many faces overlap. Never overwrite the canopy or a higher body.
+        for (let index = base + first; index <= end; index++) {
+          if (depth[index] > -0.1 || pixels[index] === shadow) continue;
+          depth[index] = -0.1;
+          pixels[index] = shadow;
+        }
+        continue;
+      }
+      u += first * du;
+      v += first * dv;
+      for (let index = base + first; index <= end; index++, u += du, v += dv) {
+        const h = z + u * dz + v * ez;
         if (h < depth[index]) continue;
         depth[index] = h;
-        const start = index * 4;
-        pixels[start] = r;
-        pixels[start + 1] = g;
-        pixels[start + 2] = b;
-        pixels[start + 3] = shade ? 81 : 255;
+        pixels[index] = ink;
       }
     }
   }
@@ -215,13 +241,13 @@ function paint(
     const side = ny * survey.vertical + nz * survey.ground < 0 ? -1 : 1;
     const sunlight = ((-0.36 * nx + 0.48 * ny + 0.8 * nz) * side) / length;
     const tone = 0.64 + 0.5 * Math.max(0, sunlight) + (0.09 * nz * side) / length;
-    const red = faces[j + 4] * tone,
-      green = faces[j + 5] * tone,
-      blue = faces[j + 6] * tone;
-    triangle(a, b, c, 3, 39, 42, 29);
-    triangle(c, d, a, 3, 39, 42, 29);
-    triangle(a, b, c, 0, red, green, blue);
-    triangle(c, d, a, 0, red, green, blue);
+    rgba[0] = faces[j + 4] * tone;
+    rgba[1] = faces[j + 5] * tone;
+    rgba[2] = faces[j + 6] * tone;
+    triangle(a, b, c, 3, shadow);
+    triangle(c, d, a, 3, shadow);
+    triangle(a, b, c, 0, colour[0]);
+    triangle(c, d, a, 0, colour[0]);
   }
 }
 
@@ -249,6 +275,23 @@ export async function woodland(
   });
   pane.append(decor);
   const meshes = sceneRefresh(refresh);
+  let wasZooming = false;
+  let immediateUpgrades = Infinity;
+  let releaseTime = 0;
+  let finishing = false;
+  const refinement = sceneRefresh(() => {
+    // Complete the same world pose. A new camera or clock tick cancels
+    // this pass and draws the newer view instead.
+    finishing = true;
+    try {
+      refresh();
+    } finally {
+      finishing = false;
+    }
+  });
+  // Touchend can run just before the browser's animation callbacks.
+  // Leave one paint opportunity between the two resolution changes.
+  const afterPaint = sceneRefresh(refinement.request);
   const walkers = survey.routes.map((route) => {
     restore(route.base);
     const canvas = document.createElement("canvas");
@@ -340,6 +383,16 @@ export async function woodland(
           ? 1
           : 2;
       const density = view.zooming ? Math.min(zoomDensity, target) : target;
+      // Only postpone upgrades of existing previews. Newly revealed
+      // animals and changes of visibility always take effect immediately.
+      if (detail && image && canvas.width < width * density) {
+        if (!immediateUpgrades) {
+          releaseTime = elapsed;
+          afterPaint.request();
+          return;
+        }
+        immediateUpgrades--;
+      }
       // Reuse a paused pose if it already meets the preview resolution.
       // New mesh arrivals invalidate lastTime above.
       if (view.zooming && detail && lastTime === elapsed && canvas.width >= width * density) return;
@@ -401,12 +454,21 @@ export async function woodland(
   });
   const hide = () => {
     meshes.cancel();
+    afterPaint.cancel();
+    refinement.cancel();
+    wasZooming = false;
     for (const actor of walkers) actor.hide();
   };
   signal.addEventListener("abort", hide, { once: true });
   return Object.assign(
     (elapsed: number, view: View) => {
       meshes.cancel();
+      afterPaint.cancel();
+      refinement.cancel();
+      immediateUpgrades =
+        wasZooming && !view.zooming && (view.density ?? 1) > zoomDensity ? 1 : Infinity;
+      wasZooming = !!view.zooming;
+      if (finishing && !view.zooming) elapsed = releaseTime;
       for (const actor of walkers) actor.draw(elapsed, view);
     },
     { hide },
