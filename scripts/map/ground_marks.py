@@ -354,13 +354,17 @@ def worn(line, width, tone):
     ]
 
 
+def school_surfaces():
+    return school_grounds.surfaces() + pitch("beinschuss")
+
+
 def sites():
     """Every mark by scene, painted in order."""
     from paddock_dressing import TO_LANE
     from pasture_dressing import TO_FARM
 
     return {
-        "beinschuss": school_grounds.surfaces() + pitch("beinschuss"),
+        "beinschuss": school_surfaces(),
         "glanzparade": pitch("glanzparade"),
         "doppelpass": pitch("doppelpass"),
         "heuballett": hayfield(),
@@ -387,12 +391,12 @@ def projected(shape):
     ]
 
 
-def furniture():
+def furniture(pitches=PITCHES):
     """Goal faces, their ground shadows and the school architecture."""
     from venue_survey import elevation
 
     faces, shadows, school_shadows = [], [], []
-    for key in PITCHES:
+    for key in pitches:
         for end in (-1, 1):
             foot, out, across = goal_line(key, end)
             base = elevation(*onto_map([foot])[0])
@@ -435,15 +439,16 @@ def furniture():
 
 
 @cache
-def catalogue():
+def catalogue(*, school_only=False):
     """Marks, faces and shadows in native map pixels."""
+    groups = [school_surfaces()] if school_only else sites().values()
     surfaces = [
         (tone, part)
-        for marks in sites().values()
+        for marks in groups
         for tone, shape in marks
         for part in projected(shape)
     ]
-    return surfaces, *furniture()
+    return surfaces, *furniture(["beinschuss"] if school_only else PITCHES)
 
 
 def cells(span):

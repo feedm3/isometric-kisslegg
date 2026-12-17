@@ -572,14 +572,18 @@ The classroom bands, west doorway, arcade details and module divisions are
 illustrative. The kiosk stands slightly forward of the covered walk to
 keep its counter visible. The exact bay, court lines on the smaller fields,
 net and equipment could not be established from DOP20 or the school photos.
-The extra faces and paths ship with the regional geometry. Distant raster
-views and the fallback keep the simpler surveyed buildings and land cover.
+The regional geometry and the raster pyramid share the school paths and
+faces from `ground_marks.py`. The raster bake samples the painted lines at
+four times the tile density before lighting and shadows, then depth-tests
+the goals, net and school details against the surveyed buildings and trees.
+This keeps the same fields and roofs at zooms 3 and 4 and during fallback.
 
 Rebuild the geometry before the stories so their foreground tests see the
 new details. With the regional geometry cache and town survey in place:
 
 ```sh
 .venv/bin/python scripts/map/vector_region.py --publish
+.venv/bin/python scripts/map/region.py --scenery-only
 .venv/bin/python scripts/map/runners.py
 .venv/bin/python scripts/map/encounters.py realschule pausenaufsicht beinschuss sandkoepfe
 pnpm build

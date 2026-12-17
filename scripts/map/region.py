@@ -16,9 +16,9 @@ from build import main as build_town
 from footprint import export_footprint
 from geolocation import export_location
 from landscape import PALETTE
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageColor, ImageDraw, ImageFilter
 from previews import guide_previews, preview_box
-from raster import HEIGHT, SCALE, TOWN_MARGIN, WIDTH, project, stamp_surface
+from raster import HEIGHT, SCALE, TOWN_MARGIN, WIDTH, project, stamp_surface, triangle
 from region_scene import SpatialIndex, Terrain, add_survey, read_ground, survey_sprites
 from region_sources import BOUNDS, cells, inverse, prepare
 from roads import COLORS, ORDER
@@ -92,6 +92,37 @@ class Scene:
             objects,
             shadows,
         )
+        self.marks, self.faces = SpatialIndex(), SpatialIndex()
+
+    def add_school(self):
+        from ground_marks import catalogue
+
+        surfaces, faces, shadows = catalogue(school_only=True)
+        for tone, part in surfaces:
+            self.marks.add(part.bounds, (tone, part))
+        for part in shadows:
+            self.shadows.add(part.bounds, np.asarray(part.exterior.coords))
+        for quad, colour in faces:
+            xy = quad[:, :2]
+            self.faces.add((*xy.min(0), *xy.max(0)), (quad, np.asarray(colour)))
+
+    def paint_marks(self, image, rect, density):
+        # A chalk line is narrower than one sample. Supersample its coverage,
+        # including the pitch and penalty-area cutouts, before terrain lighting.
+        for tone, part in self.marks.query(*rect):
+            x, y, right, bottom = part.bounds
+            left, top = math.floor(x), math.floor(y)
+            w, h = math.ceil(right) - left, math.ceil(bottom) - top
+            r, g, b, alpha = ImageColor.getcolor(tone, "RGBA")
+            scale = density * 4
+            mask = Image.new("L", (w * scale, h * scale))
+            draw = ImageDraw.Draw(mask)
+            for i, ring in enumerate([part.exterior, *part.interiors]):
+                xy = (np.asarray(ring.coords) - [left, top]) * scale
+                draw.polygon(xy.ravel().tolist(), fill=alpha if i == 0 else 0)
+            mask = mask.resize((w * density, h * density), Image.Resampling.BOX)
+            offset = ((left - rect[0]) * density, (top - rect[1]) * density)
+            image.paste((r, g, b), offset, mask)
 
     def ground_surface(self, l, t, w, h, density):
         rect = (l, t, l + w, t + h)
@@ -144,6 +175,7 @@ class Scene:
                 shade.polygon(rings[0], fill=(0, 0, 0, 43))
         for color, polygon in decks:
             d.polygon(polygon, fill=color)
+        self.paint_marks(im, rect, density)
         # Sample the terrain on a coarse grid and interpolate just the illumination.
         u, v = np.meshgrid(
             np.linspace(l, rect[2], max(2, w // 8)),
@@ -195,6 +227,11 @@ class Scene:
                 heights,
                 elevation,
             )
+        for quad, colour in self.faces.query(l, t, l + w, t + h):
+            points = quad.copy()
+            points[:, :2] = (points[:, :2] - [l, t]) * density
+            for indices in ([0, 1, 2], [0, 2, 3]):
+                triangle(rgb, depth, points[indices], colour)
         return Image.fromarray(rgb)
 
 
@@ -281,6 +318,7 @@ def main(*, scenery_only=False):
         bake_rail_masks(terrain, objects)
         bake_school(terrain, objects, shadows)
     scene = Scene(terrain, ground, objects, shadows)
+    scene.add_school()
     if not (CACHE / "town-detail.png").exists():
         build_town(scenery_only=scenery_only)
     with Image.open(CACHE / "town-detail.png") as original:

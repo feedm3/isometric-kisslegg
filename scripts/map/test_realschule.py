@@ -6,6 +6,7 @@ import unittest
 import numpy as np
 from keeper_dressing import BALL
 from neighbourhood_art import AY, INK, SKINS, Paint, person
+from PIL import Image
 from pose_stream import read_poses
 from realschule import LEMON, PAPER, ROPE
 from shapely import Point, Polygon
@@ -28,6 +29,46 @@ def pixels(key, frame, colour=None, *, base=False):
 
 
 class School(unittest.TestCase):
+    def test_overview_keeps_the_track_courts_and_solar_roof(self):
+        # Sample fixed native landmarks in the published raster pyramid, including
+        # the level used as fallback when the close-up geometry cannot load.
+        def patch(zoom, x, y):
+            u, v = (int(p * 2 ** (zoom - 2)) for p in (x, y))
+            path = ROOT / f"public/map/region/{zoom}/{u // 512}/{v // 512}.webp"
+            with Image.open(path) as tile:
+                i, j = u % 512, v % 512
+                return np.asarray(tile.crop((i - 2, j - 2, i + 3, j + 3)), float)
+
+        for zoom in range(-1, 4):
+            with self.subTest(zoom=zoom):
+                for x, y in ((4384, 764), (4683, 926)):
+                    red, green, _ = patch(zoom, x, y).mean((0, 1))
+                    self.assertGreater(red - green, 15)
+                red, green, blue = patch(zoom, 4793, 873).mean((0, 1))
+                self.assertGreater(red, 200)
+                self.assertGreater(green - blue, 25)
+                red, _, blue = patch(zoom, 4849, 584).mean((0, 1))
+                self.assertGreater(blue - red, 25)
+                if zoom >= 2:
+                    # Pale chalk over the grass near the centre circle.
+                    self.assertGreater(patch(zoom, 4473, 836)[:, :, 2].max(), 145)
+
+    def test_loading_backdrop_matches_the_school_in_the_regional_tiles(self):
+        # The backdrop is a second, lossy encoding of the zoom -3 tiles.
+        # At this scale the campus spans about 30 by 15 pixels.
+        left, top, *_ = json.loads((ROOT / "src/data/footprint.json").read_text())["bounds"]
+        folder = ROOT / "public/map"
+        with Image.open(folder / "region/-3/0/0.webp") as tile:
+            campus = np.asarray(tile.crop((131, 16, 161, 31)), float)
+        # A stale tile and stale backdrop would also agree with each other.
+        red, green, _ = campus[12, 15]  # red court
+        self.assertGreater(red - green, 15)
+        self.assertLess(campus[2, 20].mean(), 110)  # dark solar roof
+        with Image.open(folder / "region-overview.webp") as backdrop:
+            x, y = 131 - left // 32, 16 - top // 32
+            area = backdrop.crop((x, y, x + 30, y + 15)).convert("RGB")
+            self.assertLess(np.abs(campus - np.asarray(area)).mean(), 8)
+
     def test_paper_lands_on_hair_before_flying_back(self):
         poses = list(frames("realschule"))
         x, y = pixels("realschule", poses[21], PAPER)

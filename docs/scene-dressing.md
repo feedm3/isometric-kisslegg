@@ -93,7 +93,9 @@ outline they belong to.
 `.venv/bin/python scripts/map/vector_region.py --publish` adds them to the
 published geometry packs, above the land cover and below the terrain light.
 The survey cache stays free of them. Run it after a change of a mark or of
-the scene site it starts from. The school field follows aerial markings.
+the scene site it starts from. For school marks also run
+`.venv/bin/python scripts/map/region.py --scenery-only` to refresh the
+overview tiles and loading backdrop. The school field follows aerial markings.
 Other pitch lines and youth goals are illustrative. After publishing new
 goals, run `.venv/bin/python scripts/map/runners.py` so both runners pass
 behind the west goal. See the [rebuild notes](rendering.md#realschule-and-school-sports-ground) for unrelated runner mask changes.
