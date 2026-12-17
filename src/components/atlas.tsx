@@ -287,7 +287,7 @@ export default function Atlas({
           <section
             ref={host}
             className="map-canvas"
-            aria-label="Ortskarte, mit Pfeiltasten verschieben"
+            aria-label="Ortskarte, mit Pfeiltasten verschieben, mit Plus und Minus zoomen"
             aria-description={
               editor && placing
                 ? "Mit der Eingabetaste die Kartenmitte markieren."

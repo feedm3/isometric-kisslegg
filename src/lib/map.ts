@@ -248,7 +248,7 @@ export function createMap(node: HTMLElement, options: Options) {
     zoomAnimation: touchWebKit() || !reducedMotion(),
     fadeAnimation: false,
     maxBoundsViscosity: 1,
-    keyboard: true,
+    keyboard: false, // Handle keys once, including before the map has focus.
   });
   // Finish before Leaflet reads the starting scale and anchor of a new gesture.
   node.addEventListener("touchstart", () => map.finishZoom(), {
@@ -803,17 +803,46 @@ export function createMap(node: HTMLElement, options: Options) {
   map.on("zoomstart", () => {
     panStart = undefined;
   });
-  node.addEventListener(
+  function zoom(inward: boolean) {
+    endWheelGesture();
+    queueMotion(() => (inward ? map.zoomIn() : map.zoomOut()));
+  }
+  const directions = new Map<string, L.PointTuple>([
+    ["ArrowLeft", [-1, 0]],
+    ["ArrowRight", [1, 0]],
+    ["ArrowUp", [0, -1]],
+    ["ArrowDown", [0, 1]],
+  ]);
+  node.tabIndex = 0;
+  document.addEventListener(
     "keydown",
     (event) => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      const { target, key } = event;
+      // Leave typing, dialogs and keyboard navigation between actors alone.
       if (
-        event.target === node &&
-        !event.altKey &&
-        !event.ctrlKey &&
-        !event.metaKey &&
-        ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)
+        target !== document.body &&
+        target !== node &&
+        !(
+          target instanceof Element &&
+          target.matches(".zoom-tools button, .scene-row, .brand, .surprise-button")
+        )
       )
-        startManualPan();
+        return;
+      if (key === "+" || key === "=" || key === "-") {
+        event.preventDefault();
+        if (!event.repeat || !map.zoomInProgress()) zoom(key !== "-");
+        return;
+      }
+      const direction = directions.get(key);
+      if (!direction) return;
+      event.preventDefault();
+      startManualPan();
+      const offset = L.point(direction).multiplyBy(event.shiftKey ? 240 : 80);
+      queueMotion(() => {
+        const center = map.project(map.getCenter()).add(offset);
+        map.panTo(map.unproject(center), { animate: !reducedMotion(), duration: 0.12 });
+      });
     },
     { signal: abort.signal },
   );
@@ -863,10 +892,7 @@ export function createMap(node: HTMLElement, options: Options) {
       saveView();
     },
     showTownOverview,
-    zoom: (inward: boolean) => {
-      endWheelGesture();
-      queueMotion(() => (inward ? map.zoomIn() : map.zoomOut()));
-    },
+    zoom,
     focus: (id: PlaceId) =>
       navigate(() => {
         map.setView(coord(points[id]), Math.max(3, map.getZoom()), {
@@ -890,6 +916,7 @@ export function createMap(node: HTMLElement, options: Options) {
       if (!route?.active()) motion(playing);
     },
     destroy: () => {
+      node.removeAttribute("tabindex");
       map.off("moveend", scheduleMapUrl);
       window.clearTimeout(urlTimer);
       route?.clear();

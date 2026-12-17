@@ -5,6 +5,41 @@ import { expectSameView, renderedView } from "./map-view";
 
 const homeView = { x: 1871.71, y: 1100.26, scale: 2 ** (3.5 - atlas.nativeZoom) };
 
+test("arrows and zoom keys move the map without a first click or a second zoom step", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await expectSameView(page, homeView);
+  const step = 80 / homeView.scale;
+  await page.keyboard.press("ArrowRight");
+  await expectSameView(page, { ...homeView, x: homeView.x + step });
+  await page.keyboard.press("ArrowUp");
+  await expectSameView(page, { ...homeView, x: homeView.x + step, y: homeView.y - step });
+  await page.keyboard.press("ArrowLeft");
+  await expectSameView(page, { ...homeView, y: homeView.y - step });
+  await page.keyboard.press("ArrowDown");
+  await expectSameView(page, homeView);
+  await page.keyboard.press("Shift+Equal");
+  await expectSameView(page, { ...homeView, scale: homeView.scale * Math.SQRT2 });
+  await page.locator(".map-canvas").press("-");
+  await expectSameView(page, homeView);
+  await expect(page).toHaveURL((url) => url.searchParams.get("view")?.endsWith(",3.5") ?? false);
+});
+
+test("camera shortcuts leave the scene search alone", async ({ page }) => {
+  await page.goto("/#parkfest");
+  await page.getByRole("button", { name: "Versteckte Szenen anzeigen" }).click();
+  const before = await renderedView(page);
+  const search = page.getByRole("searchbox");
+  await search.fill("Parkfest");
+  await search.press("ArrowLeft");
+  await search.press("-");
+  await expect(search).toHaveValue("Parkfes-t");
+  await expectSameView(page, before);
+  await expect(page).toHaveURL("/#parkfest");
+});
+
 test("Back restores a shared northern view after following a place link", async ({ page }) => {
   await page.goto("/?view=1086,-42,3.5");
   const shared = { x: 1086, y: -42, scale: Math.SQRT2 };

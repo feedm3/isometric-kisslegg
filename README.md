@@ -48,7 +48,7 @@ and it confirms a newer release.
 
 ## Explore the map
 
-The map opens on the Neues Schloss, the street in front of it and the weekly market. Drag, pinch, scroll or use the keyboard and zoom controls. After panning or zooming, copy the address to share the view. The `view=x,y,zoom` query stores the center in native atlas pixels and the zoom level, so another screen opens on the same spot.
+The map opens on the Neues Schloss, the street in front of it and the weekly market. Drag, pinch or scroll. Use the arrow keys to pan and `+` or `-` to zoom, even before clicking the map. After panning or zooming, copy the address to share the view. The `view=x,y,zoom` query stores the center in native atlas pixels and the zoom level, so another screen opens on the same spot.
 
 Open **Entdecken** to browse scenes. Existing place links such as `#palace` still open their details.
 Choose **Optionen → Vollbild** to explore without controls. Tap empty ground or press Escape to bring the controls back.
