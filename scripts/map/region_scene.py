@@ -12,6 +12,7 @@ from tempfile import NamedTemporaryFile
 
 import countryside
 import garden_borders
+import gartenstrasse
 import ground_surfaces
 import numpy as np
 import wetlands
@@ -297,6 +298,7 @@ def read_ground(terrain):
     for group, rings in chain(
         countryside.field_surfaces()[0],
         ground_surfaces.surfaces()[0],
+        gartenstrasse.surfaces()[0],
         garden_borders.surfaces()[0],
         wetlands.surfaces()[0],
         countryside.pond_surfaces()[0],

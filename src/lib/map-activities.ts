@@ -8,6 +8,7 @@ import discoveries from "../data/resident-discoveries.json";
 import residentDrives from "../data/resident-drives.json";
 import runs from "../data/runs.json";
 import shopping from "../data/shopping.json";
+import solar from "../data/solar-field.json";
 import wall from "../data/spital-wall.json";
 import station from "../data/station.json";
 import venues from "../data/venues/venue-views.json";
@@ -88,6 +89,14 @@ export type RegisteredActivity = MapActivity & {
   groupBounds?: number[];
   layer: StreetLayer;
   routeLayer?: StreetLayer;
+};
+
+const encounterZoom: Record<string, number> = {
+  rasenmaeher: 7.25,
+  schafweide: 6.5,
+  torflore: 5,
+  "platsch-am-obersee": 5.75,
+  eisnase: 5.75,
 };
 
 export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
@@ -175,7 +184,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
     [
       "edeka",
       "Einkauf bei EDEKA Hammer",
-      "Erlenweg 2 · früherer Standort",
+      "Erlenweg 1",
       () => import("../data/shopping-edeka.json"),
     ],
   ] as const;
@@ -281,6 +290,21 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
   ] as const;
   return [
     ...discoveries.map((site) => ({ ...residentDiscovery(site), layer: residentLayer })),
+    {
+      id: "solarpark",
+      title: "Solarpark am Waldrand",
+      location: "Östlich von Kißlegg",
+      ambient: true,
+      minor: true,
+      view: { bounds: solar.bounds },
+      layer: {
+        bounds: [solar.bounds],
+        minZoom: placeZoom(solar.bounds),
+        load: async (pane: HTMLElement, signal: AbortSignal) =>
+          (await import("./static-scenery")).staticScenery(pane, signal, "solar-field", solar),
+        error: "Der Solarpark konnte nicht geladen werden.",
+      },
+    },
     {
       id: "spitalmauer",
       title: "Die alte Spitalmauer",
@@ -539,6 +563,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       location,
       ambient: ![
         beaverInterview,
+        "rasenmaeher",
         "schlossstoerche",
         "apfel-im-hut",
         "platsch-am-obersee",
@@ -571,12 +596,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
                     : id === "pausenaufsicht"
                       ? [point[0], point[1] - 12]
                       : point,
-                zoom:
-                  id === "torflore"
-                    ? 5
-                    : id === "platsch-am-obersee" || id === "eisnase"
-                      ? 5.75
-                      : 6,
+                zoom: encounterZoom[id] ?? 6,
                 around: dressed ? sceneryBounds : undefined,
               },
       layer: {

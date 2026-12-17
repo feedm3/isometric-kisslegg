@@ -422,8 +422,9 @@ def plan_courses(edges, terrain):
         ]
     )
     # Anchor the fit at each physical counter reached by a feasible route.
-    # An outlying station sharing its SIB section still informs the section
-    # estimate above, but it does not observe passages here.
+    # At the nearest point of an outlying counter's SIB section, give its
+    # reading only the weight of an estimate. Traffic can turn off between
+    # the atlas boundary and the counter, especially on L 330.
     stations = json.loads(COUNTS.read_text())["stations"]
     for station in stations:
         best = {}
@@ -436,12 +437,12 @@ def plan_courses(edges, terrain):
             best[segment] = distance
         if best:
             segment = min(best, key=best.get)
-            if best[segment] < 45:
-                for key in (segment, segment[::-1]):
-                    if key in links:
-                        weights[links[key]] = math.hypot(
-                            weights[links[key]], 2 / station["daily"]
-                        )
+            weight = 2 if best[segment] < 45 else 0.25
+            for key in (segment, segment[::-1]):
+                if key in links:
+                    weights[links[key]] = math.hypot(
+                        weights[links[key]], weight / station["daily"]
+                    )
     flows, _ = nnls(
         incidence * weights[:, None], daily * weights / (2 * 86400 / WORLD_LOOP_SECONDS)
     )

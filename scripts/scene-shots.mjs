@@ -13,6 +13,11 @@ export const sceneShots = {
     offsetX: -11,
     captureTime: new Date(5350),
   },
+  rasenmaeher: {
+    selector: 'canvas[data-map-activity="rasenmaeher"]',
+    width: 335,
+    captureTime: new Date(4500),
+  },
   spitalmauer: {
     selector: 'img[src*="/spital-wall/"]',
     width: 316,
@@ -109,6 +114,7 @@ for (const { id, bounds, discovery } of gardens) {
 sceneShots.hofrennen.captureTime = new Date(0);
 sceneShots.hofrennen.offsetY = 16;
 const moments = {
+  schafweide: 3000,
   flunkyball: 2875,
   realschule: 2750,
   pausenaufsicht: 2667,

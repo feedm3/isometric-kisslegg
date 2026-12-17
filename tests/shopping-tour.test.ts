@@ -83,7 +83,7 @@ test("the two EDEKA tours take turns in the same bay", async () => {
   const local = await track("besorgung-edeka", "besorgung-edeka-car", edekaTour);
   const returning = await track("besorgung-netto", "besorgung-netto-car", nettoTour);
   // Centre of the reserved EDEKA bay in native pixels.
-  const [x, y] = [4753, 1062.5];
+  const [x, y] = [4953.5, 1190.25];
   const parked = (car: Track, t: number) => {
     const [u, v] = car.at(t);
     return Math.hypot(x - u, y - v) < 1;

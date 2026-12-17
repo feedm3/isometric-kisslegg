@@ -89,7 +89,7 @@ SITES = {
         "visitor_bays": {"customer": (1, 3), "errand": (1, 11), "waiting": (1, 1)},
         "local_turn": 2.2,
         "customer_timetable": (120, 24),
-        "shopper_timetable": (80, 5.5),
+        "shopper_timetable": (80, 50),
         "walk": [
             (-20.9, -12.15),
             (-17.5, -12.15),
@@ -102,21 +102,31 @@ SITES = {
         "focus": (-15, -1),
     },
     "edeka": {
-        "origin": (698.8, -145.0),
-        "angle": -86,
+        # Same car park and orientation as Netto, on the western pair of rows.
+        "origin": (789.9, -207.2),
+        "angle": 3.4,
         "name": "EDEKA",
         "colours": ("245487", "ffe04f"),
-        "carts": (2, 4),
-        "flowers": (1, 2.7),
-        "rows": [(-1.5, 10, "1200301"), (-13.4, 10, "3102010"), (-29, 9.5, "0210320")],
-        "arrival": [(-7, 34), (-7, 18.55)],
-        "visitor_bays": {"customer": (0, 3), "errand": (1, 6), "waiting": (0, 5)},
-        "local_aisle": -8.0,
-        "customer_timetable": (120, 58),
-        "shopper_timetable": (72, 32.75),
-        "walk": [(-1.5, 17.3), (-4.6, 17.3), (-4.6, 5), (0, 2), (0, -0.5)],
-        "other": [(-13.4, 11.3), (-10, 11.3), (-10, 4), (0, 2), (0, -0.5)],
-        "focus": (-8, 14),
+        "carts": (-22, 26.1),
+        "flowers": (-12, 27.1),
+        "rows": [(-51, -17, "120314200000"), (-39.5, -17, "310201340000")],
+        # Extend the paved apron over the former grass strip to the west.
+        "apron": (-55, -29, -36, 19),
+        "arrival": [(-45.2, 20.8), (-45.2, 11.5)],
+        "visitor_bays": {"customer": (0, 10), "errand": (1, 9), "waiting": (0, 8)},
+        "customer_timetable": (120, 35),
+        "shopper_timetable": (120, 3),
+        "shopper_speed": 1.4,
+        "walk_seconds": 33,
+        "walk": [
+            (-51, 12.9),
+            (-48.4, 14),
+            (-48.4, 25),
+            (-16.8, 25),
+            (-16.8, 29),
+        ],
+        "other": [(-39.5, 4.35), (-31, 4.35), (-30, 17), (-14, 24), (-14, 29)],
+        "focus": (-29, 16),
     },
 }
 PAINTS = ["a74f37", "507c85", "d7c7a6", "637b59"]
@@ -262,6 +272,16 @@ class Court:
         self.face([(x + u + 0.36, y + v + 0.28, 0.08) for u, v in contour], "585449")
 
     def furnish(self):
+        if apron := self.site.get("apron"):
+            # Subdivide on sloping ground. Keep the paint below the bay markings.
+            west, south, east, north = apron
+            for x in range(west, east, 2):
+                for y in range(south, north, 2):
+                    end = min(x + 2, east)
+                    self.face(
+                        [(x, y, 0), (end, y, 0), (end, y + 2, 0), (x, y + 2, 0)],
+                        "c4beae",
+                    )
         for x, y, mask in self.site["rows"]:
             for i in range(len(mask) + 1):
                 line = y + (i - 0.5) * 2.85

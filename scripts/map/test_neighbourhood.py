@@ -10,6 +10,7 @@ from neighbourhood import CLOSE, COLS, DATA, DIRECTORY, FRAMES
 from neighbourhood_art import CORAL, INK, rally, tabletop
 from PIL import Image
 from region_sources import inverse
+from shapely import Point, Polygon
 from test_encounter_art import painted
 
 
@@ -28,6 +29,25 @@ def pixels(frame, colour):
 
 
 class NeighbourhoodTests(unittest.TestCase):
+    def test_household_scenes_leave_the_sheep_pasture_clear(self):
+        # Follow the four corners of the painted hedge in map pixels.
+        paddock = Polygon([(813, 762), (906, 710), (968, 733), (882, 789)])
+        garden = json.loads((DATA / "neighbourhood-houses.json").read_text())
+        residents = DIRECTORY.parent / "atlas-residents/cells.json"
+        points = [h["point"] for h in garden["houses"] if "point" in h]
+        for rows in json.loads(residents.read_text()).values():
+            points.extend(actor[:2] for actor in rows)
+        for xy in points:
+            self.assertGreater(paddock.distance(Point(xy)), 2, xy)
+
+    def test_asphalt_reaches_both_garage_approaches_at_both_resolutions(self):
+        for tier, span, density in (("3", 256, 2), ("inspection", 64, 16)):
+            for x, y in ((681, 833), (696, 845), (696, 859), (712, 852), (719, 849)):
+                path = DIRECTORY.parent / tier / str(x // span) / f"{y // span}.webp"
+                with Image.open(path) as tile:
+                    rgb = tile.getpixel((x % span * density, y % span * density))
+                np.testing.assert_allclose(rgb, [173, 170, 163], atol=10)
+
     def test_bicycle_shoes_drive_forward_and_balance_bike_pushes_back(self):
         for small in (False, True):
             shoes = {-1: [], 1: []}

@@ -71,13 +71,30 @@ The Kißlegg works supplies ready-mixed concrete and precast elements. Rinninger
 
 The street-facing administration building follows LGL LoD2 building 889764393. The wood-clad entrance, glazing, blind bands, white portal and roof sign are illustrated from a user-supplied photograph. Façade dimensions and lettering are approximate.
 
+### Gartenstraße and the eastern solar park
+
+The 17 December 2026 revision uses local observations and contributor-supplied
+aerial views to interpret the duplex, adjacent garages, asphalt court, sheep
+pasture and three groups of solar tables. The housing geometry uses the LGL
+LoD2 and ALKIS footprints and DOP20 cell 565-5293. The approach, farm, lone
+tree and forest edge match LGL DOP20 cell 567-5292, which predates the solar
+park. The service lanes meet the OSM approach on the regional terrain.
+Google Maps satellite views were consulted for a visual cross-check. Their
+acquisition dates were unavailable. Building finishes, hedges, panel counts
+and equipment are estimates. The lamb’s jump and mower gag are original fiction.
+No imagery is distributed.
+© OpenStreetMap contributors · Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0
+
 ### Supermarket forecourts
 
 The store names and services were checked on the branch pages on 2 December 2026.
 Feneberg lists a bakery and rapid charging. The Siemensstraße branch is ALDI SÜD.
-The older EDEKA building at Erlenweg 2 is labelled as the former site in the guide.
-The operator lists its new market at Erlenweg 1. The scenes follow the buildings
-visible in the atlas survey. [Feneberg](https://www.feneberg.de/maerkte-service/markt/feneberg-kisslegg/) · [Netto](https://www.netto-online.de/filialen/kisslegg/erlenweg-3/7949) · [ALDI SÜD](https://www.aldi-sued.de/filialen/l/kisslegg/siemensstrasse-5/bl91) · [EDEKA Hammer, Erlenweg 2](https://www.edeka.de/maerkte/038099/) · [EDEKA Hammer, Erlenweg 1](https://www.edeka.de/maerkte/035375/)
+The 17 December 2026 revision follows the operator’s current address at Erlenweg 1.
+Local information identifies the vacant former market across Erlenweg and
+confirms Netto on the east side of the lot. The contributor’s aerial view
+guides the new north and south buildings and their roof arrays. The LGL
+photograph shows construction. Heights, glazing and door locations are
+illustrative. [Feneberg](https://www.feneberg.de/maerkte-service/markt/feneberg-kisslegg/) · [Netto](https://www.netto-online.de/filialen/kisslegg/erlenweg-3/7949) · [ALDI SÜD](https://www.aldi-sued.de/filialen/l/kisslegg/siemensstrasse-5/bl91) · [EDEKA Hammer, Erlenweg 1](https://www.edeka.de/maerkte/035375/)
 
 The 14 December 2026 revision uses [local photographs of Netto and Feneberg](https://diebildschirmzeitung.de/kisslegg/grosser-zuspruch-bei-der-eroeffnung-der-neuen-rossmann-filiale-255516/)
 for the yellow entrance, shutters and four south window bays at Netto and

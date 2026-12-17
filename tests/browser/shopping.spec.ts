@@ -6,7 +6,7 @@ import { painted } from "./neighbourhood-helpers";
 const parkingCentres = {
   aldi: [7216.7, 4155.5],
   feneberg: [2585.6, 2205.3],
-  edeka: [4746.4, 1097.5],
+  edeka: [4910, 1197.5],
   netto: [5055.6, 1208.2],
 };
 
@@ -137,15 +137,16 @@ test("the forecourt preserves translucent edges when scaled over the map", async
   expect(equal).toBe(true);
 });
 
-test("the four store buildings retain their surveyed details at maximum zoom", async ({ page }) => {
+test("the store buildings retain their details at maximum zoom", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.clock.setFixedTime(new Date(0));
-  // Native samples on the east sliding door, west door, mosaic and pale roof fitting.
+  // Native samples on the sliding doors, mosaic and both new Erlenweg PV roofs.
   for (const [key, x, y, colour] of [
     ["aldi", 7188.9, 4066.6, [91, 118, 123]],
     ["netto", 5100.47, 1154.7, [82, 108, 115]],
     ["feneberg", 2581.24, 2271.8, [131, 172, 79]],
-    ["edeka", 4635.02, 1121.91, [229, 230, 219]],
+    ["edeka", 4969.94, 1091.63, [62, 80, 97]],
+    ["edeka", 5029.25, 1319.86, [62, 80, 97]],
   ] as const) {
     await page.goto(`/?view=${x},${y},8`);
     const tiles = page.locator(`.scene-decor-tile[src*="/shopping-${key}/"]`);

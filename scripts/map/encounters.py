@@ -39,6 +39,7 @@ import pasture_scene
 import peat_workings
 import realschule
 import scene_dressing
+import sheep_scenes
 import station_dressing
 import stork_scene
 import sun
@@ -326,6 +327,7 @@ SCENES = [
     *lakeside_scene.SCENES,
     *meadow_scene.SCENES,
     *pasture_scene.SCENES,
+    *sheep_scenes.SCENES,
     *wedding_scene.SCENES,
     *moor_scenes.SCENES,
     dinosaurs.SCENE,

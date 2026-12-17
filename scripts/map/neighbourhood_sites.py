@@ -5,6 +5,7 @@ import math
 import xml.etree.ElementTree as ET
 
 import numpy as np
+from gartenstrasse import PASTURE
 from household_ground import hardstanding, planted_ground
 from neighbourhood_art import flower_roots
 from raster import WIDTH, ground, project
@@ -42,7 +43,7 @@ def garden_sites():
     }
     district = union_all(list(streets.values())).buffer(RADIUS)
     area = district.buffer(40)
-    obstacles = []
+    obstacles = [PASTURE]
     for tags, points, _ in roads:
         road = tags.get("highway")
         if road in ROAD or "railway" in tags or "waterway" in tags:

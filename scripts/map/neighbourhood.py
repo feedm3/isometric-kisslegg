@@ -129,6 +129,10 @@ def assign(houses):
     yard = groups["hofrennen"][2][0]
     yard["garden"] = (-201.21, 409.13)
     yard["point"] = (698, 854)
+    # Keep the easel on the lawn by its own house, well clear of the flock.
+    studio = groups["gartenatelier"][2][0]
+    studio["garden"] = (-129, 410)
+    studio["point"] = (945.29, 776.56)
     return groups
 
 

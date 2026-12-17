@@ -196,7 +196,8 @@ test("exploring a live route does not move an unsaved idea, and placement releas
   expect(await next.evaluate((path) => (path as SVGPathElement).getTotalLength())).toBeCloseTo(
     full,
   );
-  await slider.fill("630");
+  // The Wangener Straße car is off the map between seconds 306 and 385.
+  await slider.fill("345");
   await expect(page.getByText("Außerhalb der Karte", { exact: true })).toBeVisible();
   await expect(ring).toHaveCount(0);
   await slider.fill("700");

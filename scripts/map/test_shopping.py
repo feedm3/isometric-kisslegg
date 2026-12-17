@@ -44,12 +44,24 @@ class PaintedForecourts(unittest.TestCase):
         for key, x, y in (
             ("aldi", 7184.49, 4075.29),
             ("netto", 5076.39, 1128.97),
-            ("edeka", 4703.77, 1102.10),
             ("feneberg", 2546.54, 2231.44),
         ):
             for detail in (False, True):
                 with self.subTest(key=key, detail=detail):
                     self.assertLess(self.sample(key, x, y, detail=detail)[3], 8)
+
+    def test_erlenweg_shops_flank_the_shared_parking_lot(self):
+        # EDEKA to the north, Rossmann to the south. The former store on
+        # the west side of Erlenweg should have no shopping overlay left.
+        manifest = json.loads((ROOT / "src/data/shopping-edeka.json").read_text())
+        for tile in [manifest["decor"], *manifest["decorTiles"]]:
+            self.assertGreater(tile["left"], 4703.77)
+        for x, y in ((4969.94, 1091.63), (5029.25, 1319.86)):
+            for detail in (False, True):
+                with self.subTest(x=x, detail=detail):
+                    self.assertEqual(
+                        self.sample("edeka", x, y, detail=detail), (62, 80, 97, 255)
+                    )
 
     def test_netto_gable_meets_the_roof(self):
         # Trace the formerly open wedge from the right eave towards the ridge.

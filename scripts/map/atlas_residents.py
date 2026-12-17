@@ -16,6 +16,7 @@ from collections import Counter, defaultdict
 import numpy as np
 from countryside_sites import countryside_sites
 from footprint import OUTLINE
+from gartenstrasse import PASTURE
 from household_facilities import facilities
 from household_ground import hardstanding, planted_ground
 from raster import HEIGHT, WIDTH, ground, project
@@ -182,7 +183,7 @@ def surroundings(buildings, civic, venues):
             if closest.distance(pin) <= 1:
                 reservations.append(closest.buffer(8))
             reservations.append(pin.buffer(5))
-    exclusions = [*buildings, *reservations]
+    exclusions = [*buildings, *reservations, PASTURE]
     streets, approaches = defaultdict(list), []
     for tags, paths in json.loads(
         gzip.decompress((ROOT / "data/osm/region.json.gz").read_bytes())

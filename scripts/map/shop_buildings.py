@@ -1,7 +1,7 @@
-"""Shop details in parking-lot metres and absolute LoD2 heights above 640 m.
+"""Shop details in parking-lot metres and absolute heights above 640 m.
 
-The fixed camera sees the west and south elevations. Keep the two entrances
-on the far side of the building hidden. See ATTRIBUTION.md for the imagery.
+The fixed camera sees the west and south elevations. Feneberg’s entrance
+faces away from the camera. See ATTRIBUTION.md for the imagery.
 """
 
 import numpy as np
@@ -267,29 +267,96 @@ def feneberg(faces, _axes):
     Wall(faces, south=-59.3).cladding(-23.53, -17.8, 11.5, 16.12, "a5a69c")
 
 
-def edeka(faces, axes):
-    # Erlenweg 2 (2029545961). The pale centre is on two different
-    # surveyed pitches, with a darker perimeter and four small openings.
-    for x, end, slope in [(-11.8, -5.81, 0.22), (-5.81, 2.4, -0.18)]:
+def pv_field(faces, x, y, columns, rows, roof):
+    # The pale joints separate modules on the two white flat roofs.
+    def glass(_x, _y):
+        return roof + 0.21
 
-        def roof(u, _v, slope=slope):
-            return 15.8 + (u + 5.81) * slope
+    for i in range(columns):
+        for j in range(rows):
+            rectangle(
+                faces,
+                x + 1.1 * i,
+                y + 1.78 * j,
+                1.02,
+                1.69,
+                glass,
+                "425668" if i % 2 else "3e5061",
+            )
 
-        rectangle(
-            faces, x, -50.18, end - x, 44.6, roof, "e3dfd1" if slope < 0 else "cecdc4"
+
+def rossmann(faces):
+    # South end of the shared lot. The entrance faces north, away from us.
+    roof = 18.4
+    side = Wall(faces, west=-56)
+    side.cladding(-62, -36, 11.6, roof, "cbc6bb")
+    side.panel(-62, -36, 16.4, 17.15, "ab4139")
+    side.glazing(-44, -36.5, 12.5, 16.25, 6)
+    rear = Wall(faces, south=-62)
+    rear.cladding(-56, -2, 12.0, roof, "ddd9cd")
+    rear.panel(-56, -2, 16.4, 17.15, "bd4840")
+    rear.panel(-18, -15, 12.2, 15.6, "797f80")
+    rectangle(faces, -56, -62, 54, 26, lambda x, y: roof, "e3dfd1")
+    for x in (-54, -39.5):
+        for y in (-60, -49):
+            pv_field(faces, x, y, 12, 5, roof)
+    for x in (-48, -34):
+        roof_light(faces, x, -50, lambda u, v: roof)
+    rectangle(faces, -24, -61, 21, 24, lambda x, y: roof + 0.05, "bcbcb1")
+    for x in (-21, -17, -13):
+        roof_light(faces, x, -41, lambda u, v: roof + 0.05)
+
+
+def edeka(faces, _axes):
+    # Erlenweg 1, north of Netto. DOP20 shows the construction site.
+    # The completed roof tapers along Gebrazhofer Straße.
+    roof = 19.5
+    west = Wall(faces, west=-24)
+    west.cladding(28.7, 67, 11.8, roof, "c1b399")
+    west.glazing(47, 60, 13.25, 15.65, 8)
+    Wall(faces, west=-29).cladding(34, 45, 11.6, 17.1, "b9ac92")
+    Wall(faces, south=34).cladding(-29, -24, 11.6, 17.1, "d7c8ab")
+    rectangle(faces, -29, 34, 5, 11, lambda x, y: 17.1, "dedbd1")
+    front = Wall(faces, south=28.7)
+    front.cladding(-24, 5, 12.25, roof, "e1d4b8")
+    front.glazing(-23.6, 4.5, 12.65, 15.5, 19)
+    front.doors(12.37, -15.5)
+    front.panel(-24, 5, 15.65, 16.64, "305987")
+    front.panel(-24, 5, 16.64, 16.96, "f3c94c")
+    for x in (-23.8, -18.3, -13.1, -7, -1, 4.6):
+        front.panel(x, x + 0.24, 12.24, 15.68, "424f55")
+    rectangle(faces, -24, 26.9, 29, 1.8, lambda x, y: 15.65, "536576")
+    Wall(faces, south=26.9).panel(-24, 5, 15.4, 15.65, "efbd3e")
+    Wall(faces, south=31).cladding(5, 23, 12.32, roof, "e1d4b8")
+    Wall(faces, west=5).panel(28.7, 31, 12.25, roof, "a9987d")
+    faces.append(
+        (
+            [(-24, 31, roof), (23, 31, roof), (23, 51, roof), (-24, 67, roof)],
+            "eae6d9",
         )
-        pitch, width = strip_spacing(axes, (1, 0, slope), (0, 1, 0), 1.5, 0.045)
-        for v in np.arange(-49, -5.6, pitch):
-            rectangle(faces, x, v, end - x, width, roof, "c4c3b9")
-        for v in (-35.35, -15.15):
-            roof_light(faces, -9.28 if slope > 0 else -1.16, v, roof)
-    # The lot is rotated by -86 degrees. Local -y faces geographic west.
-    west = Wall(faces, south=-50.32)
-    west.cladding(-26.25, 9.98, 8.83, 12.85, "cbc8bb")
-    west.gable(
-        axes, -26.25, -23.16, -12, 12.85, 15.69, "c5c6bf", left=14.35, right=13.63
     )
-    west.gable(axes, -12, -5.81, 9.98, 12.85, 15.7, "c5c6bf", left=14.33)
+    rectangle(faces, -24, 28.7, 29, 2.3, lambda x, y: roof, "eae6d9")
+    # Stagger the northern rows, leaving service lanes and openings clear.
+    for x, y, cols, rows in (
+        (-22, 32, 10, 4),
+        (-10, 32, 9, 4),
+        (1, 32, 8, 4),
+        (12, 33, 8, 3),
+        (-22, 40, 10, 4),
+        (-10, 40, 9, 4),
+        (1, 40, 8, 4),
+        (12, 42, 8, 5),
+        (-22, 48, 4, 4),
+        (-16, 52, 5, 2),
+        (-9, 52, 8, 2),
+        (1, 49, 8, 2),
+        (-22, 56, 10, 3),
+        (-10, 56, 5, 1),
+    ):
+        pv_field(faces, x, y, cols, rows, roof)
+    for x in (-14, -5, 4):
+        roof_light(faces, x, 48.1, lambda u, v: roof)
+    rossmann(faces)
 
 
 def building_mesh(key, axes):

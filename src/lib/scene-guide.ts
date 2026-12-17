@@ -55,6 +55,7 @@ const chapters = [
       "doppelpass",
       "seilspringen",
       "apfelernte",
+      "schafweide",
       "gartenatelier",
       "blumendusche",
       "kaffeepause-am-see",

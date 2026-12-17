@@ -11,6 +11,7 @@ import bridges
 import countryside
 import facades
 import garden_borders
+import gartenstrasse
 import ground_surfaces
 import mapbox_earcut
 import numpy as np
@@ -29,6 +30,9 @@ from sun import BUILDING, EAST, NORTH, TREE
 
 PALETTE = {
     "water": "#70b5bf",
+    "yard-asphalt": "#adaaa3",
+    "pasture": "#a8bf79",
+    "apron-line": "#d9d4c2",
     "wood": "#8ca36c",
     "grass": "#b9ca89",
     "residential": "#ced0a4",
@@ -116,6 +120,7 @@ def ground_art(features, window=GroundWindow()):
             ground_surfaces.paint(im, window, countryside.field_surfaces, countryside.FIELDS)
         if k == "water":
             ground_surfaces.paint(im, window)
+            ground_surfaces.paint(im, window, gartenstrasse.surfaces, PALETTE)
             ground_surfaces.paint(im, window, garden_borders.surfaces, garden_borders.COLORS)
         for t, pts, role in features:
             if material(t) != k or pts[0] != pts[-1]:
@@ -196,11 +201,19 @@ def triangulate(rings):
 
 
 def shadow_faces(model):
+    if model[0] in gartenstrasse.BUILDINGS:
+        return [
+            (2, [p])
+            for p, _, kind, *_ in gartenstrasse.faces(model[0], model[2])
+            if kind == 2 or np.ptp(p[:, 2]) == 0
+        ]
     return old_castle.shadow_roofs() if model[0] == old_castle.SEED else model[1]
 
 
 def model_points(model):
     """Include roof ornaments in bounds while preserving the original ground footprint."""
+    if model[0] in gartenstrasse.BUILDINGS:
+        return np.vstack([p for p, *_ in gartenstrasse.faces(model[0], model[2])])
     if model[0] == old_castle.SEED:
         return np.vstack([face[0] for face in old_castle.castle_faces()])
     points = [rings[0] for _, rings in model[1]]
@@ -309,6 +322,11 @@ def draw_buildings(rgb, depth, models, offset=(0, 0), density=1, emit=draw_face)
             continue
         if seed == old_castle.SEED:
             old_castle.draw_castle(emit, rgb, depth, offset, density)
+            continue
+        if seed in gartenstrasse.BUILDINGS:
+            for p, colour, kind, origin, width in gartenstrasse.faces(seed, base):
+                indices = [[0, 1, 2]] if len(p) == 3 else [[0, 1, 2], [0, 2, 3]]
+                emit(rgb, depth, p, indices, colour, kind, origin, width, offset=offset, density=density)
             continue
         wall = color(walls[seed % len(walls)])
         roof = color(roofs[(seed // 7) % len(roofs)])

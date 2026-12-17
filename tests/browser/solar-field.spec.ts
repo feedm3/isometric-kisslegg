@@ -1,0 +1,60 @@
+import { expect, type Response, test } from "@playwright/test";
+
+test("the solar park loads locally and shows the module grid at maximum zoom", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const responses: Response[] = [];
+  page.on("response", (response) => {
+    if (response.url().includes("/map/solar-field/")) responses.push(response);
+  });
+  const base = page.locator('img[src$="/solar-field/base.webp"]');
+  const detail = page.locator('img.scene-decor-tile[src*="/solar-field/"]');
+
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  expect(responses).toEqual([]);
+
+  await page.goto("/#solarpark");
+  await expect(base).toBeInViewport();
+  await expect(detail).toHaveCount(0);
+  expect((await responses[0].body()).length).toBeLessThan(280_000);
+
+  await page.goto("/?view=7606,1230,8");
+  await expect(detail.first()).toBeVisible();
+  await expect(base).toBeHidden();
+  await page.waitForLoadState("networkidle");
+  const tiles = responses.filter((r) => !r.url().endsWith("/base.webp"));
+  expect(tiles.length).toBeLessThanOrEqual(4);
+  expect(responses.every((r) => /\/_atlas\/[a-f0-9]+\/map\//.test(r.url()))).toBe(true);
+  for (const tile of tiles) expect((await tile.body()).length).toBeLessThan(60_000);
+
+  // Count the glass and the lighter aluminium rails in the visible crop.
+  const [glass, rails] = await detail.evaluateAll((images) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    const context = canvas.getContext("2d");
+    if (!context) throw Error("Missing 2D context");
+    context.imageSmoothingEnabled = false;
+    for (const image of images) {
+      const box = image.getBoundingClientRect();
+      context.drawImage(image as HTMLImageElement, box.x, box.y, box.width, box.height);
+    }
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+    let glass = 0;
+    let rails = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 240) continue;
+      if (data[i + 2] > data[i] + 35) glass++;
+      if (data[i] > 120 && data[i + 2] > data[i] + 20) rails++;
+    }
+    return [glass, rails];
+  });
+  expect(glass).toBeGreaterThan(100_000);
+  expect(rails).toBeGreaterThan(5_000);
+
+  await page.route("**/map/solar-field/*_*.webp", (route) => route.abort());
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await expect(base).toBeInViewport();
+  await expect(detail).toHaveCount(0);
+});

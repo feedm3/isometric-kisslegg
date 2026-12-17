@@ -522,7 +522,7 @@ The regional build projects right-hand lanes onto the same terrain used to paint
 
 Through vehicles enter and leave behind the cloud boundary on right-hand lanes of the classified network. A route can change road at an actual junction, including the L 265 roundabout. Its endpoints are outside the visible map, so its next trip can start on the shared world clock without a visible jump. Named resident, shopping, venue and concrete-works trips use their own timetables and parking or work destinations. Household trips use local streets between the main road and a paved frontage beside a surveyed home. A car pulls off the road, parks for at least a minute, then departs for a main road. The household and timing are illustrative.
 
-The offline planner fits directional passages to annual average daily motor-vehicle traffic (DTV) from the 2024 Baden-Württemberg census. The committed extract includes stations on matching SIB road sections, even when the station lies outside the visible map. Where several stations share a section, each link uses the nearest station on that section. Uncounted sections use averages from adjoining counted sections on the same road, then the road average if needed. A classified road with no station uses an illustrative 800 vehicles per day. Counts cover both directions and all hours. The illustration assumes an even directional split and targets 2.5 times the all-day average rate for a busier twelve-minute scene. Each vehicle makes one journey and waits offstage for its next turn. It fits feasible boundary-to-boundary trips by weighted nonnegative least squares, apportions the heavy-vehicle share, rounds to whole vehicles and reserves departure times in proportion to each route’s demand. Crossing closures and shared junctions can reduce the final volume. This represents relative volumes. Individual turns, local destinations and time-of-day profiles are illustrative. [Census and network credits](../ATTRIBUTION.md)
+The offline planner fits directional passages to annual average daily motor-vehicle traffic (DTV) from the 2024 Baden-Württemberg census. The committed extract includes stations on matching SIB road sections, even when the station lies outside the visible map. Where several stations share a section, each link uses the nearest station on that section. For the additional counter constraint, the nearest matching link gets a weight of 2 within 45 m and the estimate weight of 0.25 farther away. This allows for intervening turns on roads such as L 330. Uncounted sections use averages from adjoining counted sections on the same road, then the road average if needed. A classified road with no station uses an illustrative 800 vehicles per day. Counts cover both directions and all hours. The illustration assumes an even directional split and targets 2.5 times the all-day average rate for a busier twelve-minute scene. Each vehicle makes one journey and waits offstage for its next turn. It fits feasible boundary-to-boundary trips by weighted nonnegative least squares, apportions the heavy-vehicle share, rounds to whole vehicles and reserves departure times in proportion to each route’s demand. Crossing closures and shared junctions can reduce the final volume. This represents relative volumes. Individual turns, local destinations and time-of-day profiles are illustrative. [Census and network credits](../ATTRIBUTION.md)
 
 Run `.venv/bin/python scripts/map/traffic_counts.py` to recreate the local count extract from the pinned state files. Verified downloads are retained in the source cache. Ordinary road bakes use the committed extract.
 
@@ -942,12 +942,45 @@ Run `.venv/bin/python scripts/map/concrete_yard.py` with the central regional su
 
 The two mixers share a continuous 180-second route with a 90-second offset. The extra time fits inside the loading stop, so the inbound and outbound sections retain their speed. The generator checks the join and the distance between the mixers across the world cycle.
 
+## Gartenstraße, Blumenstraße and the solar park
+
+[Courtyard geometry](../scripts/map/gartenstrasse.py) uses the survey IDs of
+the two halves and rear return under one ridge. The adjoining garage uses
+the same local axes. Across the asphalt, the long planted roof covers two
+entrances and terraces. Both the raster and regional generators use these
+faces and ground polygons. At zoom 6 a 2.5 m garage opening spans about
+60 CSS pixels (7.5 native pixels) against 43 for a 1.8 m walker. Zoom 3
+retains the two garages and asphalt apron. The small door slats appear
+at street zoom. The hedge polygon excludes people in both household surveys.
+
+Run `.venv/bin/python scripts/map/solar_field.py` after rebuilding the
+regional geometry. [The solar park](../scripts/map/solar_field.py) shares
+the terrain, shadow, foreground and cropped tile renderer with the Spitalmauer.
+At `?view=7606,1230,8` a horizontal cut across the southern bank measures
+19 native pixels between rows in the base and detail artwork. This oblique
+cut across the 4.4 m pitch spans 152 CSS pixels at zoom 6, compared with
+134 for a side-on 4.41 m car. Tables are 3.2 m wide in plan with 0.8–1.8 m
+edges. Buildings and panels use physical scale.
+
+After the town depth and regional geometry builds, run the following scripts
+from `scripts/map/` in order using the project Python. Run `neighbourhood.py`,
+`atlas_residents.py` and `encounters.py schafweide rasenmaeher`.
+[Three ewes and a lamb](../scripts/map/sheep_scenes.py) graze at (−131, 426).
+At (1356, −553) another sheep steals a mower’s flower. Each 48-frame
+sequence takes eight seconds, repeating 90 times per world loop. Measured
+at 12 samples per native pixel, the ewe spans 1.27 m from tail to ear and
+stands 1.03 m high. The lamb measures 0.83 by 0.67 m. At zoom 6 the animals
+stand about 24 and 16 CSS pixels high. The mower spans 0.75 m. The flower
+and floating question mark are enlarged for legibility.
+
 ## Supermarket forecourts
 
 After building the town height and depth caches, prepare the regional survey
 archives and run `.venv/bin/python scripts/map/shopping.py`. The generator fits
 rows and entrances in local metres for Feneberg, Netto, EDEKA Hammer and ALDI
-SÜD. At Erlenweg it follows the building edition shown on the map. Survey depth
+SÜD. EDEKA now occupies the north end of the shared lot at Erlenweg 1.
+Netto stands to the east and Rossmann to the south. The former shop across
+Erlenweg stays in the survey without a shopping scene. Survey depth
 clips the cars, shoppers and fittings against buildings and tree crowns.
 Each forecourt customer drives from a reserved waiting bay to its own shopping
 bay and returns along the lot aisle. The driver shares the car's timetable and
@@ -963,8 +996,8 @@ the shopper's clearance from both cars between successive pose changes.
 
 [Shop elevations](../scripts/map/shop_buildings.py) use each lot’s local
 axes and absolute survey heights relative to 640 m. Only the visible sides
-receive artwork. Feneberg’s north entrance and the old EDEKA’s east entrance
-face away. The ALDI door is 14.45 m east of the lot origin. Both local walks
+receive artwork. Feneberg’s and Rossmann’s north entrances face away.
+EDEKA’s south doors open onto the shared lot. The ALDI door is 14.45 m east of the lot origin. Both local walks
 and the visiting driver use the same final approach. The visiting driver
 walks at 1.35 m/s and spends 20 seconds inside, independent of walk length.
 The local driver covers the approach at about 1.38 m/s to keep the reserved
@@ -980,9 +1013,9 @@ projected width and spacing to avoid alternating thin and thick strokes.
 In the 8× detail tiles, both 2.90 m glazed entrance frames measure 70 pixels,
 or 8.75 native pixels (expected 2.90 × 2.994 = 8.68). A 1.80 m walker projects
 to 5.39 native pixels. At zoom 6 these span about 70 and 43 CSS pixels. Feneberg’s
-six panel courses span 108 / 8 = 13.5 native pixels (4.5 m). The old EDEKA’s
-four square roof fittings have 1.58 m bases, about 36% of a 4.41 m parked
-car along the same axis. No intentional scale enlargement. See the
+six panel courses span 108 / 8 = 13.5 native pixels (4.5 m). The first photovoltaic modules
+on EDEKA and Rossmann measure 51 × 36 and 50 × 36 detail pixels. The
+projected 1.02 × 1.69 m panel should cover 6.46 × 4.61 native pixels. No intentional scale enlargement. See the
 [photo references](../ATTRIBUTION.md#supermarket-forecourts).
 
 The ordinary forecourt image stays visible while close-zoom detail tiles load.
