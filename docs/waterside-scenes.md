@@ -30,12 +30,15 @@ The banner and broadcast van identify the scene throughout the loop.
 
 Rebuild with `.venv/bin/python scripts/map/encounters.py der-biber-sitzt-am-laengeren-hebel`.
 All 96 poses passed the town depth check. Each twelve-second cycle repeats
-60 times per world loop. The speaker starts alone at the microphone.
-After 1.5 seconds the beaver peeks out of the hedge by the spare lecterns,
-blinks and runs to the stem. It gnaws from 3.75 seconds until the stem
+60 times per world loop. The speaker finishes his announcement by knocking
+on the right corner of the wooden lectern at 1 and 1.5 seconds. Only then
+does the beaver peek out of the hedge, blink and run to the stem. The worker
+already has a spare raised by 3.125 seconds, before the first bite.
+The beaver gnaws from 3.75 seconds until the stem
 snaps at 6 seconds. It turns with a splinter in its teeth and disappears
 tail last by 8.5 seconds. The worker replaces the lectern while the
-speaker steps aside. The [concept illustration](biberproblem.webp) is kept here for reference.
+speaker steps aside. He pushes his glasses back up, smiles and returns
+to the microphone. The [concept illustration](biberproblem.webp) is kept here for reference.
 The map caption shows only the headline.
 
 At 16 samples per native pixel the standing speaker measures 6.56 native

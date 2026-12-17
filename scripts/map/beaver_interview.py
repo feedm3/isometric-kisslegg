@@ -152,7 +152,7 @@ def banner(p):
     label(p, "Biberproblem gelöst!", -2.28, -10.46, 15, 2.01, "#134629")
 
 
-def portrait(p, center, surprise, speaking):
+def portrait(p, center, surprise, speaking, slip):
     """The contributor's portrait, facing the press, then looking down at the bite."""
     # Snap the face as one unit so the pupils don't change shape as he walks.
     x0, y0 = (round(value * p.d) / p.d for value in center)
@@ -169,13 +169,13 @@ def portrait(p, center, surprise, speaking):
     p.oval(*at(-0.24, -6.08), 0.36, 0.14, "#ffcb98", 1.86)
 
     # Keep both rims and their bridge legible on a 20-pixel face.
-    y = round((-5.37 + 0.15 * surprise) * p.d) / p.d
+    y = round((-5.37 + 0.32 * slip) * p.d) / p.d
     p.line([at(-0.93, y - 0.1), at(0.93, y - 0.1)], rim, 0.15, 1.62)
     for x in (-0.50, 0.33):
         p.oval(*at(x, y), 0.4, 0.34, rim, 1.63)
         p.oval(*at(x, y), 0.24, 0.21, "#ffd2a0", 1.64)
         p.oval(*at(x - 0.04, y + 0.04), 0.06, 0.06, rim, 1.65)
-    p.oval(*at(-0.1, y + 0.27), 0.16, 0.12, "#db7850", 1.56)
+    p.oval(*at(-0.1, -5.10), 0.16, 0.12, "#db7850", 1.56)
     if surprise > 0.5:
         p.oval(*at(-0.08, -4.69), 0.13, 0.15, "#823d32", 1.44)
     elif speaking:
@@ -187,25 +187,36 @@ def portrait(p, center, surprise, speaking):
 
 
 def speaker(p, t):
-    surprise = window(t, 6.24, 6.62, 8.75, 10.65)
-    wave = window(t, 0.1, 1.7, 5.38, 6.24)
+    surprise = window(t, 6.24, 6.62, 10.3, 11.1)
+    wave = window(t, 3.2, 4, 5.38, 6.24)
     hand = mix((-1.15, -3.13), (-2.46, -5.98 + 0.29 * math.sin(5 * t)), wave)
-    hand = mix(hand, (-1.25, -5.57), surprise)
-    other = mix((1.09, -2.8), (1.6, -5.08), surprise)
-    step_aside = window(t, 6.7, 8.56, 10.36, 11.91)
+    startle = window(t, 6.24, 6.62, 8.75, 9.62)
+    hand = mix(hand, (-1.72, -5.36), startle)
+    # Two distinct downstrokes onto the right corner, clear of the mic.
+    knock = window(t, 0.75, 1, 1, 1.25) + window(t, 1.25, 1.5, 1.5, 1.75)
+    fist = mix((1.32, -4.43), (0.50, -2.66), knock)
+    other = mix((1.09, -2.8), fist, window(t, 0.25, 0.75, 1.75, 2.25))
+    other = mix(other, (1.6, -5.08), startle)
+    # Only straighten the slipped glasses once the spare is in place.
+    slip = window(t, 6.24, 6.62, 10.25, 10.625)
+    adjust = window(t, 9.75, 10.25, 10.75, 11.25)
+    other = mix(other, (1.23, -5.4 + 0.32 * slip), adjust)
+    step_aside = window(t, 6.7, 8.56, 10.75, 11.91)
     at = person(
         p,
         0.62 - 2.32 * step_aside,
         1.77 - 2.15 * step_aside,
         3,
         hands=(None, None),
-        lean=0.36 * surprise - 0.18 * wave,
+        lean=0.36 * surprise - 0.18 * wave + 0.22 * knock,
         step=0.46 * math.sin(step_aside * 3 * math.pi),
     )
     navy = "#203963"
     for side, (x, y) in zip((-1, 1), (hand, other), strict=True):
         shoulder = at(side * 0.66, -4.24)
         elbow = at((x + side * 0.66) / 2 + side * 0.23, (y - 4.24) / 2 + 0.27)
+        if side == 1:
+            elbow = mix(elbow, at(1.94, -3.84), adjust)
         palm = at(x, y)
         p.line([shoulder, elbow, palm], navy, 0.54, 1.13)
         p.oval(*mix(elbow, palm, 0.68), 0.23, 0.22, PAPER, 1.14)
@@ -230,13 +241,34 @@ def speaker(p, t):
         p.oval(*bead, 0.13, 0.13, "#fff191", 1.2)
     p.oval(*chain[2], 0.35, 0.35, GOLD, 1.12)
     p.oval(*chain[2], 0.19, 0.19, "#a7660b", 1.14)
-    speaking = 0.25 < t < 5.9 and math.sin(13 * t) > 0 and not 2.1 < t < 2.6
-    portrait(p, (at(0, -5)[0], at(0, 0)[1]), surprise, speaking)
+    speaking = 0.1 < t < 0.86 and math.sin(13 * t) > 0
+    portrait(p, (at(0, -5)[0], at(0, 0)[1]), surprise, speaking, slip)
+    if adjust:
+        p.line(
+            [at(*other), at(other[0] - 0.34 * adjust, other[1] - 0.12 * adjust)],
+            "#f3b280",
+            0.23,
+            1.66,
+        )
+    if knock:
+        # The knuckles pass in front of the jacket on the way down.
+        p.oval(*at(*other), 0.36, 0.34, "#f3b280", 1.15)
+    if 1 <= t < 1.25 or 1.5 <= t < 1.75:
+        # Keep the accent at the point of impact while the fist rebounds.
+        p.ground()
+        for dx, dy in ((0.36, -0.75), (0.78, -0.34), (0.72, 0.22)):
+            p.line(
+                [(1.24 + dx * k, -0.89 + dy * k) for k in (0.7, 1.45)],
+                INK,
+                0.18,
+                1.14,
+            )
 
 
-def lectern(p, x, y, tip=0, notch=0, mic=False):
+def lectern(p, x, y, tip=0, notch=0, mic=False, *, rise=0):
     """The stem pivots about the cut, leaving the foot on the lawn."""
     p.ground(y)
+    y -= rise
     p.poly(
         [
             (x - 1.42, y - 0.17),
@@ -484,11 +516,13 @@ def repairs(p, t):
     deliver = ease(t, 7.66, 9.58)
     leave = ease(t, 9.87, 11.95)
     travel = deliver - leave
-    lift = window(t, 7.18, 7.74, 9.3, 9.8)
+    # The worker recognises the visitor and has the spare ready before
+    # the first bite. Wait for the escape before crossing the lawn.
+    lift = 0.85 * window(t, 2.5, 3.12, 9.3, 9.8)
     x, y = 8.71 - 6.64 * travel, 0.58 + 1.84 * travel
     walk = math.sin(5 * math.pi * travel)
-    reach = window(t, 6.58, 7.38, 9.7, 10.05)
-    hand = mix((0.65, -3.58), (2.1, -2.03 - 0.48 * lift), reach)
+    reach = window(t, 1.875, 2.5, 9.7, 10.05)
+    hand = mix((0.65, -3.58), (1.71, -1.65 - lift), reach)
     at = person(
         p,
         x,
@@ -497,6 +531,7 @@ def repairs(p, t):
         facing=-1,
         hands=((0.48, -3.37), hand),
         lean=-0.26 * reach,
+        gaze=0.16 * window(t, 1.625, 1.875, 2.25, 2.625),
         step=0.7 * walk,
     )
     p.poly(
@@ -507,15 +542,16 @@ def repairs(p, t):
     for k in (-3.81, -2.79):
         p.line([at(-0.64, k), at(0.65, k)], PAPER, 0.24, 1.12)
     p.line([at(-0.46, -4.23), at(*hand)], HI_VIS, 0.46, 1.13)
-    p.oval(*at(*hand), 0.3, 0.28, STEEL, 0.92)
     p.oval(*at(0, -5.81), 0.86, 0.61, HI_VIS, 1.97)
     p.line([at(-0.86, -5.63), at(1.13, -5.63)], "#ffab34", 0.25, 1.95)
     px, py = mix((6.41, 1.03), (0, 3), deliver)
     if t < 9.83:
-        lectern(p, px, py - 0.58 * lift + 0.09 * walk, mic=True)
-    if t >= 9.83:
+        lectern(p, px, py, mic=True, rise=lift - 0.09 * walk)
+    else:
         stock = ease(t, 9.83, 11.96)
         lectern(p, *mix((11.28, -0.81), (6.41, 1.03), stock), mic=True)
+    p.ground(y)
+    p.oval(*at(*hand), 0.3, 0.28, STEEL, 0.92)
 
 
 def speech_notes(p, t):

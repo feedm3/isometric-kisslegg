@@ -3,7 +3,17 @@
 import unittest
 
 import numpy as np
-from beaver_interview import FRAMES, HI_VIS, PERIOD, beaver, lectern, press_van, speaker
+from beaver_interview import (
+    FRAMES,
+    HI_VIS,
+    LIGHT,
+    PERIOD,
+    beaver,
+    lectern,
+    press_van,
+    repairs,
+    speaker,
+)
 from neighbourhood_art import Paint, person
 from raster import SCALE
 from test_encounter_art import LOOPS, frames, painted
@@ -48,6 +58,51 @@ class ConferenceTests(unittest.TestCase):
             centres.append(columns.mean() / density)
         self.assertGreater(centres[0] - min(centres), 2)
         self.assertAlmostEqual(centres[0], centres[-1], delta=0.1)
+
+    def test_lifted_spare_clears_its_shadow(self):
+        def clearance(t):
+            p = Paint(16)
+            repairs(p, t)
+            # Isolate the front spare, excluding the worker's boots.
+            box = (*p.xy(5, -6), *p.xy(7.5, 3))
+            foot = p.image.crop(box).getbbox()[3]
+            shadow = p.outline().crop(box).getbbox()[3]
+            return (shadow - foot) / p.d
+
+        self.assertLessEqual(clearance(0), 0)
+        self.assertGreater(clearance(4), 0.2)
+
+    def test_knocks_spare_and_glasses_in_the_published_poses(self):
+        loop = LOOPS[KEY]
+        detail = loop["details"][-1]
+        crop = detail["groups"][0]["frame"]
+        density = loop["density"] * detail["scale"]
+        poses = list(frames(KEY))
+        fps = len(poses) / loop["routes"][0]["period"]
+
+        def rows(t, colour, left, right):
+            y, x = np.where(painted(poses[round(t * fps)], colour))
+            x = (x + crop["left"]) / density - loop["anchorX"] / loop["density"]
+            y = (y + crop["top"]) / density - loop["anchorY"] / loop["density"]
+            return y[(left < x) & (x < right)]
+
+        # Two separate contacts with the lip, with daylight between strokes.
+        lip = rows(0, LIGHT, 1, 1.5).min()
+        for t in (1, 1.5):
+            self.assertAlmostEqual(rows(t, "#f3b280", 1, 1.5).max(), lip, delta=0.16)
+        for t in (0.75, 1.25, 1.75):
+            self.assertLess(rows(t, "#f3b280", 1, 1.5).max(), lip - 1)
+
+        # The spare microphone rises before the first bite and stays up.
+        resting = rows(0, "#171f27", 5, 7).mean()
+        for t in (3.25, 5, 7):
+            self.assertLess(rows(t, "#171f27", 5, 7).mean(), resting - 0.65)
+
+        # The rims rise while the speaker is still standing beside the desk.
+        slipped = rows(10.25, "#161c29", -3, 0).mean()
+        self.assertLess(rows(10.625, "#161c29", -3, 0).mean(), slipped - 0.2)
+        self.assertFalse(rows(10.5, "#993e30", -3, 0).size)
+        self.assertTrue(rows(10.75, "#993e30", -3, 0).size)
 
     def test_surprise_entrance_and_head_first_escape(self):
         poses = list(frames(KEY))
