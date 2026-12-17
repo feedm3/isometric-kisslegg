@@ -21,9 +21,13 @@ export function bundleMember(path: string) {
   }
 }
 
+// Each story and its supporting scenery can be rebaked independently.
+export const sceneFolders = ["encounters", "scene-dressing"];
+
 // A patch to one part of town shouldn't expire every other close-up.
 export function deliveryGroup(path: string) {
   const parts = path.split("/");
+  if (sceneFolders.includes(parts[0])) return `${parts[0]}/${parts[1]}`;
   if (path === "regional-geometry/trees.pack") return path;
   if (parts[0] === "regional-geometry" || (parts[0] === "5" && path.endsWith(".bundle")))
     return `${parts[0]}/${Math.floor(Number(parts[1]) / 4)}`;

@@ -18,7 +18,7 @@ export async function staticScenery(
   signal.throwIfAborted();
   pane.append(base);
   const decor = sceneDecor(base, scene.tiles, 2, true);
-  const paint: StreetScene = (_, view) => decor.select(view);
+  const paint: StreetScene = (_, view) => decor.select(view, scene.bounds);
   paint.active = () => false;
   paint.hide = decor.hide;
   return paint;

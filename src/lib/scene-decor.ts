@@ -3,6 +3,21 @@ import type { View } from "./street-sprites";
 
 export type DecorTile = { path: string; left: number; top: number; width: number; height: number };
 
+// Cut non-overlapping tile rectangles out of a translucent preview. Return
+// to the same corner after each hole, so the connecting edges cancel out.
+// Percentages follow the pane's CSS zoom on touch WebKit.
+function previewClip([x, y, right, bottom]: number[], tiles: DecorTile[]) {
+  const points = ["0 0", "100% 0", "100% 100%", "0 100%", "0 0"];
+  for (const { left, top, width, height } of tiles) {
+    const l = `${((left - x) * 100) / (right - x)}%`;
+    const r = `${((left + width - x) * 100) / (right - x)}%`;
+    const t = `${((top - y) * 100) / (bottom - y)}%`;
+    const b = `${((top + height - y) * 100) / (bottom - y)}%`;
+    points.push(`${l} ${t}`, `${r} ${t}`, `${r} ${b}`, `${l} ${b}`, `${l} ${t}`, "0 0");
+  }
+  return `polygon(evenodd, ${points.join(",")})`;
+}
+
 export function sceneDecor(
   base: HTMLElement,
   tiles: DecorTile[],
@@ -12,14 +27,18 @@ export function sceneDecor(
   const active = new Map<string, HTMLImageElement>();
   const decoded = new WeakSet<HTMLImageElement>();
   const failed = new Set<string>();
+  let clip = "";
   function ready() {
-    base.hidden =
+    const complete =
       active.size > 0 &&
       [...active.values()].every((img) =>
         translucent ? decoded.has(img) : img.complete && img.naturalWidth,
       );
-    // Translucent scenery must never be composited over its own preview.
-    if (translucent) for (const img of active.values()) img.hidden = !base.hidden;
+    base.hidden = complete && !clip;
+    if (translucent) {
+      base.style.clipPath = complete ? clip : "";
+      for (const img of active.values()) img.hidden = !complete;
+    }
   }
   function remove(img: HTMLImageElement) {
     img.onload = img.onerror = null;
@@ -28,9 +47,11 @@ export function sceneDecor(
   function hide() {
     for (const img of active.values()) remove(img);
     active.clear();
+    clip = "";
+    base.style.clipPath = "";
     base.hidden = false;
   }
-  function select(view: View) {
+  function select(view: View, previewBounds?: number[]) {
     if ((view.density ?? 1) <= baseDensity) {
       hide();
       return;
@@ -48,6 +69,19 @@ export function sceneDecor(
       hide();
       return;
     }
+    // Keep existing tiles sharp and fill only newly exposed areas from the
+    // base. Pending decodes also use this clip when they finish.
+    if (previewBounds && view.deferDetail && visible.some(({ path }) => !active.has(path))) {
+      if (!clip) {
+        clip = previewClip(
+          previewBounds,
+          tiles.filter(({ path }) => active.has(path)),
+        );
+        ready();
+      }
+      return;
+    }
+    clip = "";
     for (const { path, left, top, width, height } of visible) {
       wanted.add(path);
       if (active.has(path)) continue;

@@ -21,9 +21,17 @@ test("an unrelated area requests no scene dressing", async ({ page }) => {
   expect(responses.map((response) => response.url())).toEqual([]);
   // The opening view shows the Rathausplatz from afar. It may fetch the base
   // tier of the market, ice-cream terrace and the flea market at the pond.
+  const stories = new Set<string>();
+  page.on("response", (response) => {
+    if (response.url().includes("/map/encounters/")) {
+      stories.add(response.url().split("/map/encounters/")[0]);
+    }
+  });
   await page.goto("/");
   await page.waitForLoadState("networkidle");
   const bytes = { "apfel-im-hut": 0, eisnase: 0, baerenexpress: 0 };
+  // A new release of one market must leave the other two cacheable.
+  const versions = new Map<string, string>();
   // One ground image and one pack each, however many cells stand around the story.
   expect(responses.map((r) => r.url().split(folder)[1]).sort()).toEqual(
     Object.keys(bytes)
@@ -33,8 +41,14 @@ test("an unrelated area requests no scene dressing", async ({ page }) => {
   for (const response of responses) {
     const path = response.url().split(folder)[1];
     const [scene] = path.split("/");
+    const version = response.url().split(folder)[0];
+    if (versions.has(scene)) expect(version).toBe(versions.get(scene));
+    versions.set(scene, version);
     bytes[scene as keyof typeof bytes] += (await response.body()).length;
   }
+  expect(new Set(versions.values()).size).toBe(3);
+  expect(stories.size).toBeGreaterThan(1);
+  for (const version of versions.values()) expect(stories.has(version)).toBe(false);
   expect(bytes["apfel-im-hut"]).toBeLessThan(20_000);
   expect(bytes.eisnase).toBeLessThan(7_000);
   expect(bytes.baerenexpress).toBeLessThan(22_000);

@@ -1019,6 +1019,11 @@ After the regional survey bake, run these from the checkout.
 
 The ramps and vehicle rows use the solar park’s viewport loading and
 2× base images. At close zoom the browser replaces them with 8× tiles.
+These sites and the Spitalmauer use the cropped tile bounds for loading,
+including the normal pan margin. The full bounds still frame the camera.
+During zoom-out, retain the sharp tiles and clip the base image to fill
+only newly exposed areas. Request any missing
+detail at the settled density. Never paint a translucent tile over its base.
 Check the quarter pipe at `?view=4958,904,8` and the red car beside
 Wangener Straße at `?view=7307.64,4618.31,8`. Rebuild the guide pictures
 with `pnpm review:run node scripts/scene-previews.mjs skatepark` between
@@ -1295,6 +1300,9 @@ The common tree library has its own version. Keep geometry cells individually
 addressable. At high zoom a single cell can fill the screen and neighbouring
 cells would compete with the visible mesh. Track bundles and each model
 family also have separate versions from their base artwork.
+Each story directory under `encounters/` and `scene-dressing/` has its own
+content version. Changing a companion cell leaves both the main story and
+neighbouring stories cached. Keep each scene's assets under its ID.
 
 Traffic still streams by patch. At export time a 384-native-pixel grid bounds
 the actual consecutive vehicle samples, including sprite padding. Those

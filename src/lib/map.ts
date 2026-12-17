@@ -43,6 +43,7 @@ const leafletMap = L.Map.prototype as L.Map & {
   _getBoundsOffset(view: L.Bounds, bounds: L.LatLngBounds, zoom: number): L.Point;
   _animateZoom(center: L.LatLng, zoom: number, startAnim?: boolean, noUpdate?: boolean): void;
   _onPanTransitionStep(): void;
+  _moveStart(zoomChanged: boolean, noMoveStart?: boolean): L.Map;
   _move(center: L.LatLng, zoom?: number, data?: { pinch?: boolean }, silent?: boolean): L.Map;
   _moveEnd(zoomChanged: boolean): L.Map;
 };
@@ -58,6 +59,7 @@ function reducedMotion() {
 
 class AtlasViewport extends L.Map {
   private correction?: { frame: number; finish: () => void };
+  private pendingZoomEnd = false;
 
   zoomInProgress() {
     return !!this.correction || this.getPane("mapPane")?.classList.contains("leaflet-zoom-anim");
@@ -113,7 +115,7 @@ class AtlasViewport extends L.Map {
       // detail and pair zoomstart with zoomend so following can resume.
       this._move(center, zoom, undefined, true);
       this.fire("zoom").fire("move");
-      leafletMap._moveEnd.call(this, true);
+      this._moveEnd(true);
     };
     if (initial === zoom || reducedMotion()) return finish();
 
@@ -135,6 +137,20 @@ class AtlasViewport extends L.Map {
     };
     const correction = { frame: requestAnimationFrame(step), finish };
     this.correction = correction;
+  }
+
+  // With reduced motion a pinch ends via Leaflet's _resetView. At an exact
+  // snap it sees no further change, but the live zoom still needs its zoomend.
+  // Resize also emits moveend, without going through this gesture boundary.
+  _moveStart(zoomChanged: boolean, noMoveStart?: boolean) {
+    if (zoomChanged) this.pendingZoomEnd = true;
+    return leafletMap._moveStart.call(this, zoomChanged, noMoveStart);
+  }
+
+  _moveEnd(zoomChanged: boolean) {
+    const finishZoom = zoomChanged || this.pendingZoomEnd;
+    this.pendingZoomEnd = false;
+    return leafletMap._moveEnd.call(this, finishZoom);
   }
 
   _move(center: L.LatLng, zoom = this.getZoom(), data?: { pinch?: boolean }, silent?: boolean) {

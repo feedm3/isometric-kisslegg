@@ -1,4 +1,42 @@
-import { expect, type Response, test } from "@playwright/test";
+import { devices, expect, type Response, test } from "@playwright/test";
+import { touch } from "./pinch";
+
+test.describe("reduced motion on Android", () => {
+  const { viewport, deviceScaleFactor, isMobile, hasTouch } = devices["Pixel 7"];
+  test.use({ viewport, deviceScaleFactor, isMobile, hasTouch, reducedMotion: "reduce" });
+
+  test("an exact pinch snap restores the detailed solar park", async ({ page }) => {
+    await page.goto("/?view=7728.5,869,5");
+    const tiles = page.locator('img.scene-decor-tile[src*="/solar-field/"]:visible');
+    await expect(tiles.first()).toBeVisible();
+    const initial = await tiles.count();
+    await touch(page, "touchstart", 150);
+    await touch(page, "touchmove", 75);
+    const base = page.locator('img[src$="/solar-field/base.webp"]');
+    await expect(base).toBeInViewport();
+    // The preview must not show through the translucent detail tiles.
+    const underTile = await base.evaluate((image) => {
+      image.style.pointerEvents = "auto";
+      const tiles = document.querySelectorAll('img.scene-decor-tile[src*="/solar-field/"]');
+      const covered = [...tiles].some((tile) => {
+        const { x, y, width, height } = tile.getBoundingClientRect();
+        return document.elementsFromPoint(x + width / 2, y + height / 2).includes(image);
+      });
+      image.style.pointerEvents = "";
+      return covered;
+    });
+    expect(underTile).toBe(false);
+    // Resizing fires moveend even though the fingers have not lifted.
+    await page.setViewportSize({ width: viewport.width, height: viewport.height - 60 });
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
+    await expect(base).toBeInViewport();
+    await expect(tiles).toHaveCount(initial);
+    await touch(page, "touchend", 0);
+    await expect.poll(() => tiles.count()).toBeGreaterThan(initial);
+  });
+});
 
 test("the solar park loads locally and shows the module grid at maximum zoom", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });

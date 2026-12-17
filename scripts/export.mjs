@@ -7,6 +7,7 @@ import { prepareBundles } from "./map-bundles.mjs";
 import { headersFile } from "./hosting.mjs";
 import { prioritizeOpening } from "./opening.mjs";
 import { homeView, minimumZoom } from "../src/lib/home-view.ts";
+import { sceneFolders } from "../src/lib/map-bundle.ts";
 import { terrainCoverage } from "../src/lib/map-footprint.ts";
 import { maximumTileZoom, tileSource } from "../src/lib/map-tile-source.ts";
 import atlas from "../src/data/atlas.json" with { type: "json" };
@@ -30,7 +31,11 @@ function digest(path, exclude) {
   }
   return hash.digest("hex");
 }
-const groups = readdirSync("public/map").sort();
+const groups = readdirSync("public/map").sort().flatMap((name) =>
+  sceneFolders.includes(name)
+    ? readdirSync(join("public/map", name)).sort().map((id) => `${name}/${id}`)
+    : [name],
+);
 const versions = Object.fromEntries(
   groups.map((name) => [name, digest(join("public/map", name)).slice(0, 20)]),
 );

@@ -1,5 +1,18 @@
 import { expect, test } from "@playwright/test";
 
+test("transparent corners of large sites need no base image or detail", async ({ page }) => {
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    if (/\/map\/(solar-field|vehicle-yard)\//.test(request.url())) requests.push(request.url());
+  });
+  for (const view of ["7300,500,8", "7560,4500,8"]) {
+    await page.goto(`/?view=${view}`);
+    await expect(page.locator(".leaflet-tile-loaded").first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(requests).toEqual([]);
+  }
+});
+
 for (const [site, view, colour] of [
   ["skatepark", "4958,904", [56, 125, 133]], // Quarter pipe side
   ["vehicle-yard", "7307.64,4618.31", [176, 90, 73]], // Red car roof

@@ -22,6 +22,7 @@ import { lazyLoop } from "./lazy-loop";
 import type { FollowPoint } from "./map-follow";
 import { residentDiscovery, residentMinZoom } from "./resident-discoveries";
 import { driveCamera } from "./resident-drives-camera";
+import type { DecorTile } from "./scene-decor";
 import { beaverInterview } from "./scene-guide";
 import { figureZoom, objectZoom, placeZoom, storyZoom, vehicleZoom } from "./scene-visibility";
 import type { StationHandoff } from "./station";
@@ -101,6 +102,12 @@ const encounterZoom: Record<string, number> = {
   "platsch-am-obersee": 5.75,
   eisnase: 5.75,
 };
+
+// The cropped detail tiles bound the painted parts of the base image too.
+// Keep the full scene rectangle for camera framing and the visibility threshold.
+function paintedBounds(tiles: DecorTile[]) {
+  return tiles.map(({ left, top, width, height }) => [left, top, left + width, top + height]);
+}
 
 export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
   const places = [
@@ -314,7 +321,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       excludeFromSurprise: id === "skaterampen",
       view: { bounds: scene.bounds },
       layer: {
-        bounds: [scene.bounds],
+        bounds: paintedBounds(scene.tiles),
         minZoom: placeZoom(scene.bounds),
         load: async (pane: HTMLElement, signal: AbortSignal) =>
           (await import("./static-scenery")).staticScenery(pane, signal, directory, scene),
@@ -329,7 +336,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       minor: true,
       view: { bounds: wall.bounds },
       layer: {
-        bounds: [wall.bounds],
+        bounds: paintedBounds(wall.tiles),
         minZoom: placeZoom(wall.bounds),
         load: async (pane: HTMLElement, signal: AbortSignal) =>
           (await import("./spital-wall")).spitalWall(pane, signal),

@@ -15,6 +15,47 @@ test.use({
   userAgent,
 });
 
+test("the solar park waits for pinch release before fetching newly exposed panels", async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/map/solar-field/")) requests.push(request.url());
+  });
+  await page.goto("/?view=7728.5,869,5");
+  const base = page.locator('img[src$="/solar-field/base.webp"]');
+  const detail = page.locator('img.scene-decor-tile[src*="/solar-field/"]');
+  await expect(detail.first()).toBeVisible();
+  await expect(base).toBeHidden();
+  const initial = await detail.count();
+  requests.length = 0;
+  await touch(page, "touchstart", 150);
+  await touch(page, "touchmove", 18.75);
+  await expect(base).toBeInViewport();
+  await expect(detail.filter({ visible: true })).toHaveCount(initial);
+  await expect(base).toHaveCSS("clip-path", /^polygon\(evenodd/);
+  // Leaflet ignores a move at exactly the starting distance.
+  await touch(page, "touchmove", 151);
+  await expect(base).toBeHidden();
+  await expect(detail.first()).toBeVisible();
+  await touch(page, "touchmove", 75);
+  await expect(base).toBeInViewport();
+  expect(requests).toEqual([]);
+  await touch(page, "touchend", 0);
+  await expect(detail.first()).toBeVisible();
+  await expect.poll(() => detail.count()).toBeGreaterThan(initial);
+  await expect(base).toBeHidden();
+
+  // A gesture ending below the detail threshold needs no new tiles at all.
+  requests.length = 0;
+  await touch(page, "touchstart", 150);
+  await touch(page, "touchmove", 37.5);
+  await expect(base).toBeInViewport();
+  await touch(page, "touchend", 0);
+  await expect(detail).toHaveCount(0);
+  expect(requests).toEqual([]);
+});
+
 for (const [view, selector, cell, radius] of [
   ["1941,1051,5.5", ".party-guest", party.cell, 75],
   ["1046,-89,6", ".train-car", station.cell, 30],
