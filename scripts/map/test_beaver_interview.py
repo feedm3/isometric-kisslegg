@@ -3,7 +3,7 @@
 import unittest
 
 import numpy as np
-from beaver_interview import HI_VIS, beaver, lectern, press_van, speaker
+from beaver_interview import FRAMES, HI_VIS, PERIOD, beaver, lectern, press_van, speaker
 from neighbourhood_art import Paint, person
 from raster import SCALE
 from test_encounter_art import LOOPS, frames, painted
@@ -16,12 +16,22 @@ class ConferenceTests(unittest.TestCase):
         def extent(draw, *args):
             p = Paint(16)
             draw(p, *args)
-            left, top, right, bottom = p.image.getbbox()
+            box = p.image.getbbox()
+            if box is None:
+                return 0, 0
+            left, top, right, bottom = box
             return (right - left) / p.d, (bottom - top) / p.d
 
         adult = extent(person, 0, 0, 3)[1]
         self.assertAlmostEqual(extent(speaker, 0)[1] / adult, 1, delta=0.07)
         self.assertTrue(0.43 < extent(beaver, 4)[1] / adult < 0.55)
+        # Include the raised head and the paddle at full stride, before the
+        # hedge can hide an oversized silhouette.
+        for i in range(FRAMES):
+            t = i * PERIOD / FRAMES
+            width, height = extent(beaver, t)
+            self.assertLess(height / adult, 0.7, t)
+            self.assertLess(width / adult, 1.12, t)
         self.assertTrue(0.6 < extent(lectern, 0, 0)[1] / adult < 0.75)
         self.assertTrue(3.6 < extent(press_van)[0] / SCALE < 4.8)
 

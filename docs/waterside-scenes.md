@@ -42,9 +42,12 @@ At 16 samples per native pixel the standing speaker measures 6.56 native
 pixels against 6.19 for a garden adult and 5.39 for a projected 1.80 m
 person. The slightly larger head keeps the round glasses and smile
 readable. The lectern stands 4.25 pixels high, including the sloped desk.
-The van is 14.25 pixels long (3.75 m). The beaver is deliberately enlarged
-to 3.13 pixels high and 6.31 from nose to tail to make the teeth and cut
-visible at phone scale. The hedge spans 8.94 pixels (2.35 m) and its
+The van is 14.25 pixels long (3.75 m). At 4 seconds the gnawing beaver
+measures 3.13 pixels high and 6.31 from nose to tail. This deliberate
+enlargement keeps the teeth and cut visible on phones. Raising its head
+to peek brings it to 3.81 pixels. At 7.5 seconds the first bound of the
+escape stretches its silhouette to 4.13 pixels high, including the tail.
+The hedge spans 8.94 pixels (2.35 m) and its
 foliage covers 4.81 pixels vertically including depth. The
 [pose tests](../scripts/map/test_beaver_interview.py) check the reveal,
 tooth contact, turn, escape, falling microphone and replacement.
