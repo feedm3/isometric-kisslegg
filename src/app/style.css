@@ -117,79 +117,6 @@ button svg,
   margin-left: -3px;
   border-radius: 12px;
 }
-.scene-celebration {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-  z-index: 1000;
-}
-.unlock-message {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin: clamp(80px, 12vh, 132px) auto 0;
-  width: fit-content;
-  max-width: calc(100% - 24px);
-  padding: 14px 20px;
-  background: var(--ink);
-  color: var(--paper);
-  font-size: 14px;
-  border-radius: 14px;
-  box-shadow: 0 6px 24px #203b3440;
-  position: relative;
-}
-.unlock-message strong {
-  display: block;
-  font: normal 22px / 1.25 var(--serif);
-  color: #ffe6a2;
-  margin-bottom: 3px;
-}
-.unlock-message svg {
-  color: #f3bd55;
-  flex: none;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .confetti i {
-    position: absolute;
-    top: -20px;
-    width: 7px;
-    height: 13px;
-    border-radius: 2px;
-    animation: confetti-fall ease-in both;
-  }
-  .confetti i:nth-child(3n) {
-    height: 7px;
-    border-radius: 50%;
-  }
-  .unlock-message {
-    animation: reveal-message 5s both;
-  }
-}
-@keyframes confetti-fall {
-  0% {
-    transform: translate(0, 0) rotate(0deg);
-  }
-  70% {
-    opacity: 1;
-  }
-  100% {
-    transform: translate(var(--drift), 85dvh) rotate(var(--turn)) rotateX(540deg);
-    opacity: 0;
-  }
-}
-@keyframes reveal-message {
-  0%,
-  100% {
-    transform: translateY(-10px);
-    opacity: 0;
-  }
-  6%,
-  91% {
-    transform: none;
-    opacity: 1;
-  }
-}
 .brand:disabled {
   opacity: 1;
 }
@@ -746,7 +673,7 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
 .scene-section.chapter-picks {
   --accent: #86451f;
   --wash: #f8ecd5;
-  margin-top: 16px;
+  margin-top: 4px;
 }
 .scene-section details,
 .scene-section summary,
@@ -1354,10 +1281,24 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
     sans-serif;
 }
 .scene-hint {
-  margin: 14px 0 4px;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.5;
+  margin-top: 12px;
+}
+.scene-hint h3 {
+  margin-top: 12px;
+  font: normal 20px / 1.2 var(--serif);
+}
+.scene-hint p {
+  margin: 6px 0 0;
+}
+.scene-hint button {
+  min-height: 44px;
+  padding: 0;
+  color: var(--green);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  scroll-margin-top: 108px;
 }
 .scene-list .group-heading {
   padding: 8px 0;

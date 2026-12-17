@@ -47,7 +47,7 @@ test("the guide covers every hidden story once and ranks them independently of p
   expect(sorted.at(-1)?.id).toBe("graugaense");
 });
 
-test("everyday passers-by and small animals stay out of the unlocked guide", () => {
+test("everyday passers-by and small animals stay out of the expanded guide", () => {
   const ids = hiddenChapters(activities).flatMap((chapter) => chapter.scenes.map(({ id }) => id));
   for (const id of ["spaziergang", "parklauf", "hofkehren", "venue-parking", "feldhase-0-1"]) {
     expect(

@@ -46,9 +46,9 @@ export type MapActivity = {
   followMinZoom?: number;
   drive?: { phase: number; period: number; stops: { start: number; end: number; label: string }[] };
   discovery?: boolean;
-  // Hidden from the guide until four logo clicks unlock it.
+  // Hidden from the guide until the visitor expands it.
   ambient?: boolean;
-  // Omit from the unlocked guide too. The map, shared links and dice still work.
+  // Omit from the expanded guide too. The map, shared links and dice still work.
   minor?: boolean;
   excludeFromSurprise?: boolean;
   activeSeconds?: string;

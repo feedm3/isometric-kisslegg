@@ -143,18 +143,15 @@ test("linked and listed cameras can be stopped with the mobile guide closed", as
   await expect(page).toHaveURL(/\?view=[^#]+$/);
 });
 
-test("four taps reveal the drawer without motion and a hidden story can be picked", async ({
+test("the phone drawer reveals hidden scenes in place and lets visitors pick a story", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  const logo = page.getByRole("button", { name: "Kißlegg – zur Kartenübersicht" });
-  for (let i = 0; i < 4; i++) await logo.tap();
-  await expect(page.getByText(/Glückwunsch/)).toBeVisible();
-  await expect(page.locator(".confetti i").first()).toHaveCSS("animation-name", "none");
+  await page.getByRole("button", { name: "Entdecken", exact: true }).tap();
   const drawer = page.getByRole("complementary");
-  await expect(drawer).toBeVisible();
-  await drawer.getByRole("button", { name: "Zu den Geheimtipps" }).tap();
+  await drawer.getByRole("button", { name: "Versteckte Szenen anzeigen" }).tap();
+  await expect(drawer.getByRole("button", { name: "Wieder verstecken" })).toBeInViewport();
   const first = drawer.getByRole("button", { name: /Alle mal lächeln/ });
   await expect(first).toBeInViewport({ ratio: 1 });
   const search = drawer.getByRole("searchbox");
@@ -171,7 +168,6 @@ test("four taps reveal the drawer without motion and a hidden story can be picke
     "aria-current",
     "location",
   );
-  await expect(page.getByText(/Glückwunsch/)).toHaveCount(0);
 });
 
 test("fullscreen keeps the map interactive and a tap on clear ground restores controls", async ({

@@ -45,9 +45,7 @@ test("scene rows frame their activity and keep the guide ready for the next pick
       name: /Zu Fuß durchs Dorf|Autos an der Kreuzung|Verkehr in Zaisenhofen|Einkauf|Besorgung/,
     }),
   ).toHaveCount(0);
-  await expect(
-    guide.getByText("Schau beim Heranzoomen auch in die Gärten, auf die Wiesen und ans Wasser."),
-  ).toBeVisible();
+  await expect(guide.getByRole("button", { name: "Versteckte Szenen anzeigen" })).toBeVisible();
   await expect(scenes.getByText("Pizza-Tour", { exact: true })).toBeVisible();
   await expect(
     scenes.getByRole("list", { name: "Segelflug Wallmusried" }).getByRole("button"),
@@ -55,7 +53,7 @@ test("scene rows frame their activity and keep the guide ready for the next pick
   await expect(
     scenes.getByRole("list", { name: "Bahnhof Kißlegg" }).getByRole("button"),
   ).toHaveCount(3);
-  await expect(scenes.getByRole("button")).toHaveCount(listed.length);
+  await expect(scenes.locator(".scene-row")).toHaveCount(listed.length);
   // Per-scene tests above already cover painting. Switch between two different
   // renderers here to exercise row selection and guide continuity.
   for (const id of ["parkfest", "pizza-express"]) {

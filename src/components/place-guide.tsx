@@ -17,6 +17,7 @@ import {
   WandSparkles,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { MapActivity } from "../lib/map-activities";
 import { mapAsset } from "../lib/map-asset";
 import type { Tracking } from "../lib/map-follow";
@@ -26,7 +27,6 @@ import { beaverInterview, hiddenChapters } from "../lib/scene-guide";
 type GuideProps = {
   activities: MapActivity[];
   waitingTrains: ReadonlySet<string>;
-  unlocked: boolean;
   watched: string | null;
   tracking: Tracking;
   watch: (activity: MapActivity) => void;
@@ -150,15 +150,20 @@ function revealSelection(button: HTMLButtonElement | null) {
 
 function SceneGuide({
   activities,
-  unlocked,
+  expanded,
+  onExpand,
   waitingTrains,
   ...actions
-}: SceneProps & Pick<GuideProps, "activities" | "unlocked" | "waitingTrains">) {
+}: SceneProps &
+  Pick<GuideProps, "activities" | "waitingTrains"> & {
+    expanded: boolean;
+    onExpand: (value: boolean) => void;
+  }) {
   const [query, setQuery] = useState("");
   const term = query.trim().toLowerCase().replaceAll("ß", "ss");
   const chapters = useMemo(
-    () => (unlocked ? hiddenChapters(activities) : []),
-    [activities, unlocked],
+    () => (expanded ? hiddenChapters(activities) : []),
+    [activities, expanded],
   );
 
   const picks = useRef<HTMLDetailsElement>(null);
@@ -184,7 +189,7 @@ function SceneGuide({
   }
   return (
     <>
-      {unlocked && (
+      {expanded && (
         <div className="scene-search">
           <Search size={16} aria-hidden="true" />
           <input
@@ -200,13 +205,13 @@ function SceneGuide({
           <output aria-label="Treffer">{count}</output>
         </div>
       )}
-      {unlocked && !term && (
+      {expanded && !term && (
         <button type="button" className="jump-picks" onClick={jumpToPicks}>
           <Sparkles size={16} aria-hidden="true" /> Zu den Geheimtipps{" "}
           <ArrowDown size={15} aria-hidden="true" />
         </button>
       )}
-      {unlocked && !count && <p>Keine Treffer. Versuch einen anderen Suchbegriff.</p>}
+      {expanded && !count && <p>Keine Treffer. Versuch einen anderen Suchbegriff.</p>}
       <ul className="scene-list" aria-label="Szenen">
         {listed.filter(({ id }) => id === beaverInterview).map(row)}
         {groups.map(({ id, name, Icon }) => {
@@ -233,6 +238,29 @@ function SceneGuide({
           );
         })}
         {listed.filter((activity) => !activity.group && activity.id !== beaverInterview).map(row)}
+        {!term && activities.length > 0 && (
+          <li className="scene-hint">
+            {!expanded && (
+              <>
+                <h3>Noch mehr entdecken?</h3>
+                <p>
+                  Auf der Karte verstecken sich weitere Szenen. Du kannst sie selbst suchen oder dir
+                  hier anzeigen lassen.
+                </p>
+              </>
+            )}
+            <button
+              type="button"
+              aria-expanded={expanded}
+              onClick={(event) => {
+                flushSync(() => onExpand(!expanded));
+                event.currentTarget.scrollIntoView({ block: "start" });
+              }}
+            >
+              {expanded ? "Wieder verstecken" : "Versteckte Szenen anzeigen"}
+            </button>
+          </li>
+        )}
         {results.map(({ id, title, count, scenes }) => {
           if (!count) return null;
           const Icon = chapterIcons[id];
@@ -251,27 +279,40 @@ function SceneGuide({
           );
         })}
       </ul>
-      {!unlocked && activities.length > 0 && (
-        <p className="scene-hint">
-          Schau beim Heranzoomen auch in die Gärten, auf die Wiesen und ans Wasser. Tippe auf
-          Menschen, Tiere oder Fahrzeuge, um ihnen zu folgen. Der Würfel oben führt dich auch zu
-          versteckten Szenen.
-        </p>
-      )}
     </>
   );
 }
+
+const visibilityKey = "isometric-kisslegg.all-scenes";
 
 export function PlaceGuide({
   selected,
   showScenes,
   activities,
   waitingTrains,
-  unlocked,
   watched,
   tracking,
   watch,
 }: GuideProps) {
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    try {
+      setExpanded(localStorage.getItem(visibilityKey) === "1");
+    } catch {
+      // Storage is optional. Keep the preference for this visit.
+    }
+  }, []);
+
+  function changeVisibility(value: boolean) {
+    setExpanded(value);
+    try {
+      if (value) localStorage.setItem(visibilityKey, "1");
+      else localStorage.removeItem(visibilityKey);
+    } catch {
+      // The guide also works with blocked or full storage.
+    }
+  }
+
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (selected) heading.current?.focus({ preventScroll: true });
@@ -315,7 +356,8 @@ export function PlaceGuide({
   return (
     <section className="place-index">
       <SceneGuide
-        unlocked={unlocked}
+        expanded={expanded}
+        onExpand={changeVisibility}
         activities={activities}
         waitingTrains={waitingTrains}
         watched={watched}

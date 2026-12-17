@@ -15,7 +15,6 @@ import { AtlasInfo } from "./atlas-info";
 import { PlaceGuide } from "./place-guide";
 import { RouteTimeline } from "./route-timeline";
 import { EditorTools, SceneEditor } from "./scene-editor";
-import { SceneCelebration, useSceneUnlock } from "./scene-unlock";
 import { ViewOptions } from "./view-options";
 
 type Fullscreen = { title?: string } | null;
@@ -51,7 +50,6 @@ export default function Atlas({
   const [sceneErrors, setSceneErrors] = useState<string[]>([]);
   const [activities, setActivities] = useState<MapActivity[] | null>(null);
   const [waitingTrains, setWaitingTrains] = useState<Set<string>>(new Set());
-  const { unlocked, celebrating, tryUnlock } = useSceneUnlock();
   const [tracking, setTracking] = useState<Tracking>(false);
   const [fullscreen, setFullscreen] = useState<Fullscreen>(null);
   const [watchedActivity, setWatchedActivity] = useState<MapActivity | null>(null);
@@ -226,12 +224,6 @@ export default function Atlas({
     host.current?.focus({ preventScroll: true });
   }
   function overview() {
-    if (!editor && tryUnlock()) {
-      select(null);
-      toggleGuide(true);
-      guideHeading.current?.closest("aside")?.scrollTo(0, 0);
-      return;
-    }
     replaceMapTarget("");
     select(null);
     setWatchedActivity(null);
@@ -286,9 +278,6 @@ export default function Atlas({
           <span>Über die Karte</span>
         </button>
       </header>
-      {celebrating && activities && (
-        <SceneCelebration count={activities.filter(({ minor }) => !minor).length} />
-      )}
       <div className={`workspace${sidebarHidden ? " sidebar-hidden" : ""}`}>
         <section
           className="map-frame"
@@ -461,7 +450,6 @@ export default function Atlas({
               selected={selected}
               activities={activities ?? []}
               waitingTrains={waitingTrains}
-              unlocked={unlocked}
               tracking={tracking}
               watch={(activity) => {
                 if (tracking && watched === activity.id && activity.pointAt) {

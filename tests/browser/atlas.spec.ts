@@ -73,9 +73,7 @@ test("the mobile guide lists scenes without a separate places section", async ({
   const guide = page.getByRole("complementary");
   await expect(guide.getByRole("list", { name: "Szenen" })).toBeVisible();
   await expect(guide.locator("summary").filter({ hasText: "Orte" })).toHaveCount(0);
-  await page
-    .getByRole("button", { name: "Kißlegg – zur Kartenübersicht" })
-    .click({ clickCount: 4 });
+  await guide.getByRole("button", { name: "Versteckte Szenen anzeigen" }).click();
   await page.getByRole("searchbox").fill("pizza-tour");
   await expect(guide.getByRole("button", { name: /Pizza-Tour/ })).toBeVisible();
   await expect(guide.getByRole("list", { name: "Orte" })).toHaveCount(0);

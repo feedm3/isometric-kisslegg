@@ -67,16 +67,16 @@ game at Am Sonnenbühl and a lakeside picnic by the Zellersee.
 <details>
 <summary>Complete guide (spoiler)</summary>
 
-Activate the Kißlegg logo four times within three seconds to reveal the
-dinosaurs and the other hidden stories. The public list stays first. Use
+Choose **Versteckte Szenen anzeigen** at the end of the public scene list to
+reveal the hidden chapters and search. **Wieder verstecken** above the first
+chapter restores the shorter list. Neither action moves the map. Use
 **Zu den Geheimtipps** to jump to the first of four chapters. Activities marked
 `minor`, including the park ducks and the lido, stay out of both lists.
 They remain on the map, in shared links and in the dice.
 Search by title, place or words from a scene link to open matching groups. The [editorial order](src/lib/scene-guide.ts)
-is independent of the map layers and dice. The browser remembers the unlock
+is independent of the map layers and dice. The browser remembers the choice
 in `localStorage` under `isometric-kisslegg.all-scenes`. With storage blocked,
-the complete guide stays available until the page closes or reloads. Visitors
-who prefer reduced motion get the confirmation without confetti.
+the choice lasts until the page closes or reloads.
 
 </details>
 

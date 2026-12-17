@@ -248,8 +248,8 @@ as polluted by another job.
 
 ### Initial script and fonts: left alone
 
-DM Serif Text costs one 24.5 KB file and sets the town name, the unlock
-message and the guide headings, so it stays. The main application chunk is
+DM Serif Text costs one 24.5 KB file and sets the town name and
+the guide headings, so it stays. The main application chunk is
 296 KB (80 KB compressed). Only one 11.8 KB data literal could move out of it
 without touching `src/lib/map-activities.ts`, which other work changes at the
 same time.
