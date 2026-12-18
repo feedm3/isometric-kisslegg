@@ -1,5 +1,9 @@
 # Isometric Kißlegg
 
+This GitHub repository is public. `"private": true` in `package.json` only
+prevents npm publication. Keep credentials, private data and unlicensed
+reference images out of commits, pull requests and CI logs.
+
 Keep the atlas static and self-contained. Write German UI copy and English
 documentation and identifiers. A fresh checkout builds without geodata downloads.
 

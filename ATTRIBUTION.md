@@ -1,5 +1,10 @@
 # Sources and reuse
 
+The [README screenshot](docs/atlas.webp) shows the [town centre and Zellersee](https://isometric-kisslegg.dietenberger.me/?view=1750,1390,2.25)
+in the exported atlas with the scene guide open. Captured at 1280 × 800 CSS
+pixels, 1.5× density and 10 seconds into the shared loop. The screenshot
+credits and reuse terms below apply.
+
 | Material | Origin and modifications | Terms |
 | --- | --- | --- |
 | Building geometry | LGL Baden-Württemberg, LoD2 CityGML, 41 survey tiles listed in `data/region-survey.json`, including town tile 32/565/5292. Roof and wall surfaces are triangulated, styled and projected. The parish steeple has an illustrated cap. | Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (verändert). [LGL product](https://www.lgl-bw.de/Produkte/3D-Produkte/3D-Gebaeudemodelle/LoD2/) · [Licence](https://www.govdata.de/dl-de/by-2-0) |
