@@ -916,8 +916,8 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
 }
 .map-author {
   display: block;
-  margin-top: 8px;
-  font-size: 12px;
+  margin-top: 12px;
+  font-size: 13px;
   text-wrap: balance;
 }
 .map-author a {
@@ -990,6 +990,15 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
 .map-credits a {
   color: inherit;
 }
+.atlas-project a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 600;
+}
 .map-credits li > a {
   display: inline-block;
   padding-block: 3px;
@@ -1001,6 +1010,10 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
   justify-content: space-between;
   gap: 4px;
 }
+.atlas-project {
+  display: grid;
+  gap: 2px;
+}
 .atlas-version {
   color: var(--muted);
   font-size: 12px;
@@ -1008,7 +1021,7 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
 .done {
   min-height: 44px;
   background: var(--ui-selected);
-  padding: 10px 15px;
+  padding: 10px 12px;
   font-size: 14px;
   font-weight: 600;
 }
@@ -1034,6 +1047,13 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
   }
   .info-dialog {
     padding: 16px;
+  }
+  .info-dialog p {
+    line-height: 1.45;
+  }
+  .town-app,
+  .map-feedback {
+    padding-block: 12px;
   }
   .info-button span {
     display: none;
@@ -1851,6 +1871,9 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
   }
 }
 @media (max-width: 364px) {
+  .atlas-project svg {
+    display: none;
+  }
   /* Out of sight, still the page heading for screen readers. */
   .atlas-title {
     position: absolute;

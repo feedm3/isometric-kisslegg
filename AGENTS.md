@@ -1,21 +1,40 @@
 # Isometric Kißlegg
 
-Maintain a self-contained, static German-language town atlas. Use English
-identifiers and documentation. Use pnpm, TypeScript, React, Next.js App Router
-and Biome for the browser application.
+Keep the atlas static and self-contained. Write German UI copy and English
+documentation and identifiers. A fresh checkout builds without geodata downloads.
 
-- By default, commit and push the task's changes directly after the required
-  checks pass, without asking for confirmation. If the changes need the user's
-  review, wait for that review first. A push to `main` publishes to Cloudflare Pages.
-- The whole atlas runs on one [12-minute UTC loop](docs/rendering.md#the-12-minute-world-loop) (720 seconds). Synchronize every animation, journey, interaction between actors and follow camera with the shared map clock. Fit shorter cycles into 720 seconds an exact number of times. Verify continuity across 719.99 → 0.01 seconds, pause and live resume.
-- Before finishing a task that changes the repository, bump `version` in `package.json` once for the whole task. Use a patch for fixes, performance, artwork or maintenance, a minor for new features, and a major for breaking changes. Check the latest base branch to avoid reusing a version. Verify the fresh export shows that version in the “Über die Karte” dialog and include the bump when committing the task.
-- Run `pnpm test:lint`, `pnpm test:types`, `pnpm test` and `pnpm build` for application changes. Run `pnpm test:e2e` against the fresh export for interaction or rendering changes.
-- Read [the renderer guide](docs/rendering.md) before changing map assets, coordinate systems, occlusion or traffic routes.
-- For every new or changed model or scene, follow the [scale check](docs/rendering.md#checking-model-scale). Compare the painted subject and its props with a known size at the same zoom. Record the measurement, verify base and close views and explain any deliberate exaggeration.
-- Change the generator and regenerate affected outputs together. Keep the public map usable from a fresh checkout without a geodata download.
-- Keep source provenance, modification notices and licences current in [ATTRIBUTION.md](ATTRIBUTION.md). Reuse existing survey archives. For new review screenshots, frame captures, traces and comparison exports, run the foreground job with `pnpm review:run` and write disposable files to `$ATLAS_REVIEW_DIR`. Save only the evidence needed for delivery before the command exits. Use the existing checkout for reviews and the shared Playwright installation for browsers. Keep Git worktrees outside disposable directories and remove temporary worktrees through Git after verifying their changes are preserved.
-- Register every watchable activity with its renderer, German title, location and camera view in `src/lib/map-activities.ts`. The scene list and shareable hash links come from these registrations.
-- For new models or scenes, follow the [asset delivery and verification guide](docs/rendering.md#adding-models-and-scenes). Use viewport bounds, a base representation, versioned asset URLs and a close-zoom browser witness.
+## Delivery
+
+- Outside contributors work on a fork branch and submit a PR to upstream
+  `main`. When the owner assigns implementation in the upstream checkout,
+  commit and push the task after checks pass unless review is pending.
+  Pushing to upstream `main` publishes to Cloudflare Pages.
+- Bump `package.json` once per task against the latest base. Follow the
+  [version rules](CONTRIBUTING.md#submit-a-change), run
+  `pnpm check:version <base-ref>` and verify the version in
+  “Über die Karte” on the fresh export.
+- For application changes run `pnpm check` and `pnpm build`. For interaction or
+  rendering changes follow with `pnpm test:e2e`. See [checks](CONTRIBUTING.md#checks)
+  for setup and focused tests. For generator changes run the
+  [Python suite](CONTRIBUTING.md#geometry-and-generated-assets).
+- Use the existing checkout and shared Playwright installation for reviews.
+  Run captures, traces and comparison exports with `pnpm review:run` and
+  [keep review files disposable](CONTRIBUTING.md#review-files).
+
+## Map changes
+
+- Before editing assets, coordinates, occlusion or routes, read the
+  [renderer guide](docs/rendering.md). Reuse survey archives. Commit generators
+  and affected outputs together and update [source and licence notices](ATTRIBUTION.md).
+- Synchronize animation, journeys, interactions and follow cameras to the
+  [720-second UTC loop](docs/rendering.md#the-12-minute-world-loop). Shorter
+  cycles must divide it exactly. Check 719.99 → 0.01, pause and live resume.
+- For new or changed models and scenes, [record scale](docs/rendering.md#checking-model-scale)
+  against a known size at the same zoom, including props. Check base and close
+  views and explain exaggeration. For additions follow [asset delivery](docs/rendering.md#adding-models-and-scenes)
+  including viewport bounds, base art, versioned URLs and a close-zoom browser witness.
+- Register watchable activities in `src/lib/map-activities.ts` with renderer,
+  German title, location and camera view. This supplies the scene list and hash links.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

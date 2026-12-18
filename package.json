@@ -1,6 +1,6 @@
 {
   "name": "isometric-kisslegg",
-  "version": "0.42.8",
+  "version": "0.42.9",
   "private": true,
   "license": "MIT",
   "packageManager": "pnpm@12.25.1",
@@ -11,6 +11,8 @@
     "dev": "next dev",
     "build": "node scripts/export.mjs",
     "lint": "biome check --write",
+    "check": "pnpm test:lint && pnpm test:types && pnpm test",
+    "check:version": "node scripts/check-version.mjs",
     "test:lint": "biome check",
     "test:types": "next typegen && tsc --noEmit",
     "test": "vitest run",

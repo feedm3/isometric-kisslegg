@@ -22,14 +22,18 @@ jobs:
         shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The PR merge commit's first parent is the base we compare against.
+          fetch-depth: 2
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
       - run: pnpm install --frozen-lockfile
+      - name: Check the release version against the PR base
+        if: matrix.shard == 1 && github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: pnpm check:version "$BASE_SHA"
       - if: matrix.shard == 1
-        run: pnpm test:lint
-      - if: matrix.shard == 1
-        run: pnpm test:types
-      - if: matrix.shard == 1
-        run: pnpm test
+        run: pnpm check
       - run: pnpm build
       - id: playwright
         run: echo "version=$(pnpm exec playwright --version | cut -d ' ' -f 2)" >> "$GITHUB_OUTPUT"

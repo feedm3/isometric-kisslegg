@@ -1,4 +1,4 @@
-import { ArrowUpRight, ChevronDown, X } from "lucide-react";
+import { ArrowUpRight, ChevronDown, CodeXml, X } from "lucide-react";
 import type { RefObject } from "react";
 
 export function AtlasInfo({
@@ -26,8 +26,7 @@ export function AtlasInfo({
         Unerwartetes.
         <small className="map-author">
           Aus Freude an Kißlegg gestaltet von{" "}
-          <a href="https://www.dietenberger.me/">Fabian Dietenberger</a>.{" "}
-          <a href="https://github.com/feedm3/isometric-kisslegg">Quellcode auf GitHub</a>
+          <a href="https://www.dietenberger.me/">Fabian Dietenberger</a>.
         </small>
       </p>
       <a className="town-app" href="https://www.kisslegg.app/">
@@ -55,7 +54,13 @@ export function AtlasInfo({
         <MapCredits />
       </details>
       <footer className="info-footer">
-        <small className="atlas-version">Version {version}</small>
+        <div className="atlas-project">
+          <a href="https://github.com/feedm3/isometric-kisslegg">
+            <CodeXml size={16} aria-hidden="true" />
+            Quellcode auf GitHub
+          </a>
+          <small className="atlas-version">Version {version}</small>
+        </div>
         <button type="button" className="done" onClick={() => dialogRef.current?.close()}>
           Schließen
         </button>
