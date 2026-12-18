@@ -26,6 +26,10 @@ test("desktop atlas, place links, controls and attribution", async ({ page }) =>
     "href",
     "https://www.dietenberger.me/",
   );
+  await expect(dialog.getByRole("link", { name: "Quellcode auf GitHub" })).toHaveAttribute(
+    "href",
+    "https://github.com/feedm3/isometric-kisslegg",
+  );
   const sources = dialog.getByText("Kartennachweise");
   const credit = dialog.getByText("OpenStreetMap-Mitwirkende");
   await expect(credit).toBeHidden();
@@ -141,6 +145,7 @@ test("the small phone dialog fits and the attribution shortcut opens at the sour
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Über die Karte" }).click();
   await expect(dialog.getByText("Luftbilder und Vermessungsdaten")).toBeHidden();
+  await expect(dialog.getByRole("link", { name: /GitHub/ })).toBeInViewport({ ratio: 1 });
   await expect(dialog.getByRole("link", { name: /Zur Kißlegg-App/ })).toBeInViewport({ ratio: 1 });
   await expect(dialog.getByRole("button", { name: "Schließen", exact: true })).toBeInViewport({
     ratio: 1,

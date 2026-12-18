@@ -26,7 +26,8 @@ export function AtlasInfo({
         Unerwartetes.
         <small className="map-author">
           Aus Freude an Kißlegg gestaltet von{" "}
-          <a href="https://www.dietenberger.me/">Fabian Dietenberger</a>.
+          <a href="https://www.dietenberger.me/">Fabian Dietenberger</a>.{" "}
+          <a href="https://github.com/feedm3/isometric-kisslegg">Quellcode auf GitHub</a>
         </small>
       </p>
       <a className="town-app" href="https://www.kisslegg.app/">
