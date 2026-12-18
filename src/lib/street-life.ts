@@ -36,7 +36,9 @@ export function streetLife(
   const scenes = Array.from(groups, (group) => ({
     ...group,
     requested: false,
+    loading: false,
     failedLoad: false,
+    hasError: false,
     retry: undefined as ReturnType<typeof setTimeout> | undefined,
     visible: false,
     paint: undefined as StreetScene | undefined,
@@ -77,13 +79,25 @@ export function streetLife(
   }
   const animatedScenes: Scene[] = [];
   const trafficScenes: Scene[] = [];
+  function reportVisibleError(scene: Scene) {
+    // Different layers can share the same German message.
+    reportFailure(
+      scene.error,
+      scenes.some((other) => other.visible && other.hasError && other.error === scene.error),
+    );
+  }
+  function setError(scene: Scene, failed: boolean) {
+    if (scene.hasError === failed) return;
+    scene.hasError = failed;
+    if (scene.visible) reportVisibleError(scene);
+  }
   function failed(scene: Scene) {
     scene.paint?.hide?.();
     scene.paint = undefined;
     scene.container.replaceChildren();
     scene.failedLoad = true;
     if (!scene.visible) scene.requested = false;
-    reportFailure(scene.error, true);
+    setError(scene, scene.visible);
   }
   function loadFailed(scene: Scene) {
     // Give a transient download one recovery attempt while the visitor stays
@@ -245,10 +259,14 @@ export function streetLife(
           ([left, top, right, bottom]) =>
             right >= view.left && bottom >= view.top && left <= view.right && top <= view.bottom,
         );
+      if (scene.hasError && wasVisible !== scene.visible) reportVisibleError(scene);
       if (scene.container.hidden === scene.visible) scene.container.hidden = !scene.visible;
       if (!scene.visible) {
         if (wasVisible) scene.paint?.hide?.();
-        if (scene.failedLoad) scene.requested = false;
+        if (scene.failedLoad && !scene.loading) {
+          scene.requested = false;
+          setError(scene, false);
+        }
         continue;
       }
       // Full opacity stays unset: it would give the scene its own stacking
@@ -263,6 +281,7 @@ export function streetLife(
       }
       if (scene.requested) continue;
       scene.requested = true;
+      scene.loading = true;
       clearTimeout(scene.retry);
       scene.retry = undefined;
       loading++;
@@ -271,12 +290,12 @@ export function streetLife(
           scene.container,
           signal,
           () => artworkReady(scene),
-          (failed: boolean) => reportFailure(scene.error, failed),
+          (failed: boolean) => setError(scene, failed),
         )
         .then((paint) => {
           if (signal.aborted) return;
           scene.failedLoad = false;
-          reportFailure(scene.error, false);
+          setError(scene, false);
           scene.paint = paint;
           if (scene.visible) artworkReady(scene);
           else paint.hide?.();
@@ -288,6 +307,7 @@ export function streetLife(
           }
         })
         .finally(() => {
+          scene.loading = false;
           loading--;
           settle();
         });

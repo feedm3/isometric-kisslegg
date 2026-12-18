@@ -69,7 +69,7 @@ export function AtlasInfo({
   );
 }
 
-function MapCredits() {
+export function MapCredits() {
   return (
     <ul className="map-credits">
       <li>

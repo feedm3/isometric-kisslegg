@@ -223,6 +223,7 @@ type Options = {
   routeChanged: (state: RouteState | null) => void;
   emptyTap: () => void;
   village: () => void;
+  cancelLocation: () => void;
   manualPan: () => void;
   sceneError: (message: string, failed: boolean) => void;
   trackingChanged: (state: Tracking) => void;
@@ -349,6 +350,7 @@ export function createMap(node: HTMLElement, options: Options) {
     }, 100);
   }
   function stopWatching() {
+    options.cancelLocation();
     // Closing a selection during a zoom must also cancel its pending camera
     // move. Keep any relative zoom steps the visitor requested after it.
     destination = undefined;

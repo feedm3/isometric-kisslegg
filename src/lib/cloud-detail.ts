@@ -98,7 +98,9 @@ export class CloudDetail extends BufferedGridLayer {
         );
         done(undefined, tile);
       })
-      .catch((error: Error) => done(error, tile));
+      .catch((error: Error) => {
+        if (tile.isConnected) done(error, tile);
+      });
     return tile;
   }
 }

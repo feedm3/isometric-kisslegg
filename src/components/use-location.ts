@@ -1,12 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export function useLocation(show: (point: number[] | null) => void) {
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
-  const request = useRef(0);
+  const request = useRef<symbol | null>(null);
+  const cancel = useCallback(() => {
+    if (!request.current) return;
+    request.current = null;
+    setPending(false);
+    setMessage("");
+  }, []);
   useEffect(
     () => () => {
-      request.current++;
+      request.current = null;
     },
     [],
   );
@@ -21,9 +27,11 @@ export function useLocation(show: (point: number[] | null) => void) {
       setMessage("Dieser Browser unterstützt die Standortabfrage hier nicht.");
       return;
     }
-    const id = ++request.current;
+    const id = Symbol();
+    request.current = id;
     const finish = (text: string) => {
       if (request.current !== id) return;
+      request.current = null;
       setMessage(text);
       setPending(false);
     };
@@ -36,12 +44,12 @@ export function useLocation(show: (point: number[] | null) => void) {
           const { locationPixel } = await import("../lib/location");
           const point = await locationPixel(coords.longitude, coords.latitude);
           if (request.current !== id) return;
-          show(point);
           finish(
             point
               ? "Dein ungefährer Standort ist markiert."
               : "Dein Standort liegt außerhalb dieser Karte.",
           );
+          show(point);
         } catch {
           finish("Standort konnte nicht angezeigt werden. Bitte erneut versuchen.");
         }
@@ -55,5 +63,5 @@ export function useLocation(show: (point: number[] | null) => void) {
     );
   }
 
-  return { locate, message, pending };
+  return { cancel, locate, message, pending };
 }

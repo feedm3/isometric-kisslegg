@@ -11,7 +11,8 @@ documentation and identifiers. A fresh checkout builds without geodata downloads
 
 - Outside contributors work on a fork branch and submit a PR to upstream
   `main`. When the owner assigns implementation in the upstream checkout,
-  commit and push the task after checks pass unless review is pending.
+  commit and push directly to `main` after checks pass unless review is pending.
+  Do not open a PR or enable branch protection for owner tasks.
   Pushing to upstream `main` publishes to Cloudflare Pages.
 - Bump `package.json` once per task against the latest base. Follow the
   [version rules](CONTRIBUTING.md#submit-a-change), run

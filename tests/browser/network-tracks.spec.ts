@@ -99,3 +99,28 @@ test("painted track survives a wheel zoom while finer sleepers load", async ({ p
   ).toBeInViewport();
   await expect(tile).toHaveCount(0);
 });
+
+test("a failed track bundle gets one automatic retry and recovers on reconnect", async ({
+  page,
+}) => {
+  await page.clock.install();
+  let offline = true;
+  const attempts = new Map<string, number>();
+  await page.route("**/map/network-tracks/5/**/*.bundle", (route) => {
+    const url = route.request().url();
+    attempts.set(url, (attempts.get(url) ?? 0) + 1);
+    return offline ? route.fulfill({ status: 503, body: "" }) : route.continue();
+  });
+  await page.goto("/?view=-4834,1308,6", { waitUntil: "networkidle" });
+  const tile = page.locator('img[data-tile="network-tracks/5/-76/20.webp"]');
+  await expect(tile).toBeInViewport();
+  await page.clock.fastForward(2000);
+  await expect.poll(() => Math.max(...attempts.values())).toBe(2);
+  await page.waitForLoadState("networkidle");
+  await page.clock.fastForward(10000);
+  await page.waitForLoadState("networkidle");
+  expect(Math.max(...attempts.values())).toBe(2);
+  offline = false;
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(tile).toHaveClass(/leaflet-tile-loaded/);
+});

@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 test("a stale open map offers a reload at the same scene after an asset disappears", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   const pointer = "**/atlas-release.json";
   let checks = 0;
   await page.route(pointer, (route) => {
@@ -20,6 +21,11 @@ test("a stale open map offers a reload at the same scene after an asset disappea
   const reload = page.getByRole("button", { name: "Karte neu laden" });
   await expect(reload).toBeVisible();
   expect(checks).toBe(1);
+  await page.getByRole("button", { name: "Entdecken", exact: true }).click();
+  await page.keyboard.press("Shift+Tab");
+  await expect(reload).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Entdecken schließen" })).toBeFocused();
   await page.unroute(missing);
   await page.unroute(pointer);
   await Promise.all([page.waitForEvent("load"), reload.click()]);
@@ -51,10 +57,54 @@ test("a temporarily missing scene retries on the same release", async ({ page, r
     location.hash = "region";
   });
   await expect(page.locator("canvas.rural-coach:visible").first()).toBeInViewport();
+  await expect(page.getByText("Das Parkfest konnte nicht geladen werden.")).toHaveCount(0);
   await page.unroute(level);
   await page.evaluate(() => {
     location.hash = "parkfest";
   });
   await expect(page.locator("canvas.party-guest")).toHaveCount(50);
   await expect(reload).toHaveCount(0);
+});
+
+test("a scene that fails after leaving stays silent", async ({ page }) => {
+  const held = Promise.withResolvers<void>();
+  const requested = page.waitForRequest("**/map/party.bin");
+  await page.route("**/map/party.bin", async (route) => {
+    await held.promise;
+    await route.fulfill({ status: 503, body: "" });
+  });
+  try {
+    await page.goto("/#parkfest", { waitUntil: "domcontentloaded" });
+    await requested;
+    await page.goto("/#region");
+    await expect(page.locator("canvas.rural-coach:visible").first()).toBeInViewport();
+    const checked = page.waitForResponse("**/atlas-release.json");
+    held.resolve();
+    await checked;
+    const errors = page.locator(".scene-errors");
+    await expect(errors).toBeEmpty();
+    const retry = page.waitForRequest("**/map/party.bin");
+    const resume = Promise.withResolvers<void>();
+    let attempts = 0;
+    await page.route("**/map/party.bin", async (route) => {
+      attempts++;
+      await resume.promise;
+      await route.continue();
+    });
+    try {
+      await page.goto("/#parkfest");
+      await retry;
+      await page.goto("/#region");
+      await expect(page.locator("canvas.rural-coach:visible").first()).toBeInViewport();
+      await page.goto("/#parkfest");
+      await expect(page.locator("canvas.rural-coach:visible")).toHaveCount(0);
+      await expect(errors).toBeEmpty();
+    } finally {
+      resume.resolve();
+    }
+    await expect(page.locator("canvas.party-guest")).toHaveCount(50);
+    expect(attempts).toBe(1);
+  } finally {
+    held.resolve();
+  }
 });

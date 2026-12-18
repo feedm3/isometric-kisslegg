@@ -106,3 +106,25 @@ test.describe("beyond the opening patch", () => {
     life.release();
   });
 });
+
+test("reconnecting repairs a failed tile without reloading its neighbours", async ({ page }) => {
+  const tile = "/map/4/14/8.webp";
+  let offline = true;
+  let neighbours = 0;
+  await page.route(/\/map\/4\/\d+\/\d+\.webp$/, (route) => {
+    if (!route.request().url().endsWith(tile)) neighbours++;
+    else if (offline) return route.fulfill({ status: 503, body: "" });
+    return route.continue();
+  });
+  await page.goto("/", { waitUntil: "networkidle" });
+  const image = page.locator(`.leaflet-tile img[src$="${tile}"]`);
+  await expect(image).toHaveJSProperty("naturalWidth", 0);
+  const loaded = neighbours;
+  expect(loaded).toBeGreaterThan(0);
+  offline = false;
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect
+    .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+  expect(neighbours).toBe(loaded);
+});

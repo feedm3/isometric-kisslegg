@@ -22,9 +22,13 @@ pnpm check:version FETCH_HEAD
 ```
 
 This local check compares your working tree with a Git ref. It never fetches.
-Run it separately from `pnpm check`. CI checks the increment against the PR
-base. Choosing the right kind of bump is still your call. Automated Dependabot
-PRs keep the current version and can [merge automatically](.github/workflows/dependabot-automerge.yml)
+Run it separately from `pnpm check`. The owner pushes directly to `main`
+after local checks. CI compares the release with the previous tip on each
+push and with the base on pull requests. A failing check reports a reused
+version after the push. It does not block publication.
+
+Automated Dependabot PRs keep the current version and can
+[merge automatically](.github/workflows/dependabot-automerge.yml)
 after tests and the Pages preview pass.
 If the base advances, compare again before submitting. On the fresh export,
 open **Über die Karte** and check the version in the footer.

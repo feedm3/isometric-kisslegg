@@ -91,3 +91,28 @@ test("a pending location request still reports its result in fullscreen", async 
   await expect(page.getByText("Standortzugriff wurde nicht erlaubt.")).toBeInViewport({ ratio: 1 });
   await expect(options).toBeHidden();
 });
+
+test("choosing a scene supersedes an outstanding location request", async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.geolocation.getCurrentPosition = (success) => {
+      window.addEventListener("resolve-location", () =>
+        success({ coords: { longitude: 9.867241, latitude: 47.775249 } } as GeolocationPosition),
+      );
+    };
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Optionen" }).click();
+  await page.getByRole("button", { name: "Mein Standort" }).click();
+  const status = page.getByRole("status");
+  await expect(status).toHaveText("Standort wird ermittelt …");
+  await page
+    .getByRole("complementary")
+    .getByRole("button", { name: /Große Pause/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/#grundschule$/);
+  await page.evaluate(() => window.dispatchEvent(new Event("resolve-location")));
+  await expect(status).toBeEmpty();
+  await expect(page.locator(".current-location")).toHaveCount(0);
+  await expect(page).toHaveURL(/#grundschule$/);
+});

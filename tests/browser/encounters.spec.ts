@@ -382,9 +382,16 @@ for (const [width, height] of [
     await expect(caption).toBeInViewport({ ratio: 1 });
     const actor = page.locator(`canvas[data-map-activity="${beaver}"]`);
     await expect(actor).toBeInViewport({ ratio: 0.99 });
-    const headline = await caption.boundingBox();
-    const scene = await actor.boundingBox();
-    if (!headline || !scene) throw Error("Press conference missing");
-    expect(headline.y + headline.height).toBeLessThan(scene.y);
+    // The detail canvas can replace the preview between two boundingBox calls.
+    // Read both rectangles in the same frame, resolving the current actor each time.
+    await expect
+      .poll(() =>
+        actor.evaluateAll(([canvas]) => {
+          const headline = document.querySelector(".discovery-caption")?.getBoundingClientRect();
+          const scene = canvas?.getBoundingClientRect();
+          return headline?.height && scene?.height ? scene.top - headline.bottom : 0;
+        }),
+      )
+      .toBeGreaterThan(0);
   });
 }

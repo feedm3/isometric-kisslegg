@@ -15,6 +15,7 @@ import { AtlasInfo } from "./atlas-info";
 import { PlaceGuide } from "./place-guide";
 import { RouteTimeline } from "./route-timeline";
 import { EditorTools, SceneEditor } from "./scene-editor";
+import { useLocation } from "./use-location";
 import { ViewOptions } from "./view-options";
 
 type Fullscreen = { title?: string } | null;
@@ -37,6 +38,7 @@ export default function Atlas({
   const [preview, setPreview] = useState(true);
   const [sidebarHidden, setSidebarHidden] = useState(false);
   const openButton = useRef<HTMLButtonElement>(null);
+  const infoButton = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   function toggleGuide(open: boolean) {
     flushSync(() => {
@@ -53,6 +55,16 @@ export default function Atlas({
   const [tracking, setTracking] = useState<Tracking>(false);
   const [fullscreen, setFullscreen] = useState<Fullscreen>(null);
   const [watchedActivity, setWatchedActivity] = useState<MapActivity | null>(null);
+  const location = useLocation((point) => {
+    if (point) {
+      replaceMapTarget("");
+      select(null);
+      setWatchedActivity(null);
+      setDrawer(false);
+    }
+    api.current?.locate(point);
+  });
+  const { cancel: cancelLocation } = location;
   const placeIdeas = useCallback((value: boolean) => {
     api.current?.editor?.setPlacing(value);
     setPlacing(value);
@@ -149,6 +161,7 @@ export default function Atlas({
           setWatchedActivity(null);
           setDrawer(false);
         },
+        cancelLocation,
         manualPan: () => {
           select(null);
           setWatchedActivity(null);
@@ -180,7 +193,7 @@ export default function Atlas({
       api.current?.destroy();
       api.current = null;
     };
-  }, [openActivity, openPlace, openRegion, sceneBounds]);
+  }, [cancelLocation, openActivity, openPlace, openRegion, sceneBounds]);
   useEffect(() => {
     if (ready) api.current?.showNames(labels);
   }, [ready, labels]);
@@ -233,6 +246,33 @@ export default function Atlas({
   return (
     <main
       data-fullscreen={!!fullscreen || undefined}
+      onKeyDown={(event) => {
+        // Keep visible controls in the tab order above the mobile sheet.
+        // Leave the map itself available for pointer and touch gestures.
+        if (event.key !== "Tab" || !drawer || fullscreen || event.defaultPrevented) return;
+        if (!window.matchMedia("(max-width:760px)").matches) return;
+        const start = infoButton.current;
+        const end = closeButton.current;
+        const sheet = end?.closest("aside");
+        if (!start || !end || !sheet) return;
+        const target = event.target as HTMLElement;
+        const boundary = event.shiftKey ? end : start;
+        if (target !== boundary && !target.closest(".map-frame")) return;
+        const top = sheet.getBoundingClientRect().top;
+        const controls = event.currentTarget.querySelectorAll<HTMLElement>(
+          ".map-frame :is(button,input,select):enabled",
+        );
+        const visible = Array.from(controls).filter((control) => {
+          const box = control.getBoundingClientRect();
+          return control.tabIndex >= 0 && box.height > 0 && box.bottom <= top;
+        });
+        const stops = [start, ...visible, end];
+        const index = stops.indexOf(target);
+        event.preventDefault();
+        const next =
+          index < 0 ? (event.shiftKey ? start : end) : stops[index + (event.shiftKey ? -1 : 1)];
+        next.focus({ preventScroll: true });
+      }}
       className={editor ? (placing ? "atlas editing placing" : "atlas editing") : "atlas"}
     >
       <header className="masthead">
@@ -270,6 +310,7 @@ export default function Atlas({
         )}
         <button
           type="button"
+          ref={infoButton}
           className="info-button"
           aria-label="Über die Karte"
           onClick={() => showInfo(false)}
@@ -361,15 +402,7 @@ export default function Atlas({
                 api.current?.motion(!playing);
                 setPlaying(!playing);
               }}
-              showLocation={(point) => {
-                if (point) {
-                  replaceMapTarget("");
-                  select(null);
-                  setWatchedActivity(null);
-                  setDrawer(false);
-                }
-                api.current?.locate(point);
-              }}
+              location={location}
             />
             <div className="zoom-tools">
               <button

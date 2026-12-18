@@ -1,6 +1,6 @@
 import { Footprints, LocateFixed, Maximize, SlidersHorizontal, Tags } from "lucide-react";
 import { useRef } from "react";
-import { useLocation } from "./use-location";
+import type { useLocation } from "./use-location";
 
 type Props = {
   labels: boolean;
@@ -8,7 +8,7 @@ type Props = {
   ready: boolean;
   toggleLabels: () => void;
   togglePlaying: () => void;
-  showLocation: (point: number[] | null) => void;
+  location: ReturnType<typeof useLocation>;
   enterFullscreen?: () => void;
 };
 
@@ -18,10 +18,9 @@ export function ViewOptions({
   ready,
   toggleLabels,
   togglePlaying,
-  showLocation,
+  location: { locate, message, pending },
   enterFullscreen,
 }: Props) {
-  const { locate, message, pending } = useLocation(showLocation);
   const panel = useRef<HTMLElement>(null);
   function runAction(action: () => void) {
     panel.current?.hidePopover();

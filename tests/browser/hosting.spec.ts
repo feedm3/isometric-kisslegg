@@ -59,3 +59,23 @@ test("the atlas runs under its script policy, which refuses injected code", asyn
   expect(ran).toBe(false);
   expect(await blocked()).toEqual(["script-src-elem inline"]);
 });
+
+test.describe("static access", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("the map offers a preview and explains how to enable interaction", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByText("Karte wird geladen …")).toBeHidden();
+    await expect(page.getByText(/JavaScript/)).toBeVisible();
+    await expect(page.getByRole("img", { name: /Kißlegg/ })).toHaveJSProperty("naturalWidth", 1200);
+    await expect(page.getByRole("button")).toHaveCount(0);
+  });
+
+  test("missing pages lead back to the atlas in German", async ({ page }) => {
+    const response = await page.goto("/unbekannte-seite");
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole("heading", { name: "Diese Seite gibt es nicht." })).toBeVisible();
+    await page.getByRole("link", { name: "Zur Karte" }).click();
+    await expect(page).toHaveURL("/");
+  });
+});

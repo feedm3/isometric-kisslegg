@@ -19,7 +19,6 @@ const grid = L.GridLayer.prototype as L.GridLayer & {
 
 // Native raster imagery and regional geometry share Leaflet’s tile queue and footprint.
 export class AtlasTiles extends BufferedGridLayer {
-  declare protected _update: () => void;
   private panStarted = false;
   private restingCenter?: L.Point;
   private previousView?: { center: L.Point; zoom: number };

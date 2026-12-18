@@ -21,7 +21,7 @@ test("desktop atlas, place links, controls and attribution", async ({ page }) =>
   const app = dialog.getByRole("link", { name: /Zur Kißlegg-App/ });
   await expect(app).toBeInViewport({ ratio: 1 });
   await expect(app).toHaveAttribute("href", "https://www.kisslegg.app/");
-  await expect(dialog.getByText(`Version ${version}`, { exact: false })).toBeVisible();
+  await expect(dialog.locator(".atlas-version")).toContainText(`Version ${version} ·`);
   await expect(dialog.getByRole("link", { name: "Fabian Dietenberger" })).toHaveAttribute(
     "href",
     "https://www.dietenberger.me/",
@@ -150,4 +150,26 @@ test("the small phone dialog fits and the attribution shortcut opens at the sour
   await expect(dialog.getByRole("button", { name: "Schließen", exact: true })).toBeInViewport({
     ratio: 1,
   });
+});
+
+test("keyboard focus skips controls covered by the mobile guide", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const open = page.getByRole("button", { name: "Entdecken", exact: true });
+  const close = page.getByRole("button", { name: "Entdecken schließen" });
+  await open.click();
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.getByRole("button", { name: "Über die Karte" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(close).toBeFocused();
+  await page.mouse.move(180, 192);
+  await page.mouse.down();
+  await page.mouse.move(265, 224, { steps: 8 });
+  await page.mouse.up();
+  await expect(page).toHaveURL(/view=/);
+  await expect(close).toBeVisible();
+  await close.click();
+  await expect(open).toBeFocused();
+  await expect(page.getByRole("button", { name: /Kartennachweise/ })).toBeVisible();
 });
