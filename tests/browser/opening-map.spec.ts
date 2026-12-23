@@ -53,6 +53,8 @@ test("the opening paints the visible town tiles before hydration and reuses them
     styles.resolve();
     waiting.resolve();
   }
+  // Playwright routing disables the HTTP cache. Restore it for Leaflet's tile reuse.
+  await page.unrouteAll({ behavior: "wait" });
   for (const tile of tiles) {
     const image = page.locator(`.leaflet-tile-loaded img[src="${new URL(tile.src).pathname}"]`);
     await expect(image).toBeInViewport();
