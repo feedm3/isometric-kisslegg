@@ -6,10 +6,11 @@ import math
 import re
 from functools import cache
 
+import farm_bays
 import ground_surfaces
 import numpy as np
 from countryside import rings
-from shapely import LineString, Polygon, box
+from shapely import LineString, Polygon, STRtree, box, unary_union
 from shapely.affinity import affine_transform
 from sources import ROOT
 
@@ -233,6 +234,7 @@ def parking():
 def yards():
     # Broad, low-contrast repair bands and expansion joints. Their orientation
     # follows the DOP20 paved outline. Individual slabs are illustrative.
+    storage = STRtree([Polygon(p) for p in farm_bays.clearings(farm_bays.register())])
     for kind, parts in ground_surfaces.surfaces()[0]:
         if kind not in {"hardstanding", "light-paving"}:
             continue
@@ -242,6 +244,10 @@ def yards():
         transform, length, width = frame(yard)
         if width < 10:
             continue
+        # Preserve the frame of the original yard outside the surveyed lanes.
+        covered = storage.query(yard, predicate="intersects")
+        if len(covered):
+            yard = yard.difference(unary_union(storage.geometries[covered]))
         tone = "slab-light" if kind == "light-paving" else "slab-dark"
         for i, d in enumerate(np.arange(-width / 2 + 5, width / 2, 7.5)):
             segment = affine_transform(box(-length, d, length, d + 0.15), transform)

@@ -1551,6 +1551,13 @@ Review cameras include `?view=1950,1032,5`, `?view=2220,1734,5`,
 
 ## Countryside survey and delivery
 
+The [farm register and scale checks](farm-bays.md) cover open storage
+lanes and a riding arena. Inspect these sites before changing the building
+survey. A few generic LoD2 storage blocks represent low or open ground.
+Only the regional renderer replaces the reviewed blocks. The measured
+lanes, bale rows and loading areas exclude spurious canopy detections and
+generic paving marks. This leaves trees outside their edges intact.
+
 The [countryside review](countryside.md) covers the field, water, house,
 garden and roof evidence. Normal scenery bakes read the committed extracts.
 With the existing orthophoto and terrain archives available, run

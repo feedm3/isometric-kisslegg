@@ -11,6 +11,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 import countryside
+import farm_bays
 import garden_borders
 import garden_cover
 import gartenstrasse
@@ -154,6 +155,9 @@ def survey_sprites(items):
 
 def visit_survey(terrain, shadows, tiles, add_building, add_tree):
     """Visit one shared crown catalogue alongside the surveyed buildings."""
+    yards = list(farm_bays.selected(set(tiles)))
+    replaced = {seed for yard in yards for seed in yard.get("replaces", [])}
+    clearings = list(farm_bays.clearings(yards))
     count = 0
     crowns = []
     angles = np.arange(12) * math.tau / 12
@@ -166,10 +170,13 @@ def visit_survey(terrain, shadows, tiles, add_building, add_tree):
             return sample_ground(height, x, y, ox, oy)
 
         with zipfile.ZipFile(filepath("buildings", e, n)) as source:
-            models = list(chain(
-                survey_models(source, BOUNDS),
-                supplementary_models((e, n), terrain.at, BOUNDS),
-            ))
+            models = [
+                model for model in chain(
+                    survey_models(source, BOUNDS),
+                    supplementary_models((e, n), terrain.at, BOUNDS),
+                )
+                if model[0] not in replaced
+            ]
         for model in models:
             add_building(model)
             for kind, rings in shadow_faces(model):
@@ -183,7 +190,7 @@ def visit_survey(terrain, shadows, tiles, add_building, add_tree):
         count += len(models)
         with zipfile.ZipFile(filepath("canopy", e, n)) as source:
             canopy = canopy_grid(source, e, n)
-        for tree in survey_trees((e, n), canopy, elevation, models):
+        for tree in survey_trees((e, n), canopy, elevation, models, clearings=clearings):
             l, t, r, b = screen_bounds(tree)
             if r < BOUNDS[0] - 160 or l > BOUNDS[2] + 160 or b < BOUNDS[1] - 160 or t > BOUNDS[3] + 160:
                 continue
@@ -193,6 +200,10 @@ def visit_survey(terrain, shadows, tiles, add_building, add_tree):
                 f"Survey {k + 1}/{len(tiles)} · {count} buildings · {len(crowns)} crowns",
                 flush=True,
             )
+    for yard in yards:
+        model = farm_bays.model(yard, terrain.at, shadows)
+        if model is not None:
+            add_building(model)
     crowns = merge_boundary_trees(crowns)
     for tree in crowns:
         add_tree(tree)
@@ -304,6 +315,7 @@ def read_ground(terrain):
         garden_cover.margins()[0],
         ground_surfaces.surfaces()[0],
         site_surfaces.surfaces()[0],
+        farm_bays.floor_marks(),
         gartenstrasse.surfaces()[0],
         garden_borders.surfaces()[0],
         countryside.pools()[0],

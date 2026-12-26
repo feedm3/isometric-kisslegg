@@ -11,7 +11,7 @@ from raster import HEIGHT, WIDTH
 from schoolyard import CANOPY_EDGES
 from scipy.ndimage import maximum_filter, minimum_filter, uniform_filter
 from scipy.spatial import cKDTree
-from shapely import STRtree, Polygon, box
+from shapely import Polygon, STRtree, box
 from sources import ORIGIN, ROOT
 from tree_inventory import read_inventory
 from tree_mesh import Tree, model_variant, screen_bounds
@@ -63,9 +63,13 @@ def cover_mask(cover, west, south):
     return np.asarray(mask)
 
 
-def building_mask(models, west, south):
+def building_mask(models, west, south, clearings=()):
     image = Image.new("1", (SIDE, SIDE))
     draw = ImageDraw.Draw(image)
+    for ring in clearings:
+        draw.polygon(
+            [(math.floor(x - west), math.floor(y - south)) for x, y in ring], fill=1
+        )
     for _, faces, _, _ in models:
         for kind, rings in faces:
             if kind != 2:
@@ -193,7 +197,7 @@ def fallback_trees(canopy, forest, farmland, blocked, green, covered, existing, 
         yield x, y, h, width, length, "woodland" if woodland else "OtherDeciduous"
 
 
-def survey_trees(tile, canopy, elevation, models):
+def survey_trees(tile, canopy, elevation, models, *, clearings=()):
     """Build one non-overlapping set of surveyed and inferred tree placements."""
     e, n = tile
     west, south = int(e * 1000 - ORIGIN[0]), int(n * 1000 - ORIGIN[1])
@@ -201,7 +205,7 @@ def survey_trees(tile, canopy, elevation, models):
     forest_core = minimum_filter(forest, size=7)
     water = cover_mask("water", west, south)
     farmland = minimum_filter(cover_mask("farmland", west, south), size=5)
-    roof = building_mask(models, west, south) | school_canopy_mask(west, south)
+    roof = building_mask(models, west, south, clearings) | school_canopy_mask(west, south)
     removed = local_removals(west, south)
     excluded = roof | water | removed
     green, observed = vegetation(e, n)
@@ -238,10 +242,9 @@ def survey_trees(tile, canopy, elevation, models):
             # mature crown. Match against both observed horizontal extents.
             dx = (candidate.x - x) / min(10, max(1.5, candidate.width / 2 + 0.6))
             dy = (candidate.y - y) / min(10, max(1.5, candidate.length / 2 + 0.6))
-            if dx * dx + dy * dy <= 1:
-                if candidate.fid not in anchored:
-                    match = candidate
-                    anchored.add(match.fid)
+            if dx * dx + dy * dy <= 1 and candidate.fid not in anchored:
+                match = candidate
+                anchored.add(match.fid)
         h = anchor.get("height", match.height if match else float(local_peak[j, i]))
         if h < 1:
             h = 3.5 if nearby_green[j, i] else 5.0

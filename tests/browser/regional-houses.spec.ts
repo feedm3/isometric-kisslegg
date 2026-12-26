@@ -167,6 +167,50 @@ test("two chimney tops stand above the roof at Bachmühle", async ({ page }) => 
   });
 });
 
+test("the silage covers meet at a concrete divider with a dark strap", async ({ page }) => {
+  const detail = await sampleTile(page, 1392, -3662, {
+    greenPanel: [1378.9688, -3654.9062],
+    palePanel: [1403.9688, -3675.7188],
+    divider: [1392.4062, -3679.2812],
+    strap: [1405.1562, -3658.9062],
+  });
+  await detail.toEqual({
+    greenPanel: rgb(128, 151, 147),
+    palePanel: rgb(189, 205, 203),
+    divider: rgb(232, 225, 205),
+    strap: rgb(114, 122, 118),
+  });
+});
+
+test("a foreground crown still screens the near end of the storage bay", async ({ page }) => {
+  const detail = await sampleTile(page, -445, 11066, {
+    earth: [-440.1562, 11043.2812],
+    crown: [-444.2812, 11065.0312],
+    rim: [-436.9062, 11040.7812],
+  });
+  await detail.toEqual({
+    earth: rgb(106, 84, 62),
+    crown: rgb(139, 178, 91),
+    rim: rgb(232, 225, 205),
+  });
+});
+
+test("training poles are visible on the sand at the open riding arena", async ({ page }) => {
+  // Midpoints from the 20 cm crop. The old storage roof hid all three.
+  const detail = await sampleTile(page, 8648, 7002, {
+    west: [8644.01, 7001.9],
+    middle: [8647.95, 7001.71],
+    east: [8651.9, 7001.53],
+    sand: [8646, 7001.6],
+  });
+  await detail.toEqual({
+    west: rgb(242, 235, 218),
+    middle: rgb(242, 235, 218),
+    east: rgb(242, 235, 218),
+    sand: rgb(223, 202, 171),
+  });
+});
+
 // Allow minor rounding of the packed colour and framebuffer conversion.
 function rgb(...values: number[]) {
   return values.map((value) => expect.closeTo(value, -1));

@@ -10,6 +10,7 @@ from dataclasses import dataclass
 import bridges
 import countryside
 import facades
+import farm_bays
 import garden_borders
 import garden_cover
 import gartenstrasse
@@ -344,6 +345,10 @@ def draw_buildings(rgb, depth, models, offset=(0, 0), density=1, emit=draw_face)
 
     for seed, faces, base, top in models:
         if isinstance(faces, bridges.SurveyDeck):
+            continue
+        if isinstance(faces, farm_bays.Yard):
+            for points, indices, tone in faces.faces:
+                emit(rgb, depth, points, indices, tone, offset=offset, density=density)
             continue
         if seed == old_castle.SEED:
             old_castle.draw_castle(emit, rgb, depth, offset, density)

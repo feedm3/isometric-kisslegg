@@ -343,6 +343,15 @@ plant forms and painted markings are illustrations. Datenquelle: LGL-BW
 (2026), www.lgl-bw.de, [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0)
 (verändert). © OpenStreetMap contributors, ODbL 1.0.
 
+The [farm register](data/osm/farm-bays.json) uses the November regional OSM
+extract for silo locations, axes and the riding arena. © OpenStreetMap
+contributors, ODbL 1.0. The [illustrations](docs/farm-bays.md) use 23
+LGL DOP20 RGB crops checked on 26 December 2026, plus LoD2, DGM1 and
+nDOM1. The lane extents, loading areas and arrangement of covered and open
+areas follow visible features. Wall heights, sheet profiles, ties, bale counts, poles
+and colours are approximate. Datenquelle: LGL-BW (2026), www.lgl-bw.de,
+[dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0) (verändert).
+
 The [countryside extract](data/countryside.json.gz) includes simplified
 boundaries from [FIONA 2022](https://metadaten.geoportal-bw.de/geonetwork/srv/api/records/7c1ae842-c92a-45d3-8fee-6bf6c7d58485),
 WFS layer `lw:v_fiona_flaecheninformation`, clipped and filtered with
