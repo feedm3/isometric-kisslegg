@@ -1,5 +1,47 @@
 import { expect, test } from "@playwright/test";
+import { protectDocument } from "../../scripts/export-checks.mjs";
 import { securityHeaders } from "../../scripts/hosting.mjs";
+import { siteUrl } from "../../src/lib/site";
+
+test("only the public map can load the beacon and report a page view", async ({ page }) => {
+  const token = "0".repeat(32);
+  const html = protectDocument(
+    '<!doctype html><html><head><meta charset="utf-8"/></head><body></body></html>',
+    token,
+  );
+  const requests: string[] = [];
+  // Exercise the real browser policy without sending any visits to Cloudflare.
+  await page.route("**/*", (route) => {
+    const request = route.request();
+    if (request.isNavigationRequest())
+      return route.fulfill({ contentType: "text/html", body: html });
+    requests.push(request.url());
+    const headers = { "Access-Control-Allow-Origin": "*" };
+    if (request.resourceType() === "script") {
+      return route.fulfill({
+        headers,
+        contentType: "text/javascript",
+        body: `
+          const config = JSON.parse(document.querySelector("[data-cf-beacon]").dataset.cfBeacon);
+          if (config.spa === false && config.token === "${token}") {
+            await fetch("https://cloudflareinsights.com/cdn-cgi/rum", { method: "POST" });
+          }
+        `,
+      });
+    }
+    return route.fulfill({ headers, status: 204 });
+  });
+  await page.goto("https://preview.example.org/");
+  await page.goto(`${siteUrl}/?editMode=true`);
+  expect(requests).toEqual([]);
+  await page.goto(`${siteUrl}/#ice`);
+  await expect
+    .poll(() => requests)
+    .toEqual([
+      "https://static.cloudflareinsights.com/beacon.min.js",
+      "https://cloudflareinsights.com/cdn-cgi/rum",
+    ]);
+});
 
 test("documents, artwork and missing assets all carry the security headers", async ({
   page,

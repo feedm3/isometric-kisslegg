@@ -83,17 +83,22 @@ export function matchHeaders(parsed, path) {
   return headers;
 }
 
-// The inline scripts of a static export are known when it is written. Allow
-// exactly those, the site's own files and nothing else. Styles stay open:
+export const beaconUrl = "https://static.cloudflareinsights.com/beacon.min.js";
+
+// Only the production map needs the two Cloudflare Web Analytics endpoints.
 // Leaflet and React position elements through style attributes.
-export function contentSecurityPolicy(scriptHashes) {
+export function contentSecurityPolicy(scriptHashes, analytics = false) {
   const directives = {
     "default-src": ["'self'"],
-    "script-src": ["'self'", ...scriptHashes.map((hash) => `'sha256-${hash}'`)],
+    "script-src": [
+      "'self'",
+      ...scriptHashes.map((hash) => `'sha256-${hash}'`),
+      ...(analytics ? [beaconUrl] : []),
+    ],
     "style-src": ["'self'", "'unsafe-inline'"],
     "img-src": ["'self'", "data:", "blob:"],
     "font-src": ["'self'"],
-    "connect-src": ["'self'"],
+    "connect-src": ["'self'", ...(analytics ? ["https://cloudflareinsights.com/cdn-cgi/rum"] : [])],
     "manifest-src": ["'self'"],
     "worker-src": ["'self'"],
     "object-src": ["'none'"],

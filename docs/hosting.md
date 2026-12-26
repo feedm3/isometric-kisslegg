@@ -20,8 +20,24 @@ link previews use the public address even on a preview build.
 Add the [custom domain](https://developers.cloudflare.com/pages/configuration/custom-domains/)
 to Pages before pointing the `isometric-kisslegg` CNAME at the assigned
 `pages.dev` hostname. Keep the existing nameservers. The project is entirely
-static, with no Pages Functions or visitor analytics script. The build stops at
+static, with no Pages Functions. The build stops at
 19,500 files or 24 MiB per file, below the [free plan limits](https://developers.cloudflare.com/pages/platform/limits/).
+
+## Visitor counts
+
+Open [Cloudflare Web Analytics](https://dash.cloudflare.com/?to=/:account/web-analytics)
+and select `isometric-kisslegg.dietenberger.me`. **Visits** counts direct and
+external arrivals. One person can visit more than once. Set **Exclude Bots**
+to **Yes** to reduce automated traffic.
+
+Use the [manual installation](https://developers.cloudflare.com/web-analytics/get-started/)
+and set `ATLAS_WEB_ANALYTICS_TOKEN` to the public site token in the Pages
+production environment only. Leave automatic injection off to avoid duplicates.
+The export loads the beacon only on the canonical map outside the idea editor.
+[SPA measurement](https://developers.cloudflare.com/web-analytics/get-started/web-analytics-spa/)
+is off so moving the map or switching scenes does not add page views.
+Local and preview builds need no token. To disable analytics, unset the variable
+and redeploy.
 
 ## Cache and security headers
 
@@ -36,8 +52,9 @@ static, with no Pages Functions or visitor analytics script. The build stops at
 | Every response | `X-Content-Type-Options`, `Referrer-Policy` and a `Permissions-Policy` that keeps location to the atlas itself |
 
 The build writes a Content-Security-Policy into each HTML file with the hashes
-of that build's inline scripts, so it applies on any host. It allows scripts
-from the atlas and those hashes only. The top-level `404.html` prevents
+of that build's inline scripts, so it applies on any host. Only the map built
+with analytics also permits Cloudflare's beacon script and reporting endpoint.
+The top-level `404.html` prevents
 missing files from being served as the application. Check the live release
 marker, a versioned tile and a removed tile after changing the hosting rules.
 

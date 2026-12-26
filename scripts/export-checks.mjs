@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { contentSecurityPolicy } from "./hosting.mjs";
+import { siteUrl } from "../src/lib/site.ts";
+import { beaconUrl, contentSecurityPolicy } from "./hosting.mjs";
 
 // Cloudflare's free static hosting accepts 20,000 files of at most 25 MiB each.
 // Stop a build well before either, while there is still room to react.
@@ -38,16 +39,34 @@ export function checkExport(totals, limits = exportLimits) {
   return totals;
 }
 
+// Pages also serves production builds on alternate hosts. Only count the
+// public map, and treat scene and viewport URL changes as part of one view.
+function loadAnalytics({ origin, src, token }) {
+  if (location.origin !== origin || new URLSearchParams(location.search).get("editMode") === "true")
+    return;
+  const script = document.createElement("script");
+  script.type = "module";
+  script.fetchPriority = "low";
+  script.dataset.cfBeacon = JSON.stringify({ token, spa: false });
+  script.src = src;
+  document.head.append(script);
+}
+
 // A static host cannot attach a fresh nonce to each response. Hash the inline
 // scripts Next.js wrote into this document and declare the policy inside it,
 // ahead of everything it governs. The same file then works on every host.
-export function protectDocument(html) {
+export function protectDocument(html, analyticsToken = "") {
+  if (analyticsToken) {
+    if (!/^[a-f0-9]{32}$/.test(analyticsToken)) throw Error("Invalid Web Analytics site token");
+    const config = JSON.stringify({ origin: siteUrl, src: beaconUrl, token: analyticsToken });
+    html = html.replace("</head>", () => `<script>(${loadAnalytics})(${config})</script></head>`);
+  }
   const hashes = new Set();
   for (const [, attributes, body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
     if (/\ssrc=/.test(attributes) || !body) continue;
     hashes.add(createHash("sha256").update(body).digest("base64"));
   }
-  const policy = contentSecurityPolicy([...hashes]);
+  const policy = contentSecurityPolicy([...hashes], Boolean(analyticsToken));
   const charset = /<meta charSet="utf-8"\/>/i.exec(html);
   if (!charset || html.indexOf("<script") < charset.index)
     throw Error("Expected the charset declaration ahead of every script");

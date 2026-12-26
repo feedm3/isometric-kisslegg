@@ -138,7 +138,10 @@ for (const name of readdirSync("out")) {
   if (!name.endsWith(".html")) continue;
   const path = join("out", name);
   const html = readFileSync(path, "utf8");
-  writeFileSync(path, protectDocument(name === "index.html" ? prioritizeOpening(html, published) : html));
+  const document = name === "index.html"
+    ? protectDocument(prioritizeOpening(html, published), process.env.ATLAS_WEB_ANALYTICS_TOKEN)
+    : protectDocument(html);
+  writeFileSync(path, document);
 }
 // Cloudflare Pages reads header rules from the published directory.
 writeFileSync("out/_headers", headersFile());
