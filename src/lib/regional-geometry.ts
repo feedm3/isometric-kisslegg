@@ -478,6 +478,8 @@ export class RegionalGeometry {
   >();
   private painter = createPainter();
   private nextRecovery = 0;
+  private nextPaint = Promise.resolve();
+  constructor(private readonly yieldBetweenTiles: () => boolean) {}
 
   private drawMesh(cell: Cell, left: number, top: number, span: number, size: number) {
     try {
@@ -548,6 +550,18 @@ export class RegionalGeometry {
     const col = Math.floor(x / cellSize),
       row = Math.floor(y / cellSize);
     const cell = await this.cell(`${col}/${row}`, signal);
+    if (this.yieldBetweenTiles()) {
+      // Neighbours often share a decoded cell. Copying all their GPU
+      // results in the same task can block a drag for several frames.
+      // Start the timer before painting so its delay overlaps this copy.
+      const turn = this.nextPaint;
+      this.nextPaint = turn.then(() => {
+        if (signal.aborted || this.abort.signal.aborted) return;
+        return new Promise<void>((resume) => window.setTimeout(resume, 0));
+      });
+      await turn;
+      this.abort.signal.throwIfAborted();
+    }
     signal.throwIfAborted();
     const size = Math.ceil(256 * Math.min(2, window.devicePixelRatio || 1));
     const left = x - col * cellSize,

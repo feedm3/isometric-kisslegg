@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { WORLD_LOOP_SECONDS } from "./map-clock";
 import { tileCoverage } from "./map-footprint";
-import { decodeRoadSchedules, roadPosition } from "./traffic";
+import { decodeRoadSchedules } from "./road-schedules";
+import { roadPosition } from "./traffic";
 
 type Lane = {
   course: string;

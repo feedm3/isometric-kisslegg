@@ -6,17 +6,12 @@ import { WORLD_LOOP_SECONDS } from "./map-clock";
 import { containsPoint, tileCoverage } from "./map-footprint";
 import { maskedSprites } from "./masked-sprites";
 import { modelPainter } from "./model-art";
+import { decodeRoadSchedules, type RoadSchedules } from "./road-schedules";
 import { shadowedSprites } from "./shadowed-sprites";
 import { restoreRoadPoses } from "./sprite-poses";
 import { groundOrder, type StreetScene, type View } from "./street-sprites";
 import { streetView } from "./street-view";
-import {
-  decodeRoadSchedules,
-  type RoadLookup,
-  type RoadSchedules,
-  roadCamera,
-  roadPosition,
-} from "./traffic";
+import { type RoadLookup, roadCamera, roadPosition } from "./traffic";
 
 type Patch = [string, number, number, number, number];
 type RoadIndex = {

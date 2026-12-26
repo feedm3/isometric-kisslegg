@@ -438,6 +438,12 @@ painted tiles continue to display their 2D copy. Leaving the regional detail
 view releases the buffers and scratch context. An unavailable GPU or failed
 pack resolves to the existing signed regional raster parent.
 
+The opening view paints as soon as the geometry arrives. After the first
+pan, tile zoom change, key or touch, tiles take turns copying the WebGL canvas
+to 2D. This gives the browser a chance to process input between copies.
+The next timer starts before the copy. A cancelled tile skips its turn.
+Downloads and shared cell decoding stay in parallel.
+
 Every ground path carries four inclusive indices in a 16-bit integer.
 Read left, top, right and bottom from the low nibble upwards, in 32-pixel
 steps. Include a pixel of clearance beyond half the stroke width.
@@ -583,6 +589,19 @@ The exporter gzips each patch, decodes it through the runtime reader and
 compares the entire result byte for byte with the original. Only the
 exported index declares `poseColumns: true`. The immutable `road-life`
 URL fingerprints the bytes actually served, including that index.
+
+The same export keeps one copy of each identical road speed curve.
+Vehicle phases, lap counts and route identifiers stay separate. The
+development timetable stores 24-byte Float64 triples. The web timetable
+uses 14-byte rows in little-endian columns. Elapsed time and rate use
+six bytes each in units of 10⁻¹⁰. The pose index uses two bytes. Time
+and pose store increments, restarting at zero for each curve. For times
+that need more precision after a stop, the header preserves their exact
+values by row. These replace the decoded values without changing the
+running integer sums. The [reader](../src/lib/road-schedules.ts) handles
+both layouts. The build compares every decoded sample and departure
+with the source before publishing. As with the road patches, the file
+name identifies the baker's source and the outer URL versions the export.
 
 The regional build projects right-hand lanes onto the same terrain used to paint each street. In the town it reads the depth and height caches produced by the town build (about 447 MiB under `.cache/sources`). Outside it samples a small neighbourhood of the regional scene's roof, crown and terrain heights. It stores clean headings once for a compact car, an estate car and a three-axle concrete mixer. Each partially occluded pose adds a bit mask over the vehicle’s painted pixels. This also handles a visible sliver of cab beside a foreground roof. Files in `public/map/road-life` are self-contained gzip-compressed patches with a small JSON header, eighth-pixel lane samples and a deduplicated visibility table. Only patches intersecting the camera are decoded. Panning away releases their canvases and buffers.
 

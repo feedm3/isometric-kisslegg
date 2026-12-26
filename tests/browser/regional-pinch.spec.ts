@@ -155,3 +155,53 @@ test("visible regional tiles finish before the mobile drag margin loads", async 
   }
   await expect.poll(outsideCount).toBeGreaterThan(0);
 });
+
+for (const gesture of ["touch", "wheel"]) {
+  test(`a rural ${gesture} leaves time for input between new tiles`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    // The target and its entire margin share a single warm geometry pack.
+    // A second network response would also yield, masking a paint burst.
+    const wheel = gesture === "wheel";
+    await page.goto(`/?view=6996,2954,${wheel ? 5 : 6}`);
+    const map = page.locator(".map-canvas");
+    const tiles = map.locator(".leaflet-tile-loaded canvas.regional-detail");
+    await expect(tiles.first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    const arrivals = await map.evaluateHandle((pane) => {
+      const result = { count: 0, afterYield: 0, largestBatch: 0 };
+      let yielded = false;
+      new MutationObserver((batch) => {
+        let added = 0;
+        for (const record of batch) {
+          for (const child of record.addedNodes) {
+            if (child instanceof HTMLCanvasElement && child.matches(".regional-detail")) added++;
+          }
+        }
+        if (!added) return;
+        if (!result.count)
+          setTimeout(() => {
+            yielded = true;
+          }, 0);
+        result.count += added;
+        result.largestBatch = Math.max(added, result.largestBatch);
+        if (yielded) result.afterYield += added;
+      }).observe(pane, { childList: true, subtree: true });
+      return result;
+    });
+    if (wheel) {
+      const rect = await map.boundingBox();
+      if (!rect) throw Error("Missing viewport");
+      await map.dispatchEvent("wheel", {
+        clientX: rect.x + rect.width / 2,
+        clientY: rect.y + rect.height / 2,
+        deltaY: -88,
+      });
+    } else await map.tap({ position: { x: 95, y: 125 } });
+    await expect
+      .poll(() => arrivals.evaluate((r) => r.count))
+      .toBeGreaterThanOrEqual(wheel ? 12 : 3);
+    const result = await arrivals.jsonValue();
+    expect(result.largestBatch).toBe(1);
+    expect(result.afterYield).toBeGreaterThan(0);
+  });
+}

@@ -1,6 +1,8 @@
+import { deepStrictEqual } from "node:assert";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
+import { decodeRoadSchedules, paceScale } from "../src/lib/road-schedules.ts";
 import { restoreRoadPoses } from "../src/lib/sprite-poses.ts";
 
 // Nearby poses have similar positions and headings. Let gzip see those
@@ -27,11 +29,60 @@ export function packRoadPatch(source) {
   return result;
 }
 
+// Keep independent departures for the different vehicle types, but send
+// their identical motion curves only once. Time and pose are monotone.
+export function packRoadSchedules(source) {
+  const schedules = decodeRoadSchedules(gunzipSync(source));
+  const curves = new Map();
+  const courses = [];
+  const exactTimes = {};
+  const stride = 14;
+  const capacity = Object.values(schedules).reduce((sum, s) => sum + s.pace.length, 0);
+  const rows = Buffer.alloc(capacity * stride);
+  let length = 0;
+  for (const [course, { pace, ...details }] of Object.entries(schedules)) {
+    const key = JSON.stringify(pace);
+    const metadata = { ...details, pace: pace.length };
+    if (curves.has(key)) {
+      courses.push([course, metadata, curves.get(key)]);
+      continue;
+    }
+    curves.set(key, course);
+    courses.push([course, metadata]);
+    let time = 0;
+    let pose = 0;
+    for (const [elapsed, position, rate] of pace) {
+      const next = Math.round(elapsed * paceScale);
+      if (next / paceScale !== elapsed) exactTimes[length / stride] = elapsed;
+      rows.writeUIntLE(next - time, length, 6);
+      rows.writeUInt16LE(position - pose, length + 6);
+      rows.writeUIntLE(Math.round(rate * paceScale), length + 8, 6);
+      length += stride;
+      time = next;
+      pose = position;
+    }
+  }
+  const header = Buffer.from(JSON.stringify({ courses, exactTimes }));
+  const packed = Buffer.alloc(4 + header.length + length);
+  packed.writeUInt32LE(header.length);
+  header.copy(packed, 4);
+  let cursor = 4 + header.length;
+  for (let column = 0; column < stride; column++)
+    for (let i = column; i < length; i += stride) packed[cursor++] = rows[i];
+  const result = gzipSync(packed, { level: 9 });
+  deepStrictEqual(decodeRoadSchedules(gunzipSync(result)), schedules, "Timetable did not round-trip");
+  return result;
+}
+
 export function prepareRoadPacks() {
   const folder = "public/map/road-life";
   const index = JSON.parse(readFileSync(join(folder, "index.json"), "utf8"));
   const files = new Map();
-  let saved = 0;
+  const schedulePath = join(folder, index.schedule);
+  const sourceSchedules = readFileSync(schedulePath);
+  const schedules = packRoadSchedules(sourceSchedules);
+  files.set(schedulePath, schedules);
+  let saved = sourceSchedules.length - schedules.length;
   for (const [id] of index.patches) {
     const name = `${id}.pack`;
     const source = readFileSync(join(folder, name));

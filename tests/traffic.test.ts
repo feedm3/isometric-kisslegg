@@ -3,7 +3,8 @@ import { gunzipSync } from "node:zlib";
 import { expect, test } from "vitest";
 import index from "../public/map/road-life/index.json";
 import { WORLD_LOOP_SECONDS } from "../src/lib/map-clock";
-import { decodeRoadSchedules, roadCamera, roadPosition } from "../src/lib/traffic";
+import { decodeRoadSchedules } from "../src/lib/road-schedules";
+import { roadCamera, roadPosition } from "../src/lib/traffic";
 import { readRoadAssets } from "./road-assets";
 
 test("the shared road timetable preserves the exact time after a home stop", () => {
