@@ -1,6 +1,5 @@
 """Bake terrain-aware morning mist and the navigable edge in town-camera pixels."""
 
-import base64
 import gzip
 import json
 from pathlib import Path
@@ -8,6 +7,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 from raster import project
+from regional_pack import height_grid
 from scipy.ndimage import (
     binary_fill_holes,
     distance_transform_edt,
@@ -15,6 +15,7 @@ from scipy.ndimage import (
     label,
 )
 from shapely import LineString, Point, Polygon, box, contains_xy, get_coordinates
+from venue_survey import solid_faces
 
 ROOT = Path(__file__).resolve().parents[2]
 MAP = ROOT / "public/map"
@@ -45,17 +46,14 @@ def survey(outline, x, y):
             path = MAP / f"regional-geometry/{left // CELL}/{top // CELL}.pack"
             with gzip.open(path) as source:
                 pack = json.load(source)
-            low, span, samples = pack[5]
-            grid = np.frombuffer(base64.b64decode(samples), dtype=np.uint8).reshape(
-                33, 33
-            )
+            low, span, _ = pack[5]
+            grid = height_grid(pack)
             terrain[row : row + stride, col : col + stride] = (
                 low + grid[:-1:2, :-1:2] / 255 * span
             )
-            if pack[3]:
-                faces = np.vstack(
-                    [np.reshape(face[0], (-1, 4))[:, :2] for face in pack[3]]
-                )
+            points = [np.reshape(f[0], (-1, 4))[:, :2] for f in solid_faces(pack[3])]
+            if points:
+                faces = np.vstack(points)
                 u, v = np.rint(faces.T / STEP).astype(int)
                 valid = (u >= 0) & (u < stride) & (v >= 0) & (v < stride)
                 buildings[row + v[valid], col + u[valid]] = True

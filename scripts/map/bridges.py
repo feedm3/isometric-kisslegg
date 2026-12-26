@@ -50,7 +50,10 @@ class Deck:
         self.line = LineString(self.p)
         self.arc = np.r_[0, np.cumsum(lengths)]
         self.rail = tags.get("railway") == "rail"
-        self.timber = tags.get("bridge") == "boardwalk" or tags.get("surface") == "wood"
+        self.timber = tags.get("bridge") == "boardwalk" or tags.get("surface") in {
+            "wood",
+            "wooden",
+        }
         half = (3.4 if self.rail else ROAD[tags["highway"]]) / 2
         sides = sidewalk_sides(tags)
         self.left = half + (1.85 if "left" in sides else 0.20)
@@ -160,7 +163,7 @@ class Deck:
                 )
                 z = self.height(distances) + (0.03 if surface == "mark" else 0.015)
                 material = COLORS[surface]
-                if surface == "path":
+                if surface in {"path", "planks"}:
                     if timber:
                         material = top_color
                     elif self.tags.get("surface") == "metal":

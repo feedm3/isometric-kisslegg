@@ -1,18 +1,21 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true });
 
-test("the upper window on the Burgermoos house has two panes, a mullion and a sill", async ({
-  page,
-}) => {
+// Read the centre tile's own artwork to exclude transient actors. The samples
+// are in native map coordinates from independent 16× Python raster renders.
+async function sampleTile(
+  page: Page,
+  x: number,
+  y: number,
+  samples: Record<string, [number, number]>,
+) {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/?view=-4907,4732,6");
+  await page.goto(`/?view=${x},${y},6`);
   const tiles = page.locator(".leaflet-tile-loaded canvas.regional-detail");
-  // The upper middle window of LoD2 building 984863059 lies in one 32 × 32
-  // native pixel tile. Read its own artwork to exclude transient actors.
-  await expect
-    .poll(() =>
-      tiles.evaluateAll((nodes) => {
+  return expect.poll(() =>
+    tiles.evaluateAll(
+      (nodes, { x, y, samples }) => {
         const view = document.querySelector(".map-canvas")?.getBoundingClientRect();
         if (!view) return null;
         const cx = view.left + view.width / 2;
@@ -25,30 +28,64 @@ test("the upper window on the Burgermoos house has two panes, a mullion and a si
         const ctx = tile.getContext("2d");
         if (!ctx) throw Error("Missing regional canvas");
         const scale = tile.width / 32;
-        const colour = (x: number, y: number) =>
-          Array.from(
-            ctx.getImageData((x + 4928) * scale, (y - 4704) * scale, 1, 1).data.slice(0, 3),
-          );
-        return {
-          plaster: colour(-4912.49, 4731.82),
-          left: colour(-4908.5, 4731.77),
-          mullion: colour(-4906.98, 4731.74),
-          right: colour(-4905.46, 4731.71),
-          sill: colour(-4908.5, 4734.14),
-        };
-      }),
-    )
-    // Independent 16× Python raster samples. Allow minor rounding of
-    // the packed wall colour and the hardware's framebuffer conversion.
-    .toEqual({
-      plaster: rgb(219, 218, 202),
-      left: rgb(91, 111, 119),
-      mullion: rgb(208, 207, 192),
-      right: rgb(98, 120, 129),
-      sill: rgb(247, 246, 229),
-    });
+        const left = Math.floor(x / 32) * 32;
+        const top = Math.floor(y / 32) * 32;
+        return Object.fromEntries(
+          Object.entries(samples).map(([name, [u, v]]) => [
+            name,
+            Array.from(
+              ctx.getImageData((u - left) * scale, (v - top) * scale, 1, 1).data.slice(0, 3),
+            ),
+          ]),
+        );
+      },
+      { x, y, samples },
+    ),
+  );
+}
+
+test("the upper window on the Burgermoos house has two panes, a mullion and a sill", async ({
+  page,
+}) => {
+  // Upper middle window of LoD2 building 984863059.
+  const window = await sampleTile(page, -4907, 4732, {
+    plaster: [-4912.49, 4731.82],
+    left: [-4908.5, 4731.77],
+    mullion: [-4906.98, 4731.74],
+    right: [-4905.46, 4731.71],
+    sill: [-4908.5, 4734.14],
+  });
+  await window.toEqual({
+    plaster: rgb(219, 218, 202),
+    left: rgb(91, 111, 119),
+    mullion: rgb(208, 207, 192),
+    right: rgb(98, 120, 129),
+    sill: rgb(247, 246, 229),
+  });
 });
 
+test("roof fields in Zaisenhofen retain their dividers and exposed roof seams", async ({
+  page,
+}) => {
+  // LoD2 building 2153405118. Three samples cross a divider and its
+  // highlight. The last two lie on a strip of the uncovered flat roof.
+  const hall = await sampleTile(page, 7132, 3442, {
+    glass: [7105.25, 3433.125],
+    divider: [7107.375, 3433.125],
+    highlight: [7109.5, 3433.125],
+    seam: [7105.625, 3442.125],
+    roof: [7110.25, 3445.125],
+  });
+  await hall.toEqual({
+    glass: rgb(61, 78, 100),
+    divider: rgb(105, 135, 172),
+    highlight: rgb(69, 89, 113),
+    seam: rgb(149, 146, 133),
+    roof: rgb(163, 160, 146),
+  });
+});
+
+// Allow minor rounding of the packed colour and framebuffer conversion.
 function rgb(...values: number[]) {
   return values.map((value) => expect.closeTo(value, -1));
 }

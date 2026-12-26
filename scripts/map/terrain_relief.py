@@ -1,6 +1,9 @@
 """Extract sub-metre relief for the baked town inspection lighting."""
 
 import numpy as np
+from PIL import ImageColor
+from roads import COLORS as ROADS
+from site_surfaces import COLORS as SITES
 
 
 def terrain_relief(fine, base_at, east, north):
@@ -34,4 +37,12 @@ def terrain_relief(fine, base_at, east, north):
 def relief_material(rgb):
     """Fade relief across filtered land-cover edges and mask water and roads."""
     green_minus_blue = np.subtract(rgb[..., 1], rgb[..., 2], dtype=np.int16)
-    return np.clip((green_minus_blue - 35) / 16, 0, 1)
+    # Even the warmer dirt and sand paths have at most 41 levels of contrast.
+    # The grassy strips are intentionally green. Fade them separately so a
+    # filtered edge can still meet the surrounding meadow without a step.
+    weight = np.clip((green_minus_blue - 41) / 10, 0, 1)
+    # The planting between bays lies only three levels from the wood tone.
+    for colour, margin in ((ROADS["track-grass"], 8), (SITES["bay-divider"], 3)):
+        diff = np.subtract(rgb, ImageColor.getrgb(colour), dtype=np.int16)
+        weight *= np.minimum(np.max(np.abs(diff), axis=-1) / margin, 1)
+    return weight

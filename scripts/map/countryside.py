@@ -11,13 +11,22 @@ import wetlands
 from shapely import LineString, Point, Polygon, STRtree, get_parts, union_all
 from sources import ROOT
 
-# The more yellow end of the ramp represents brighter summer fields. Mowing
-# bands differ by only a few values to avoid visual noise in the overview.
+# Green pasture through sunlit hay. The neighbouring tones stay close enough
+# that a change within one plot is gentler than a change of crop.
+TONES = (
+    "#90ae73",
+    "#9ab676",
+    "#a5be7a",
+    "#b1c67f",
+    "#becb86",
+    "#cacf88",
+    "#d7cb87",
+    "#e0d38f",
+)
 FIELDS = {
-    f"field-{i}": colour
-    for i, colour in enumerate(
-        ("#9fb97c", "#a7bf80", "#afc684", "#b8cb89", "#c1cf8e", "#cbd092", "#d4ce90")
-    )
+    f"{layer}-{i}": colour
+    for layer in ("field", "patch", "swath", "rut")
+    for i, colour in enumerate(TONES)
 }
 BANKS = {
     "stream-edge": "#8ca46e",
@@ -37,6 +46,18 @@ PONDS = {
     "pad": "#c7ce79",
     "pad-shade": "#7aa46a",
 }
+POOLS = {
+    "water-fringe": "#92b8a1",
+    "water-glass": "#79b6ba",
+    "water-blue": "#6fa9b0",
+    "water-glint": "#9ccbc5",
+    "pond-leaf": "#94ab72",
+    "pond-leaf-light": "#aaba70",
+    "basin-lip": "#e0d9c6",
+    "basin-wall": "#777b73",
+    "basin": "#67888a",
+    "basin-walk": "#c5c6b7",
+}
 
 
 @cache
@@ -50,32 +71,48 @@ def rings(group, shape, minimum=0):
             yield group, [list(r.coords) for r in (p.exterior, *p.interiors)]
 
 
-def fields():
-    for green, warm, normal, outline in survey()["fields"]:
-        level = int(np.clip(round(2.4 + (green - 115) / 8 + (warm - 8) / 9), 0, 5))
-        yield f"field-{level}", outline
-        if normal is None:
-            continue
-        shape = Polygon(outline[0], outline[1:]).buffer(-3, join_style="mitre")
-        if shape.is_empty:
-            continue
-        # The dominant gradient is perpendicular to the actual swaths. Keep
-        # their illustrated spacing broad even for closely planted crops.
-        theta = np.radians(normal)
-        across = np.array([np.cos(theta), np.sin(theta)])
-        along = np.array([-across[1], across[0]])
-        points = np.asarray(outline[0])
-        lo, hi = np.min(points @ along) - 1, np.max(points @ along) + 1
-        for d in np.arange(np.min(points @ across) + 6, np.max(points @ across), 14):
-            strip = Polygon(
-                [
-                    across * i + along * j
-                    for i, j in [(d, lo), (d + 6, lo), (d + 6, hi), (d, hi)]
+def swaths(shape, normal, level):
+    """Illustrated swaths in the measured direction, stopping at the headland."""
+    theta = np.radians(normal)
+    across = np.array([np.cos(theta), np.sin(theta)])
+    along = np.array([-across[1], across[0]])
+    points = np.asarray(shape.exterior.coords)
+    lo, hi = np.min(points @ along) - 1, np.max(points @ along) + 1
+    interior = shape.buffer(-5, join_style="mitre")
+
+    def band(start, width):
+        return Polygon(
+            [
+                across * i + along * j
+                for i, j in [
+                    (start, lo),
+                    (start + width, lo),
+                    (start + width, hi),
+                    (start, hi),
                 ]
-            )
-            yield from rings(
-                f"field-{level + 1}", strip.intersection(shape).simplify(0.6), 30
-            )
+            ]
+        ).intersection(interior)
+
+    for i, d in enumerate(
+        np.arange(np.min(points @ across) + 6, np.max(points @ across), 14)
+    ):
+        yield from rings(f"swath-{level + 1}", band(d, 6).simplify(0.6), 30)
+        if i % 2:
+            for offset in (9, 10.8):
+                yield from rings(f"rut-{level - 1}", band(d + offset, 0.43), 6)
+
+
+def fields():
+    levels = []
+    for green, warm, _, outline in survey()["fields"]:
+        level = int(np.clip(round(2.4 + (green - 115) / 8 + (warm - 8) / 9), 0, 5)) + 1
+        levels.append(level)
+        yield f"field-{level}", outline
+    for i, shift, contour in survey()["patches"]:
+        yield f"patch-{levels[i] + shift}", [contour]
+    for level, (_, _, normal, outline) in zip(levels, survey()["fields"], strict=True):
+        if normal is not None:
+            yield from swaths(Polygon(outline[0], outline[1:]), normal, level)
 
 
 @cache
@@ -95,12 +132,86 @@ def bodies():
     return STRtree(lakes)
 
 
+def pool_at(x, y):
+    water = bodies()
+    (i,) = water.query(Point(x, y), predicate="within")
+    return water.geometries[i]
+
+
 @cache
 def lautersee():
-    site = Point(-1046, -1555)
-    water = bodies()
-    (i,) = water.query(site, predicate="within")
-    return water.geometries[i]
+    return pool_at(-1046, -1555)
+
+
+def small_waters():
+    # Interior witnesses in OSM water rings checked in DOP20. Exclude the
+    # three existing lake treatments and ambiguous or completely grassed sites.
+    for x, y in (
+        (-627, -866),
+        (91, 329),
+        (-1624, 1159),
+        (1174, -3453),
+        (941, -3238),
+        (976, -3096),
+        (-977, -3086),
+        (-989, -3210),
+        (-1634, 61),
+        (152, -4074),
+        (462, -4430),
+        (-1439, -4336),
+        (-2920, -2034),
+        (1691, 1177),
+        (101, 203),
+    ):
+        pond = pool_at(x, y)
+        # Tree crowns can overhang the shore. Keep the infrared colour
+        # within the fringe and leave the middle open for the water scenes.
+        leaves = wetlands.observed(pond).difference(pond.buffer(-3.2))
+        water = pond.difference(leaves)
+        yield from rings("water-fringe", pond)
+        yield from rings("water-glass", water.buffer(-1.5).simplify(0.55), 12)
+        yield from rings("water-blue", water.buffer(-5).simplify(0.65), 25)
+        yield from rings("pond-leaf", leaves.simplify(0.4), 6)
+        yield from rings("pond-leaf-light", leaves.buffer(-0.75).simplify(0.25), 6)
+        # Break up open water with a few short horizontal brush strokes.
+        from raster import A, B
+
+        rng = np.random.default_rng(abs(x * 13 + y))
+        clear = water.buffer(-4)
+        for centre in rng.uniform(
+            pond.bounds[:2], pond.bounds[2:], (round(pond.area / 150), 2)
+        ):
+            if not clear.contains(Point(centre)):
+                continue
+            half = np.array([A, -B]) * rng.uniform(0.6, 1.65)
+            glint = LineString([centre - half, centre + half]).buffer(
+                0.095, cap_style="flat"
+            )
+            yield from rings("water-glint", glint)
+
+    # The five OSM water polygons southeast of the village are treatment
+    # basins. Their concrete rims and service walks stand out in DOP20.
+    for x, y, angle, across in (
+        (460, -991, 77, True),
+        (474, -1006, -88, False),
+        (442, -1010, 30, False),
+        (464, -970, -12, True),
+        (482, -975, -12, True),
+    ):
+        basin = pool_at(x, y)
+        yield from rings("basin-lip", basin.buffer(0.55))
+        yield from rings("basin-wall", basin)
+        yield from rings("basin", basin.buffer(-0.45))
+        centre = np.asarray(basin.centroid.coords[0])
+        a = np.radians(angle)
+        vector = np.array([np.cos(a), np.sin(a)]) * 16
+        walk = LineString([centre - vector * across, centre + vector]).buffer(1.0)
+        yield from rings("basin-walk", basin.intersection(walk))
+
+
+@cache
+def pools():
+    return ground_surfaces.indexed(list(small_waters()))
 
 
 def is_pond_margin(outline):

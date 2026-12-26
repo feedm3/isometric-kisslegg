@@ -47,7 +47,13 @@ the camera. Garages favour a shorter end. A barn has a braced gate, a garage
 has slats, and taller workshops have a high band of glazing. Under a canopy
 the dark recess is painted between posts, preserving the original depth.
 
-All detail uses the original triangles. The [regional shader](regional-houses.md)
+The entrance includes a glazed panel, transom and handle. A selection of
+homes have window boxes. Workshops can have a band of upper windows, and
+barns have ventilation slots where the gap under the eave permits them.
+Tile courses fit the rise of each pitched roof. Metal roofs use folded
+seams. See the [scale checks](landscape-detail.md) for the illustration.
+
+All wall detail uses the original triangles. The [regional shader](regional-houses.md)
 and offline rasterizer share the wall coordinates, material code and width.
 No extra texture requests, animation work or picking geometry are needed.
 After changing the painter, update both renderers, run

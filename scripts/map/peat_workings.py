@@ -10,6 +10,7 @@ from moor_scenes import RAIL_HEAD_WIDTH, RAIL_OFFSET, TRACK_END, sod, track_poin
 from neighbourhood_art import INK, WOOD, Paint, person
 from PIL import Image, ImageDraw, ImageFilter
 from raster import SCALE, A, B, C, D
+from regional_pack import shadow_rings
 from venue_survey import PACKS, SPAN, cell, elevation, tree_models
 
 # The treeline screens both ends of the workings. Keep the wash off the trail.
@@ -572,19 +573,14 @@ def woodland(p, point):
         and -oy + TOP + HEIGHT < SPAN
     ):
         raise ValueError("Check Burgermoos clearing against the new regional survey")
-    shade = json.loads(
+    pack = json.loads(
         gzip.decompress((PACKS / str(col) / f"{row}.pack").read_bytes())
-    )[1]
+    )
     shadow = Image.new("L", p.image.size)
     pen = ImageDraw.Draw(shadow)
-    for path in shade.split("Z"):
-        if path:
-            ring = [
-                p.xy(ox + x, oy + y)
-                for x, y in (map(float, pair.split(",")) for pair in path[1:].split())
-            ]
-            if len(ring) > 2:
-                pen.polygon(ring, 255)
+    for ring in shadow_rings(pack[1], pack[6] if len(pack) > 6 else 1):
+        if len(ring) > 2:
+            pen.polygon([p.xy(ox + x, oy + y) for x, y in ring], 255)
     # The base map already shades its own pixels. Darken only new pigment.
     dimmed = p.image.point([int(i * 0.76) for i in range(256)] * 3 + list(range(256)))
     p.image.paste(dimmed, mask=shadow)

@@ -23,7 +23,8 @@ from venue_models import SIZE, artwork
 from world_time import WORLD_LOOP_SECONDS
 
 # Local metres, rotated onto each car park, relative to a modelled entrance. Each row has
-# a first bay centre, 2.85 m spacing along +y and a parked-car occupancy mask.
+# a first bay centre, spacing along +y and a parked-car occupancy mask.
+BAY_PITCH = 2.85
 SITES = {
     "feneberg": {
         "origin": (5.0, -355.6),
@@ -147,7 +148,7 @@ def parking_bay(site, visitor):
         raise ValueError(
             f"{site['name']}: parking bay {row}/{slot} is already occupied"
         )
-    return x, round(y + slot * 2.85, 2)
+    return x, round(y + slot * BAY_PITCH, 2)
 
 
 def arrival_route(site):
@@ -176,7 +177,7 @@ def parked_spaces(site):
                 yield (
                     row,
                     i,
-                    (x, y + bay * 2.85),
+                    (x, y + bay * BAY_PITCH),
                     PAINTS[int(slot) - 1],
                     angle,
                     i % 4 == 0,
@@ -195,7 +196,7 @@ class Court:
             for _, line, *_ in stages:
                 pts.extend(line.coords)
         for x, y, mask in site["rows"]:
-            pts.extend([(x, y), (x, y + len(mask) * 2.85)])
+            pts.extend([(x, y), (x, y + len(mask) * BAY_PITCH)])
         u, v, _ = self.surface(pts)
         # Include the entire visible elevation, even when the car park
         # itself and the camera target are on the far side of the shop.
@@ -289,7 +290,7 @@ class Court:
                     )
         for x, y, mask in self.site["rows"]:
             for i in range(len(mask) + 1):
-                line = y + (i - 0.5) * 2.85
+                line = y + (i - 0.5) * BAY_PITCH
                 self.face(
                     [
                         (x - 2.45, line, 0.065),

@@ -1,6 +1,5 @@
 """Sample height and foreground geometry from the published regional survey cells."""
 
-import base64
 import gzip
 import json
 import math
@@ -9,6 +8,7 @@ from functools import cache, lru_cache
 import numpy as np
 from raster import SCALE, A, B, C, D, project, triangle
 from region_sources import inverse
+from regional_pack import height_grid
 from shapely import LineString, STRtree, box
 from shapely.affinity import rotate, translate
 from sources import ROOT
@@ -19,11 +19,9 @@ SPAN = json.loads((ROOT / "src/data/geometry.json").read_text())["span"]
 
 @cache
 def cell(col, row):
-    _paths, _shade, _light, faces, trees, (low, extent, raw) = json.loads(
-        gzip.decompress((PACKS / str(col) / f"{row}.pack").read_bytes())
-    )
-    grid = np.frombuffer(base64.b64decode(raw), np.uint8).reshape(33, 33)
-    return faces, trees, low + grid.astype(float) * (extent / 255)
+    pack = json.loads(gzip.decompress((PACKS / str(col) / f"{row}.pack").read_bytes()))
+    low, extent, _ = pack[5]
+    return pack[3], pack[4], low + height_grid(pack).astype(float) * (extent / 255)
 
 
 def elevation(u, v):
@@ -54,6 +52,15 @@ def tree_models():
     return json.loads(gzip.decompress((PACKS / "trees.pack").read_bytes()))
 
 
+def solid_faces(faces):
+    """Keep the original roof for clearance and foreground measurements.
+
+    Roof ink adds no height. In particular a painted tank disc uses a square
+    with transparent corners that cannot hide passing actors.
+    """
+    return (face for face in faces if not 19 <= face[3] <= 21)
+
+
 @lru_cache(maxsize=32)
 def depth_tile(col, row, density=2):
     # Sample the same projected roof, wall and crown triangles
@@ -68,7 +75,7 @@ def depth_tile(col, row, density=2):
             triangle(rgb, depth, points[ids], colour)
 
     faces, trees, _ = cell(col, row)
-    for coords, indices, *_ in faces:
+    for coords, indices, *_ in solid_faces(faces):
         paint(np.array(coords, float).reshape(-1, 4), indices)
     for u, v, base, height, radius_x, radius_y, variant in trees:
         for coords, indices, _ in tree_models()[variant]:

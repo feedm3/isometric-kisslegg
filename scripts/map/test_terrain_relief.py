@@ -1,6 +1,8 @@
 import unittest
 
 import numpy as np
+import site_surfaces
+from countryside import TONES
 from dgm025 import Dgm025Grid
 from ground_surfaces import COLORS as PAVING
 from inspection_ground import TownGround
@@ -58,11 +60,19 @@ class TerrainRelief(unittest.TestCase):
             return np.array([ImageColor.getrgb(value) for value in values], np.uint8)
 
         protected = [PALETTE["water"], PALETTE["parking"], "#85bdb6", "#8d8c7c"]
+        protected.extend(site_surfaces.COLORS.values())
         np.testing.assert_array_equal(
             relief_material(colours([*protected, *PAVING.values(), *COLORS.values()])), 0
         )
         land = [PALETTE[key] for key in ("grass", "farmland", "wood", "meadow")]
-        np.testing.assert_array_equal(relief_material(colours(land)), 1)
+        np.testing.assert_array_equal(relief_material(colours([*land, *TONES])), 1)
+
+    def test_filtered_edges_between_track_and_meadow_keep_a_gradual_fade(self):
+        track, meadow = map(ImageColor.getrgb, (COLORS["track-grass"], PALETTE["meadow"]))
+        mixed = np.linspace(track, meadow, 17).round().astype(np.uint8)
+        fade = relief_material(mixed)
+        self.assertTrue(np.all(np.diff(fade) >= 0))
+        self.assertGreater(np.count_nonzero((fade > 0) & (fade < 1)), 1)
 
     def test_padded_relief_keeps_the_unpadded_occlusion_depth(self):
         x = np.arange(2000, dtype=np.float32) - 1000

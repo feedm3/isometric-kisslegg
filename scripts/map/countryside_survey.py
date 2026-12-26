@@ -115,9 +115,7 @@ def imagery():
     return rgb, green, origin * 1000 - ORIGIN[:2]
 
 
-def field_tone(p, rgb, green, origin):
-    # The 2022 declaration only supplies boundaries. Require more recent
-    # vegetation, and sample the actual summer brightness away from edges.
+def field_samples(p, rgb, green, origin):
     lo = np.floor(p.bounds[:2]).astype(int) - origin
     hi = np.ceil(p.bounds[2:]).astype(int) - origin
     x, y = lo
@@ -129,9 +127,15 @@ def field_tone(p, rgb, green, origin):
         )
     interior = cv2.erode(mask, np.ones((7, 7), np.uint8), borderValue=0) > 0
     plants = green[y : y + h, x : x + w] & interior
+    return rgb[y : y + h, x : x + w], plants, interior, origin + lo
+
+
+def field_tone(p, rgb, green, origin):
+    # The 2022 declaration only supplies boundaries. Require more recent
+    # vegetation, and sample the actual summer brightness away from edges.
+    image, plants, interior, _ = field_samples(p, rgb, green, origin)
     if plants.sum() < max(100, interior.sum() * 0.65):
         return
-    image = rgb[y : y + h, x : x + w]
     red, g, blue = np.median(image[plants], axis=0)
     if g < max(red, blue) or g < 50:
         return
@@ -149,6 +153,42 @@ def field_tone(p, rgb, green, origin):
         if np.hypot(a, b) > 0.18:
             direction = round(float(np.degrees(np.arctan2(b, a))) / 2)
     return int(g), int(red - blue), direction
+
+
+def field_patches(field, median, rgb, green, origin):
+    """Keep broad differences in plant colour, ignoring shadows and bare soil."""
+    if field.area < 2200:
+        return
+    image, plants, _, corner = field_samples(field, rgb, green, origin)
+    delta = image[:, :, 1].astype(np.float32) - median
+    plants &= (delta > -37) & (delta < 44)
+
+    def average(data):
+        return cv2.blur(np.float32(data), (13, 13), borderType=cv2.BORDER_CONSTANT)
+
+    weight = average(plants)
+    light = average(np.where(plants, delta, 0))
+    for sign in (-1, 1):
+        areas = (weight > 0.73) & (sign * light > weight * 9)
+        areas = cv2.morphologyEx(
+            np.uint8(areas), cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)
+        )
+        contours, _ = cv2.findContours(
+            areas, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+        )
+        for contour in contours:
+            if cv2.contourArea(contour) < 280:
+                continue
+            ring = cv2.approxPolyDP(contour, 2.4, True).reshape(-1, 2)
+            if len(ring) < 3:
+                continue
+            patch = Polygon(ring + corner + 0.5)
+            if (
+                patch.is_valid
+                and field.contains(patch)
+                and patch.area < field.area * 0.6
+            ):
+                yield [sign, list(patch.exterior.coords)[:-1]]
 
 
 def points(line):
@@ -240,7 +280,7 @@ def extract(record=False, refresh=False):
         water.append([key, int(width), xy, signal])
     sources["fiona"], plots = survey("fiona", previous.get("fiona"), refresh)
     images = imagery()
-    fields = []
+    fields, patches = [], []
     for (year, _), shape in (plots[k] for k in sorted(plots)):
         if year != "2022":
             raise ValueError("Check FIONA edition")
@@ -250,6 +290,10 @@ def extract(record=False, refresh=False):
             tone = field_tone(p, *images)
             if tone is not None:
                 field = p.simplify(1.25)
+                patches.extend(
+                    [len(fields), sign, ring]
+                    for sign, ring in field_patches(field, tone[0], *images)
+                )
                 fields.append(
                     [*tone, [points(r) for r in [field.exterior, *field.interiors]]]
                 )
@@ -267,6 +311,7 @@ def extract(record=False, refresh=False):
         "water": water,
         "portals": sorted(portals),
         "fields": fields,
+        "patches": patches,
     }
     OUTPUT.write_bytes(
         gzip.compress(json.dumps(data, separators=(",", ":")).encode(), mtime=0)
@@ -277,6 +322,8 @@ def extract(record=False, refresh=False):
         "fields",
         sum(f[2] is not None for f in fields),
         "directional",
+        len(patches),
+        "colour patches",
     )
     print(
         "Brightness and warmth",

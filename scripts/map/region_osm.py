@@ -112,6 +112,10 @@ def extract():
             if pts:
                 if "highway" in tags:
                     tags["osm_id"] = obj.id
+                    if tags["highway"] in {"track", "path", "footway", "cycleway"}:
+                        for key in ("surface", "tracktype"):
+                            if key in obj.tags:
+                                tags[key] = obj.tags[key]
                     if tags["highway"] in {
                         "primary",
                         "secondary",
@@ -152,6 +156,11 @@ def extract():
             }
             if not material(tags):
                 continue
+            if tags.get("leisure") == "pitch":
+                tags["osm_id"] = obj.orig_id()
+                for key in ("surface", "sport"):
+                    if key in obj.tags:
+                        tags[key] = obj.tags[key]
             for outer in obj.outer_rings():
                 ring = coords(outer)
                 if ring:

@@ -11,8 +11,9 @@ on a remote farm. The catalogues cannot locate the actual door or establish
 shutter colours. The same wall coordinates feed the [regional shader](regional-houses.md)
 and offline rasterizer.
 
-DOP20 supports [156 additional roof features](roof-observations.md) on 112
-buildings. Their shape and contrast are visible, their purpose is uncertain.
+DOP20 supports [156 raised roof features](roof-observations.md) on 112
+buildings and 527 [coplanar fields](landscape-detail.md) on 213 more.
+Their shape and contrast are visible, their purpose is uncertain.
 The [65 garden borders](garden-borders.md) follow about 623 m of low vegetation.
 They are independent of property boundaries.
 
@@ -21,7 +22,9 @@ supplies 1,269 field outlines in the query window. The application year is
 2022. The 2025 LGL imagery helps screen out later development. After clipping
 to the footprint with a 160 m buffer, 773 pieces of at least 450 m² have a
 green median colour and at least 65% vegetation away from edges. Relative
-brightness and warmth determine seven illustrated tones. In 64 pieces a
+brightness and warmth determine eight illustrated tones. Within 247 pieces,
+521 patches follow broad differences of colour in the green interior.
+The smallest patches and dark tree shadows are left out. In 64 pieces a
 dominant gradient in the colour image supports painting faint parallel
 swaths. Their spacing is chosen for readability. Neither today's crops nor
 legal parcel limits can be inferred.

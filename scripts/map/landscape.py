@@ -11,17 +11,21 @@ import bridges
 import countryside
 import facades
 import garden_borders
+import garden_cover
 import gartenstrasse
 import ground_surfaces
 import mapbox_earcut
 import numpy as np
 import old_castle
 import palace
+import site_surfaces
 import wetlands
 from PIL import Image, ImageDraw, ImageFilter
 from raster import HEIGHT, SCALE, WIDTH, A, B, C, D, draw_face, project
 from roads import COLORS, ORDER, ROAD, surfaces
 from roof_arrays import array_meshes
+from roof_inlays import quads as roof_inlays
+from roof_inlays import round_lid
 from roof_materials import PALETTE as ROOF_TONES
 from roof_materials import PATCH_COLOR, assignments
 from roof_observations import observed_meshes
@@ -35,7 +39,7 @@ PALETTE = {
     "apron-line": "#d9d4c2",
     "wood": "#8ca36c",
     "grass": "#b9ca89",
-    "residential": "#ced0a4",
+    "residential": "#c2cf97",
     "meadow": "#b2c883",
     "farmland": "#ccc48a",
     "commercial": "#d3cbb0",
@@ -43,10 +47,14 @@ PALETTE = {
     "pitch": "#99bb83",
     "parking": "#ccc7b7",
     **ground_surfaces.COLORS,
+    **site_surfaces.COLORS,
     **garden_borders.COLORS,
+    **garden_cover.COLORS,
+    **garden_cover.MARGINS,
     **wetlands.COLORS,
     **countryside.FIELDS,
     **countryside.PONDS,
+    **countryside.POOLS,
     **countryside.BANKS,
 }
 
@@ -116,10 +124,15 @@ def ground_art(features, window=GroundWindow()):
         "water",
     ]
     for k in order:
+        if k == "farmland":
+            ground_surfaces.paint(im, window, garden_cover.surfaces, garden_cover.COLORS)
         if k == "grass":
             ground_surfaces.paint(im, window, countryside.field_surfaces, countryside.FIELDS)
+        if k == "cemetery":
+            ground_surfaces.paint(im, window, garden_cover.margins, garden_cover.MARGINS)
         if k == "water":
             ground_surfaces.paint(im, window)
+            ground_surfaces.paint(im, window, site_surfaces.surfaces, site_surfaces.COLORS)
             ground_surfaces.paint(im, window, gartenstrasse.surfaces, PALETTE)
             ground_surfaces.paint(im, window, garden_borders.surfaces, garden_borders.COLORS)
         for t, pts, role in features:
@@ -129,6 +142,7 @@ def ground_art(features, window=GroundWindow()):
             d.polygon(p, fill=PALETTE[k] if role == "outer" else "#bdca94")
             if k == "water":
                 d.line(p, fill="#85bdb6", width=g)
+    ground_surfaces.paint(im, window, countryside.pools, countryside.POOLS)
     ground_surfaces.paint(im, window, wetlands.surfaces, wetlands.COLORS)
     wetlands.paint_accents(d, window)
     ground_surfaces.paint(im, window, countryside.waterways, countryside.BANKS)
@@ -360,18 +374,34 @@ def draw_buildings(rgb, depth, models, offset=(0, 0), density=1, emit=draw_face)
             if seed == 3516320319 and kind == 1:
                 kind = 4 if p[:, 2].max() > 35 else 3
                 col = np.array([246, 232, 203])
+            paint, origin = kind, base
+            lid = None
+            if kind == 2 and seed not in (palace.SEED, 3516320319):
+                use = getattr(faces, "function", "")
+                if use in facades.STORAGE and len(rings) == 1:
+                    lid = round_lid(p)
+                if lid is None:
+                    paint, origin, phase = facades.roof(p, normal, use in facades.HALLS)
+                else:
+                    paint = 0
             emit(
                 rgb,
                 depth,
                 p,
                 indices,
                 np.clip(col * light, 0, 255),
-                kind,
-                base,
+                paint,
+                origin,
                 phase,
                 offset=offset,
                 density=density,
             )
+            if lid is not None:
+                points, radius = lid
+                emit(
+                    rgb, depth, points, [[0, 1, 2], [0, 2, 3]], col * light, 21, 1, radius,
+                    offset=offset, density=density,
+                )
             if observed:
                 for corners in observed[1:]:
                     xy = np.array(corners)
@@ -392,6 +422,14 @@ def draw_buildings(rgb, depth, models, offset=(0, 0), density=1, emit=draw_face)
                     emit(
                         rgb, depth, np.column_stack([xy, heights + lift]), triangles,
                         material * light, offset=offset, density=density,
+                    )
+            if kind == 2:
+                for points, triangles, tint, code, rows, cols in roof_inlays(
+                    seed, roof_index, p[0], normal
+                ):
+                    emit(
+                        rgb, depth, points, triangles, tint * light, code,
+                        rows, cols, offset=offset, density=density,
                     )
 
         if seed == palace.SEED:

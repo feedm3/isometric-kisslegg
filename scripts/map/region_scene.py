@@ -12,9 +12,11 @@ from tempfile import NamedTemporaryFile
 
 import countryside
 import garden_borders
+import garden_cover
 import gartenstrasse
 import ground_surfaces
 import numpy as np
+import site_surfaces
 import wetlands
 from bridges import Deck, SurveyDeck, draw_faces, is_span
 from building_supplement import models as supplementary_models
@@ -296,10 +298,14 @@ def read_ground(terrain):
             continue
         ground.add((left - 30, top - 30, right + 30, bottom + 30), (group, width, projected))
     for group, rings in chain(
+        garden_cover.surfaces()[0],
         countryside.field_surfaces()[0],
+        garden_cover.margins()[0],
         ground_surfaces.surfaces()[0],
+        site_surfaces.surfaces()[0],
         gartenstrasse.surfaces()[0],
         garden_borders.surfaces()[0],
+        countryside.pools()[0],
         wetlands.surfaces()[0],
         countryside.pond_surfaces()[0],
         countryside.waterways()[0],

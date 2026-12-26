@@ -55,6 +55,7 @@ class Layout:
         palette = {8: TIMBER, 14: CLADDING}.get(role, PLASTER)
         self.colour = np.array(palette[seed % len(palette)])
         shutters = role == 6 and top - base <= 10 and seed % 3 == 0
+        boxes = role == 6 and top - base <= 10 and seed % 5 in (1, 2)
         self.sides = {}
         self.entrance = None
         # Choose one broad, visible face. Project the top edge onto screen x
@@ -87,7 +88,9 @@ class Layout:
             else:
                 limit = 2.5 if role == 10 or faces.function in SHEDS else 4.0
                 levels = math.floor(min(limit, height - 0.15) * 2)
-            self.sides[key] = (role + 16 * (levels + 32 * shutters), width)
+                if role == 8 and levels >= 7 and height > levels / 2 + 1.05:
+                    levels += 16  # A full ventilation band fits below the eaves.
+            self.sides[key] = (role + 16 * (levels + 32 * shutters + 64 * boxes), width)
             if width < (4.8 if role in (6, 14) else 3.1):
                 continue
             # The signed projected area also handles cyclically rotated rings.
@@ -146,81 +149,188 @@ def layout(seed, faces, base, top):
 
 
 @njit(cache=True)
-def tone(kind, u, z, width):
-    """Shade a wall in local metres. Keep in sync with regional-geometry.ts."""
+def grey(amount):
+    return amount, amount, amount
+
+
+def roof(points, normal, metal):
+    """Fit whole tile courses between the eave and ridge of a surveyed plane."""
+    low = points[:, 2].min()
+    rise = round(float(points[:, 2].max() - low), 2)
+    slope = math.hypot(*normal[:2])
+    if rise < 0.4 or slope < 0.09:
+        # Membrane seams run across the longest dimension of a nearly flat roof.
+        from raster import face_coordinate
+
+        return 18, 0.0, round(float(np.ptp(face_coordinate(points, 18))), 2)
+    rows = max(1, round(rise / (slope * 0.58)))
+    return 16 * rows + int(metal), low, rise
+
+
+@njit(cache=True)
+def roof_tone(role, rows, u, z, span):
+    if role == 2:
+        edge = min(u, span - u)
+        if edge < 0.16:
+            return 1.09
+        if edge < 0.31:
+            return 0.77
+        seam = u % 1.54
+        return 0.91 if seam < 0.09 else (1.035 if seam < 0.18 else 1.0)
+    row = z * rows / span
+    if row < 0.23:
+        return 0.66
+    if row > rows - 0.27:
+        return 1.13
+    if role == 1:
+        seam = u % 0.84
+        return 0.88 if seam < 0.085 else (1.06 if seam < 0.17 else 1.0)
+    if row % 1.0 < 0.16:
+        return 0.925
+    joint = (u + math.floor(row) * 0.32) % 0.64
+    return 0.95 if joint < 0.095 else (1.035 if joint < 0.22 else 1.0)
+
+
+@njit(cache=True)
+def house(n, entrance, u, z, width):
+    boxes = n >= 64
+    shutters = n % 64 >= 32
+    levels = n % 32
+    # Integral bays leave a reveal at both ends, even on a narrow return.
+    count = max(1, math.floor(width / 3.25 + 0.5))
+    pitch = width / count
+    bay = math.floor(u / pitch)
+    x = u - pitch * (bay + 0.5)
+    side = abs(x)
+    if entrance and bay == count // 2 and z < 2.51:
+        if side < 0.78:
+            if side > 0.63 or z > 2.28:
+                return grey(0.78)
+            if z < 0.13 or side > 0.55:
+                return grey(0.44)
+            if side < 0.44 and 1.28 < z < 2.02:
+                return (0.28, 0.43, 0.52) if z < 1.83 else (0.42, 0.56, 0.65)
+            if 0.24 < x < 0.5 and 1.01 < z < 1.12:
+                return 1.04, 0.87, 0.48
+            if side < 0.42 and 0.28 < z < 0.96:
+                return 0.49, 0.40, 0.32
+            return 0.63, 0.52, 0.43
+        return grey(0.82 if z < 0.48 else 1.0)
+    if z < 0.48:
+        return grey(0.82)
+    level = z % 3.0
+    if z >= levels * 3 or level < 0.58 or level > 2.51:
+        return grey(1.0)
+    # A few illustrated window boxes, always clear of the entrance.
+    if boxes and side < 0.74 and 0.62 < level < 1.13:
+        if level < 0.84:
+            return 0.73, 0.43, 0.28
+        sprig = (x + 0.74) % 0.36
+        if abs(sprig - 0.18) + abs(level - 1.01) < 0.14:
+            return 0.95, 0.34, 0.32
+        if level < 0.97:
+            return 0.36, 0.53, 0.27
+    if side >= 0.82:
+        if shutters and pitch >= 2.95 and side < 1.32 and 1.0 < level < 2.4:
+            if 0.9 < side < 1.24 and level % 0.23 < 0.06:
+                return 0.32, 0.48, 0.42
+            return 0.40, 0.59, 0.52
+        if side < 0.91 and 0.86 < level < 2.5:
+            return grey(0.89)
+        return grey(1.0)
+    if level <= 0.86:
+        return grey(1.0)
+    if level >= 2.42:
+        return grey(0.86)
+    if level < 0.97:
+        return grey(1.13)
+    if side < 0.055:
+        return grey(0.95)
+    if x < -0.65 or level > 2.25:
+        return grey(0.38)
+    if x > 0.68 or level < 1.08:
+        return grey(0.78)
+    if level > 1.91:
+        return grey(0.90) if level < 2.0 else (0.50, 0.63, 0.72)
+    return (0.4182, 0.51, 0.5916) if x < 0 else (0.451, 0.55, 0.638)
+
+
+@njit(cache=True)
+def hall(n, entrance, u, z, width):
+    gate = min(width * 0.36, 2.1)
+    side = abs(u - width * 0.5)
+    eave = n * 0.5
+    high = min(eave - 0.18, 4.0)
+    if entrance and side < gate and z < high:
+        if z > high - 0.15 or side > gate - 0.12 or z < 0.15:
+            return grey(0.44)
+        if 1.55 < z < 1.96 and side < gate - 0.33 and side % 0.85 > 0.12:
+            return 0.32, 0.45, 0.55
+        return grey(0.56 if z % 0.52 < 0.06 else 0.73)
+    if z < 0.44:
+        return grey(0.78)
+    if 0 < eave - z < 0.19:
+        return grey(0.67)
+    if (
+        n >= 8
+        and 0.65 < u < width - 0.65
+        and 0.55 < eave - z < 1.6
+        and (not entrance or side > gate + 0.18 or eave >= 6)
+    ):
+        if u % 1.3 < 0.11 or eave - z > 1.49:
+            return grey(0.9)
+        return 0.43, 0.55, 0.63
+    if width > 9 and side > gate and u % 6.0 < 0.16:
+        return grey(0.87)
+    return grey(0.94 if u % 0.62 < 0.075 else 1.0)
+
+
+@njit(cache=True)
+def paint(kind, u, z, width):
+    """RGB multipliers in local metres. Keep in sync with regional-geometry.ts."""
     role = kind % 16
     n = kind // 16
+    if role <= 2:
+        return grey(roof_tone(role, n, u, z, width))
     if role == 6 or role == 7:
-        shutters = n >= 32
-        n %= 32
-        # Integral bays leave a reveal at both ends, even on a narrow return.
-        count = max(1, math.floor(width / 3.25 + 0.5))
-        pitch = width / count
-        x = u - pitch * (math.floor(u / pitch) + 0.5)
-        side = abs(x)
-        if role == 7 and abs(u - pitch * (count // 2 + 0.5)) < 0.78 and z < 2.45:
-            if side > 0.63 or z > 2.28:
-                return 0.78
-            if side < 0.44 and 1.28 < z < 2.02:
-                return 0.43
-            return 0.57 if x < 0.46 else 0.68
-        if z < 0.48:
-            return 0.82
-        level = z % 3.0
-        if z < n * 3 and 0.86 < level < 2.42:
-            if (
-                shutters
-                and pitch >= 2.95
-                and 0.82 <= side < 1.32
-                and 1.0 < level < 2.4
-                and not (role == 7 and z < 3 and math.floor(u / pitch) == count // 2)
-            ):
-                return 0.61
-            if side >= 0.82:
-                return 1.0
-            if level < 0.97:
-                return 1.13
-            if side < 0.055:
-                return 0.95
-            if x < -0.65 or level > 2.25:
-                return 0.38
-            if x > 0.68 or level < 1.08:
-                return 0.78
-            return 0.51 if x < 0 else 0.55
-        return 1.0
+        return house(n, role == 7, u, z, width)
     if role == 9 or role == 11:
-        # A single opening, with a centre joint and diagonal braces on barn doors.
         half = min(width * 0.39, 2.05 if role == 9 else 1.48)
         side = abs(u - width * 0.5)
-        height = n * 0.5
+        height = (n % 16) * 0.5
         if side < half + 0.14 and z < height + 0.14:
             if side > half or z > height:
-                return 0.54
-            if side < 0.055 or z > height - 0.15:
-                return 0.42
+                return grey(0.54)
+            if side < 0.055 or z > height - 0.15 or z < 0.12:
+                return grey(0.42)
+            if side < 0.28 and 0.93 < z < 1.07:
+                return grey(0.34)
             if role == 11:
-                return 0.63 if z % 0.43 < 0.07 else 0.79
-            if abs(side - half * z / height) < 0.09:
-                return 0.86
-            return 0.64
+                if height > 2.2 and 1.4 < z < 1.67 and 0.14 < side < half - 0.18:
+                    return 0.39, 0.51, 0.60
+                return grey(0.63 if z % 0.43 < 0.07 else 0.79)
+            if abs(side - half * z / height) < 0.09 or z < 0.27:
+                return grey(0.86)
+            return grey(0.54 if side % 0.4 < 0.05 else 0.64)
     if role == 14 or role == 15:
-        gate = min(width * 0.36, 2.1)
-        side = abs(u - width * 0.5)
-        high = min(n * 0.5 - 0.18, 4.0)
-        if role == 15 and side < gate and z < high:
-            if z > high - 0.15 or side > gate - 0.12:
-                return 0.48
-            return 0.63 if z % 0.52 < 0.06 else 0.73
-        if n >= 12 and 0.65 < u < width - 0.65 and n * 0.5 - 1.6 < z < n * 0.5 - 0.55:
-            return 0.9 if u % 1.3 < 0.11 else 0.55
-        return 0.78 if z < 0.44 else 1.0
+        return hall(n, role == 15, u, z, width)
     if role == 12:
-        return 0.8 if z % 1.35 < 0.095 else 1.0
+        return grey(0.8 if z % 1.35 < 0.095 else 1.0)
     if role == 13:
         pitch = width / max(1, math.floor(width / 3.5 + 0.5))
-        return 1.0 if (u + 0.14) % pitch < 0.28 else 0.58
+        return grey(1.0 if (u + 0.14) % pitch < 0.28 else 0.58)
     if z < 0.44:
-        return 0.78
+        return grey(0.78)
     if role == 8 or role == 9:
-        return 0.88 if u % 0.52 < 0.07 else 1.0
-    return 1.0
+        # Dark ventilation slots in timber above the gate line.
+        if (
+            n >= 16
+            and (n - 16) * 0.5 + 0.31 < z < (n - 16) * 0.5 + 0.94
+            and 0.7 < u < width - 0.7
+            and 0.48 < u % 2.6 < 1.88
+        ):
+            return grey(0.73 if u % 0.26 < 0.065 else 0.45)
+        if width > 8 and u % 4.0 < 0.19:
+            return grey(0.77)
+        return grey(0.86 if u % 0.52 < 0.07 else 1.0)
+    return grey(1.0)

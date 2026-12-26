@@ -7,8 +7,10 @@ from collections import defaultdict
 
 import countryside
 import garden_borders
+import garden_cover
 import ground_surfaces
 import numpy as np
+import site_surfaces
 import wetlands
 from bikepark import park_geometry
 from build import export_tiles
@@ -29,20 +31,24 @@ BACKGROUND = "#bdca94"
 LAND = [
     "residential",
     "commercial",
+    *garden_cover.COLORS,
     "farmland",
     "meadow",
     *countryside.FIELDS,
     "grass",
     "wood",
+    *garden_cover.MARGINS,
     "cemetery",
     "pitch",
     "parking",
     *ground_surfaces.COLORS,
+    *site_surfaces.COLORS,
     "yard-asphalt",
     "pasture",
     "apron-line",
     *garden_borders.COLORS,
     "water",
+    *countryside.POOLS,
     *wetlands.COLORS,
     *countryside.PONDS,
     *countryside.BANKS,
@@ -56,7 +62,7 @@ def tilepath(z, x, y):
 def save_tile(im, z, x, y):
     path = tilepath(z, x, y)
     path.parent.mkdir(parents=True, exist_ok=True)
-    im.save(path, quality=88, method=3)
+    im.save(path, quality=87, method=6)
 
 
 def lossless_tile(z, x, y):

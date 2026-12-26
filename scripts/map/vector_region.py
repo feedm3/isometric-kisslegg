@@ -1,7 +1,6 @@
 """Pack the regional survey into independently cacheable projected geometry cells."""
 
 import argparse
-import base64
 import gzip
 import json
 from math import ceil, floor
@@ -14,6 +13,7 @@ from raster import SCALE, A, B, C, D, face_coordinate, project
 from region import LAND
 from region_scene import SpatialIndex, Terrain, read_ground, visit_survey
 from region_sources import BOUNDS, cells, inverse, prepare
+from regional_pack import PATH_UNITS, commands, encode_grid
 from roads import COLORS, ORDER
 from shapely import box, make_valid
 from shapely.geometry import LineString, Polygon
@@ -23,7 +23,9 @@ from sources import ROOT
 from tree_mesh import VARIANT_COUNT, screen_bounds, tree_faces
 
 OUT = ROOT / "public/map/regional-geometry"
-STORE = ROOT / ".cache/regional-geometry"
+# A footprint-only republish must never join old absolute paths and new
+# relative paths within a single cell.
+STORE = ROOT / ".cache/regional-geometry/relative"
 SPAN = 512
 
 
@@ -31,13 +33,6 @@ SPAN = 512
 # on a DPR-3 screen the maximum rounding error is 0.12 physical pixels.
 def rounded(value):
     return round(float(value), 2)
-
-
-def commands(points, close):
-    coords = [(rounded(x), rounded(y)) for x, y in points]
-    if close:
-        coords.pop()
-    return "M" + " ".join(f"{x:g},{y:g}" for x, y in coords) + ("Z" if close else "")
 
 
 def paths(shape, offset):
@@ -81,10 +76,6 @@ def surface_paths(ground, shadows, x, y):
     clip = box(*rect)
     layer = {}
 
-    def add(rank, color, width, d):
-        if d:
-            layer.setdefault(rank, []).append([color, rounded(width), d])
-
     order = (
         LAND
         + ["road-" + k for k in ORDER]
@@ -93,19 +84,26 @@ def surface_paths(ground, shadows, x, y):
     for name, width, shape in ground.query(*rect):
         cut = shape.intersection(clip)
         d = paths(cut, [x, y])
+        if not d:
+            continue
+
+        def add(rank, color, stroke=0, bounds=cut.bounds, path=d):
+            tiles = ground_marks.path_tiles(bounds, x, y, stroke, SPAN)
+            layer.setdefault(rank, []).append([color, rounded(stroke), path, tiles])
+
         if name in LAND:
-            add(name, PALETTE[name], 0, d)
+            add(name, PALETTE[name])
         elif name.startswith("road-"):
-            add(name, COLORS[name[5:]], 0, d)
+            add(name, COLORS[name[5:]])
         elif name == "span-shadow":
-            add(name, "#0000002b", 0, d)
+            add(name, "#0000002b")
         elif name.startswith("bridge-"):
-            add("bridges", name[7:], 0, d)
+            add("bridges", name[7:])
         elif name == "bike-track":
-            add("bike-border", "#9d805f", (width + 0.55) * SCALE * 0.83, d)
-            add(name, "#d9c6a5", width * SCALE * 0.83, d)
+            add("bike-border", "#9d805f", (width + 0.55) * SCALE * 0.83)
+            add(name, "#d9c6a5", width * SCALE * 0.83)
         else:
-            add(name, "#98947f", width * SCALE * 0.83, d)
+            add(name, "#98947f", width * SCALE * 0.83)
     shadow_path = []
     for coords in shadows.query(*rect):
         p = Polygon(coords)
@@ -199,12 +197,17 @@ def publish():
         if path not in touched:
             write(path, (STORE / path).read_bytes())
     for path in sorted(wanted & touched.keys()):
-        write(path, ground_marks.marked((STORE / path).read_bytes(), *touched[path], SPAN, paths))
+        write(
+            path,
+            ground_marks.marked(
+                (STORE / path).read_bytes(), *touched[path], SPAN, paths
+            ),
+        )
     for public in OUT.glob("*/*.pack"):
         relative = public.relative_to(OUT)
         if relative.as_posix() not in wanted:
             # Keep even a previously published version if coverage contracts.
-            archived = STORE.parent / "retired-regional-geometry" / relative
+            archived = ROOT / ".cache/retired-regional-geometry" / relative
             archived.parent.mkdir(parents=True, exist_ok=True)
             public.replace(archived)
     print(f"Published {len(wanted) - 1} regional geometry cells", flush=True)
@@ -281,25 +284,24 @@ def main():
         pack = [
             surface,
             shade,
-            base64.b64encode(illumination.tobytes()).decode(),
+            encode_grid(illumination),
             faces,
             crowns,
             [
                 rounded(z.min()),
                 rounded(z.max() - z.min()),
-                base64.b64encode(
-                    np.uint8(
-                        np.round((z - z.min()) / max(0.0001, z.max() - z.min()) * 255)
-                    ).tobytes()
-                ).decode(),
+                encode_grid(
+                    np.round((z - z.min()) / max(0.0001, z.max() - z.min()) * 255)
+                ),
             ],
+            PATH_UNITS,
         ]
         folder = STORE / str(bx)
         folder.mkdir(exist_ok=True)
         (folder / f"{by}.pack").write_bytes(
             gzip.compress(
                 json.dumps(pack, separators=(",", ":")).encode(),
-                compresslevel=7,
+                compresslevel=9,
                 mtime=0,
             )
         )

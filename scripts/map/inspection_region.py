@@ -5,6 +5,7 @@ from math import ceil, floor
 
 import numpy as np
 from bikepark import park_geometry
+from detail_zoom import WEBP_QUALITY
 from landscape import draw_buildings
 from PIL import Image
 from raster import HEIGHT, TOWN_MARGIN, WIDTH, draw_face, project
@@ -12,8 +13,8 @@ from region import Scene
 from region import blocks as region_blocks
 from region_scene import SpatialIndex, Terrain, read_ground, visit_survey
 from region_sources import cells, inverse, prepare
-from tree_mesh import draw_trees, screen_bounds
 from sources import CACHE, ROOT
+from tree_mesh import draw_trees, screen_bounds
 
 BLOCK = 128
 DENSITY = 16
@@ -154,7 +155,7 @@ def main():
                         Image.Resampling.LANCZOS,
                         box=(u, v, u + span * DENSITY, v + span * DENSITY),
                     )
-                    img.save(folder / f"{y // span}.webp", quality=87, method=3)
+                    img.save(folder / f"{y // span}.webp", quality=WEBP_QUALITY, method=6)
         if i % 20 == 0:
             print(f"Regional inspection {i + 1}/{len(selected)}", flush=True)
     return selected

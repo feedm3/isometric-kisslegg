@@ -34,6 +34,13 @@ Regierungsbezirk Tübingen extract. To regenerate them, run `.venv/bin/python sc
 The importer checks the PBF against `data/osm/source.sha256`. Keep a local
 copy of the dated PBF if the upstream archive rotates. See [the data licences](../ATTRIBUTION.md).
 
+Keep the path finish and track grade in both extracts. For the December
+edition the regional extract supplied 52 grades to the existing town ways
+with the same highway class, ordered points and surface. Only 26 of these
+change the drawn material. An explicit surface takes precedence over a
+grade. Check the [seam and bridge tests](../scripts/map/test_roads.py)
+when refreshing either extract.
+
 ## Illustrated footprint
 
 The convex survey curve in `scripts/map/footprint.py` anchors destinations,
@@ -105,6 +112,12 @@ beneath roads, water and survey geometry. For a material-only change, pass
 `--scenery-only` to `build.py` and `region.py` to retain existing animations.
 Rebuild all three detail tiers and the regional geometry packs with the
 commands above.
+
+The [garden and landscape survey](landscape-detail.md) adds low planting,
+woodland edges, approaches, court markings, changes of field colour and
+small ponds. Regenerate the garden cover after the hardstanding and
+garden borders. The [roof fields](roof-observations.md) also depend on
+the current building edition.
 
 ## Reconciling building editions
 
@@ -258,6 +271,10 @@ vegetation and the peak rises above its surroundings. Regional and town
 tree roots sample the same DGM1 pixel centres. The regional visitor
 reconciles close inferred crowns across survey tile edges.
 
+The trunk and crown templates retain the same silhouettes and number of
+triangles. Two faces within a crown facet can take different tints. The
+woodland floor and its lighter margins are static projected surfaces.
+
 Trees in mapped woodland interiors use a wider peak window and simplified
 models. Individual crowns and verified locations still appear along edges.
 The [tree geometry](../scripts/map/tree_mesh.py) provides reusable crowns
@@ -391,8 +408,18 @@ radii and a model index. The packer reads the
 same survey visitor as the raster generator. Rebuild the packs whenever the
 terrain, survey or regional artwork changes. For a footprint-only change,
 `.venv/bin/python scripts/map/vector_region.py --publish` selects the visible
-cells from the complete survey cache in `.cache/regional-geometry/`. Both
+cells from the complete survey cache in `.cache/regional-geometry/relative/`. Both
 commands add the [authored ground marks](scene-dressing.md#marks-on-the-regional-ground).
+
+The seventh field of a [compact cell](../scripts/map/regional_pack.py)
+gives the number of path units per native pixel (100). Round points before
+subtracting. Start every ring at its own absolute SVG move, then use integer
+relative lines. The canvas transform restores the scale without a JavaScript
+loop over the points. Ground strokes store native widths. Both 33 × 33
+grids use differences from the previous byte modulo 256, continuing across
+row boundaries. Older six-field cells use ordinary pixel coordinates and
+absolute grids. The bakers can read them during the first regeneration.
+Rebuild the complete cache once after a format change.
 
 [The regional painter](../src/lib/regional-geometry.ts) draws ground with
 Canvas 2D and depth-tests buildings and trees in one reusable WebGL context.
@@ -405,6 +432,13 @@ survey cells. Recovery is limited to one replacement per ten seconds. Already
 painted tiles continue to display their 2D copy. Leaving the regional detail
 view releases the buffers and scratch context. An unavailable GPU or failed
 pack resolves to the existing signed regional raster parent.
+
+Every ground path carries four inclusive indices in a 16-bit integer.
+Read left, top, right and bottom from the low nibble upwards, in 32-pixel
+steps. Include a pixel of clearance beyond half the stroke width.
+The painter constructs a `Path2D` on first use in an overlapping tile.
+Packs without indices still paint the entire layer. No per-frame path
+checks or extra requests are needed.
 
 Each populated 512-pixel cell records a conservative triangle range for
 each of its 16 × 16 finest tiles. The index takes 2 KiB per cell. It

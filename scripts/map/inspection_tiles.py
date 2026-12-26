@@ -5,7 +5,7 @@ import json
 
 from building_supplement import models as supplementary_models
 from detail_zoom import BOUNDS as TOWN_DETAIL
-from detail_zoom import geometry
+from detail_zoom import WEBP_QUALITY, geometry
 from dgm025 import load as fine_terrain
 from inspection_ground import TownGround
 from landscape import buildings
@@ -78,7 +78,11 @@ def town():
                     folder.mkdir(parents=True, exist_ok=True)
                     img = source.resize((OUTPUT, OUTPUT), Image.Resampling.LANCZOS)
                     if inside:
-                        img.save(folder / f"{top // SPAN}.webp", quality=87, method=6)
+                        img.save(
+                            folder / f"{top // SPAN}.webp",
+                            quality=WEBP_QUALITY,
+                            method=6,
+                        )
                         cells.add((left // SPAN, top // SPAN))
                     else:
                         img.save(folder / f"{top // SPAN}.png", compress_level=1)

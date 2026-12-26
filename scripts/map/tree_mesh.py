@@ -2,10 +2,11 @@
 
 import math
 from functools import cache
+from itertools import pairwise
 from typing import NamedTuple
 
 import numpy as np
-from raster import A, B, C, D, SCALE, draw_face, project
+from raster import SCALE, A, B, C, D, draw_face, project
 
 
 class Tree(NamedTuple):
@@ -136,29 +137,37 @@ def tree_faces(variant: int):
             )
         )
 
-    foliage = np.array(crown.color) * rng.uniform(0.96, 1.05)
-    for level, (lower, higher) in enumerate(zip(rings, rings[1:])):
+    # Warmer and cooler crowns share the same silhouettes and depth samples.
+    # Keep these variations in the templates, once per atlas, not per tree.
+    tints = ((-14, -9, 0), (12, 6, -6), (-4, 0, 4), (-11, -7, 0))
+    tint = (
+        tints[variant] if variant < 4 else ((10, 5, -4) if variant % 2 else (-8, -5, 2))
+    )
+    foliage = (np.array(crown.color) + tint) * rng.uniform(0.96, 1.05)
+    for level, (lower, higher) in enumerate(pairwise(rings)):
         for i in range(crown.sides):
             j = (i + 1) % crown.sides
-            tone = 0.83 + level * 0.055 + 0.16 * math.cos(angles[i] + 2.35)
+            tone = 0.78 + level * 0.075 + 0.19 * math.cos(angles[i] + 2.35)
             tone += rng.uniform(-0.043, 0.043)
-            faces.append(
-                (
-                    np.array([lower[i], lower[j], higher[j], higher[i]]),
-                    _QUAD,
-                    np.rint(foliage * tone).astype(np.uint8),
-                )
-            )
+            points = np.array([lower[i], lower[j], higher[j], higher[i]])
+            if (i + level + variant) % 3 == 0:
+                faces.append((points, _QUAD, np.rint(foliage * tone).astype(np.uint8)))
+                continue
+            # Shade the two existing triangles separately to break up the
+            # flat sides without increasing the mobile vertex buffer.
+            for triangle, light in zip(_QUAD, (-0.045, 0.065), strict=True):
+                colour = np.rint(foliage * (tone + light)).astype(np.uint8)
+                faces.append((points[triangle], _TRIANGLE, colour))
 
     peak = np.array([rng.uniform(-0.18, 0.18), rng.uniform(-0.18, 0.18), 1.0])
     for i in range(crown.sides):
         j = (i + 1) % crown.sides
-        tone = 1.09 + 0.12 * math.cos(angles[i] + 2.35)
+        tone = 1.11 + 0.14 * math.cos(angles[i] + 2.35)
         faces.append(
             (
                 np.array([rings[-1][i], rings[-1][j], peak]),
                 _TRIANGLE,
-                np.rint(foliage * tone).astype(np.uint8),
+                np.rint(foliage * tone + [6, 3, -3]).astype(np.uint8),
             )
         )
     return tuple(faces)

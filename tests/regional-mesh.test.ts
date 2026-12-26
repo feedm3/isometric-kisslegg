@@ -1,5 +1,33 @@
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 import { expect, test } from "vitest";
-import { meshIndex } from "../src/lib/regional-geometry";
+import { decodeSurveyGrid, meshIndex, touchesTile } from "../src/lib/regional-geometry";
+
+test("the published Zaisenhofen grid preserves hills and shadows across row boundaries", () => {
+  const file = readFileSync("public/map/regional-geometry/13/6.pack");
+  const [, , light, , , [low, extent, raw], units] = JSON.parse(gunzipSync(file).toString());
+  const heights = decodeSurveyGrid(raw, units !== undefined);
+  const illumination = decodeSurveyGrid(light, units !== undefined);
+  // Measured on the earlier absolute grid. The first row ends in a hollow.
+  expect(heights.length).toBe(33 * 33);
+  expect(low + (extent * heights[32]) / 255).toBeCloseTo(10.749, 3);
+  expect(low + (extent * heights[33]) / 255).toBeCloseTo(13.22, 3);
+  expect(low + (extent * heights[1088]) / 255).toBeCloseTo(14.678, 3);
+  expect([32, 33, 40, 545, 1088].map((i) => illumination[i] - 128)).toEqual([4, 1, -6, -1, -2]);
+});
+
+test("ground culling keeps every tile touched by a path at all three zooms", () => {
+  // The path crosses from column 3 into 4 and covers rows 6 to 10.
+  const crossing = 0xa463;
+  expect(touchesTile(crossing, 96, 192, 32)).toBe(true);
+  expect(touchesTile(crossing, 128, 320, 32)).toBe(true);
+  expect(touchesTile(crossing, 64, 256, 64)).toBe(true);
+  expect(touchesTile(crossing, 128, 128, 128)).toBe(true);
+  expect(touchesTile(crossing, 0, 0, 128)).toBe(false);
+  expect(touchesTile(crossing, 160, 192, 32)).toBe(false);
+  expect(touchesTile(crossing, 0, 192, 64)).toBe(false);
+  expect(touchesTile(crossing, 96, 352, 32)).toBe(false);
+});
 
 function mesh(...points: [number, number][]) {
   // Position.xy followed by elevation, wall and colour attributes.

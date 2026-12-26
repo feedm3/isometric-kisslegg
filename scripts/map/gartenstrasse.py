@@ -16,7 +16,7 @@ EAST, GARAGE, STORE = 1077531303, 3191943002, 3213051245
 BUILDINGS = {SOUTH, NORTH, RETURN, EAST, GARAGE, STORE}
 PLASTER = (240, 233, 216)
 TRIM = (213, 209, 195)
-# facades.tone packs a role with either storeys or half-metres of door height.
+# The facade material packs a role with either storeys or half-metres of door height.
 WINDOWS = 6 + 16 * 2
 ENTRANCE = 7 + 16 * 2
 GARAGE_DOOR = 11 + 16 * 5

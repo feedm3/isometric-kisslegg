@@ -23,11 +23,16 @@ plain wall (5), home (6–7), agricultural building (8–9), garage (10–11),
 silo or tank (12), canopy (13), or workshop or warehouse (14–15).
 Within each pair the odd code marks the entrance. The upper bits count
 window rows or half-metres of gate or wall height. A residential row count with bit
-5 set enables shutters on wide enough bays. These are illustrated details.
+5 set enables shutters on wide enough bays. Bit 6 adds window boxes.
+Pitched roofs use 16 times the course count plus 0 for tile or 1 for
+metal. Material 18 draws seams across a shallow roof. Codes 19 and 20
+carry counts of illustrated divisions across a blue-grey or pale roof
+field. Code 21 clips a disc to the surveyed radius of a tank lid.
+See the [scale and depth checks](landscape-detail.md).
 
 ## Parity checks
 
-Keep the shader's `facadeTone` in sync with
+Keep the shader's `facadeTint` in sync with
 [the wall painter](../scripts/map/facades.py). Run the
 [cell seam test](../scripts/map/test_regional_houses.py) and regenerate
 the [scenery tiers](rendering.md) before the static export. The
@@ -36,5 +41,8 @@ the [scenery tiers](rendering.md) before the static export. The
 upper central window of building 984863059 with an independent Python
 render at 16 samples per native pixel, offset (−4928, 4704). Samples
 avoid triangle edges, where coordinate rounding and multisampling can
-change coverage. The [cartography tests](../tests/browser/cartography.spec.ts)
+change coverage. A second comparison at `?view=7132,3442,6` checks the
+divider, glass, highlight, roof seam and exposed roof of building
+2153405118 at offset (7104, 3424). The
+[cartography tests](../tests/browser/cartography.spec.ts)
 check the nearby phone transfer budget and the WebGL fallback.

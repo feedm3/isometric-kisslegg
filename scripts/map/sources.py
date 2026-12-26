@@ -148,6 +148,8 @@ def prepare_osm():
         if not (tags.keys() & keys) or not rings or any(i not in nodes for i in rings):
             return
         attrs = {k: v for k, v in tags.items() if k in keys}
+        if attrs.get("highway") in {"track", "path", "footway", "cycleway"} and "tracktype" in tags:
+            attrs["tracktype"] = tags["tracktype"]
         if "highway" in attrs and "name" in tags:
             attrs["name"] = tags["name"]
         if way_id in walking_ways:

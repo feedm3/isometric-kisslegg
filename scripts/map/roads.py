@@ -46,13 +46,44 @@ ROAD_TAGS = {
 COLORS = {
     "curb": "#979689",
     "sidewalk": "#e2dac7",
+    "track-grass": "#a6b377",
+    "track-wheel": "#c8b692",
+    "earth": "#c5ac83",
     "path": "#d6c6a5",
+    "gravel": "#d4c8b2",
+    "planks": "#b39778",
+    "sealed": "#bebbb1",
     "shared": "#c7bcaa",
     "local": "#c2beb0",
     "arterial": "#a2a3a0",
     "mark": "#eeeae0",
 }
 ORDER = list(COLORS)
+
+
+def trail_material(tags):
+    """Prefer the mapped surface to a track grade, which describes firmness."""
+    finish = tags.get("surface")
+    if finish in {"asphalt", "paved", "concrete", "concrete:lanes", "concrete:plates"}:
+        return "sealed"
+    if finish in {"paving_stones", "sett", "cobblestone"}:
+        return "sidewalk"
+    if finish in {"compacted", "fine_gravel", "gravel", "pebblestone"}:
+        return "gravel"
+    if finish in {"wood", "wooden"}:
+        return "planks"
+    if finish == "sand":
+        return "path"
+    if finish in {"grass", "dirt", "earth", "ground", "unpaved"}:
+        return "track-grass" if tags["highway"] == "track" else "earth"
+    grade = tags.get("tracktype")
+    if grade == "grade1":
+        return "sealed"
+    if grade == "grade2":
+        return "gravel"
+    if grade in {"grade3", "grade4", "grade5"}:
+        return "track-grass" if tags["highway"] == "track" else "earth"
+    return "path"
 
 
 @lru_cache(maxsize=1)
@@ -166,7 +197,12 @@ def surfaces(tags, points):
     half = ROAD[kind] / 2
     if tags.get("footway") == "sidewalk":
         surface = "sidewalk"
-    elif kind in ("footway", "path", "track", "cycleway", "steps"):
+    elif kind in ("footway", "path", "track", "cycleway"):
+        surface = trail_material(tags)
+        if surface == "track-grass" and tags.get("bridge", "no") != "no":
+            # The ruts belong to the approach, never to the bridge deck.
+            surface = "path"
+    elif kind == "steps":
         surface = "path"
     elif kind in ("living_street", "pedestrian"):
         surface = "shared"
@@ -179,6 +215,11 @@ def surfaces(tags, points):
         sign = 1 if side == "left" else -1
         yield "sidewalk", strip(sign * (half + 0.18), sign * (half + 1.85))
     yield surface, strip(-half, half)
+    if surface == "track-grass":
+        # Two worn wheel lines in the 2.5 m track. Use the same joined
+        # normals as the edges, including through bends and reversed ways.
+        yield "track-wheel", strip(-1.04, -0.46)
+        yield "track-wheel", strip(0.46, 1.04)
     # Dashes identify classified two-way carriageways, including sections where
     # the OSM extract records missing paint. The official network excludes motorways.
     if (

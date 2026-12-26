@@ -473,13 +473,30 @@ def winding(shape):
     return [orient(p, sign=1) for p in parts if p.geom_type == "Polygon" and p.area]
 
 
+def path_tiles(bounds, x, y, width, span):
+    """Inclusive tile bounds in the 16 × 16 grid. Round joins need half a
+    stroke plus one native pixel of clearance at seams and rounding edges."""
+    pad = width / 2 + 1
+    left, top, right, bottom = bounds
+
+    def tile(position):
+        return min(15, max(0, math.floor(position * 16 / span)))
+
+    return (
+        tile(left - x - pad)
+        | tile(top - y - pad) << 4
+        | tile(right - x + pad) << 8
+        | tile(bottom - y + pad) << 12
+    )
+
+
 def additions(col, row, span, paths):
     """The land-cover paths, the shadow path and the faces of one cell."""
     x, y = col * span, row * span
     surfaces, faces, shadows = catalogue()
     clip = box(x - 16, y - 16, x + span + 16, y + span + 16)
     cover = [
-        [tone, 0.0, d]
+        [tone, 0.0, d, path_tiles(part.bounds, x, y, 0, span)]
         for tone, part in surfaces
         if (d := paths(part.intersection(clip), [x, y]))
     ]
@@ -504,5 +521,5 @@ def marked(data, col, row, span, paths):
     for i, more in enumerate(additions(col, row, span, paths)):
         pack[3 if i == 2 else i] += more
     return gzip.compress(
-        json.dumps(pack, separators=(",", ":")).encode(), compresslevel=7, mtime=0
+        json.dumps(pack, separators=(",", ":")).encode(), compresslevel=9, mtime=0
     )

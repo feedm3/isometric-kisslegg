@@ -65,3 +65,17 @@ class Facades(unittest.TestCase):
         tank, _ = render(front(10, 6), "51003_1205")
         np.testing.assert_array_equal(tank(1.4, 1.8), tank(5.2, 1.8))
         self.assertLess(tank(1.4, 1.4)[0], tank(1.4, 1.8)[0] * 0.9)
+
+    def test_only_complete_vents_fit_below_the_eaves(self):
+        tall, _ = render(front(10, 7), "31001_2721")
+        low, _ = render(front(10, 4.65, 8), "31001_2721")
+        self.assertLess(tall(1.2, 4.48)[0], low(1.2, 4.48)[0] * 0.65)
+        np.testing.assert_array_equal(tall(5.5, 2), low(5.5, 2))
+        np.testing.assert_array_equal(tall(5.5, 4.22), low(5.5, 4.22))
+
+    def test_flower_box_clears_the_door_and_top_of_the_sill(self):
+        wall, _ = render(front(9.9, 6), "31001_1010", seed=1)
+        box = wall(1.65, 0.73)
+        self.assertGreater(box[0], box[1] + 30)
+        self.assertGreater(wall(1.65, 1.17)[0], box[0])
+        self.assertLess(wall(4.95, 0.73)[0], box[0] - 25)

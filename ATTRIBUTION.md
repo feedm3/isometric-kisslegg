@@ -325,6 +325,19 @@ combine DOP20 RGBI and nDOM1. Windows, doors, materials, individual leaves
 and roof fittings are original illustrations. The OSM and LGL credits above
 apply to the placement and clearance checks.
 
+The [garden cover](data/garden-cover.json.gz) combines LGL DOP20 colour
+samples, RGBI vegetation, nDOM1 and roof outlines with the OSM exclusions
+above. The [roof field register](data/roof-inlays.json) records contrasts
+observed in LGL DOP20 RGB at 20 cm per pixel on 26 December 2026.
+The [landscape detail](docs/landscape-detail.md) includes simplified
+planting, pond edges, parking rows, yards and field variations. Riding
+grounds and sports markings use the OSM pitch outlines and DOP20 checks.
+The graded paths use the November regional OSM extract, including 52
+matching ways in the town extract. Colours, panel divisions, individual
+plant forms and painted markings are illustrations. Datenquelle: LGL-BW
+(2026), www.lgl-bw.de, [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0)
+(verändert). © OpenStreetMap contributors, ODbL 1.0.
+
 The [countryside extract](data/countryside.json.gz) includes simplified
 boundaries from [FIONA 2022](https://metadaten.geoportal-bw.de/geonetwork/srv/api/records/7c1ae842-c92a-45d3-8fee-6bf6c7d58485),
 WFS layer `lw:v_fiona_flaecheninformation`, clipped and filtered with

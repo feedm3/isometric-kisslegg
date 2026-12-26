@@ -1,6 +1,8 @@
 # Roof fields in Kißlegg and the surrounding farms
 
-The atlas illustrates 98 blue-grey fields and 58 pale inserts on 112 buildings.
+The first survey located 98 blue-grey fields and 58 pale inserts on 112 buildings.
+The [26 December review](landscape-detail.md) adds 527 coplanar fields
+on 213 other buildings and records a checksum for each native crop.
 The images support the position and broad appearance of each field. Module
 seams, glazing, framing and lift above the roof are artwork. The data do not
 establish installed capacity, operational status or the function of each insert.

@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 import countryside as land
 import numpy as np
 import wetlands
-from countryside_survey import field_tone, records
+from countryside_survey import field_patches, field_tone, records
 from PIL import Image
 from shapely import LineString, Point, Polygon, box, union_all
 from sources import ROOT
@@ -77,6 +77,46 @@ class CountryTest(unittest.TestCase):
         )
         green[:, :60] = False
         self.assertIsNone(field_tone(field, rgb, green, origin))
+
+    def test_in_field_colour_stays_clear_of_tree_shadows_and_a_bare_yard(self):
+        plot = box(300, -100, 440, 0)
+        origin = np.array([300, -100])
+        image = np.full((100, 140, 3), [92, 116, 67], np.uint8)
+        green = np.ones((100, 140), bool)
+        image[15:80, 10:50, 1] = 135
+        image[15:80, 60:90, 1] = 55
+        image[15:80, 98:130] = 145
+        green[15:80, 98:130] = False
+        patches = [
+            (sign, Polygon(r))
+            for sign, r in field_patches(plot, 116, image, green, origin)
+        ]
+        self.assertTrue(
+            any(sign == 1 and p.contains(Point(330, -60)) for sign, p in patches)
+        )
+        for _, patch in patches:
+            self.assertTrue(plot.contains(patch))
+            self.assertFalse(patch.intersects(box(360, -85, 430, -20)))
+
+    def test_swaths_stop_at_the_headland_and_at_an_internal_hole(self):
+        field = box(12, 4, 125, 92).difference(box(60, 33, 75, 65))
+        marks = [(k, Polygon(r[0], r[1:])) for k, r in land.swaths(field, -19, 3)]
+        self.assertGreater(sum(k.startswith("rut-") for k, _ in marks), 4)
+        for _, mark in marks:
+            self.assertTrue(field.buffer(-4.3).covers(mark))
+
+    def test_inland_brush_marks_leave_the_island_dry(self):
+        water = land.pool_at(976, -3096)
+        island = Polygon(water.interiors[0])
+        glints = []
+        for name, r in land.small_waters():
+            if name in {"water-glint", "water-blue", "water-glass"}:
+                paint = Polygon(r[0], r[1:])
+                self.assertFalse(island.intersects(paint))
+                if name == "water-glint" and water.intersects(paint):
+                    glints.append(paint)
+        self.assertTrue(glints)
+        self.assertTrue(water.buffer(-2).covers(union_all(glints)))
 
     def test_partial_wfs_page_cannot_replace_the_survey(self):
         page = ET.fromstring(

@@ -19,9 +19,9 @@ from previews import guide_previews, preview_box, town_preview
 from raster import HEIGHT, WIDTH, project
 from schoolyard import bake_schoolyard
 from sources import CACHE, ORIGIN, OSM, ROOT, TRANSFORM, rasters
+from traffic import JUNCTION, WITNESS_AREA, bake
 from tree_mesh import draw_trees
 from tree_scene import town_trees
-from traffic import JUNCTION, WITNESS_AREA, bake
 from walkers import bake_walks
 
 
@@ -37,7 +37,7 @@ def export_tiles(scene, out):
             folder.mkdir(parents=True, exist_ok=True)
             for y in range(0, level.height, 512):
                 level.crop((x, y, x + 512, y + 512)).save(
-                    folder / f"{y // 512}.webp", quality=89, method=4
+                    folder / f"{y // 512}.webp", quality=88, method=6
                 )
 
 

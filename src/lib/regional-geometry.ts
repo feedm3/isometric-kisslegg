@@ -4,14 +4,16 @@ import { fetchMapAsset } from "./map-asset";
 // Geometry cells are in native map pixels. The camera always sees the same
 // orthographic projection; only the last rasterization depends on zoom/DPR.
 const cellSize = geometry.span;
-type Surface = [string, number, string];
+type Surface = [string, number, string | Path2D, number?];
 type Face = [number[], number[], number[], number, number, number];
 type Crown = [number, number, number, number, number, number, number];
 type Elevations = [number, number, string];
-type Pack = [Surface[], string, string, Face[], Crown[], Elevations];
+// Compact cells append path units per native pixel and difference both grids.
+type Pack = [Surface[], string, string, Face[], Crown[], Elevations, number?];
 type TreeFace = [number[], number[], number[]];
 type Cell = {
-  paths: [string, number, Path2D][];
+  paths: Surface[];
+  pathUnits: number;
   shadows: Path2D;
   light: HTMLCanvasElement;
   dark: HTMLCanvasElement;
@@ -27,6 +29,18 @@ async function unpack<T>(path: string, signal: AbortSignal): Promise<T> {
 }
 
 const vertexStride = 10;
+
+// Each nibble holds an inclusive tile coordinate in the 16 × 16 finest grid.
+// Older packs omit this hint and always draw.
+export function touchesTile(bounds: number, x: number, y: number, span: number) {
+  const step = cellSize / 16;
+  return (
+    (bounds & 15) * step < x + span &&
+    ((bounds >> 4) & 15) * step < y + span &&
+    ((bounds >> 8) & 15) * step >= x &&
+    (bounds >> 12) * step >= y
+  );
+}
 
 // A 512px cell covers 16 × 16 finest tiles. Keep just the first and last
 // relevant triangle per tile (2 KiB per populated cell). A contiguous draw
@@ -92,8 +106,18 @@ function writeTrees(vertices: Float32Array, start: number, trees: Crown[], model
   }
 }
 
+export function decodeSurveyGrid(data: string, differenced: boolean) {
+  const raw = atob(data);
+  const grid = new Uint8Array(raw.length);
+  // The byte store wraps negative and positive differences modulo 256.
+  for (let i = 0; i < raw.length; i++) {
+    grid[i] = raw.charCodeAt(i) + (differenced && i ? grid[i - 1] : 0);
+  }
+  return grid;
+}
+
 function decodeCell(
-  [paths, shadows, light, faces, trees, [offset, range, values]]: Pack,
+  [paths, shadows, light, faces, trees, [offset, range, values], pathUnits = 1]: Pack,
   models: TreeFace[][],
 ): Cell {
   const treeSizes = models.map((model) =>
@@ -111,7 +135,8 @@ function decodeCell(
       vertices[cursor + 2] = points[start + 2];
       vertices[cursor + 3] = points[start + 3];
       vertices[cursor + 4] = kind;
-      vertices[cursor + 5] = base;
+      // Roof inlays use the same material slot as an interpolated row count.
+      vertices[cursor + 5] = kind >= 19 && kind <= 21 && id < 2 ? 0 : base;
       vertices[cursor + 6] = phase;
       vertices[cursor + 7] = color[0];
       vertices[cursor + 8] = color[1];
@@ -122,7 +147,8 @@ function decodeCell(
   writeTrees(vertices, cursor, trees, models);
   // The regional rasterizer adds a signed terrain illumination value per RGB
   // channel. Two tiny interpolated grayscale images reproduce that operation.
-  const illumination = atob(light);
+  const differenced = pathUnits !== 1;
+  const illumination = decodeSurveyGrid(light, differenced);
   function lighting(sign: number) {
     const shade = document.createElement("canvas");
     shade.width = shade.height = 33;
@@ -130,20 +156,23 @@ function decodeCell(
     if (!ctx) throw Error("Missing canvas");
     const data = ctx.createImageData(33, 33);
     for (let i = 0; i < illumination.length; i++) {
-      const delta = Math.max(0, sign * (illumination.charCodeAt(i) - 128));
-      data.data.set([delta, delta, delta, 255], i * 4);
+      const delta = Math.max(0, sign * (illumination[i] - 128));
+      const j = i * 4;
+      data.data[j] = data.data[j + 1] = data.data[j + 2] = delta;
+      data.data[j + 3] = 255;
     }
     ctx.putImageData(data, 0, 0);
     return shade;
   }
   return {
-    paths: paths.map(([color, width, d]) => [color, width, new Path2D(d)]),
+    paths,
+    pathUnits,
     shadows: new Path2D(shadows),
     light: lighting(1),
     dark: lighting(-1),
     vertices,
     mesh: vertices.length ? meshIndex(vertices) : undefined,
-    ground: { offset, range, values: Uint8Array.from(atob(values), (c) => c.charCodeAt(0)) },
+    ground: { offset, range, values: decodeSurveyGrid(values, differenced) },
   };
 }
 
@@ -151,7 +180,7 @@ const vertexSource = `
 attribute vec4 point;
 attribute vec3 material;
 attribute vec3 color;
-uniform vec3 view;
+uniform vec4 view;
 varying highp vec2 parameters;
 varying highp vec3 style;
 varying highp vec3 rgb;
@@ -159,6 +188,8 @@ varying highp vec2 groundUv;
 void main() {
   vec2 p = (point.xy - view.xy) / view.z;
   gl_Position = vec4(p.x*2.0-1.0,1.0-p.y*2.0,-point.z/512.0,1.0);
+  // Coplanar ink wins over centimetre rounding of the supporting plane.
+  if (material.x >= 19.0 && material.x <= 21.0) gl_Position.z -= 0.02 / 512.0;
   groundUv=(point.xy * (32.0 / ${cellSize.toFixed(1)}) + 0.5) / 33.0;
   parameters = point.zw; style = material; rgb = color / 255.0;
 }`;
@@ -170,75 +201,161 @@ varying vec3 rgb;
 varying vec2 groundUv;
 uniform sampler2D elevation;
 uniform vec2 groundRange;
+uniform vec4 view;
 
-// Match scripts/map/facades.py. The low four bits select the wall type.
-// The remaining bits count window rows or half-metres of gate height.
-float facadeTone(float kind, float u, float z, float width, inout vec3 colour) {
+// Match scripts/map/facades.py. The low four bits select the material. The
+// other bits count roof courses, storeys and fittings, or half-metres of height.
+float inlayTone(float kind, float u, float v, float span) {
+  if (kind == 21.0) {
+    float r = length(2.0 * vec2(u, v) - 1.0);
+    if (r > 1.0) discard;
+    float rim = (1.0 - r) * span;
+    if (rim < 0.18) return 1.36;
+    if (rim < 0.31) return 0.58;
+    if (span < 3.2 && r < 0.22) return r < 0.16 ? 0.62 : 1.26;
+    return 0.81 + 0.17 * u + 0.08 * v;
+  }
+  u *= span;
+  float x = fract(u), y = fract(v);
+  float edge = min(min(x, 1.0 - x), min(y, 1.0 - y));
+  if (kind == 19.0) {
+    // At village zoom the seam is narrower than one sample. Blend its
+    // coverage to avoid dotted lines, including on single-density screens.
+    float line = clamp(0.5 + (0.024 - edge) * view.w, 0.0, min(1.0, 0.048 * view.w));
+    return mix(y < 0.17 ? 1.13 : 1.0, 1.72, line);
+  }
+  if (edge < 0.065) return 0.63;
+  return y < 0.63 ? 1.17 : 0.95;
+}
+
+float roofTone(float role, float rows, float u, float z, float span) {
+  if (role == 2.0) {
+    float edge = min(u, span - u);
+    if (edge < 0.16) return 1.09;
+    if (edge < 0.31) return 0.77;
+    float seam = mod(u, 1.54);
+    return seam < 0.09 ? 0.91 : (seam < 0.18 ? 1.035 : 1.0);
+  }
+  float row = z * rows / span;
+  if (row < 0.23) return 0.66;
+  if (row > rows - 0.27) return 1.13;
+  if (role == 1.0) {
+    float seam = mod(u, 0.84);
+    return seam < 0.085 ? 0.88 : (seam < 0.17 ? 1.06 : 1.0);
+  }
+  if (fract(row) < 0.16) return 0.925;
+  float joint = mod(u + floor(row) * 0.32, 0.64);
+  return joint < 0.095 ? 0.95 : (joint < 0.22 ? 1.035 : 1.0);
+}
+
+vec3 house(float n, bool entrance, float u, float z, float width) {
+  bool boxes = n >= 64.0;
+  bool shutters = mod(n, 64.0) >= 32.0;
+  float levels = mod(n, 32.0);
+  float count = max(1.0, floor(width / 3.25 + 0.5));
+  float pitch = width / count;
+  float bay = floor(u / pitch);
+  float x = u - pitch * (bay + 0.5);
+  float side = abs(x);
+  if (entrance && bay == floor(count * 0.5) && z < 2.51) {
+    if (side < 0.78) {
+      if (side > 0.63 || z > 2.28) return vec3(0.78);
+      if (z < 0.13 || side > 0.55) return vec3(0.44);
+      if (side < 0.44 && z > 1.28 && z < 2.02)
+        return z < 1.83 ? vec3(0.28, 0.43, 0.52) : vec3(0.42, 0.56, 0.65);
+      if (x > 0.24 && x < 0.5 && z > 1.01 && z < 1.12) return vec3(1.04, 0.87, 0.48);
+      if (side < 0.42 && z > 0.28 && z < 0.96) return vec3(0.49, 0.40, 0.32);
+      return vec3(0.63, 0.52, 0.43);
+    }
+    return vec3(z < 0.48 ? 0.82 : 1.0);
+  }
+  if (z < 0.48) return vec3(0.82);
+  float level = mod(z, 3.0);
+  if (z >= levels * 3.0 || level < 0.58 || level > 2.51) return vec3(1.0);
+  if (boxes && side < 0.74 && level > 0.62 && level < 1.13) {
+    if (level < 0.84) return vec3(0.73, 0.43, 0.28);
+    float sprig = mod(x + 0.74, 0.36);
+    if (abs(sprig - 0.18) + abs(level - 1.01) < 0.14) return vec3(0.95, 0.34, 0.32);
+    if (level < 0.97) return vec3(0.36, 0.53, 0.27);
+  }
+  if (side >= 0.82) {
+    if (shutters && pitch >= 2.95 && side < 1.32 && level > 1.0 && level < 2.4) {
+      if (side > 0.9 && side < 1.24 && mod(level, 0.23) < 0.06) return vec3(0.32, 0.48, 0.42);
+      return vec3(0.40, 0.59, 0.52);
+    }
+    if (side < 0.91 && level > 0.86 && level < 2.5) return vec3(0.89);
+    return vec3(1.0);
+  }
+  if (level <= 0.86) return vec3(1.0);
+  if (level >= 2.42) return vec3(0.86);
+  if (level < 0.97) return vec3(1.13);
+  if (side < 0.055) return vec3(0.95);
+  if (x < -0.65 || level > 2.25) return vec3(0.38);
+  if (x > 0.68 || level < 1.08) return vec3(0.78);
+  if (level > 1.91) return level < 2.0 ? vec3(0.90) : vec3(0.50, 0.63, 0.72);
+  return x < 0.0 ? vec3(0.4182, 0.51, 0.5916) : vec3(0.451, 0.55, 0.638);
+}
+
+vec3 hall(float n, bool entrance, float u, float z, float width) {
+  float gate = min(width * 0.36, 2.1);
+  float side = abs(u - width * 0.5);
+  float eave = n * 0.5;
+  float high = min(eave - 0.18, 4.0);
+  if (entrance && side < gate && z < high) {
+    if (z > high - 0.15 || side > gate - 0.12 || z < 0.15) return vec3(0.44);
+    if (z > 1.55 && z < 1.96 && side < gate - 0.33 && mod(side, 0.85) > 0.12)
+      return vec3(0.32, 0.45, 0.55);
+    return vec3(mod(z, 0.52) < 0.06 ? 0.56 : 0.73);
+  }
+  if (z < 0.44) return vec3(0.78);
+  if (eave - z > 0.0 && eave - z < 0.19) return vec3(0.67);
+  if (n >= 8.0 && u > 0.65 && u < width - 0.65 && eave - z > 0.55 && eave - z < 1.6
+      && (!entrance || side > gate + 0.18 || eave >= 6.0)) {
+    if (mod(u, 1.3) < 0.11 || eave - z > 1.49) return vec3(0.9);
+    return vec3(0.43, 0.55, 0.63);
+  }
+  if (width > 9.0 && side > gate && mod(u, 6.0) < 0.16) return vec3(0.87);
+  return vec3(mod(u, 0.62) < 0.075 ? 0.94 : 1.0);
+}
+
+vec3 facadeTint(float kind, float u, float z, float width) {
   float n = floor(kind / 16.0);
   float role = kind - n * 16.0;
-  if (role == 6.0 || role == 7.0) {
-    bool shutters = n >= 32.0;
-    if (shutters) n -= 32.0;
-    float count = max(1.0, floor(width / 3.25 + 0.5));
-    float pitch = width / count;
-    float x = mod(u, pitch) - pitch * 0.5;
-    float side = abs(x);
-    if (role == 7.0 && abs(u - pitch * (floor(count * 0.5) + 0.5)) < 0.78 && z < 2.45) {
-      if (side > 0.63 || z > 2.28) return 0.78;
-      if (side < 0.44 && z > 1.28 && z < 2.02) return 0.43;
-      return x < 0.46 ? 0.57 : 0.68;
-    }
-    if (z < 0.48) return 0.82;
-    float level = mod(z, 3.0);
-    if (z < n * 3.0 && level > 0.86 && level < 2.42) {
-      if (side >= 0.82) {
-        bool entrance = role == 7.0 && z < 3.0 && floor(u / pitch) == floor(count * 0.5);
-        if (shutters && !entrance && pitch >= 2.95 && side < 1.32 && level > 1.0 && level < 2.4) {
-          colour *= vec3(0.66, 0.96, 0.86);
-          return 0.61;
-        }
-        return 1.0;
-      }
-      if (level < 0.97) return 1.13;
-      if (side < 0.055) return 0.95;
-      if (x < -0.65 || level > 2.25) return 0.38;
-      if (x > 0.68 || level < 1.08) return 0.78;
-      colour *= vec3(0.82, 1.0, 1.16);
-      return x < 0.0 ? 0.51 : 0.55;
-    }
-    return 1.0;
-  }
+  if (role <= 2.0) return vec3(roofTone(role, n, u, z, width));
+  if (role == 6.0 || role == 7.0) return house(n, role == 7.0, u, z, width);
   if (role == 9.0 || role == 11.0) {
     float gate = min(width * 0.39, role == 9.0 ? 2.05 : 1.48);
     float side = abs(u - width * 0.5);
-    float height = n * 0.5;
+    float height = mod(n, 16.0) * 0.5;
     if (side < gate + 0.14 && z < height + 0.14) {
-      if (side > gate || z > height) return 0.54;
-      if (side < 0.055 || z > height - 0.15) return 0.42;
-      if (role == 11.0) return mod(z, 0.43) < 0.07 ? 0.63 : 0.79;
-      return abs(side - gate * z / height) < 0.09 ? 0.86 : 0.64;
+      if (side > gate || z > height) return vec3(0.54);
+      if (side < 0.055 || z > height - 0.15 || z < 0.12) return vec3(0.42);
+      if (side < 0.28 && z > 0.93 && z < 1.07) return vec3(0.34);
+      if (role == 11.0) {
+        if (height > 2.2 && z > 1.4 && z < 1.67 && side > 0.14 && side < gate - 0.18)
+          return vec3(0.39, 0.51, 0.60);
+        return vec3(mod(z, 0.43) < 0.07 ? 0.63 : 0.79);
+      }
+      if (abs(side - gate * z / height) < 0.09 || z < 0.27) return vec3(0.86);
+      return vec3(mod(side, 0.4) < 0.05 ? 0.54 : 0.64);
     }
   }
-  if (role == 14.0 || role == 15.0) {
-    float gate = min(width * 0.36, 2.1);
-    float side = abs(u - width * 0.5);
-    float high = min(n * 0.5 - 0.18, 4.0);
-    if (role == 15.0 && side < gate && z < high) {
-      if (z > high - 0.15 || side > gate - 0.12) return 0.48;
-      return mod(z, 0.52) < 0.06 ? 0.63 : 0.73;
-    }
-    if (n >= 12.0 && u > 0.65 && u < width - 0.65 && z > n * 0.5 - 1.6 && z < n * 0.5 - 0.55)
-      return mod(u, 1.3) < 0.11 ? 0.9 : 0.55;
-    return z < 0.44 ? 0.78 : 1.0;
-  }
-  if (role == 12.0) return mod(z, 1.35) < 0.095 ? 0.80 : 1.0;
+  if (role == 14.0 || role == 15.0) return hall(n, role == 15.0, u, z, width);
+  if (role == 12.0) return vec3(mod(z, 1.35) < 0.095 ? 0.80 : 1.0);
   if (role == 13.0) {
     float pitch = width / max(1.0, floor(width / 3.5 + 0.5));
-    return mod(u + 0.14, pitch) < 0.28 ? 1.0 : 0.58;
+    return vec3(mod(u + 0.14, pitch) < 0.28 ? 1.0 : 0.58);
   }
-  if (z < 0.44) return 0.78;
-  if ((role == 8.0 || role == 9.0) && mod(u, 0.52) < 0.07) return 0.88;
-  return 1.0;
+  if (z < 0.44) return vec3(0.78);
+  if (role == 8.0 || role == 9.0) {
+    float vent = (n - 16.0) * 0.5;
+    if (n >= 16.0 && z > vent + 0.31 && z < vent + 0.94 && u > 0.7 && u < width - 0.7
+        && mod(u, 2.6) > 0.48 && mod(u, 2.6) < 1.88)
+      return vec3(mod(u, 0.26) < 0.065 ? 0.73 : 0.45);
+    if (width > 8.0 && mod(u, 4.0) < 0.19) return vec3(0.77);
+    return vec3(mod(u, 0.52) < 0.07 ? 0.86 : 1.0);
+  }
+  return vec3(1.0);
 }
 
 void main() {
@@ -246,8 +363,10 @@ void main() {
   if (z < groundRange.x + texture2D(elevation, groundUv).r*groundRange.y - 0.05) discard;
   float kind = floor(style.x + 0.5);
   vec3 colour = rgb;
-  if (kind >= 5.0) {
-    tone = facadeTone(kind, u, relative, max(style.z, 0.01), colour);
+  if (kind >= 19.0 && kind <= 21.0) {
+    tone = inlayTone(kind, u, style.y, style.z);
+  } else if (kind >= 5.0) {
+    colour *= facadeTint(kind, u, relative, max(style.z, 0.01));
   } else if (kind==1.0) {
     float level=mod(relative,3.0), bay=mod(u,3.25);
     if(relative>1.0 && level>0.9 && level<2.35 && bay>0.65 && bay<1.95)
@@ -331,7 +450,11 @@ function createPainter() {
       previous = vertices;
     }
     gl.viewport(0, 0, side, side);
-    gl.uniform3f(view, x, y, span);
+    // Approximate the projected pitch of a 1.15 × 1.65 m division in
+    // framebuffer samples, along and across the ground plane.
+    const [, , tilt, , scale] = geometry.camera;
+    const pitch = ((1.15 + 1.65 * tilt) / 2) * scale;
+    gl.uniform4f(view, x, y, span, (pitch * side) / span);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLES, range.first, range.count);
     if (gl.isContextLost()) throw Error("Survey context lost");
@@ -441,18 +564,27 @@ export class RegionalGeometry {
     const scale = size / span;
     ctx.fillStyle = "#bdca94";
     ctx.fillRect(0, 0, size, size);
-    ctx.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
+    // Scale integer ground paths in the context. No point decoding in JS.
+    // Mesh positions, tile bounds, lighting and stroke widths use native pixels.
+    const pathScale = scale / cell.pathUnits;
+    ctx.setTransform(pathScale, 0, 0, pathScale, -left * scale, -top * scale);
     ctx.lineJoin = "round";
-    for (const [color, width, path] of cell.paths) {
+    for (const surface of cell.paths) {
+      const bounds = surface[3];
+      if (bounds !== undefined && !touchesTile(bounds, left, top, span)) continue;
+      // Parse only visible paths and reuse them across neighbouring tiles.
+      if (typeof surface[2] === "string") surface[2] = new Path2D(surface[2]);
+      const [color, width, path] = surface;
       if (width) {
         ctx.strokeStyle = color;
-        ctx.lineWidth = width;
+        ctx.lineWidth = width * cell.pathUnits;
         ctx.stroke(path);
       } else {
         ctx.fillStyle = color;
         ctx.fill(path, "evenodd");
       }
     }
+    ctx.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
     ctx.globalCompositeOperation = "lighter";
     ctx.drawImage(cell.light, 0, 0, cellSize, cellSize);
     // All base terrain colours exceed the largest negative shade magnitude.
@@ -460,6 +592,7 @@ export class RegionalGeometry {
     ctx.drawImage(cell.dark, 0, 0, cellSize, cellSize);
     ctx.globalCompositeOperation = "source-over";
     ctx.fillStyle = "rgba(0,0,0,.24)";
+    ctx.setTransform(pathScale, 0, 0, pathScale, -left * scale, -top * scale);
     ctx.fill(cell.shadows);
     ctx.resetTransform();
     if (mesh) ctx.drawImage(mesh, 0, 0);
