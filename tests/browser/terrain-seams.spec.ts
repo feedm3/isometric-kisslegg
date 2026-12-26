@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 test("the sky does not show through town tile joins at fractional zoom", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -8,6 +8,49 @@ test("the sky does not show through town tile joins at fractional zoom", async (
   for (const x of [13, 14]) {
     for (const y of [7, 8]) await expect(tile(x, y)).toBeVisible();
   }
+  const corner = await tile(14, 8).boundingBox();
+  if (!corner) throw Error("Missing town tile");
+  expect(corner.width).toBeCloseTo(256 / Math.SQRT2, 1);
+  await expectOpaqueJoin(page, corner);
+});
+
+for (const deviceScaleFactor of [1, 2]) {
+  test.describe(`regional grid at ${deviceScaleFactor}×`, () => {
+    test.use({ deviceScaleFactor });
+    test("regional canvases hide the sky where four nursery tiles meet", async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 785 });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto("/?view=11008,4544,5.5");
+      const tiles = page.locator(".leaflet-tile-loaded canvas.regional-detail");
+      await expect(tiles.first()).toBeVisible();
+      await expect(page.locator(".leaflet-tile:not(.leaflet-tile-loaded)")).toHaveCount(0);
+      const corner = await tiles.evaluateAll((nodes) => {
+        const map = document.querySelector(".map-canvas")?.getBoundingClientRect();
+        if (!map) throw Error("Missing map canvas");
+        const bounds = nodes.map((node) => {
+          if (!node.parentElement) throw Error("Detached survey canvas");
+          return node.parentElement.getBoundingClientRect();
+        });
+        const tile = bounds.find(
+          ({ x, y }) =>
+            Math.abs(x - map.left - map.width / 2) < 3 &&
+            Math.abs(y - map.top - map.height / 2) < 3,
+        );
+        if (!tile) throw Error("Missing regional tile intersection");
+        const joins = bounds.filter(
+          ({ left, top, right, bottom }) =>
+            left <= tile.x + 1 && right >= tile.x - 1 && top <= tile.y + 1 && bottom >= tile.y - 1,
+        );
+        return { x: tile.x, y: tile.y, width: tile.width, count: joins.length };
+      });
+      expect(corner.count).toBe(4);
+      expect(corner.width).toBeCloseTo(256 / Math.SQRT2, 1);
+      await expectOpaqueJoin(page, corner);
+    });
+  });
+}
+
+async function expectOpaqueJoin(page: Page, corner: { x: number; y: number }) {
   // Isolate the actual terrain. Changing the colour behind it reveals
   // translucent seams even on a road or roof with a similar colour.
   await page.addStyleTag({
@@ -17,9 +60,6 @@ test("the sky does not show through town tile joins at fractional zoom", async (
       .leaflet-tile-pane > :not(:first-child) { display: none !important }
     `,
   });
-  const corner = await tile(14, 8).boundingBox();
-  if (!corner) throw Error("Missing town tile");
-  expect(corner.width).toBeCloseTo(256 / Math.SQRT2, 1);
   const clip = {
     x: Math.round(corner.x) - 64,
     y: Math.round(corner.y) - 64,
@@ -55,4 +95,4 @@ test("the sky does not show through town tile joins at fractional zoom", async (
   }, captures);
   // A few antialiased corner pixels are harmless. A line spans 128 pixels.
   expect(changed).toBeLessThan(8);
-});
+}

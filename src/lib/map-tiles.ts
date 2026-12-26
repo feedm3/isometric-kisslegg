@@ -6,7 +6,7 @@ import { mapImage } from "./map-asset";
 import { loadTile, unloadTile } from "./map-bundle-loader";
 import { terrainCoverage } from "./map-footprint";
 import { checkMapRelease } from "./map-release";
-import { maximumTileZoom, tileSource } from "./map-tile-source";
+import { maximumTileZoom, surveyGutter, tileSource } from "./map-tile-source";
 import type { RegionalGeometry } from "./regional-geometry";
 
 const { terrain: outline } = footprint;
@@ -45,18 +45,10 @@ export class AtlasTiles extends BufferedGridLayer {
     const art = tile.el.firstElementChild;
     const u = x / span - col,
       v = y / span - row;
-    if (art instanceof HTMLCanvasElement && art.width && art.height) {
-      strip.drawImage(
-        art,
-        Math.floor(u * art.width),
-        Math.floor(v * art.height),
-        1,
-        1,
-        column,
-        0,
-        1,
-        1,
-      );
+    if (art instanceof HTMLCanvasElement && art.width > surveyGutter && art.height > surveyGutter) {
+      const px = Math.floor(u * (art.width - surveyGutter));
+      const py = Math.floor(v * (art.height - surveyGutter));
+      strip.drawImage(art, px, py, 1, 1, column, 0, 1, 1);
     } else if (art instanceof HTMLImageElement && art.naturalWidth) {
       const source = tileSource(tile.coords);
       const px = Math.floor(((source.x + u) * art.naturalWidth) / source.scale);
@@ -284,6 +276,8 @@ export class AtlasTiles extends BufferedGridLayer {
         .then((renderer) => renderer.paint(left, top, size, controller.signal))
         .then((canvas) => {
           if (!controller.signal.aborted) {
+            // Only a cropped fallback image needs the tile's overflow clip.
+            tile.style.overflow = "visible";
             tile.append(canvas);
             done(undefined, tile);
           } else canvas.width = canvas.height = 0;

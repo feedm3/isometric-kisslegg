@@ -21,7 +21,7 @@ from shapely.geometry import LineString, Polygon
 from shapely.geometry.polygon import orient
 from shapely.prepared import prep
 from sources import ROOT
-from tree_mesh import VARIANT_COUNT, screen_bounds, tree_faces
+from tree_mesh import SILVER, VARIANT_COUNT, screen_bounds, tree_faces
 
 OUT = ROOT / "public/map/regional-geometry"
 # A footprint-only republish must never join old absolute paths and new
@@ -341,6 +341,10 @@ def main():
             [rounded(px - x), rounded(py - y), *rest]
             for px, py, *rest in trees.query(*rect)
         ]
+        if any(crown[-1] >= SILVER for crown in crowns):
+            # A tile draws one contiguous range of the shared vertex buffer.
+            # Interleave young and mature trees by screen row in dense beds.
+            crowns.sort(key=lambda crown: (crown[1], crown[0]))
         u, v = np.meshgrid(np.linspace(x, x + SPAN, 33), np.linspace(y, y + SPAN, 33))
         z = 0.0
         for _ in range(4):

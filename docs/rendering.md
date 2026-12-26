@@ -398,8 +398,12 @@ saves three MiB of decoded RGBA per reused tile at maximum zoom.
 At fractional zoom the browser can leave a hairline of sky between
 neighbouring images. For interior raster tiles above level 1,
 `AtlasTiles` repeats the final row and column under the next tile. The
-image keeps its original size and its centre fetch priority. Columns then
-rows determine the overlap order even when panning back. Perimeter
+image keeps its original size and its centre fetch priority. Regional
+canvases extend the same edges by two backing pixels. The survey and
+its WebGL scratch buffer retain the original sampling density. Scale
+pixel probes by the ratio of backing width to CSS width and use the
+tile wrapper for bounds. Columns then rows determine the overlap order
+even when panning back. Perimeter
 clipping and the regional overview keep their own rules. Test a join by
 changing the colour of the underlying layer in
 `tests/browser/terrain-seams.spec.ts`.
@@ -1570,6 +1574,12 @@ Review cameras include `?view=1950,1032,5`, `?view=2220,1734,5`,
 `#haubentaucher-0-0`, `#haubentaucher-0-2` and `#frosch-mit-vorsprung`.
 
 ## Countryside survey and delivery
+
+The [nursery register and scale checks](nurseries.md) cover three plots
+south-east of town. Taller trees and surveyed inventory take priority over
+nursery observations. The silver tree variants extend the shared template
+table. Check the tunnel end on the 65° axis and the narrow shadows under
+the bare hoops in the regional bake and in a close view.
 
 The [farm register and scale checks](farm-bays.md) cover open storage
 lanes and a riding arena. Inspect these sites before changing the building

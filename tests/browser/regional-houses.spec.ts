@@ -21,13 +21,14 @@ async function sampleTile(
         const cx = view.left + view.width / 2;
         const cy = view.top + view.height / 2;
         const tile = nodes.find((node) => {
-          const r = node.getBoundingClientRect();
-          return r.left <= cx && cx < r.right && r.top <= cy && cy < r.bottom;
+          const r = node.parentElement?.getBoundingClientRect();
+          return r && r.left <= cx && cx < r.right && r.top <= cy && cy < r.bottom;
         });
         if (!(tile instanceof HTMLCanvasElement)) return null;
         const ctx = tile.getContext("2d");
         if (!ctx) throw Error("Missing regional canvas");
-        const scale = tile.width / 32;
+        // The last two device pixels extend under the adjoining tile.
+        const scale = (8 * tile.width) / parseFloat(tile.style.width);
         const left = Math.floor(x / 32) * 32;
         const top = Math.floor(y / 32) * 32;
         return Object.fromEntries(
@@ -246,11 +247,7 @@ test("training poles are visible on the sand at the open riding arena", async ({
   });
 });
 
-test("dense woodland stays below 1.5 MiB per geometry upload and keeps its colours", async ({
-  page,
-}) => {
-  // 438 measured crowns share the forest cell west of town. Record the
-  // actual uploads to the survey canvas.
+async function recordSurveyUploads(page: Page) {
   await page.addInitScript(() => {
     const buffers: number[] = [];
     Object.assign(window, { surveyUploads: buffers });
@@ -264,6 +261,21 @@ test("dense woodland stays below 1.5 MiB per geometry upload and keeps its colou
       });
     }
   });
+}
+
+async function expectMobileUploadBudget(page: Page) {
+  const uploads = await page.evaluate(
+    () => (window as typeof window & { surveyUploads: number[] }).surveyUploads,
+  );
+  expect(uploads.some((bytes) => bytes > 1024)).toBe(true);
+  expect(Math.max(...uploads)).toBeLessThan(1.5 * 1024 * 1024);
+}
+
+test("dense woodland stays below 1.5 MiB per geometry upload and keeps its colours", async ({
+  page,
+}) => {
+  // 438 measured crowns share the forest cell west of town.
+  await recordSurveyUploads(page);
   const forest = await sampleTile(page, -4407, 2348, {
     crown: [-4398.66, 2358.09],
     trunk: [-4404.16, 2339.66],
@@ -274,11 +286,41 @@ test("dense woodland stays below 1.5 MiB per geometry upload and keeps its colou
     trunk: rgb(96, 86, 62),
     tip: rgb(157, 197, 96),
   });
-  const uploads = await page.evaluate(
-    () => (window as typeof window & { surveyUploads: number[] }).surveyUploads,
-  );
-  expect(uploads.some((bytes) => bytes > 1024)).toBe(true);
-  expect(Math.max(...uploads)).toBeLessThan(1.5 * 1024 * 1024);
+  await expectMobileUploadBudget(page);
+});
+
+test("the nursery keeps both silver-green shades within the mobile upload budget", async ({
+  page,
+}) => {
+  await recordSurveyUploads(page);
+  const crowns = await sampleTile(page, 11997, 3706, {
+    green: [11974.16, 3696.22],
+    silver: [11978.59, 3697.59],
+    shaded: [11980.78, 3700.28],
+    tip: [11974.84, 3692.97],
+  });
+  await crowns.toEqual({
+    green: rgb(123, 157, 139),
+    silver: rgb(124, 169, 166),
+    shaded: rgb(100, 137, 134),
+    tip: rgb(143, 183, 162),
+  });
+  await expectMobileUploadBudget(page);
+});
+
+test("the nursery tunnel has two doors beneath its curved roof", async ({ page }) => {
+  const entrance = await sampleTile(page, 11267, 4643, {
+    endWall: [11273.72, 4643.59],
+    leftDoor: [11265.41, 4641.91],
+    rightDoor: [11268.97, 4642.72],
+    roof: [11276.03, 4640.84],
+  });
+  await entrance.toEqual({
+    endWall: rgb(161, 172, 162),
+    leftDoor: rgb(137, 165, 161),
+    rightDoor: rgb(115, 147, 148),
+    roof: rgb(173, 186, 186),
+  });
 });
 
 // Allow minor rounding of the packed colour and framebuffer conversion.

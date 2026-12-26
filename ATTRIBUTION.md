@@ -343,6 +343,15 @@ plant forms and painted markings are illustrations. Datenquelle: LGL-BW
 (2026), www.lgl-bw.de, [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0)
 (verändert). © OpenStreetMap contributors, ODbL 1.0.
 
+The [nursery register](data/osm/nurseries.json) uses three plant nursery
+boundaries from the November regional OSM extract. © OpenStreetMap
+contributors, ODbL 1.0. The [planting rows and growing tunnel](docs/nurseries.md)
+combine LGL DOP20 RGB imagery reviewed on 26 December 2026 with nDOM1
+and the existing terrain, canopy and building survey. Colours, species,
+individual crowns, bed widths, hoops and doors are illustrative.
+Datenquelle: LGL-BW (2026), www.lgl-bw.de,
+[dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0) (verändert).
+
 The [farm register](data/osm/farm-bays.json) uses the November regional OSM
 extract for silo locations, axes and the riding arena. © OpenStreetMap
 contributors, ODbL 1.0. The [illustrations](docs/farm-bays.md) use 23

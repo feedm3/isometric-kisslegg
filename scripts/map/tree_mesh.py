@@ -18,6 +18,10 @@ class Tree(NamedTuple):
     radius_y: float
     variant: int
 
+    @property
+    def woodland(self):
+        return self.variant < len(_WOODLAND_VARIANTS)
+
 
 class Crown(NamedTuple):
     color: tuple[int, int, int]
@@ -48,7 +52,8 @@ _TYPES = {
 }
 _TYPE_ORDER = tuple(_TYPES)
 _VARIANTS_PER_TYPE = 2
-VARIANT_COUNT = len(_WOODLAND_VARIANTS) + len(_TYPES) * _VARIANTS_PER_TYPE
+SILVER = len(_WOODLAND_VARIANTS) + len(_TYPES) * _VARIANTS_PER_TYPE
+VARIANT_COUNT = SILVER + 2
 _CONIFERS = {
     "abies",
     "conifer",
@@ -87,11 +92,38 @@ def model_variant(kind: str, seed: int) -> int:
     )
 
 
+def _nursery_faces(variant):
+    """Three tiers of needles and a short trunk shared across the nursery rows."""
+    cool = variant == SILVER
+    tone = np.array((111, 151, 148) if cool else (129, 165, 146))
+    origin = np.arange(6) * math.tau / 6 + (0.03 if cool else 0.45)
+    faces = []
+    for layer, (radius, bottom, top) in enumerate(
+        ((0.09, 0, 0.28), (1, 0.10, 0.65), (0.81, 0.30, 0.81), (0.57, 0.52, 1))
+    ):
+        angles = origin + layer * 0.28
+        base = np.column_stack((np.cos(angles), np.sin(angles)))
+        base *= radius / np.abs(base).max(axis=0)
+        # Stagger the lower branch tips without widening the measured
+        # footprint. Keep the top and the base on their observed levels.
+        rim = bottom + np.sin(angles * 3 + layer) * (0.032 if layer else 0)
+        ring = np.column_stack((base, rim))
+        tip = [0.07 if cool else -0.035, -0.06, top] if layer else [0, 0, top]
+        for i, angle in enumerate(angles):
+            j = (i + 1) % 6
+            value = 0.57 + layer * 0.17 + 0.21 * math.cos(angle + 2.45)
+            colour = np.rint(tone * value) if layer else [101, 82, 60]
+            faces.append((np.array([ring[i], ring[j], tip]), _TRIANGLE, np.uint8(colour)))
+    return tuple(faces)
+
+
 @cache
 def tree_faces(variant: int):
     """Return faces in crown-radius and tree-height units."""
     if not 0 <= variant < VARIANT_COUNT:
         raise ValueError(f"Unknown crown variant {variant}")
+    if variant >= SILVER:
+        return _nursery_faces(variant)
     if variant < len(_WOODLAND_VARIANTS):
         crown = _WOODLAND_VARIANTS[variant]
     else:

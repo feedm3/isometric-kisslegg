@@ -1,5 +1,6 @@
 import geometry from "../data/geometry.json";
 import { fetchMapAsset } from "./map-asset";
+import { surveyGutter } from "./map-tile-source";
 
 // Geometry cells are in native map pixels. The camera always sees the same
 // orthographic projection; only the last rasterization depends on zoom/DPR.
@@ -719,9 +720,14 @@ export class RegionalGeometry {
     // the ground in parallel and let mesh-free tiles finish immediately.
     let mesh = range && this.drawMesh(cell, range, left, top, span, size);
     const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = size;
+    // At fractional zoom the browser can sample the sky at a shared edge.
+    // Keep the entire survey area at its original scale, with two extra
+    // device pixels under the next tile on the right and bottom.
+    const edge = surveyGutter;
+    canvas.width = canvas.height = size + edge;
     canvas.className = "regional-detail";
-    canvas.style.width = canvas.style.height = "256px";
+    canvas.style.display = "block";
+    canvas.style.width = canvas.style.height = `${(256 * canvas.width) / size}px`;
     const ctx = canvas.getContext("2d", { alpha: false });
     if (!ctx) throw Error("Canvas unavailable");
     const scale = size / span;
@@ -782,6 +788,9 @@ export class RegionalGeometry {
     }
     // The scratch buffer must be copied in the same turn as its draw.
     if (mesh) ctx.drawImage(mesh, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(canvas, size - 1, 0, 1, size, size, 0, edge, size);
+    ctx.drawImage(canvas, 0, size - 1, canvas.width, 1, 0, size, canvas.width, edge);
     return canvas;
   }
   close() {

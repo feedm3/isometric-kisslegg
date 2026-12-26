@@ -17,6 +17,7 @@ import garden_cover
 import gartenstrasse
 import ground_surfaces
 import numpy as np
+import nurseries
 import road_details
 import site_surfaces
 import wetlands
@@ -158,6 +159,9 @@ def visit_survey(terrain, shadows, tiles, add_building, add_tree):
     yards = list(farm_bays.selected(set(tiles)))
     replaced = {seed for yard in yards for seed in yard.get("replaces", [])}
     clearings = list(farm_bays.clearings(yards))
+    if nurseries.TILE in tiles:
+        for site in nurseries.register():
+            clearings.extend(nurseries.clearings(site))
     count = 0
     crowns = []
     angles = np.arange(12) * math.tau / 12
@@ -203,6 +207,9 @@ def visit_survey(terrain, shadows, tiles, add_building, add_tree):
     for yard in yards:
         model = farm_bays.model(yard, terrain.at, shadows)
         if model is not None:
+            add_building(model)
+    if nurseries.TILE in tiles:
+        for model in nurseries.shelters(terrain.at, shadows):
             add_building(model)
     crowns = merge_boundary_trees(crowns)
     for tree in crowns:
@@ -316,6 +323,7 @@ def read_ground(terrain):
         ground_surfaces.surfaces()[0],
         site_surfaces.surfaces()[0],
         farm_bays.floor_marks(),
+        nurseries.floor_marks(),
         gartenstrasse.surfaces()[0],
         garden_borders.surfaces()[0],
         countryside.pools()[0],

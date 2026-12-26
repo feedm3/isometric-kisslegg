@@ -8,6 +8,9 @@ import region from "../data/region.json" with { type: "json" };
 // Higher camera levels magnify this grid, including regional geometry.
 export const maximumTileZoom = 6;
 
+// Extra backing pixels under the next tile, outside the sampled survey.
+export const surveyGutter = 2;
+
 type Runs = Record<string, number[][]>;
 function covered(manifest: { span: number; rows: Runs }, x: number, y: number) {
   const col = Math.floor(x / manifest.span);

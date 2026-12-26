@@ -17,6 +17,7 @@ import gartenstrasse
 import ground_surfaces
 import mapbox_earcut
 import numpy as np
+import nurseries
 import old_castle
 import palace
 import road_details
@@ -51,6 +52,7 @@ PALETTE = {
     "parking": "#ccc7b7",
     **ground_surfaces.COLORS,
     **site_surfaces.COLORS,
+    **nurseries.COLORS,
     **garden_borders.COLORS,
     **garden_cover.COLORS,
     **garden_cover.MARGINS,

@@ -4,8 +4,10 @@ import gzip
 import json
 import math
 from functools import cache
+from itertools import chain
 
 import numpy as np
+import nurseries
 from PIL import Image, ImageDraw
 from raster import HEIGHT, WIDTH
 from schoolyard import CANOPY_EDGES
@@ -308,9 +310,13 @@ def survey_trees(tile, canopy, elevation, models, *, clearings=()):
         west,
         south,
     )
-    for x, y, h, width, length, kind in inferred:
-        accepted.append(tree(x, y, h, width, length, kind, int(x * 73 + y * 59)))
-    return [tree for tree in accepted if math.isfinite(tree.z)]
+    fallback = (
+        tree(x, y, h, width, length, kind, int(x * 73 + y * 59))
+        for x, y, h, width, length, kind in inferred
+    )
+    if tile == nurseries.TILE:
+        fallback = nurseries.plant_rows(accepted, list(fallback), elevation)
+    return [tree for tree in chain(accepted, fallback) if math.isfinite(tree.z)]
 
 
 def merge_boundary_trees(trees):

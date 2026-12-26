@@ -10,6 +10,7 @@ import garden_borders
 import garden_cover
 import ground_surfaces
 import numpy as np
+import nurseries
 import site_surfaces
 import street_scene
 import wetlands
@@ -42,6 +43,7 @@ LAND = [
     "cemetery",
     "pitch",
     "parking",
+    *nurseries.COLORS,
     *ground_surfaces.COLORS,
     *site_surfaces.COLORS,
     "yard-asphalt",

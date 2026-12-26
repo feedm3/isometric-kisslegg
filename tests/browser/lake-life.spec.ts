@@ -86,6 +86,38 @@ test("repeated taps reuse the water patches, while double-clicks and dry ground 
   await expect(splash).toHaveCount(0);
 });
 
+test("the water probe reads the tapped survey pixel near the far edge of an Obersee tile", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(720_000);
+  await page.goto("/?view=-577,-649,6");
+  await page.waitForLoadState("networkidle");
+  const tap = await page.evaluate(() => {
+    const tile = [...document.querySelectorAll("canvas.regional-detail")].find(
+      (node) => Number(node.parentElement?.style.zIndex) === -19 * 1024 - 21,
+    );
+    if (!tile) throw Error("Missing Obersee terrain");
+    const box = tile.getBoundingClientRect();
+    const samples: number[][] = [];
+    Object.assign(window, { samples });
+    const proto = CanvasRenderingContext2D.prototype;
+    proto.drawImage = new Proxy(proto.drawImage, {
+      apply(target, ctx, args) {
+        if (ctx.canvas.width === 17 && ctx.canvas.height === 1 && args[0] === tile && args[5] === 0)
+          samples.push([args[1], args[2]]);
+        return Reflect.apply(target, ctx, args);
+      },
+    });
+    return { x: box.x + 248, y: box.y + 184 };
+  });
+  await page.mouse.click(tap.x, tap.y);
+  await expect(page.locator(".lake-ripple")).toBeInViewport();
+  const samples = await page.evaluate(
+    () => (window as typeof window & { samples: number[][] }).samples,
+  );
+  expect(samples).toEqual([[248, 184]]);
+});
+
 for (const [lake, x, y] of [
   ["Obersee", -577, -649],
   ["Lautersee", 901, 5829],
