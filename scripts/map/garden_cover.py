@@ -13,10 +13,19 @@ import garden_borders
 import ground_surfaces
 import numpy as np
 from raster import SCALE, A, B, C, D, project
-from shapely import Polygon, STRtree, box, get_parts, make_valid, set_precision
+from shapely import (
+    Polygon,
+    STRtree,
+    box,
+    get_parts,
+    make_valid,
+    set_precision,
+    union_all,
+)
 from sources import ORIGIN, ROOT, canopy_grid
 
 OUTPUT = ROOT / "data/garden-cover.json.gz"
+TREE_HEIGHT = 3.6
 MARGINS = {"wood-margin": "#99b277", "wood-floor": "#809e69"}
 # Ground colours in paint order. Keep the more detailed garden borders and
 # verified yards above these washes, and roads and paths above both.
@@ -123,6 +132,7 @@ def source_editions():
         for name in (
             "region-survey.json",
             "orthophoto-sources.json",
+            "countryside.json.gz",
             "tree-vegetation.json.gz",
             "building-supplement.json",
             "garden-borders.json.gz",
@@ -233,6 +243,38 @@ def woodland(green, heights, roofs, region):
         yield kind, cv2.morphologyEx(cover, cv2.MORPH_OPEN, kernel)
 
 
+def field_gaps(survey, green, heights, origin):
+    """Clear the measured stand and the four-metre shoulder of the density filter."""
+    for i, _, rings in survey["stands"]:
+        boundary = survey["fields"][i][3]
+        field = Polygon(boundary[0], boundary[1:]).buffer(0)
+        stand = Polygon(rings[0], rings[1:])
+        gap = stand.buffer(4, quad_segs=2).intersection(field)
+        # Leave space for taller crowns, including ones across a field boundary.
+        corner = np.floor(gap.bounds[:2]).astype(int) - 6
+        x, y = corner - origin
+        w, h = np.ceil(gap.bounds[2:]).astype(int) + 6 - corner
+        area = np.s_[y : y + h, x : x + w]
+        trees = green[area] & (heights[area] >= TREE_HEIGHT)
+        shade = cv2.dilate(np.uint8(trees), np.ones((9, 9), np.uint8))
+        keep = list(outlines(shade, corner, 8, 1))
+        yield gap.difference(union_all(keep)) if keep else gap
+
+
+def woodland_parts(shapes, gaps):
+    """Clip finished outlines locally so a change cannot retrace a distant wood."""
+    for shape in shapes:
+        hits = gaps.query(shape, predicate="intersects")
+        if not len(hits):
+            yield shape
+            continue
+        for part in get_parts(shape.difference(union_all(gaps.geometries[hits]))):
+            # The input clusters span at least 145 m². A cut at a field edge
+            # can leave detached flecks smaller than one illustrated crown.
+            if part.geom_type == "Polygon" and part.area >= 5:
+                yield part
+
+
 def masks(rgb, green, heights, roofs, streets, protected, yards):
     """Accept coherent groups of observed samples, including shaded plants."""
 
@@ -298,6 +340,7 @@ def shrubs(centres, bed, heights, origin):
 
 
 def extract():
+    from countryside import survey as countryside
     from countryside_survey import imagery
     from footprint import OUTLINE
     from hardstanding import building_footprints, mapped_ground
@@ -361,10 +404,11 @@ def extract():
         }[kind]
         for shape in outlines(samples, origin, minimum, tolerance):
             records.append(store(kind, shape))
+    gaps = STRtree(list(field_gaps(countryside(), green, height, origin)))
     edges = [
         store(kind, shape)
         for kind, samples in woodland(green, height, buildings, region)
-        for shape in outlines(samples, origin, 145, 2.4)
+        for shape in woodland_parts(outlines(samples, origin, 145, 2.4), gaps)
     ]
     # Store ground elevation, independent of the current actors. Repainting
     # after a household move only needs the published anchors and this survey.

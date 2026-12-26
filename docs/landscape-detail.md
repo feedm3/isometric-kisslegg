@@ -21,12 +21,16 @@ and [regeneration](rendering.md).
   crowns at their surveyed ground height and omits 314 near household
   gestures, leaving 7,157 visible candidates. Planted groups and individual
   blossoms are illustrative. Away from roofs, density over nine metres
-  separates 1,152 wood margins from 765 darker interiors.
+  separates 1,189 wood margins from 752 darker interiors. On fields
+  with continuous tall vegetation, the woodland mask keeps the areas
+  around trees reaching 3.6 m or more. After clipping, isolated remnants
+  under 5 m² are omitted.
 * The [field survey](../scripts/map/countryside_survey.py) compares a
   thirteen-metre neighbourhood with the interior of its FIONA field.
   Filtering bare soil, strong shadows and tiny variations leaves 521
-  patches in 247 fields. The 64 fields with an observed direction retain
-  that direction. Individual wheel marks and their spacing are artwork.
+  patches in 247 fields. The [row survey](countryside.md#mowing-patterns-and-taller-vegetation)
+  adds 8,703 light and dark runs in 351 fields. Another 53 keep the
+  original illustrated swaths and wheel marks in the observed direction.
 * The [water painter](../scripts/map/countryside.py) follows fifteen
   smaller OSM water rings checked in DOP20, keeping overhanging vegetation
   near the shore. Five basins have distinct edges and service walks.
@@ -93,7 +97,8 @@ out of 255 at zoom 6 against the uncompressed image.
    and garden borders before a new garden extraction. Keep the two OSM
    editions aligned at the town seam.
 2. Run `.venv/bin/python scripts/map/countryside_survey.py` and
-   `.venv/bin/python scripts/map/garden_cover.py`. The latter stores
+   then `.venv/bin/python scripts/map/garden_cover.py`. The latter uses
+   the field survey to separate tall vegetation from woods and stores
    source hashes, rings and crowns in `data/garden-cover.json.gz`.
    The reader rejects changed inputs. Orthophoto crops stay out of Git.
    The survey records which planting positions remain clear for residents.

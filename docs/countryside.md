@@ -24,10 +24,56 @@ to the footprint with a 160 m buffer, 773 pieces of at least 450 m² have a
 green median colour and at least 65% vegetation away from edges. Relative
 brightness and warmth determine eight illustrated tones. Within 247 pieces,
 521 patches follow broad differences of colour in the green interior.
-The smallest patches and dark tree shadows are left out. In 64 pieces a
-dominant gradient in the colour image supports painting faint parallel
-swaths. Their spacing is chosen for readability. Neither today's crops nor
-legal parcel limits can be inferred.
+The smallest patches and dark tree shadows are left out. A dominant gradient
+in the colour image supports parallel swaths in 64 pieces. The painter
+keeps that illustrated spacing on 53 low fields. The other eleven have
+tall vegetation and use the measured runs described below. Neither today's
+crops nor legal parcel limits can be inferred.
+
+## Mowing patterns and taller vegetation
+
+The [field extractor](../scripts/map/field_patterns.py) follows local
+changes in direction, including the turns near Hafners and Straßburg.
+It works on the same one-metre grid as the colour survey. RGBI and nDOM1
+exclude bare ground and tree crowns. A weighted brightness difference
+between nearby and more distant plants separates narrow bands from the
+overall slope in colour. Where high vegetation covers at least 65% of a
+field, differences in canopy height contribute to this signal too.
+
+The local structure tensor gives the direction across the rows. The
+extractor samples a 28 m chord along them and traces the surviving light
+and dark regions at half-metre intervals. This interpolation does not
+increase the resolution of the observations. A run must be at least
+24 m long with two neighbours alongside for over 16 m. A bend, hole or
+gap can break one run into several observations. Isolated paths and short
+flecks are left alone. There are 8,703 runs in 351 fields, covering
+1.85 km², all at least two metres inside the boundaries. The extract
+also covers the fringe beyond the camera limit.
+
+Across 41 fields the survey shows continuous green cover with median
+heights from 2 to 3 m. The painter clears woodland shading on each stand
+and within four metres of it, stopping at the field boundary and leaving
+room around returns of at least 3.6 m. The darker forest floor previously
+extended over 61 ha of these fields. With this adjustment it covers
+0.96 ha across all 41 fields. These are areas of illustrated shading.
+
+### Scale and visual checks
+
+At `?view=2772,4231,4.15` the local median height is 2.4 m. In the
+base camera a 2.4 m rise projects to 7.2 px, using the same 3.8 px/m
+and 38° elevation as the trees and road. The near face occupies 85%
+of that rise (6.1 px at zoom 3 and 49 px at zoom 6). It is painted
+inside the observed footprint, with a second tone at 38% of the rise.
+Sample the terrain at most 12 m apart along the outlines and the rows.
+A 25 cm lip at the top keeps the rows on the upper surface where a
+long field edge dips between two survey vertices.
+This keeps the edges clear of actors and paths without adding geometry
+above the ground. Check the rows again at `?view=2680,4390,6`.
+Of the 61 curved runs here, 12 cross the north–south line at
+EPSG:25832 easting 565633 m. Their median length along that
+cross-section is 2.97 m.
+Compare the shorter groups at Au (`?view=-176,9169,4.45`) and the
+turns at Hafners (`?view=-2985,8245,3.4`).
 
 ## Watercourse review
 

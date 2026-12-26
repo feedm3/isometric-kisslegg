@@ -8,9 +8,11 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 
 import cv2
+import field_patterns
 import numpy as np
 import requests
 from footprint import OUTLINE
+from garden_cover import height_samples
 from orthophotos import coverage, filepath, prepare
 from PIL import Image
 from region_sources import inverse
@@ -247,7 +249,32 @@ def profile(xy):
     ).tolist()
 
 
+def field_detail(fields, rgb, green, origin):
+    heights = height_samples(green.shape, origin)
+    stands, rows = [], []
+    for i, (median, _, previous, outline) in enumerate(fields):
+        field = Polygon(outline[0], outline[1:])
+        if field.area < 2500:
+            continue
+        corner = np.floor(field.bounds[:2]).astype(int)
+        x, y = corner - origin
+        w, h = np.ceil(field.bounds[2:]).astype(int) - corner
+        crop = np.s_[y : y + h, x : x + w]
+        raised, strips = field_patterns.measure(
+            field, green[crop], rgb[crop], heights[crop], corner, median, previous
+        )
+        for rise, plot in raised:
+            rings = [points(r)[:-1] for r in [plot.exterior, *plot.interiors]]
+            stands.append([i, rise, rings])
+        for sign, shape in strips:
+            rows.append([i, sign, points(shape.exterior)[:-1]])
+    return stands, rows
+
+
 def extract(record=False, refresh=False):
+    from region_sources import prepare as prepare_region
+
+    prepare_region()
     previous = (
         {} if record else json.loads(gzip.decompress(OUTPUT.read_bytes()))["sources"]
     )
@@ -306,12 +333,15 @@ def extract(record=False, refresh=False):
     ]
     if previous and sources != previous:
         raise ValueError("Check source editions")
+    stands, rows = field_detail(fields, *images)
     data = {
         "sources": sources,
         "water": water,
         "portals": sorted(portals),
         "fields": fields,
         "patches": patches,
+        "stands": stands,
+        "rows": rows,
     }
     OUTPUT.write_bytes(
         gzip.compress(json.dumps(data, separators=(",", ":")).encode(), mtime=0)
@@ -324,6 +354,12 @@ def extract(record=False, refresh=False):
         "directional",
         len(patches),
         "colour patches",
+        len(stands),
+        "stands",
+        len(rows),
+        "runs in",
+        len({i for i, _, _ in rows}),
+        "fields",
     )
     print(
         "Brightness and warmth",

@@ -114,9 +114,9 @@ Rebuild all three detail tiers and the regional geometry packs with the
 commands above.
 
 The [garden and landscape survey](landscape-detail.md) adds low planting,
-woodland edges, approaches, court markings, changes of field colour and
-small ponds. Regenerate the garden cover after the hardstanding and
-garden borders. The [roof fields](roof-observations.md) also depend on
+woodland edges, approaches, court markings, [field patterns](countryside.md#mowing-patterns-and-taller-vegetation)
+and small ponds. Regenerate the garden cover after the hardstanding,
+garden borders and countryside survey. The [roof fields](roof-observations.md) also depend on
 the current building edition.
 
 The [street detail survey](street-details.md) places furniture, crossings,
@@ -367,14 +367,25 @@ resumes on `zoomend` and street life paints the settled view on `moveend`.
 | Rest of the illustrated region at zooms 4–6 | Camera-projected survey geometry and land-cover paths | Each 512 native px cell is an independent gzip pack, reused across zooms. The browser paints a visible 256 CSS px tile at up to two samples per CSS pixel. |
 
 [The town close-zoom generator](../scripts/map/detail_zoom.py) builds levels 4
-and 5. [Inspection tiles](../scripts/map/inspection_tiles.py) rebuilds the final
-town level from the survey. Surface colour, DEM lighting and shadows have
+and 5. Let it finish before [rebuilding the final town level](../scripts/map/inspection_tiles.py).
+The inspection baker reads the finished zoom-5 WebPs. Surface colour, DEM lighting and shadows have
 separate sampling rates so pavement and water boundaries stay crisp. Run this
 before [the regional inspection bake](../scripts/map/inspection_region.py),
 which reads its unblended town-border cache and the activity geometry. Baked
 tiles keep the busiest animated views usable on a browser with WebGL disabled.
 Tile coordinates are signed. Always derive parent coordinates with floor
 division. Register coverage in native atlas pixels.
+
+On ground with no model faces, the baker reuses the parent if the range in
+each colour channel is under 12 levels at native scale. For a meadow with
+up to 34 levels of variation, it compares the filtered 16× reference with
+the bilinearly enlarged parent. At most one pixel in 2,000 may differ by
+more than eight levels in any channel, and none by more than eighteen.
+To keep faint DGM025 banks, the absolute brightness change averaged
+over each native pixel must also stay within 3.5 levels.
+The entire vertical pair of parent WebPs, including its 16-byte header,
+must fit in the transfer size of the single inspection tile. This also
+saves three MiB of decoded RGBA per reused tile at maximum zoom.
 
 At fractional zoom the browser can leave a hairline of sky between
 neighbouring images. For interior raster tiles above level 1,

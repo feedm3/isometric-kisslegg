@@ -2,13 +2,15 @@
 
 import gzip
 import json
-from collections import Counter
+from collections import Counter, defaultdict
 from functools import cache
 
 import ground_surfaces
 import numpy as np
 import wetlands
+from raster import A, B, C, D
 from shapely import LineString, Point, Polygon, STRtree, get_parts, union_all
+from shapely.affinity import translate
 from sources import ROOT
 
 # Green pasture through sunlit hay. The neighbouring tones stay close enough
@@ -28,6 +30,15 @@ FIELDS = {
     for layer in ("field", "patch", "swath", "rut")
     for i, colour in enumerate(TONES)
 }
+FIELDS.update(
+    {
+        "stand-edge": "#738f4d",
+        "stand-face": "#85a557",
+        "stand": "#96b362",
+        "stand-shadow": "#89a95a",
+        "stand-light": "#a5be73",
+    }
+)
 BANKS = {
     "stream-edge": "#8ca46e",
     "stream-bank": "#769874",
@@ -107,12 +118,45 @@ def fields():
     for green, warm, _, outline in survey()["fields"]:
         level = int(np.clip(round(2.4 + (green - 115) / 8 + (warm - 8) / 9), 0, 5)) + 1
         levels.append(level)
-        yield f"field-{level}", outline
+        field = Polygon(outline[0], outline[1:])
+        if field.is_valid:
+            yield f"field-{level}", outline
+        else:
+            # Centimetre rounding can close a very narrow gap in a survey ring.
+            yield from rings(f"field-{level}", field.buffer(0))
     for i, shift, contour in survey()["patches"]:
         yield f"patch-{levels[i] + shift}", [contour]
-    for level, (_, _, normal, outline) in zip(levels, survey()["fields"], strict=True):
-        if normal is not None:
+    tall = {i for i, _, _ in survey()["stands"]}
+    for i, (_, _, normal, outline) in enumerate(survey()["fields"]):
+        if normal is not None and i not in tall:
+            level = levels[i]
             yield from swaths(Polygon(outline[0], outline[1:]), normal, level)
+    tops = defaultdict(list)
+    for i, height, outline in survey()["stands"]:
+        # A low illustrated face on the near side, clipped to the survey ring.
+        # Move away from the camera by the ground equivalent of the rise.
+        stand = Polygon(outline[0], outline[1:])
+        # Both painters sample elevation at the vertices. Long chords can
+        # bridge a dip where a shorter row follows the slope onto the face.
+        yield from rings("stand-edge", stand.segmentize(12))
+        for kind, fraction in (("stand-face", 0.38), ("stand", 0.85)):
+            shift = fraction * height * D / C
+            crown = stand.intersection(translate(stand, shift * B, shift * A))
+            yield from rings(kind, crown.segmentize(12))
+            if kind == "stand":
+                tops[i].append(crown)
+    # Keep a narrow uncut lip around the top, including at the short ends.
+    crowns = {
+        i: union_all(parts).buffer(-0.25, quad_segs=2) for i, parts in tops.items()
+    }
+    for i, sign, run in survey()["rows"]:
+        if i in tall:
+            kind = "stand-light" if sign > 0 else "stand-shadow"
+            row = crowns[i].intersection(Polygon(run))
+            yield from rings(kind, row.segmentize(12), 1)
+        else:
+            group = "swath" if sign > 0 else "rut"
+            yield f"{group}-{levels[i] + sign}", [run]
 
 
 @cache

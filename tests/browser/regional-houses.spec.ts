@@ -104,6 +104,24 @@ test("the stop outside town shows its green H, yellow disc, pole and timetable",
   });
 });
 
+test("light and dark field rows at Straßburg remain distinct on a phone", async ({ page }) => {
+  // Cross two runs and the surrounding green on the way towards the road.
+  const field = await sampleTile(page, 2680, 4390, {
+    above: [2685, 4386.625],
+    hollow: [2685, 4395.5],
+    between: [2685, 4402.875],
+    ridge: [2685, 4408.625],
+    below: [2685, 4414.625],
+  });
+  await field.toEqual({
+    above: rgb(149, 178, 97),
+    hollow: rgb(136, 168, 89),
+    between: rgb(150, 179, 98),
+    ridge: rgb(165, 190, 115),
+    below: rgb(150, 179, 98),
+  });
+});
+
 // Allow minor rounding of the packed colour and framebuffer conversion.
 function rgb(...values: number[]) {
   return values.map((value) => expect.closeTo(value, -1));

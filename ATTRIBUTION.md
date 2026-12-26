@@ -342,7 +342,10 @@ plant forms and painted markings are illustrations. Datenquelle: LGL-BW
 The [countryside extract](data/countryside.json.gz) includes simplified
 boundaries from [FIONA 2022](https://metadaten.geoportal-bw.de/geonetwork/srv/api/records/7c1ae842-c92a-45d3-8fee-6bf6c7d58485),
 WFS layer `lw:v_fiona_flaecheninformation`, clipped and filtered with
-LGL DOP20 vegetation and colour samples. Datengrundlage: MLR (2026),
+LGL DOP20 vegetation and colour samples. The [field patterns](docs/countryside.md#mowing-patterns-and-taller-vegetation)
+combine DOP20 colour, RGBI vegetation and LGL nDOM1 heights. The garden
+cover uses these fields to distinguish tall vegetation from woodland.
+Datengrundlage: MLR (2026),
 [Datenlizenz Deutschland – Namensnennung – Version 2.0](https://www.govdata.de/dl-de/by-2-0),
 [https://mlr.baden-wuerttemberg.de](https://mlr.baden-wuerttemberg.de) (verändert).
 

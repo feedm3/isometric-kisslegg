@@ -2,16 +2,19 @@
 
 import hashlib
 import json
+from io import BytesIO
 
+import numpy as np
 from building_supplement import models as supplementary_models
 from detail_zoom import BOUNDS as TOWN_DETAIL
 from detail_zoom import WEBP_QUALITY, geometry
 from dgm025 import load as fine_terrain
 from inspection_ground import TownGround
 from landscape import buildings
-from PIL import Image
+from PIL import Image, ImageChops
 from raster import HEIGHT, WIDTH, draw_face
 from sources import CACHE, OSM, ROOT, rasters
+from terrain_relief import relief_material
 from tree_scene import town_trees
 
 SPAN = 64  # one physical file spans four Leaflet cells at zoom 6
@@ -19,6 +22,47 @@ OUTPUT = 1024  # 2 samples per CSS pixel at zoom 6
 DENSITY = 20  # filter the original triangles to the final sixteen samples
 OUT = ROOT / "public/map/inspection"
 MANIFEST = ROOT / "src/data/inspection.json"
+
+
+def meadow_matches(image, size, parent, neighbour):
+    """Keep local relief and never increase the cost of a cold zoom-six view."""
+    # map-bundle.ts pairs vertical neighbours behind four 32-bit offsets.
+    if not parent.is_file() or not neighbour.is_file():
+        return False
+    if 16 + parent.stat().st_size + neighbour.stat().st_size > size:
+        return False
+    with Image.open(parent) as tile:
+        enlarged = tile.resize(image.size, Image.Resampling.BILINEAR)
+    error = np.asarray(ImageChops.difference(image, enlarged)).max(axis=2)
+    if error.max() > 18 or np.count_nonzero(error > 8) > error.size / 2000:
+        return False
+    # Relief changes brightness. Ignore WebP chroma noise here, but use
+    # absolute differences so adjacent light and shade cannot cancel out.
+    luma = ImageChops.difference(image.convert("L"), enlarged.convert("L"))
+    step = OUTPUT // SPAN
+    blocks = np.asarray(luma).reshape(SPAN, step, SPAN, step)
+    return blocks.mean(axis=(1, 3)).max() <= 3.5
+
+
+def town_image(source, face_free, col, row, parents=ROOT / "public/map/5"):
+    """Return a WebP stream, or None when zoom five already covers this ground."""
+    meadow = False
+    if face_free:
+        sample = source.resize((SPAN, SPAN), Image.Resampling.BOX)
+        contrast = max(hi - lo for lo, hi in sample.getextrema())
+        if contrast < 12:
+            return None
+        meadow = contrast <= 34 and relief_material(np.asarray(sample)).min() == 1
+    image = source.resize((OUTPUT, OUTPUT), Image.Resampling.LANCZOS)
+    stream = BytesIO()
+    image.save(stream, format="WEBP", quality=WEBP_QUALITY, method=6)
+    if meadow:
+        folder = parents / str(col)
+        if meadow_matches(
+            image, stream.tell(), folder / f"{row}.webp", folder / f"{row ^ 1}.webp"
+        ):
+            return None
+    return stream.getvalue()
 
 
 def town():
@@ -61,31 +105,25 @@ def town():
                             (ty + 1) * SPAN * DENSITY,
                         )
                     )
-                    if (
-                        inside
-                        and not faces.query(left, top, left + SPAN, top + SPAN)
-                        and all(
-                            hi - lo < 12
-                            for lo, hi in source.resize(
-                                (64, 64), Image.Resampling.BOX
-                            ).getextrema()
-                        )
-                    ):
-                        continue
-                    folder = (
-                        OUT if inside else CACHE.parent / "inspection-border"
-                    ) / str(left // SPAN)
-                    folder.mkdir(parents=True, exist_ok=True)
-                    img = source.resize((OUTPUT, OUTPUT), Image.Resampling.LANCZOS)
+                    col, row = left // SPAN, top // SPAN
                     if inside:
-                        img.save(
-                            folder / f"{top // SPAN}.webp",
-                            quality=WEBP_QUALITY,
-                            method=6,
+                        stream = town_image(
+                            source,
+                            not faces.query(left, top, left + SPAN, top + SPAN),
+                            col,
+                            row,
                         )
-                        cells.add((left // SPAN, top // SPAN))
+                        if stream is None:
+                            continue
+                        folder = OUT / str(col)
+                        folder.mkdir(parents=True, exist_ok=True)
+                        (folder / f"{row}.webp").write_bytes(stream)
+                        cells.add((col, row))
                     else:
-                        img.save(folder / f"{top // SPAN}.png", compress_level=1)
+                        folder = CACHE.parent / "inspection-border" / str(col)
+                        folder.mkdir(parents=True, exist_ok=True)
+                        img = source.resize((OUTPUT, OUTPUT), Image.Resampling.LANCZOS)
+                        img.save(folder / f"{row}.png", compress_level=1)
         print(f"Inspection through town row {y // SPAN + 1}", flush=True)
     return cells
 
