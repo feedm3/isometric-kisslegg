@@ -271,3 +271,43 @@ Across both engines we compared canvas pixel hashes, dimensions and positions
 with 0.38.0 at 14 station times at zooms 3.5 and 6, including 719.99 and
 0.01 seconds, and nine times each for a car, truck, pizza delivery and
 concrete mixer at zoom 6. All 128 comparisons matched within each engine.
+
+## Cropped actors and scenery in 0.43.0
+
+The moving actors on plain sprite sheets keep the transparent margins in
+CSS padding. Their canvas now holds only the rectangle from the sheet
+manifest. Hit testing removes the padding before reading the pixels. Train
+coaches also drop the unused rows below the shadow, leaving at least one
+native pixel of clearance. The ground projection and the CSS size of the
+full cell stay fixed. In a separate check, 41 coach states at 16 clock
+instants retained their painted positions, margins and sample counts.
+
+We compared local exports of 0.42.11 (`50adc04f`) and 0.43.0 using the
+gesture above. Values are medians. Seven alternating trials per build on
+WebKit 27.2 used the iPhone 13 profile. Five trials per build on Chromium
+161.0.8219.4 used the Pixel 7 profile at 4× CPU throttling. The Chromium
+measurements preceded the regional triangle range optimization.
+
+| Browser and view | Peak traffic canvases, MiB | Draw area, MP | Frame gap p95, ms | Longest gap, ms |
+| --- | ---: | ---: | ---: | ---: |
+| WebKit park | 1.8 → 1.2 | 3.1 → 2.1 | 22 → 23 | 34 → 39 |
+| WebKit station | 21.8 → 18.2 | 18.9 → 15.9 | 33 → 34 | 51 → 47 |
+| WebKit school | 3.9 → 1.9 | 3.3 → 1.2 | 33 → 32 | 50 → 53 |
+| Chromium park | 4.0 → 2.5 | 6.7 → 4.7 | 16.8 → 16.8 | 33.4 → 33.4 |
+| Chromium station | 21.8 → 18.2 | 21.0 → 17.2 | 49.9 → 33.4 | 66.7 → 50.0 |
+| Chromium school | 3.2 → 1.3 | 3.7 → 1.1 | 16.8 → 16.8 | 33.4 → 33.4 |
+
+These are browser profiles on one machine. Timing varied between runs.
+In particular, a separate non-interleaved WebKit run had longer gaps at
+the station and school. Removing the tile edge treatment during gestures
+did not consistently improve the paired results. The canvas figures
+exclude texture caches and browser-managed GPU pools. One Chromium cold
+start comparison showed a larger pool even though active tile storage
+stayed similar. The backing reductions do not establish total RAM use.
+
+At regional zooms 4–6 we compared 1,163 rendered tiles per browser before
+and after indexing the mesh. The RGBA comparisons matched across all
+304,873,472 sampled pixels in each browser. During two zoom 6 flight
+segments (110–130 and 396–416 seconds), 503 tiles needed 382 mesh copies
+instead of 503. Submitted vertices fell from 7,651,302 to 1,688,127.
+The first shader setup still took about 156 ms on a cold run.

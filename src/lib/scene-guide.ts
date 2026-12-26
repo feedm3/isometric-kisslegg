@@ -12,6 +12,7 @@ const chapters = [
       "wald-dinos",
       "hochzeitsfoto",
       "frosch-mit-vorsprung",
+      "silberschwarm",
       "bienenbart",
       "glanzparade",
       "zwei-biber-ein-ast",

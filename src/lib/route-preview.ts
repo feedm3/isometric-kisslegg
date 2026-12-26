@@ -193,6 +193,7 @@ export function routePreview(
               (i) => i.kind === "stop" && time >= i.start && time <= i.end,
             );
             const status =
+              activity.landmarkAt?.(seconds) ??
               activity.storyAt?.(seconds).status ??
               drive?.stops.find((s) => local >= s.start && local < s.end)?.label;
             if (!point) state.status = "Außerhalb der Karte";

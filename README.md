@@ -11,7 +11,9 @@ so you can catch the next train if you miss it.
 
 The map is in German. Open **Entdecken** to browse scenes or choose
 **Überrasch mich** for a surprise. Select a moving person, animal or vehicle
-to follow it. Drag the map to stop following.
+to follow it. Drag the map to stop following. Take the **Rundflug im
+Doppeldecker** for an aerial tour, or choose **Streifzüge** to explore at
+your own pace.
 
 ## Run locally
 

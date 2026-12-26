@@ -57,6 +57,15 @@ Kißlegg.
 
 The train illustrations use the [Arverio Bayern FLIRT press photograph](https://www.arverio-by.de/unternehmen/presse) and [DB InfraGO’s Kißlegg station photograph on page 9](https://bauprojekte.deutschebahn.com/media/projects/13759/docs/PR_abs48_deutschlandtakt_kisslegg_bf_20240911.pdf#page=9) as visual references. The three illustrated station stops use the OSM stop positions for [track 1](https://www.openstreetmap.org/node/5538865683), [track 2](https://www.openstreetmap.org/node/5538865682) and [track 3](https://www.openstreetmap.org/node/6187747980).
 
+### Sightseeing flight and lake life
+
+The red biplane, pilot, route, shoals, surface rings and splashes are
+original illustrations by the Isometric Kißlegg contributors (CC BY 4.0).
+The flight and fish are fictional. The flight follows an authored curve
+over the existing atlas, and the ripples use colours from the rendered
+shoreline. The guide images for `rundflug` and `silberschwarm` are crops of
+the atlas and carry its map-data credits above.
+
 ### Train dimensions
 
 The original rolling stock illustrations use these dimensional references.

@@ -60,16 +60,17 @@ function hitDistance(canvas: HTMLCanvasElement, x: number, y: number, radius: nu
     box.width = box.height = side;
   }
   const style = canvas.style;
-  const px = style.padding
-    ? Number.parseFloat(style.paddingLeft) / Number.parseFloat(style.width)
-    : 0;
-  const py = style.padding
-    ? Number.parseFloat(style.paddingTop) / Number.parseFloat(style.height)
-    : 0;
-  const dx = (box.width * (1 - 2 * px)) / canvas.width;
-  const dy = (box.height * (1 - 2 * py)) / canvas.height;
-  const cx = x - box.left - px * box.width;
-  const cy = y - box.top - py * box.height;
+  // The ground anchor need not sit at the centre of a cropped sheet.
+  const scaleX = style.padding ? box.width / Number.parseFloat(style.width) : 0;
+  const scaleY = style.padding ? box.height / Number.parseFloat(style.height) : 0;
+  const insetX = scaleX && scaleX * Number.parseFloat(style.paddingLeft);
+  const insetY = scaleY && scaleY * Number.parseFloat(style.paddingTop);
+  const right = scaleX && scaleX * Number.parseFloat(style.paddingRight);
+  const bottom = scaleY && scaleY * Number.parseFloat(style.paddingBottom);
+  const dx = (box.width - insetX - right) / canvas.width;
+  const dy = (box.height - insetY - bottom) / canvas.height;
+  const cx = x - box.left - insetX;
+  const cy = y - box.top - insetY;
   const left = Math.max(0, Math.floor((cx - radius) / dx));
   const top = Math.max(0, Math.floor((cy - radius) / dy));
   const width = Math.min(canvas.width, Math.ceil((cx + radius) / dx)) - left;

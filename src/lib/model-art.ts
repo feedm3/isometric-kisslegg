@@ -8,6 +8,8 @@ export const vehicleArtDensity = 16;
 export type DetailModel = {
   path: string;
   clipped?: boolean;
+  // The model's entire lower edge lies inside its cast footprint.
+  trimBelowShadow?: boolean;
   columns?: number;
   column?: number;
   density?: number;
@@ -178,7 +180,14 @@ export function modelPainter(
       const left = reach ? extend(-reach.left - width / 2, padX) : 0;
       const right = reach ? extend(reach.right - width / 2, padX) : 0;
       const top = reach ? extend(-reach.top - height / 2, padY) : 0;
-      const bottom = reach ? extend(reach.bottom - height / 2, padY) : 0;
+      // Tall coach roofs leave empty rows below the anchor in symmetric crops.
+      // Keep a native pixel beyond the soft shadow. At fractional sample
+      // heights, retain the full crop so rounding can't shift the mask.
+      const trim =
+        detail?.trimBelowShadow && reach && Number.isInteger(height * density)
+          ? Math.max(0, Math.floor(height / 2 - reach.bottom - 1))
+          : 0;
+      const bottom = reach ? extend(reach.bottom - height / 2, padY) - trim : 0;
       const ox = Math.round(left * density);
       const oy = Math.round(top * density);
       const cw = ox + pw + Math.round(right * density);

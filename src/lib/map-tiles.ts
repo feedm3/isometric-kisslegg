@@ -32,6 +32,40 @@ export class AtlasTiles extends BufferedGridLayer {
   private regionTiles = new Map<HTMLElement, AbortController>();
   private releaseTimer?: number;
 
+  // Sample only the terrain already under the pointer. The child can be a
+  // cropped parent image, a Retina tile or the regional geometry canvas.
+  sample(x: number, y: number, strip: CanvasRenderingContext2D, column: number) {
+    const z = this._tileZoom;
+    if (z === undefined) return false;
+    const span = 256 * 2 ** (atlas.nativeZoom - z);
+    const col = Math.floor(x / span),
+      row = Math.floor(y / span);
+    const tile = this._tiles[`${col}:${row}:${z}`];
+    if (!tile?.loaded) return false;
+    const art = tile.el.firstElementChild;
+    const u = x / span - col,
+      v = y / span - row;
+    if (art instanceof HTMLCanvasElement && art.width && art.height) {
+      strip.drawImage(
+        art,
+        Math.floor(u * art.width),
+        Math.floor(v * art.height),
+        1,
+        1,
+        column,
+        0,
+        1,
+        1,
+      );
+    } else if (art instanceof HTMLImageElement && art.naturalWidth) {
+      const source = tileSource(tile.coords);
+      const px = Math.floor(((source.x + u) * art.naturalWidth) / source.scale);
+      const py = Math.floor(((source.y + v) * art.naturalHeight) / source.scale);
+      strip.drawImage(art, px, py, 1, 1, column, 0, 1, 1);
+    } else return false;
+    return true;
+  }
+
   protected _pruneTiles() {
     if (this._tileZoom !== this.lastLevel) {
       window.clearTimeout(this.pruneTimer);
@@ -190,7 +224,12 @@ export class AtlasTiles extends BufferedGridLayer {
     const size = 256 * 2 ** (atlas.nativeZoom - coords.z);
     const left = coords.x * size,
       top = coords.y * size;
-    const paintedSize = size * (1 + bleed / 256);
+    // At closer zooms keep the survey pixels in place. Extend only the last
+    // row and column under the next tile, allowing for the level's downscale.
+    const paintedSize = size * (1 + (bleed || 2) / 256);
+    // Paint in columns so the neighbour covers each extension, even when
+    // panning loads the left tile last. The finest grid spans under 1024 rows.
+    if (!bleed) tile.style.zIndex = String(coords.x * 1024 + coords.y);
     if (terrainCoverage(left, top, left + paintedSize, top + paintedSize) === "edge") {
       // Clip the tile wrapper so an enlarged parent image and its signed
       // translation use exactly the same boundary as a native tile.
@@ -206,6 +245,28 @@ export class AtlasTiles extends BufferedGridLayer {
     image.onerror = () => done(new Error("Missing atlas tile"), tile);
     const fallback = () => {
       loadTile(image, src.path);
+      if (!bleed && !tile.style.clipPath) {
+        // A cropped parent already has pixels beyond its internal seams.
+        if (src.scale > 1) {
+          tile.style.boxSizing = "content-box";
+          tile.style.padding = "0 2px 2px 0";
+        }
+        // Reuse the image request. The strip starts one pixel inside the
+        // image to avoid a second antialiased edge at the join.
+        const extend = () => {
+          if (!image.onload) return; // Already evicted by Leaflet.
+          image.style.borderImage = `url("${image.src}") 1 / 0 3px 3px 0 / 0 2px 2px 0 stretch`;
+        };
+        // Let the image initiate the fetch at its own priority before CSS
+        // references it. Bundles supply a shared blob URL asynchronously.
+        if (image.src) queueMicrotask(extend);
+        else {
+          image.onload = () => {
+            extend();
+            done(undefined, tile);
+          };
+        }
+      }
       tile.append(image);
     };
     if (src.geometry) {

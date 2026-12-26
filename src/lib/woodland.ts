@@ -471,6 +471,6 @@ export async function woodland(
       if (finishing && !view.zooming) elapsed = releaseTime;
       for (const actor of walkers) actor.draw(elapsed, view);
     },
-    { hide },
+    { hide, unloadable: true },
   );
 }

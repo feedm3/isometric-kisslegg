@@ -15,6 +15,26 @@ hamlets and farmsteads. At zoom 4 and above the map hides all place names.
 
 ## Find a scene
 
+Choose **Streifzüge** in the scene list for four short outings. Visit three
+lakes, start on the castle roof, meet the animals on the farms or look for
+fairy tales. Use the arrows on the card or the left and right arrow keys
+when it has focus. Each stop lasts as long as you like. Drag away and use
+**Zur Szene** to return. The menu remembers your place in each outing until
+you finish it or reload. Sharing the address opens the individual scene.
+
+On **Drei Seen**, look for the gold fish under the angler's boat at
+`#silberschwarm`. Tap the water beside the fish and watch them scatter
+and rejoin the school. Try the same near the diving platform on the
+Obersee and the paper boat on the Lautersee. It works with motion on,
+from zoom 3.25. A double tap still zooms.
+
+Choose **Rundflug im Doppeldecker** (`#rundflug`) or tap the red plane as
+it passes. The caption names the areas along the flight. Its expand
+button gives the landscape the full screen. Tap empty ground or press
+Escape to return to the controls. Zoom in to see the pilot and watch the
+plane bank. The circuit takes twelve minutes and resumes at the current
+position on the shared clock.
+
 Choose **Überrasch mich** (the dice in the header) to visit a listed or hidden
 activity. The first three rolls go to crowd-pullers from the scene list, such
 as the park party, the Bärenexpress or a train that is on the map at that moment.

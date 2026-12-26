@@ -159,6 +159,11 @@ export function birdFlock(pane: HTMLElement): StreetScene {
   let seen = 0;
   let last = 0;
   let watch: ReturnType<typeof setInterval> | undefined;
+  function remove(item: (typeof skeins)[number]) {
+    for (const animation of item.shown?.animations ?? []) animation.cancel();
+    item.shown?.box.remove();
+    item.shown = undefined;
+  }
   function hold() {
     clearInterval(watch);
     watch = undefined;
@@ -185,9 +190,7 @@ export function birdFlock(pane: HTMLElement): StreetScene {
           point[1] - frame.top < view.bottom + 200 &&
           point[1] - frame.top + frame.height > view.top - 200;
         if (!near) {
-          for (const animation of item.shown?.animations ?? []) animation.cancel();
-          item.shown?.box.remove();
-          item.shown = undefined;
+          remove(item);
           continue;
         }
         item.shown ??= skein(pane, flight);
@@ -208,6 +211,12 @@ export function birdFlock(pane: HTMLElement): StreetScene {
           if (performance.now() - seen > 250) hold();
         }, 250);
     },
-    { hide: hold },
+    {
+      hide() {
+        clearInterval(watch);
+        watch = undefined;
+        for (const item of skeins) remove(item);
+      },
+    },
   );
 }

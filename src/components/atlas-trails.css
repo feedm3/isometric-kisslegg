@@ -1,0 +1,169 @@
+.trails-dialog {
+  width: min(440px, 94vw);
+  max-height: 92dvh;
+  padding: clamp(14px, 4vw, 24px);
+}
+.trails-dialog .dialog-heading {
+  margin-bottom: 0;
+}
+.trails-dialog .trail-intro {
+  margin: 4px 12px 16px 0;
+}
+.trails {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.trails li {
+  border-top: 1px solid var(--line);
+}
+.trails button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: auto 1fr 20px;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  min-height: 78px;
+  padding: 11px 0;
+}
+.trails img {
+  border-radius: 8px;
+  outline: 1px solid #203b3421;
+  outline-offset: -1px;
+}
+.trails strong,
+.trails small {
+  display: block;
+}
+.trails strong {
+  font-size: 15px;
+  line-height: 1.3;
+}
+.trails small {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.35;
+  margin-top: 3px;
+}
+.trail-arrow {
+  justify-self: center;
+  color: var(--muted);
+}
+/* Each shot frames its subject. Leave the artwork unobstructed. */
+.map-frame[data-trail] .actor-highlight {
+  display: none;
+}
+.trail-card {
+  position: absolute;
+  z-index: 500;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(335px, 100% - 122px);
+  padding: 0 7px 7px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid #bbc6b6;
+  border-radius: 13px;
+  box-shadow: 0 2px 6px #2633262b;
+}
+.trail-head,
+.trail-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.trail-head {
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 650;
+  padding-left: 6px;
+}
+.trail-card button {
+  display: grid;
+  place-items: center;
+  width: 41px;
+  height: 41px;
+  flex: none;
+}
+.trail-head button {
+  margin: 0 -5px 0 0;
+}
+.trail-progress {
+  margin-left: auto;
+  white-space: nowrap;
+  font-weight: 500;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.trail-controls button {
+  background: #e7efe4;
+  color: var(--green);
+}
+.trail-controls button:where(:last-child) {
+  background: var(--green);
+  color: var(--paper);
+}
+.trail-controls [role="status"] {
+  flex: 1;
+  text-align: center;
+  text-wrap: balance;
+  font-size: 14px;
+  line-height: 1.22;
+}
+.trail-controls small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.trail-controls .trail-return {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  font-weight: 650;
+  background: transparent;
+  color: var(--green);
+}
+@media (max-width: 460px) {
+  .trail-card {
+    left: auto;
+    right: 12px;
+    transform: none;
+    width: calc(100% - 74px);
+    top: 12px;
+  }
+}
+@media (max-width: 375px) {
+  .trails button {
+    gap: 9px;
+  }
+  .trails small {
+    font-size: 12px;
+  }
+  .trail-controls [role="status"] {
+    font-size: 13px;
+  }
+}
+@media (max-height: 525px) and (min-width: 540px) {
+  .trail-card {
+    transform: none;
+    left: auto;
+    right: 10px;
+    top: 8px;
+    width: min(290px, 37%);
+  }
+  .trail-card button {
+    width: 36px;
+    height: 38px;
+  }
+  .trail-head {
+    gap: 4px;
+    font-size: 11px;
+  }
+  .trail-controls [role="status"] {
+    font-size: 13px;
+  }
+}

@@ -15,6 +15,7 @@ export function highlightDiameter(span: number, scale: number) {
 // change canvases at a tile edge, or hand over to a walking driver.
 export function mapSelection(map: L.Map, coord: (point: number[]) => L.LatLng) {
   let ring: L.Marker | undefined;
+  let selectedId: string | undefined;
   let minimum = -Infinity;
   let span = 17;
   let fixed = false;
@@ -54,10 +55,13 @@ export function mapSelection(map: L.Map, coord: (point: number[]) => L.LatLng) {
   function clear() {
     ring?.remove();
     ring = undefined;
+    selectedId = undefined;
   }
   return {
+    matches: (id: string) => selectedId === id,
     select(activity: MapActivity, minZoom = -Infinity, groupBounds?: number[]) {
       clear();
+      selectedId = activity.id;
       minimum = minZoom;
       fixed = !!(activity.picked?.anchor || groupBounds) && !activity.pointAt;
       repeatDistance = activity.picked?.repeatDistance ?? Infinity;
@@ -67,7 +71,7 @@ export function mapSelection(map: L.Map, coord: (point: number[]) => L.LatLng) {
         span = circle.span;
         return [circle.x, circle.y];
       }
-      span = 17;
+      span = activity.highlightSpan ?? 17;
       return activity.picked?.anchor;
     },
     show,

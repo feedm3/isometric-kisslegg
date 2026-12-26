@@ -1,6 +1,7 @@
 import { groundMetres, groundPixels, shadowReach } from "./cast-shadow";
 import { fitWorldPeriod, WORLD_LOOP_SECONDS } from "./map-clock";
 import { containsPoint } from "./map-footprint";
+import type { View } from "./street-sprites";
 
 // Three skeins of greylag geese cross the whole map once in every world loop,
 // at the 15 m/s of a commuting goose. Ground points are native pixels below
@@ -35,6 +36,21 @@ export function flightPoint(flight: Flight, seconds: number) {
   if (mix >= 1) return;
   const { start, end } = flight;
   return [start[0] + (end[0] - start[0]) * mix, start[1] + (end[1] - start[1]) * mix];
+}
+
+// Include the shadow, the painter's 200 px lead and three seconds in flight
+// between checks during fast route playback.
+export function flockApproaching(seconds: number, view: View) {
+  return flights.some((flight) => {
+    const point = flightPoint(flight, seconds);
+    return (
+      point &&
+      point[0] >= view.left - 540 &&
+      point[0] <= view.right + 540 &&
+      point[1] >= view.top - 540 &&
+      point[1] <= view.bottom + 540
+    );
+  });
 }
 
 // Flight direction over the ground in radians, counter-clockwise from east.

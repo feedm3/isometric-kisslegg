@@ -415,6 +415,6 @@ export function loopingScene<M extends LoopManifest>(
     }
     signal.addEventListener("abort", hide, { once: true });
     const animated = manifest.routes.some((route) => route.length > 1);
-    return Object.assign(paint, { hide, active: () => animated });
+    return Object.assign(paint, { hide, active: () => animated, unloadable: true });
   };
 }

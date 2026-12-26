@@ -1,7 +1,8 @@
 "use client";
-import { BookOpen, Dices, Info, Map as MapIcon, Minus, Plus, X } from "lucide-react";
+import { BookOpen, Dices, Footprints, Info, Map as MapIcon, Minus, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import type { Visit } from "../lib/discovery-trails";
 import type { AtlasMap } from "../lib/map";
 import type { MapActivity, SceneBounds } from "../lib/map-activities";
 import { mapAsset } from "../lib/map-asset";
@@ -13,12 +14,13 @@ import type { RouteState } from "../lib/route-preview";
 import { ActivityCaption } from "./activity-caption";
 import { AtlasInfo } from "./atlas-info";
 import { PlaceGuide } from "./place-guide";
-import { RouteTimeline } from "./route-timeline";
-import { EditorTools, SceneEditor } from "./scene-editor";
 import { useLocation } from "./use-location";
 import { ViewOptions } from "./view-options";
 
+type Editor = NonNullable<AtlasMap["editor"]> & typeof import("./atlas-editor");
+
 type Fullscreen = { title?: string } | null;
+type Watched = MapActivity & { visit?: Visit; away?: boolean };
 
 export default function Atlas({
   sceneBounds,
@@ -32,7 +34,7 @@ export default function Atlas({
   const info = useRef<HTMLDialogElement>(null);
   const [selected, select] = useState<PlaceId | null>(null);
   const [drawer, setDrawer] = useState(false);
-  const [editor, setEditor] = useState<AtlasMap["editor"]>(null);
+  const [editor, setEditor] = useState<Editor | null>(null);
   const [placing, setPlacing] = useState(true);
   const [route, setRoute] = useState<RouteState | null>(null);
   const [preview, setPreview] = useState(true);
@@ -54,7 +56,12 @@ export default function Atlas({
   const [waitingTrains, setWaitingTrains] = useState<Set<string>>(new Set());
   const [tracking, setTracking] = useState<Tracking>(false);
   const [fullscreen, setFullscreen] = useState<Fullscreen>(null);
-  const [watchedActivity, setWatchedActivity] = useState<MapActivity | null>(null);
+  const [watchedActivity, setWatchedActivity] = useState<Watched | null>(null);
+  const visit = watchedActivity?.visit;
+  const trailPicker = useRef<HTMLDialogElement>(null);
+  const [trailUI, setTrailUI] = useState<typeof import("./atlas-trails")>();
+  const [trailError, setTrailError] = useState(false);
+  const [bookmarks, setBookmarks] = useState<Record<string, number>>({});
   const location = useLocation((point) => {
     if (point) {
       replaceMapTarget("");
@@ -78,8 +85,10 @@ export default function Atlas({
     setSidebarHidden(false);
     setDrawer(true);
   }, [placeIdeas]);
-  const watched = watchedActivity?.id ?? null;
+  const watched = watchedActivity?.away ? null : (watchedActivity?.id ?? null);
   const ready = activities !== null;
+  const landmarkAt = watchedActivity?.landmarkAt;
+  const [landmark, setLandmark] = useState("");
   const [failed, setFailed] = useState(false);
   const [releaseChanged, setReleaseChanged] = useState(false);
   useEffect(() => onMapUpdate(() => setReleaseChanged(true)), []);
@@ -93,17 +102,23 @@ export default function Atlas({
     setDrawer(true);
     api.current?.focus(id);
   }, []);
-  const openActivity = useCallback((activity: MapActivity, moveCamera = true) => {
+  const openActivity = useCallback((activity: Watched, moveCamera = true) => {
     if (api.current?.editor) {
       api.current.editor.setPlacing(false);
       setPlacing(false);
     }
     replaceMapTarget(activity.id);
+    if (activity.landmarkAt) setLandmark(activity.landmarkAt(api.current?.seconds() ?? 0));
     select(null);
-    setWatchedActivity(activity);
+    // Keep the current stop when someone taps its actor for a closer look.
+    setWatchedActivity((current) =>
+      activity.picked && current?.visit && current.id === activity.id
+        ? { ...activity, visit: current.visit }
+        : activity,
+    );
     setDrawer(false);
     if (moveCamera) api.current?.watch(activity);
-    if (window.matchMedia("(max-width:760px)").matches) {
+    if (!activity.visit && window.matchMedia("(max-width:760px)").matches) {
       host.current?.focus({ preventScroll: true });
     }
   }, []);
@@ -140,12 +155,17 @@ export default function Atlas({
     }
     // Include the map in the initial script requests, but evaluate Leaflet only
     // in the browser. The static export also renders this component on Node.
-    try {
+    let disposed = false;
+    async function start(node: HTMLElement) {
       const { createMap } = require("../lib/map") as typeof import("../lib/map");
+      // Only a visit to the idea editor needs its form, route player and Leaflet overlays.
+      const editing = new URLSearchParams(window.location.search).get("editMode") === "true";
+      const tools = editing ? await import("./atlas-editor") : null;
+      if (disposed) return;
       const url = new URL(window.location.href);
       const { target, view } = readMapLink(url);
       const map = createMap(node, {
-        editMode: url.searchParams.get("editMode") === "true",
+        editor: tools,
         sceneBounds,
         initial: target,
         initialView: view,
@@ -164,7 +184,7 @@ export default function Atlas({
         cancelLocation,
         manualPan: () => {
           select(null);
-          setWatchedActivity(null);
+          setWatchedActivity((current) => (current?.visit ? { ...current, away: true } : null));
         },
         sceneError: (message, failed) =>
           setSceneErrors((previous) => {
@@ -172,22 +192,25 @@ export default function Atlas({
             return failed ? [...previous, message] : previous.filter((entry) => entry !== message);
           }),
         trackingChanged: setTracking,
-        zoomChanged: (a, b) => setZoom([a, b]),
+        zoomChanged: (a, b) => setZoom((last) => (last[0] === a && last[1] === b ? last : [a, b])),
       });
       api.current = map;
-      setEditor(map.editor);
+      setEditor(tools && map.editor ? { ...tools, ...map.editor } : null);
       syncMotion();
       setActivities(map.activities);
       // createMap has already framed and started following the linked activity.
       if (target) syncLocation(false);
-    } catch {
+    }
+    void start(node).catch(() => {
+      if (disposed) return;
       checkMapRelease();
       setFailed(true);
-    }
+    });
     motion.addEventListener("change", syncMotion);
     const onPopState = () => syncLocation(true);
     window.addEventListener("popstate", onPopState);
     return () => {
+      disposed = true;
       motion.removeEventListener("change", syncMotion);
       window.removeEventListener("popstate", onPopState);
       api.current?.destroy();
@@ -204,6 +227,7 @@ export default function Atlas({
     // Match the camera's pickup point, including the cloud margin.
     const update = () => {
       const now = map.seconds();
+      if (landmarkAt) setLandmark(landmarkAt(now));
       const away = trains.filter((train) => !train.pointAt?.(now)).map((train) => train.id);
       setWaitingTrains((previous) =>
         previous.size === away.length && away.every((id) => previous.has(id))
@@ -215,7 +239,7 @@ export default function Atlas({
     if (!playing) return;
     const timer = window.setInterval(update, 1000);
     return () => window.clearInterval(timer);
-  }, [activities, editor, playing]);
+  }, [activities, editor, playing, landmarkAt]);
   function showInfo(showCredits: boolean) {
     const dialog = info.current;
     if (!dialog) return;
@@ -226,6 +250,26 @@ export default function Atlas({
       credits.querySelector("summary")?.focus({ preventScroll: true });
       credits.scrollIntoView({ block: "start" });
     } else dialog.scrollTop = 0;
+  }
+  function showTrails() {
+    trailPicker.current?.showModal();
+    if (trailUI) return;
+    setTrailError(false);
+    import("./atlas-trails").then(setTrailUI).catch(() => {
+      checkMapRelease();
+      setTrailError(true);
+    });
+  }
+  function travel(visit: Visit) {
+    const scene = trailUI?.trailStop(api.current?.activities ?? [], visit);
+    if (!scene) return;
+    trailPicker.current?.close();
+    setBookmarks((marks) => ({ ...marks, [visit.trail.id]: visit.index }));
+    openActivity({ ...scene, visit });
+  }
+  function enterFullscreen() {
+    setFullscreen({});
+    host.current?.focus({ preventScroll: true });
   }
   const exitFullscreen = useCallback(() => {
     setFullscreen(null);
@@ -322,6 +366,8 @@ export default function Atlas({
       <div className={`workspace${sidebarHidden ? " sidebar-hidden" : ""}`}>
         <section
           className="map-frame"
+          data-trail={visit?.trail.id}
+          data-flight={!!landmarkAt || undefined}
           style={failed ? { backgroundImage: `url(${mapAsset("overview.webp")})` } : undefined}
           aria-label="Isometrische Karte von Kißlegg"
         >
@@ -358,7 +404,7 @@ export default function Atlas({
             <i />
           </div>
           {editor && (
-            <EditorTools
+            <editor.EditorTools
               placing={placing}
               change={placeIdeas}
               following={!!route?.ready}
@@ -370,26 +416,38 @@ export default function Atlas({
             />
           )}
           {editor && route && watchedActivity ? (
-            <RouteTimeline
+            <editor.RouteTimeline
               state={route}
               controls={editor.route}
               title={watchedActivity.title}
               preview={preview}
               dismiss={dismiss}
             />
+          ) : visit && trailUI ? (
+            <trailUI.TrailCard
+              visit={visit}
+              travel={travel}
+              hint={playing ? watchedActivity?.tapHint : undefined}
+              away={!!watchedActivity?.away}
+              exit={dismiss}
+              finish={() => {
+                setBookmarks((marks) => ({ ...marks, [visit.trail.id]: 0 }));
+                dismiss();
+                showTrails();
+              }}
+            />
           ) : (
-            <ActivityCaption activity={watchedActivity} tracking={tracking} dismiss={dismiss} />
+            <ActivityCaption
+              enterFullscreen={editor ? undefined : enterFullscreen}
+              detail={landmarkAt ? landmark : playing ? watchedActivity?.tapHint : undefined}
+              activity={watchedActivity}
+              tracking={tracking}
+              dismiss={dismiss}
+            />
           )}
           <div className="map-tools">
             <ViewOptions
-              enterFullscreen={
-                editor
-                  ? undefined
-                  : () => {
-                      setFullscreen({});
-                      host.current?.focus({ preventScroll: true });
-                    }
-              }
+              enterFullscreen={editor ? undefined : enterFullscreen}
               labels={labels}
               playing={route?.playing ?? playing}
               ready={ready}
@@ -469,9 +527,20 @@ export default function Atlas({
             >
               <X size={20} />
             </button>
+            {!editor && !selected && (
+              <button
+                type="button"
+                className="open-trails"
+                disabled={!ready}
+                aria-haspopup="dialog"
+                onClick={showTrails}
+              >
+                <Footprints size={15} aria-hidden="true" /> Streifzüge
+              </button>
+            )}
           </div>
           {editor ? (
-            <SceneEditor
+            <editor.SceneEditor
               editor={editor}
               placing={placing}
               version={version}
@@ -501,6 +570,31 @@ export default function Atlas({
         </aside>
       </div>
       <AtlasInfo dialogRef={info} version={version} />
+      <dialog
+        ref={trailPicker}
+        className="info-dialog trails-dialog"
+        aria-labelledby="trails-heading"
+      >
+        <div className="dialog-heading">
+          <h2 id="trails-heading">Streifzüge</h2>
+          <button
+            type="button"
+            aria-label="Streifzüge schließen"
+            onClick={() => trailPicker.current?.close()}
+          >
+            <X size={20} aria-hidden="true" />
+          </button>
+        </div>
+        {trailUI ? (
+          <trailUI.TrailMenu bookmarks={bookmarks} travel={travel} />
+        ) : (
+          <p role="status">
+            {trailError
+              ? "Die Streifzüge konnten nicht geladen werden. Bitte versuch es noch einmal."
+              : "Streifzüge werden geladen …"}
+          </p>
+        )}
+      </dialog>
     </main>
   );
 }

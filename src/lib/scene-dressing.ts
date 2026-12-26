@@ -27,6 +27,7 @@ export async function dressedScene(
       for (const scene of scenes) scene(elapsed, view);
     },
     {
+      unloadable: true,
       hide() {
         for (const scene of scenes) scene.hide?.();
       },

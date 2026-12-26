@@ -12,17 +12,21 @@ export function fitWorldPeriod(preferredSeconds: number) {
 }
 
 export function mapClock() {
-  let frozen: number | undefined = worldPhase();
+  let frozen: number | undefined = Date.now();
   let preview: { start: number; time: number; rate: number } | undefined;
+  // Keep the date for one-off interactions. Their lifetime must not wrap
+  // if the tab wakes up exactly one lap after a tap.
+  const timestamp = () => frozen ?? Date.now();
   function seconds() {
-    if (!preview) return frozen ?? worldPhase();
+    if (!preview) return worldPhase(timestamp());
     const elapsed = (performance.now() - preview.start) / 1000;
     return (preview.time + elapsed * preview.rate) % WORLD_LOOP_SECONDS;
   }
   return {
     seconds,
+    timestamp,
     play(value: boolean) {
-      frozen = value ? undefined : (frozen ?? worldPhase());
+      frozen = value ? undefined : timestamp();
     },
     inspect(time: number, rate: number) {
       preview = { time, rate, start: performance.now() };

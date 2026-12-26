@@ -2,7 +2,9 @@ import atlas from "../data/atlas.json";
 import region from "../data/region.json";
 import type { CastShadow } from "./cast-shadow";
 import { fetchMapAsset } from "./map-asset";
+import type { MapClock } from "./map-clock";
 import { loadMapTexture } from "./map-texture";
+import type { AtlasTiles } from "./map-tiles";
 import { type DetailModel, modelPainter } from "./model-art";
 import { figureZoom, objectZoom, visibility } from "./scene-visibility";
 import { spritePoses } from "./sprite-poses";
@@ -26,8 +28,11 @@ export type View = {
 };
 // Current world phase in seconds, independent of when this view was opened.
 export type StreetScene = ((elapsed: number, view: View) => void) & {
+  // Self-contained scenery can be recreated from immutable local assets.
+  unloadable?: boolean;
   hide?: () => void;
   active?: () => boolean;
+  tap?: (x: number, y: number, clock: MapClock, view: View, tiles: AtlasTiles) => boolean;
 };
 type Book = {
   cell: number;
@@ -179,20 +184,30 @@ export function streetSprite(
 ) {
   const { data, sheet, cell, columns } = book;
   const region = book.frame ?? { left: 0, top: 0, width: cell, height: cell };
-  // A fixed sprite's baked crop contains every pose and its foreground mask.
-  // Keep the ground anchor when trimming the transparent canvas backing.
-  const left = book.fixed ? region.left : 0;
-  const top = book.fixed ? region.top : 0;
-  const width = book.fixed ? region.width : cell;
-  const height = book.fixed ? region.height : cell;
+  // Plain sheets already bound every pose, including moving actors. Keep
+  // their ground anchor, but don't clear, upload or retain transparent margins.
+  // Model and mask painters still address the entire cell.
+  const cropped = !book.model && !book.paintFrame && !book.castFrame;
+  const left = cropped ? region.left : 0;
+  const top = cropped ? region.top : 0;
+  const width = cropped ? region.width : cell;
+  const height = cropped ? region.height : cell;
   const node = document.createElement("canvas");
   node.className = className;
   node.dataset.route = route;
   node.dataset.actor = `${actorScope}:${route}`;
   node.width = width;
   node.height = height;
-  node.style.width = `${width / density}px`;
-  node.style.height = `${height / density}px`;
+  node.style.width = `${(book.fixed ? width : cell) / density}px`;
+  node.style.height = `${(book.fixed ? height : cell) / density}px`;
+  if (!book.fixed && (width < cell || height < cell)) {
+    // Preserve the full CSS box around the moving actor for focus and follow.
+    node.style.padding = [top, cell - left - width, cell - top - height, left]
+      .map((margin) => `${margin / density}px`)
+      .join(" ");
+  }
+  const offsetX = (anchorX - (book.fixed ? left : 0)) / density;
+  const offsetY = (anchorY - (book.fixed ? top : 0)) / density;
   if (activity) {
     node.dataset.mapActivity = activity.id;
     node.setAttribute("role", "button");
@@ -290,7 +305,7 @@ export function streetSprite(
       return;
     }
     if (x !== lastX || y !== lastY) {
-      node.style.transform = `translate(${x - (anchorX - left) / density}px,${y - (anchorY - top) / density}px)`;
+      node.style.transform = `translate(${x - offsetX}px,${y - offsetY}px)`;
       node.style.zIndex = groundOrder(y);
       lastX = x;
       lastY = y;

@@ -141,9 +141,13 @@ export async function stationTrains(
     },
     model(i: number, pose: number) {
       const stopped = index.platformModels?.[pose];
-      if (stopped) return { path: `station/${stopped}` };
+      if (stopped) return { path: `station/${stopped}`, trimBelowShadow: true };
       const { base, mask } = variants[i];
-      return { path: `vehicle-art/${index.models[base]}.webp`, clipped: !!mask };
+      return {
+        path: `vehicle-art/${index.models[base]}.webp`,
+        clipped: !!mask,
+        trimBelowShadow: true,
+      };
     },
     paintFrame(ctx: CanvasRenderingContext2D, i: number) {
       const { base, mask, column, stride } = variants[i];

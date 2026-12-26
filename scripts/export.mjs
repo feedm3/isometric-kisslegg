@@ -6,6 +6,7 @@ import { checkExport, measureExport, protectDocument } from "./export-checks.mjs
 import { prepareBundles } from "./map-bundles.mjs";
 import { headersFile } from "./hosting.mjs";
 import { prioritizeOpening } from "./opening.mjs";
+import { prepareRoadPacks } from "./road-packs.mjs";
 import { homeView, minimumZoom } from "../src/lib/home-view.ts";
 import { sceneFolders } from "../src/lib/map-bundle.ts";
 import { terrainCoverage } from "../src/lib/map-footprint.ts";
@@ -18,16 +19,16 @@ import tracks from "../src/data/network-tracks.json" with { type: "json" };
 // Fingerprint filenames and contents together so an old manifest can never address
 // new pixels or poses under its immutable URL. Keep the lookup proportional to
 // the number of asset groups, independent of the number of tiles and route packs.
-function digest(path, exclude) {
+function digest(path, exclude, replacements) {
   const hash = createHash("sha256");
   if (statSync(path).isDirectory()) {
     for (const name of readdirSync(path).sort()) {
       const child = join(path, name);
       if (exclude?.has(relative("public/map", child).split(sep).join("/"))) continue;
-      hash.update(name).update("\0").update(digest(child, exclude));
+      hash.update(name).update("\0").update(digest(child, exclude, replacements));
     }
   } else {
-    hash.update(readFileSync(path));
+    hash.update(replacements?.get(path) ?? readFileSync(path));
   }
   return hash.digest("hex");
 }
@@ -100,6 +101,8 @@ for (const key of Object.keys(bundles.versions)) {
 }
 const regionalHash = createHash("sha256").update(versions.region).update(JSON.stringify(footprint.terrain));
 const published = { ...versions, ...bundles.versions, region: regionalHash.digest("hex").slice(0, 20) };
+const roads = prepareRoadPacks();
+published["road-life"] = digest("public/map/road-life", undefined, roads).slice(0, 20);
 // Keep the full source checksums above for the copy check. Version the
 // remaining base art separately so a new heading doesn't expire every pose.
 for (const name of ["cycling-art", "concrete-works", "network-tracks"]) {
@@ -117,6 +120,7 @@ for (const name of groups) {
     throw Error(`Map asset changed during build: ${name}`);
 }
 omitUnusedTiles(needed);
+for (const [path, bytes] of roads) writeFileSync(join("out", relative("public", path)), bytes);
 for (const path of bundles.members) {
   const target = join(".next/bundled", path);
   mkdirSync(dirname(target), { recursive: true });

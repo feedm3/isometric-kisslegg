@@ -40,11 +40,13 @@ test("the sidebar reveals more scenes without moving the map and remembers both 
   const picks = page.getByRole("list", { name: "Geheimtipps" });
   await expect(picks.getByRole("button").first()).toBeInViewport({ ratio: 1 });
   await expect(picks.getByRole("button").first()).toContainText("Saurier im Wald");
-  await expect(picks.getByRole("button")).toHaveCount(11);
+  await expect(picks.getByRole("button")).toHaveCount(12);
+  await expect(picks.getByRole("button", { name: /^Gold zwischen Silber/ })).toBeVisible();
   const search = page.getByRole("searchbox");
   await search.fill("erdbeereis");
   const ice = scenes.getByRole("button", { name: /Eine Nase voll Erdbeereis/ });
   await expect(scenes.getByRole("button")).toHaveCount(1);
+  await expect(ice).toContainText("Eisdiele Dolomiti");
   await expect
     .poll(() => ice.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth))
     .toBeGreaterThan(0);

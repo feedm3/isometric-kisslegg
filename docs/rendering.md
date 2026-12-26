@@ -354,6 +354,15 @@ tiles keep the busiest animated views usable on a browser with WebGL disabled.
 Tile coordinates are signed. Always derive parent coordinates with floor
 division. Register coverage in native atlas pixels.
 
+At fractional zoom the browser can leave a hairline of sky between
+neighbouring images. For interior raster tiles above level 1,
+`AtlasTiles` repeats the final row and column under the next tile. The
+image keeps its original size and its centre fetch priority. Columns then
+rows determine the overlap order even when panning back. Perimeter
+clipping and the regional overview keep their own rules. Test a join by
+changing the colour of the underlying layer in
+`tests/browser/terrain-seams.spec.ts`.
+
 The town inspection baker adds relief from the 25 cm DGM025 raster.
 It registers the four GeoTIFFs by their pixel centres and compares
 short slopes with the existing broad hillshade. A small deadband
@@ -396,6 +405,15 @@ survey cells. Recovery is limited to one replacement per ten seconds. Already
 painted tiles continue to display their 2D copy. Leaving the regional detail
 view releases the buffers and scratch context. An unavailable GPU or failed
 pack resolves to the existing signed regional raster parent.
+
+Each populated 512-pixel cell records a conservative triangle range for
+each of its 16 × 16 finest tiles. The index takes 2 KiB per cell. It
+includes every tile touched by a triangle's projected bounding box plus
+one native pixel of clearance. Coarser tiles take the union of those
+ranges. Empty tiles skip the mesh pass and copy. Keeping one contiguous
+range preserves draw order for equal-depth faces and needs no second
+vertex buffer. Test boundaries and long faces with
+`tests/regional-mesh.test.ts`.
 
 For new models, prefer reusable geometry and per-instance position and scale.
 Add stationary geographic surfaces to the survey visitor or ground layers,
@@ -517,6 +535,15 @@ tile pyramid and fresh masks for every pose.
 
 
 ## Regional vehicles and the park party
+
+The committed road packs and the development server keep the baker's
+six-byte poses. During export, `scripts/road-packs.mjs` groups the same
+byte of every pose into a column and stores the changes modulo 256 within
+that column. The header and all following occlusion masks stay intact.
+The exporter gzips each patch, decodes it through the runtime reader and
+compares the entire result byte for byte with the original. Only the
+exported index declares `poseColumns: true`. The immutable `road-life`
+URL fingerprints the bytes actually served, including that index.
 
 The regional build projects right-hand lanes onto the same terrain used to paint each street. In the town it reads the depth and height caches produced by the town build (about 447 MiB under `.cache/sources`). Outside it samples a small neighbourhood of the regional scene's roof, crown and terrain heights. It stores clean headings once for a compact car, an estate car and a three-axle concrete mixer. Each partially occluded pose adds a bit mask over the vehicle’s painted pixels. This also handles a visible sliver of cab beside a foreground roof. Files in `public/map/road-life` are self-contained gzip-compressed patches with a small JSON header, eighth-pixel lane samples and a deduplicated visibility table. Only patches intersecting the camera are decoded. Panning away releases their canvases and buffers.
 
@@ -995,6 +1022,58 @@ Their previews stay attached until the new sprites have been painted.
 4. Register the scene, its error message and bounds in `src/lib/map-activities.ts`. Use the shared map clock and motion setting. Keep high-detail art and pose data in the lazy renderer. Pass asset paths relative to `public/map` through `mapAsset`. Put related files in one top-level directory when their format or contents change together.
 5. The static export fingerprints the names and bytes in each group and rewrites its public path. See [static delivery](#static-delivery) for tile and model exceptions. Unrelated groups keep their URLs across releases. Release HTML and assets from the same build. Configure a new host to revalidate HTML and cache successful `/_atlas/` and `/_next/static/` responses as immutable for a year. Return missing assets with HTTP 404 and `Cache-Control: no-store`. A plain static file host is sufficient.
 6. In a browser test, visit an unrelated area first and verify zero requests for the new asset. At maximum zoom check a recognizable painted feature, retained detail and transfer size. Exercise pan-away, return, pause and slow/failing loads where applicable. Use the iPhone WebKit scenario to inspect the actual captured image and the existing Chromium performance cases for frame timing.
+
+## Sightseeing flight and lake life
+
+The pilot and the camera both call `sightseeingPoint` on the 720 s map
+clock. A periodic cubic B-spline passes through the landscape. Sixteen
+chords per span approximate distance on the ground, giving a 15.4 km
+circuit at about 21.4 m/s. Heading follows the tangent. The signed
+curvature sets the bank. Project the aircraft at a nominal 72 m above
+the ground, then cast its separate silhouette along the atlas sun. This
+is a fictional ride over the illustration.
+
+The upper and lower wings span 9.8 and 9.2 m, compared with 16 m for the
+ASK 13 below. The fuselage and spinner span 7.4 m nose to tail. The
+propeller sweeps a 2.2 m disc. Its two light arcs suggest rotation without a
+strobe. The tyres are 0.70 m across and the cabin rim is 0.82 m wide.
+The seated pilot has 0.48 m shoulders, a 0.30 m helmet and a 1.14 m scarf.
+The 0.09 m tall goggle lenses and 5–7 cm wing struts are drawn boldly for
+legibility. The aircraft and sailplanes share a projection and a face
+sorter. Only a change of heading, bank or density repaints the model.
+Both canvases shrink to a pixel when out of view. Control-point hulls
+cover the aircraft and its shadow. While a visible route is empty, the
+map checks for an approaching plane or flock four times a second.
+
+The eight fish at each of the three lake locations share a 24 × 16 native
+pixel canvas. The school swims a 24, 30 or 36 s circuit and rises once
+every 6 s. At 3.8 pixels per metre a 2.81 pixel body and tail, scaled from
+0.71 to 1.1, gives a length of 0.53–0.81 m. The gold fish is the largest.
+The broad tail, bright flanks and high-contrast eye make it readable next
+to the existing catch at the boat. A surface ring is an interaction cue.
+Its radius adapts to zoom to remain visible under a fingertip. A single
+tap waits for the map's 220 ms double-tap window, then samples 17 pixels
+from the tiles in memory. Up to three splashes can coexist. Each lasts
+two seconds. The frozen timestamp includes the date so a wave cannot
+reappear a lap later.
+
+For a scale check, freeze the world at second 0. The aircraft at
+`?view=1065,2016.49,8` was 37.19 native pixels wide and kept five pixels
+of clearance inside its 48 pixel cell. At zoom 4 it measured 37.17.
+The gold fish at `?view=1399,2357.92,8` measured 3.04 native pixels,
+compared with 3.00 at zoom 4. Both measurements use the painted alpha
+mask on the iPhone 13 WebKit and Pixel 7 Chromium profiles. At zoom 6,
+the plane spans about 298 CSS pixels and the gold fish about 24, against
+43 for a standing adult. After a build, refresh the six WebPs with
+`pnpm review:run node scripts/scene-previews.mjs rundflug silberschwarm`
+and build again.
+
+Long trips leave the view of many independent scenes. Looping actors,
+market scenery, woodland models and hiking parties retain their decoded
+artwork for 24 seconds after leaving the view. A quick reversal cancels
+expiry. After a longer absence the scene aborts its own outstanding work,
+releases its DOM children and reloads on demand. The road and rail
+renderers manage their own cross-scene handoffs.
 
 ## Wallmusried gliders
 

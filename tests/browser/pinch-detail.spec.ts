@@ -2,6 +2,7 @@ import { devices, expect, test } from "@playwright/test";
 import roads from "../../public/map/road-life/index.json";
 import station from "../../public/map/station/index.json";
 import party from "../../src/data/party.json";
+import schoolyard from "../../src/data/schoolyard.json";
 import { painted } from "./neighbourhood-helpers";
 import { touch } from "./pinch";
 
@@ -222,7 +223,8 @@ test("the paused schoolyard keeps painted previews until the next detail frame",
       const sprite = nodes[0];
       if (
         sprite instanceof HTMLCanvasElement &&
-        sprite.matches('.schoolyard-person[width="264"]')
+        sprite.matches(".schoolyard-person") &&
+        sprite.width / Number.parseFloat(sprite.style.width) > 6
       ) {
         groups.add(this);
         document.documentElement.dataset.readyGroups = String(groups.size);
@@ -230,8 +232,8 @@ test("the paused schoolyard keeps painted previews until the next detail frame",
     };
   });
   await page.goto("/?view=3147,879,6");
-  const preview = page.locator('.schoolyard-person[width="66"]');
-  const detail = page.locator('.schoolyard-person[width="264"]');
+  const preview = page.locator(`.schoolyard-person[width="${schoolyard.frame.width}"]`);
+  const detail = page.locator(`.schoolyard-person:not([width="${schoolyard.frame.width}"])`);
   await expect
     .poll(() => page.locator("html").evaluate((n) => Number(n.dataset.readyGroups)))
     .toBeGreaterThan(1);
@@ -284,7 +286,7 @@ test("the solar park waits for pinch release before fetching newly exposed panel
 });
 
 for (const [view, selector, cell, radius] of [
-  ["1941,1051,5.5", ".party-guest", party.cell, 75],
+  ["1941,1051,5.5", ".party-guest", party.frame.width, 75],
   ["1046,-89,6", ".train-car", station.cell, 30],
   ["7345,4579,6", ".road-vehicle", roads.cell, 17],
 ] as const) {

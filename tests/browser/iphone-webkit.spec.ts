@@ -1,4 +1,6 @@
 import { devices, expect, test } from "@playwright/test";
+import schoolyard from "../../src/data/schoolyard.json";
+import { paintedSize } from "./model-scale";
 
 const { viewport, deviceScaleFactor, isMobile, hasTouch, userAgent } = devices["iPhone 13"];
 test.use({
@@ -15,7 +17,7 @@ test("zoom 6 paints Retina park guests, mixers and train carriages", async ({ pa
   await page.clock.setFixedTime(new Date("2026-01-01T10:00:00Z"));
   for (const [view, selector, minimumWidth] of [
     ["693,-343,6", '.works-actor[data-route="fahrmischer"]', 180],
-    ["1936,1007,6", ".party-guest", 200],
+    ["1936,1007,6", ".party-guest", 140],
     ["1046,-89,6", '.train-car[data-route="ice"]', 600],
   ] as const) {
     await page.goto(`/?view=${view}`);
@@ -33,10 +35,10 @@ test("zoom 6 paints Retina park guests, mixers and train carriages", async ({ pa
                 Number.parseFloat(style.paddingRight)) *
                 r.width) /
               c.offsetWidth;
-            const mixerIsSharp =
-              !c.matches(".works-actor") || c.width >= contentWidth * devicePixelRatio * 0.95;
+            const sharp =
+              c.matches(".train-car") || c.width >= contentWidth * devicePixelRatio * 0.95;
             return (
-              mixerIsSharp &&
+              sharp &&
               !c.hidden &&
               c.width >= minWidth &&
               r.right > 0 &&
@@ -121,7 +123,9 @@ test("the schoolyard keeps its Retina artwork through a reversing pinch", async 
   const decor = page.locator(".schoolyard-decor");
   await decor.waitFor({ state: "attached" });
   await expect(decor).toBeHidden();
-  const pupil = page.locator('.schoolyard-person:not([hidden])[width="264"]').first();
+  const pupil = page
+    .locator(`.schoolyard-person:not([hidden]):not([width="${schoolyard.frame.width}"])`)
+    .first();
   await expect(pupil).toBeInViewport();
   const original = await pupil.elementHandle();
   const pinch = (type: string, radius: number) =>
@@ -147,7 +151,7 @@ test("the schoolyard keeps its Retina artwork through a reversing pinch", async 
   const transformScale = () =>
     pane.evaluate((node) => new DOMMatrix(getComputedStyle(node).transform).a);
   // The actual iPhone composites a transformed bitmap at the pane's layout
-  // resolution. A 264 px canvas alone can still produce an eightfold blur.
+  // resolution. A high-density canvas alone can still produce an eightfold blur.
   await expect.poll(transformScale).toBe(1);
   await pinch("touchstart", 120);
   await pinch("touchmove", 30);
@@ -162,6 +166,13 @@ test("the schoolyard keeps its Retina artwork through a reversing pinch", async 
   await expect(zoomIn).toBeEnabled();
   await expect.poll(transformScale).toBe(1);
   await expect(pupil).toBeInViewport();
+  // The backing excludes the transparent margins. The painted part still
+  // has 24 samples per native pixel at zoom 6 on a Retina phone.
+  const density = await pupil.evaluate((node: HTMLCanvasElement) => {
+    const { width, paddingLeft, paddingRight } = node.style;
+    return node.width / (parseFloat(width) - parseFloat(paddingLeft) - parseFloat(paddingRight));
+  });
+  expect(density).toBeCloseTo(24, 2);
   expect(
     await pupil.evaluate((node) => node.getBoundingClientRect().width * devicePixelRatio),
   ).toBe(264);
@@ -229,4 +240,36 @@ test("on iPhone an individual glider can be followed and dismissed by touch", as
   await follow.tap();
   await expect(follow).toHaveAttribute("aria-pressed", "false");
   await expect(page).toHaveURL(/\?view=[^#]+$/);
+});
+
+test("the same fish has the same physical size close up and on the lake", async ({ page }) => {
+  await page.clock.setFixedTime(720_000);
+  await page.goto("/?view=1399,2357.92,8");
+  const fish = page.locator(".fish-shoal:visible");
+  await expect(fish).toBeInViewport();
+  const close = await paintedSize(fish);
+  expect(close.density).toBeGreaterThanOrEqual(16);
+  expect(close.gold / 3.8).toBeGreaterThan(0.72);
+  expect(close.gold / 3.8).toBeLessThan(0.89);
+  await page.touchscreen.tap(185, 390);
+  await expect(page.locator(".lake-ripple")).toBeInViewport();
+  await page.goto("/?view=1399,2357.92,4");
+  await expect(fish).toBeInViewport();
+  expect(Math.abs((await paintedSize(fish)).gold - close.gold)).toBeLessThan(0.4);
+});
+test("the plane spans the lake at model scale, clears its cell and responds to a tap", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(720_000);
+  await page.goto("/?view=1065,2016.49,8");
+  const plane = page.locator(".sightseeing-plane");
+  await expect(plane).toBeInViewport();
+  const close = await paintedSize(plane);
+  expect(close.density).toBeGreaterThanOrEqual(16);
+  expect(close.margin).toBeGreaterThan(2);
+  expect(close.width / 3.8).toBeGreaterThan(9);
+  expect(close.width / 3.8).toBeLessThan(10);
+  await plane.tap({ force: true });
+  await expect(page).toHaveURL(/#rundflug$/);
+  await expect(page.locator(".lake-ripple")).toHaveCount(0);
 });

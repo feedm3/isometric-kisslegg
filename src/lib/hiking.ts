@@ -75,6 +75,7 @@ export async function hiking(
     },
     {
       active: paint.active,
+      unloadable: true,
       hide() {
         details.hide();
         paint.hide?.();

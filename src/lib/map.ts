@@ -27,8 +27,8 @@ import {
 } from "./map-url";
 import { NetworkTracks } from "./network-tracks";
 import { type PlaceId, places, points } from "./places";
-import { type RouteState, routePreview } from "./route-preview";
-import { sceneIdeaLayer } from "./scene-idea-layer";
+import type { RouteState, routePreview } from "./route-preview";
+import type { sceneIdeaLayer } from "./scene-idea-layer";
 import { figureZoom, storyZoom, visibility } from "./scene-visibility";
 import { streetLife } from "./street-life";
 import { surprisePicker } from "./surprise";
@@ -216,7 +216,7 @@ class AtlasViewport extends L.Map {
 
 type Options = {
   sceneBounds: SceneBounds;
-  editMode: boolean;
+  editor: { routePreview: typeof routePreview; sceneIdeaLayer: typeof sceneIdeaLayer } | null;
   initial: string;
   initialView: MapView | null;
   pickActivity: (activity: MapActivity) => void;
@@ -235,7 +235,7 @@ export function createMap(node: HTMLElement, options: Options) {
   const map = new AtlasViewport(node, {
     crs: L.CRS.Simple,
     zoomControl: false,
-    doubleClickZoom: !options.editMode,
+    doubleClickZoom: !options.editor,
     scrollWheelZoom: false,
     trackResize: false, // The ResizeObserver also tracks changes to the guide width.
     attributionControl: false,
@@ -268,7 +268,7 @@ export function createMap(node: HTMLElement, options: Options) {
   map.constrainDrag();
   const coord = (pixel: number[]) => map.unproject(L.point(pixel[0], pixel[1]), atlas.nativeZoom);
   const selection = mapSelection(map, coord);
-  let placing = options.editMode;
+  let placing = !!options.editor;
   const tracking = followCamera(
     map,
     clock.seconds,
@@ -283,12 +283,21 @@ export function createMap(node: HTMLElement, options: Options) {
   );
   let liveMotion = false;
   function motion(value: boolean) {
-    setStreetLife(value);
+    life.motion(value);
     setCloudShadows(value);
     tracking.play(value);
   }
-  const route = options.editMode
-    ? routePreview(map, coord, clock, tracking, selection, motion, frameRoute, options.routeChanged)
+  const route = options.editor
+    ? options.editor.routePreview(
+        map,
+        coord,
+        clock,
+        tracking,
+        selection,
+        motion,
+        frameRoute,
+        options.routeChanged,
+      )
     : undefined;
   let previousView: { center: L.LatLng; zoom: number } | undefined;
   const activities = mapActivities(options.sceneBounds);
@@ -434,6 +443,9 @@ export function createMap(node: HTMLElement, options: Options) {
   function watch(activity: MapActivity) {
     // When switching vehicles, inspect the instant the user picked on the map.
     const pickedTime = route && activity.picked ? clock.seconds() : undefined;
+    // A repeat tap on a centred aircraft must keep a manual close-up.
+    // Capture the current selection before navigate clears it.
+    const sameRide = tracking.active() && selection.matches(activity.id);
     navigate(() => {
       const { view, pointAt, storyAt } = activity;
       const scene = activities.find((entry) => entry.id === activity.id);
@@ -450,7 +462,10 @@ export function createMap(node: HTMLElement, options: Options) {
       );
       if ("point" in view) {
         const framed = zoomAround(view.point, view.zoom, view.around, map.getSize().x);
-        const zoom = activity.picked ? Math.max(map.getZoom(), framed) : framed;
+        const zoom =
+          activity.picked && (sameRide || !view.reframeOnPick)
+            ? Math.max(map.getZoom(), framed)
+            : framed;
         if (route && pointAt) {
           if (!interactive) map.setView(coord(view.point), zoom, { animate: false });
           else {
@@ -498,10 +513,17 @@ export function createMap(node: HTMLElement, options: Options) {
     () => !placing,
   );
   map.on("click", (event: L.LeafletMouseEvent) =>
-    pick.click(event.originalEvent, options.emptyTap, () => {
-      if (map.doubleClickZoom.enabled())
-        map.setZoomAround(event.containerPoint, map.getZoom() + (map.options.zoomDelta ?? 0.5));
-    }),
+    pick.click(
+      event.originalEvent,
+      () => {
+        options.emptyTap();
+        if (!options.editor) life.tap(event.latlng, tiles);
+      },
+      () => {
+        if (map.doubleClickZoom.enabled())
+          map.setZoomAround(event.containerPoint, map.getZoom() + (map.options.zoomDelta ?? 0.5));
+      },
+    ),
   );
   map.on("dblclick zoomstart dragstart", pick.cancel);
   const initialActivity = activities.find((activity) => activity.id === options.initial);
@@ -631,8 +653,8 @@ export function createMap(node: HTMLElement, options: Options) {
         const label = document.createElement("span");
         label.textContent = village.name;
         const marker = L.marker(anchor, {
-          interactive: !options.editMode,
-          keyboard: !options.editMode,
+          interactive: !options.editor,
+          keyboard: !options.editor,
           zIndexOffset: 3000,
           title: village.name,
           alt: village.name,
@@ -644,7 +666,7 @@ export function createMap(node: HTMLElement, options: Options) {
           }),
         });
         marker.addTo(labels);
-        if (!options.editMode)
+        if (!options.editor)
           activateMarker(marker, () => {
             navigate(() => map.setView(anchor, 2, { animate: false }));
             options.village();
@@ -769,14 +791,7 @@ export function createMap(node: HTMLElement, options: Options) {
   observer.observe(node);
   map.on("zoomend", limits).on("moveend resize", refreshNames);
   limits();
-  const setStreetLife = streetLife(
-    map,
-    activities,
-    abort.signal,
-    options.sceneError,
-    clock,
-    lifeReady,
-  );
+  const life = streetLife(map, activities, abort.signal, options.sceneError, clock, lifeReady);
   const setCloudShadows = cloudShadows(map, clock, abort.signal);
   const traffic = map.getPane("traffic");
   function setPlacing(value: boolean) {
@@ -792,7 +807,7 @@ export function createMap(node: HTMLElement, options: Options) {
     if (value) map.doubleClickZoom.disable();
     else map.doubleClickZoom.enable();
   }
-  if (options.editMode) setPlacing(placing);
+  if (options.editor) setPlacing(placing);
   function leaveRoomForGuide() {
     if (window.matchMedia("(max-width:760px)").matches) {
       map.panBy([0, Math.round(map.getSize().y * 0.26)], { animate: false });
@@ -860,21 +875,22 @@ export function createMap(node: HTMLElement, options: Options) {
   interactive = true;
   let location: L.CircleMarker | undefined;
   return {
-    editor: route
-      ? {
-          setPlacing,
-          route,
-          ...sceneIdeaLayer(
-            map,
-            () => placing,
-            ({ x, y, zoom }) =>
-              navigate(() => {
-                map.setView(coord([x, y]), zoom, { animate: false });
-                leaveRoomForGuide();
-              }),
-          ),
-        }
-      : null,
+    editor:
+      options.editor && route
+        ? {
+            setPlacing,
+            route,
+            ...options.editor.sceneIdeaLayer(
+              map,
+              () => placing,
+              ({ x, y, zoom }) =>
+                navigate(() => {
+                  map.setView(coord([x, y]), zoom, { animate: false });
+                  leaveRoomForGuide();
+                }),
+            ),
+          }
+        : null,
     locate: (point: number[] | null) => {
       location?.remove();
       location = undefined;

@@ -7,6 +7,8 @@ import airfield from "../src/data/gliders.json" with { type: "json" };
 // uses the optional custom view. Browser tests always open the public hash.
 /** @type {Record<string, {selector: string, width: number, offsetY?: number, view?: string, captureTime?: Date}>} */
 export const sceneShots = {
+  rundflug: { selector: ".sightseeing-plane", width: 78, captureTime: new Date(696500) },
+  silberschwarm: { selector: ".fish-shoal", width: 175, captureTime: new Date(720000) },
   "der-biber-sitzt-am-laengeren-hebel": {
     selector: 'canvas[data-route="der-biber-sitzt-am-laengeren-hebel"]',
     width: 558,

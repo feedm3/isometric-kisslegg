@@ -7,6 +7,7 @@ import { containsPoint, tileCoverage } from "./map-footprint";
 import { maskedSprites } from "./masked-sprites";
 import { modelPainter } from "./model-art";
 import { shadowedSprites } from "./shadowed-sprites";
+import { restoreRoadPoses } from "./sprite-poses";
 import { groundOrder, type StreetScene, type View } from "./street-sprites";
 import { streetView } from "./street-view";
 import {
@@ -19,6 +20,7 @@ import {
 
 type Patch = [string, number, number, number, number];
 type RoadIndex = {
+  poseColumns?: boolean;
   period: number;
   schedule: string;
   cell: number;
@@ -69,6 +71,7 @@ function decodePatch(buffer: ArrayBuffer, index: RoadIndex) {
   const headerSize = data.getUint32(0, true);
   const header: Header = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + headerSize)));
   const start = 4 + headerSize;
+  if (index.poseColumns) restoreRoadPoses(bytes, start, header.poses);
   const byCourse = new Map<string, Lane[]>();
   for (const lane of header.routes) {
     const group = byCourse.get(lane.course);

@@ -5,6 +5,7 @@ import { framePace, lowEndDevice } from "./frame-pace";
 import type { RegisteredActivity } from "./map-activities";
 import type { MapClock } from "./map-clock";
 import { checkMapRelease } from "./map-release";
+import type { AtlasTiles } from "./map-tiles";
 import { visibility } from "./scene-visibility";
 import type { StreetScene, View } from "./street-sprites";
 import { shareStreetView } from "./street-view";
@@ -39,6 +40,8 @@ export function streetLife(
     loading: false,
     failedLoad: false,
     hasError: false,
+    lifetime: undefined as AbortController | undefined,
+    expiry: undefined as number | undefined,
     retry: undefined as ReturnType<typeof setTimeout> | undefined,
     visible: false,
     paint: undefined as StreetScene | undefined,
@@ -79,6 +82,17 @@ export function streetLife(
   }
   const animatedScenes: Scene[] = [];
   const trafficScenes: Scene[] = [];
+  const crossings: Scene[] = [];
+  let approachTimer: number | undefined;
+  function checkApproaches() {
+    const elapsed = clock.seconds();
+    if (crossings.some((scene) => scene.approaching?.(elapsed, view) !== scene.visible))
+      requestSync();
+  }
+  function stopApproaches() {
+    window.clearInterval(approachTimer);
+    approachTimer = undefined;
+  }
   function reportVisibleError(scene: Scene) {
     // Different layers can share the same German message.
     reportFailure(
@@ -93,11 +107,28 @@ export function streetLife(
   }
   function failed(scene: Scene) {
     scene.paint?.hide?.();
+    scene.lifetime?.abort();
     scene.paint = undefined;
     scene.container.replaceChildren();
     scene.failedLoad = true;
     if (!scene.visible) scene.requested = false;
     setError(scene, scene.visible);
+  }
+  // A tour can visit hundreds of actors. Keep quick pans and pinch reversals
+  // warm, then drop decoded sheets and meshes for self-contained places.
+  // Rail handoffs, road patches and the follow camera own separate caches.
+  function leave(scene: Scene) {
+    scene.paint?.hide?.();
+    if (!scene.paint?.unloadable) return;
+    scene.expiry = window.setTimeout(() => {
+      scene.expiry = undefined;
+      if (scene.visible || signal.aborted) return;
+      scene.lifetime?.abort();
+      scene.lifetime = undefined;
+      scene.paint = undefined;
+      scene.requested = false;
+      scene.container.replaceChildren();
+    }, 24_000);
   }
   function loadFailed(scene: Scene) {
     // Give a transient download one recovery attempt while the visitor stays
@@ -226,6 +257,7 @@ export function streetLife(
     cameraFrame = 0;
     cameraDirty = false;
     if (document.hidden || signal.aborted) {
+      stopApproaches();
       clearTimeout(timer);
       timer = undefined;
       cancelAnimationFrame(trafficFrame);
@@ -250,7 +282,7 @@ export function streetLife(
     shareStreetView(view);
     const started = performance.now();
     const elapsed = clock.seconds();
-    animatedScenes.length = trafficScenes.length = 0;
+    animatedScenes.length = trafficScenes.length = crossings.length = 0;
     for (const scene of scenes) {
       const wasVisible = scene.visible;
       scene.visible =
@@ -259,15 +291,23 @@ export function streetLife(
           ([left, top, right, bottom]) =>
             right >= view.left && bottom >= view.top && left <= view.right && top <= view.bottom,
         );
+      if (scene.visible && scene.approaching) {
+        crossings.push(scene);
+        scene.visible = scene.approaching(elapsed, view);
+      }
       if (scene.hasError && wasVisible !== scene.visible) reportVisibleError(scene);
       if (scene.container.hidden === scene.visible) scene.container.hidden = !scene.visible;
       if (!scene.visible) {
-        if (wasVisible) scene.paint?.hide?.();
+        if (wasVisible) leave(scene);
         if (scene.failedLoad && !scene.loading) {
           scene.requested = false;
           setError(scene, false);
         }
         continue;
+      }
+      if (scene.expiry !== undefined) {
+        window.clearTimeout(scene.expiry);
+        scene.expiry = undefined;
       }
       // Full opacity stays unset: it would give the scene its own stacking
       // context and break the depth order with the traffic around it.
@@ -285,10 +325,12 @@ export function streetLife(
       clearTimeout(scene.retry);
       scene.retry = undefined;
       loading++;
+      const lifetime = new AbortController();
+      scene.lifetime = lifetime;
       scene
         .load(
           scene.container,
-          signal,
+          lifetime.signal,
           () => artworkReady(scene),
           (failed: boolean) => setError(scene, failed),
         )
@@ -298,7 +340,7 @@ export function streetLife(
           setError(scene, false);
           scene.paint = paint;
           if (scene.visible) artworkReady(scene);
-          else paint.hide?.();
+          else leave(scene);
         })
         .catch(() => {
           if (!signal.aborted) {
@@ -313,6 +355,10 @@ export function streetLife(
         });
     }
     settle();
+    // Test distant traffic only while the camera overlooks its route. Start
+    // its renderer ahead of arrival and release it after the last pass.
+    if (playing && crossings.length) approachTimer ??= window.setInterval(checkApproaches, 250);
+    else if (approachTimer !== undefined) stopApproaches();
     pane.style.visibility = scenes.some((scene) => scene.visible) ? "visible" : "hidden";
     if (playing && trafficScenes.length) {
       if (!trafficFrame) trafficFrame = requestAnimationFrame(tickTraffic);
@@ -350,11 +396,16 @@ export function streetLife(
   signal.addEventListener(
     "abort",
     () => {
+      stopApproaches();
       clearTimeout(timer);
       window.clearTimeout(previewTimer);
       cancelAnimationFrame(cameraFrame);
       cancelAnimationFrame(trafficFrame);
-      for (const scene of scenes) clearTimeout(scene.retry);
+      for (const scene of scenes) {
+        clearTimeout(scene.retry);
+        window.clearTimeout(scene.expiry);
+        scene.lifetime?.abort();
+      }
       shareStreetView(undefined);
       map
         .off("move", cameraMoved)
@@ -367,8 +418,20 @@ export function streetLife(
     { once: true },
   );
   sync();
-  return (value: boolean) => {
-    playing = value;
-    sync();
+  return {
+    motion(value: boolean) {
+      playing = value;
+      sync();
+    },
+    tap(point: L.LatLng, tiles: AtlasTiles) {
+      if (!playing || document.hidden || view.zooming) return;
+      const { x, y } = map.project(point, atlas.nativeZoom);
+      for (const scene of scenes) {
+        if (scene.visible && scene.paint?.tap?.(x, y, clock, view, tiles)) {
+          artworkReady(scene);
+          break;
+        }
+      }
+    },
   };
 }

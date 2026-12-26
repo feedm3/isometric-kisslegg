@@ -15,7 +15,7 @@ import station from "../data/station.json";
 import yard from "../data/vehicle-yard.json";
 import venues from "../data/venues/venue-views.json";
 import { arrival } from "./arrival";
-import { flockBounds, flockView } from "./bird-flight";
+import { flockApproaching, flockBounds, flockView } from "./bird-flight";
 import { flightSample } from "./glider-flight";
 import { residentJourney, type StoryAt, venueJourney } from "./journey";
 import { lazyLoop } from "./lazy-loop";
@@ -25,8 +25,14 @@ import { driveCamera } from "./resident-drives-camera";
 import type { DecorTile } from "./scene-decor";
 import { beaverInterview } from "./scene-guide";
 import { figureZoom, objectZoom, placeZoom, storyZoom, vehicleZoom } from "./scene-visibility";
+import {
+  planeApproaching,
+  sightseeingBounds,
+  sightseeingLandmark,
+  sightseeingPoint,
+} from "./sightseeing";
 import type { StationHandoff } from "./station";
-import type { StreetScene } from "./street-sprites";
+import type { StreetScene, View } from "./street-sprites";
 import { railBounds, trainMaskZoom, trains } from "./train-routes";
 
 export type MapActivity = {
@@ -34,6 +40,9 @@ export type MapActivity = {
   title: string;
   location: string;
   pointAt?: FollowPoint;
+  landmarkAt?: (elapsed: number) => string;
+  tapHint?: string;
+  highlightSpan?: number;
   // Seconds until a followed actor is back on the map, for the countdown.
   arrival?: (elapsed: number) => number;
   storyAt?: StoryAt;
@@ -55,11 +64,15 @@ export type MapActivity = {
   activeSeconds?: string;
   group?: "rail" | "flight" | "residents";
   // `around` is kept in view on a narrow screen, with the point in the centre.
-  view: { bounds: number[] } | { point: number[]; zoom: number; around?: number[] };
+  view:
+    | { bounds: number[] }
+    | { point: number[]; zoom: number; around?: number[]; reframeOnPick?: boolean };
 };
 
 type StreetLayer = {
   displayRate?: boolean;
+  // A long route may cross this viewport for only a few seconds per loop.
+  approaching?: (elapsed: number, view: View) => boolean;
   // Hands its actors to another layer at `minZoom`, so it must end there at once.
   handsOver?: boolean;
   load: (
@@ -398,6 +411,25 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       },
     })),
     {
+      id: "rundflug",
+      title: "Rundflug im Doppeldecker",
+      location: "Kißlegg von oben",
+      pointAt: sightseeingPoint,
+      landmarkAt: sightseeingLandmark,
+      highlightSpan: 49,
+      // Start with the landscape in view even after a close-up tap. The
+      // pilot crosses a phone's width in under a second at inspection zoom.
+      view: { point: region.points.palace, zoom: 3.25, reframeOnPick: true },
+      layer: {
+        load: async (pane) => (await import("./biplane")).biplane(pane),
+        displayRate: true,
+        approaching: planeApproaching,
+        minZoom: objectZoom(37),
+        bounds: sightseeingBounds,
+        error: "Der Doppeldecker konnte nicht geladen werden.",
+      },
+    },
+    {
       id: "parkfest",
       title: "Parkfest mit Livemusik",
       location: "Schlosspark",
@@ -731,6 +763,27 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       layer: roadLayer,
     },
     {
+      id: "silberschwarm",
+      ambient: true,
+      title: "Gold zwischen Silber",
+      location: "Fischschwarm im Zellersee",
+      tapHint: "Tipp neben die Fische.",
+      view: { point: [1399, 2348], zoom: 6 },
+      layer: {
+        load: async (pane, _signal, refresh) =>
+          (await import("./lake-life")).lakeLife(pane, refresh),
+        // The group is 12 native pixels across. Keep the individual fish
+        // distinguishable, and avoid a sub-pixel shimmer on a wide map.
+        minZoom: 3.25,
+        bounds: [
+          [820, 1450, 2000, 2910], // Zellersee
+          [-1800, -2500, 320, -290], // Obersee
+          [650, 5520, 1210, 6120], // Lautersee
+        ],
+        error: "Der Fischschwarm konnte nicht geladen werden.",
+      },
+    },
+    {
       id: "graugaense",
       ambient: true,
       title: "Graugänse im Formationsflug",
@@ -740,6 +793,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       layer: {
         load: async (pane) => (await import("./bird-flock")).birdFlock(pane),
         displayRate: true,
+        approaching: flockApproaching,
         minZoom: 1.5,
         bounds: flockBounds,
         error: "Die Graugänse konnten nicht geladen werden.",

@@ -16,6 +16,7 @@ type Cell = {
   light: HTMLCanvasElement;
   dark: HTMLCanvasElement;
   vertices: Float32Array;
+  mesh: ReturnType<typeof meshIndex> | undefined;
   ground: { offset: number; range: number; values: Uint8Array<ArrayBuffer> };
 };
 
@@ -26,6 +27,49 @@ async function unpack<T>(path: string, signal: AbortSignal): Promise<T> {
 }
 
 const vertexStride = 10;
+
+// A 512px cell covers 16 × 16 finest tiles. Keep just the first and last
+// relevant triangle per tile (2 KiB per populated cell). A contiguous draw
+// preserves the source order for overlapping faces at equal depth.
+export function meshIndex(vertices: Float32Array) {
+  const columns = 16;
+  const step = cellSize / columns;
+  const ranges = new Uint32Array(columns * columns * 2);
+  // Cover the whole projected triangle with a pixel of slack at seams.
+  const low = (a: number, b: number, c: number) =>
+    Math.max(0, Math.floor((Math.min(vertices[a], vertices[b], vertices[c]) - 1) / step));
+  const high = (a: number, b: number, c: number) =>
+    Math.min(columns - 1, Math.floor((Math.max(vertices[a], vertices[b], vertices[c]) + 1) / step));
+  for (let a = 0; a < vertices.length; a += vertexStride * 3) {
+    const b = a + vertexStride;
+    const c = b + vertexStride;
+    const left = low(a, b, c);
+    const top = low(a + 1, b + 1, c + 1);
+    const right = high(a, b, c);
+    const bottom = high(a + 1, b + 1, c + 1);
+    for (let y = top; y <= bottom; y++) {
+      for (let x = left; x <= right; x++) {
+        const i = (y * columns + x) * 2;
+        if (!ranges[i + 1]) ranges[i] = a / vertexStride;
+        ranges[i + 1] = a / vertexStride + 3;
+      }
+    }
+  }
+  // Zoom 4 and 5 tiles cover several complete rows and columns.
+  return (left: number, top: number, span: number) => {
+    let first = Infinity;
+    let end = 0;
+    for (let y = top / step; y < (top + span) / step; y++) {
+      for (let x = left / step; x < (left + span) / step; x++) {
+        const i = (y * columns + x) * 2;
+        if (!ranges[i + 1]) continue;
+        first = Math.min(first, ranges[i]);
+        end = Math.max(end, ranges[i + 1]);
+      }
+    }
+    return end ? { first, count: end - first } : undefined;
+  };
+}
 
 // Each instance scales one shared tree model to its observed crown dimensions.
 function writeTrees(vertices: Float32Array, start: number, trees: Crown[], models: TreeFace[][]) {
@@ -98,6 +142,7 @@ function decodeCell(
     light: lighting(1),
     dark: lighting(-1),
     vertices,
+    mesh: vertices.length ? meshIndex(vertices) : undefined,
     ground: { offset, range, values: Uint8Array.from(atob(values), (c) => c.charCodeAt(0)) },
   };
 }
@@ -266,6 +311,8 @@ function createPainter() {
   const draw = (cell: Cell, x: number, y: number, span: number, side: number) => {
     const { vertices, ground } = cell;
     if (gl.isContextLost()) throw Error("Survey context lost");
+    const range = cell.mesh?.(x, y, span);
+    if (!range) return;
     if (canvas.width !== side || canvas.height !== side) canvas.width = canvas.height = side;
     if (previous !== vertices) {
       gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
@@ -286,7 +333,7 @@ function createPainter() {
     gl.viewport(0, 0, side, side);
     gl.uniform3f(view, x, y, span);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.drawArrays(gl.TRIANGLES, 0, vertices.length / vertexStride);
+    gl.drawArrays(gl.TRIANGLES, range.first, range.count);
     if (gl.isContextLost()) throw Error("Survey context lost");
     return canvas;
   };

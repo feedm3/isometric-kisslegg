@@ -213,7 +213,10 @@ function SceneGuide({
       )}
       {expanded && !count && <p>Keine Treffer. Versuch einen anderen Suchbegriff.</p>}
       <ul className="scene-list" aria-label="Szenen">
-        {listed.filter(({ id }) => id === beaverInterview).map(row)}
+        {[beaverInterview, "rundflug"].map((id) => {
+          const scene = listed.find((item) => item.id === id);
+          return scene ? row(scene) : null;
+        })}
         {groups.map(({ id, name, Icon }) => {
           const members = listed.filter((activity) => activity.group === id);
           if (!members.length) return null;
@@ -237,7 +240,9 @@ function SceneGuide({
             </li>
           );
         })}
-        {listed.filter((activity) => !activity.group && activity.id !== beaverInterview).map(row)}
+        {listed
+          .filter(({ group, id }) => !group && id !== beaverInterview && id !== "rundflug")
+          .map(row)}
         {!term && activities.length > 0 && (
           <li className="scene-hint">
             {!expanded && (

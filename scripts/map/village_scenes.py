@@ -534,7 +534,7 @@ SCENES = [
     (
         "eisnase",
         "Eine Nase voll Erdbeereis",
-        "Dolomiti und Bar Linde",
+        "Eisdiele Dolomiti",
         ICE,
         6,
         ice_cream,
