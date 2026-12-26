@@ -204,7 +204,8 @@ uniform vec2 groundRange;
 uniform vec4 view;
 
 // Match scripts/map/facades.py. The low four bits select the material. The
-// other bits count roof courses, storeys and fittings, or half-metres of height.
+// other bits count roof courses, storeys and fittings, or encode wall height.
+// Gable roles 3 and 4 count 5 cm steps from the shared eave to the ridge.
 float inlayTone(float kind, float u, float v, float span) {
   if (kind == 21.0) {
     float r = length(2.0 * vec2(u, v) - 1.0);
@@ -318,10 +319,41 @@ vec3 hall(float n, bool entrance, float u, float z, float width) {
   return vec3(mod(u, 0.62) < 0.075 ? 0.94 : 1.0);
 }
 
+vec3 attic(bool timber, float rise, float u, float z, float width) {
+  float side = abs(u - width * 0.5);
+  float below = rise * (1.0 - 2.0 * side / width) - z;
+  if (below < 0.13) return vec3(0.55);
+  if (below < 0.28) return vec3(timber ? 0.78 : 0.86);
+  if (timber) {
+    if (z < 0.12) return vec3(0.70);
+    if (side < min(width * 0.14, 1.26) && z > 0.42 && z < min(1.43, rise * 0.52)) {
+      if (side < 0.07 || z < 0.52) return vec3(0.72);
+      return vec3(mod(side, 0.27) < 0.16 ? 0.46 : 0.78);
+    }
+    return vec3(mod(u, 0.38) < 0.06 ? 0.78 : 0.95);
+  }
+  float centre = 0.43 * rise;
+  float v = abs(z - centre);
+  if (rise < 2.575 || width < 5.295) {
+    float radius = length(vec2(side, v));
+    if (radius < 0.22) return vec3(0.33, 0.41, 0.42);
+    return vec3(radius < 0.34 ? 0.81 : 1.0);
+  }
+  if (width > 10.205 && rise > 3.175) side = abs(side - 1.0);
+  if (side < 0.57 && centre - z > 0.57 && centre - z < 0.68) return vec3(0.70);
+  if (side < 0.49 && v < 0.57) {
+    if (side > 0.385 || v > 0.49) return vec3(0.86);
+    if (side < 0.04 || abs(z - centre - 0.18) < 0.04) return vec3(0.91);
+    return z > centre - 0.33 ? vec3(0.36, 0.49, 0.59) : vec3(0.29, 0.39, 0.45);
+  }
+  return vec3(1.0);
+}
+
 vec3 facadeTint(float kind, float u, float z, float width) {
   float n = floor(kind / 16.0);
   float role = kind - n * 16.0;
   if (role <= 2.0) return vec3(roofTone(role, n, u, z, width));
+  if (role == 3.0 || role == 4.0) return attic(role == 4.0, n * 0.05, u, z, width);
   if (role == 6.0 || role == 7.0) return house(n, role == 7.0, u, z, width);
   if (role == 9.0 || role == 11.0) {
     float gate = min(width * 0.39, role == 9.0 ? 2.05 : 1.48);

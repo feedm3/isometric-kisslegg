@@ -48,6 +48,10 @@ class SurveyFaces(list):
         self.function = function
 
 
+def edge_key(a, b):
+    return tuple(sorted((a.tobytes(), b.tobytes())))
+
+
 class Layout:
     def __init__(self, seed, faces, base, top, role):
         from raster import A, B
@@ -61,14 +65,21 @@ class Layout:
         # Choose one broad, visible face. Project the top edge onto screen x
         # to favour the short end on garages and a wider elevation on barns.
         best = 0.0
+        eaves = set()
+        ends = []
         for kind, rings in faces:
-            if kind != 1 or len(rings) != 1 or len(rings[0]) < 4:
+            if kind != 1 or len(rings) != 1:
                 continue
             p = rings[0]
+            if len(p) < 4:
+                if len(p) == 3 and role in (6, 8):
+                    ends.append(p)
+                continue
             floor = p[p[:, 2] < base + 0.12]
             if len(floor) != 2:
                 continue
-            height = min(p[p[:, 2] >= base + 0.12, 2]) - base
+            upper = p[p[:, 2] >= base + 0.12]
+            height = min(upper[:, 2]) - base
             width = round(math.hypot(*(floor[1, :2] - floor[0, :2])), 2)
             if width < 2.2 or height < 2.15:
                 continue
@@ -91,6 +102,13 @@ class Layout:
                 if role == 8 and levels >= 7 and height > levels / 2 + 1.05:
                     levels += 16  # A full ventilation band fits below the eaves.
             self.sides[key] = (role + 16 * (levels + 32 * shutters + 64 * boxes), width)
+            if len(upper) == 2 and role in (6, 8) and 4 <= width <= 28:
+                a, b = upper
+                if (
+                    abs(a[2] - b[2]) <= 0.05
+                    and abs(math.hypot(*(a[:2] - b[:2])) - width) < 0.02
+                ):
+                    eaves.add(edge_key(a, b))
             if width < (4.8 if role in (6, 14) else 3.1):
                 continue
             # The signed projected area also handles cyclically rotated rings.
@@ -104,6 +122,23 @@ class Layout:
             if score > best:
                 best = score
                 self.entrance = key
+        # LoD2 often splits a plain gable from its wall. Match the entire
+        # shared edge in 3D so short returns and roof intersections stay bare.
+        for p in ends:
+            a, b, peak = p[p[:, 2].argsort()]
+            if edge_key(a, b) not in eaves:
+                continue
+            rise = peak[2] - (a[2] + b[2]) / 2
+            if (
+                not 1.8 <= rise < 8
+                or math.hypot(*(peak[:2] - (a[:2] + b[:2]) / 2)) > 0.15
+            ):
+                continue
+            width = round(math.hypot(*(a[:2] - b[:2])), 2)
+            self.sides[p.tobytes()] = (
+                round(rise * 20) * 16 + (4 if role == 8 else 3),
+                width,
+            )
 
     def style(self, points):
         key = points.tobytes()
@@ -286,12 +321,50 @@ def hall(n, entrance, u, z, width):
 
 
 @njit(cache=True)
+def attic(timber, rise, u, z, width):
+    side = abs(u - width * 0.5)
+    below = rise * (1 - 2 * side / width) - z
+    if below < 0.13:
+        return grey(0.55)
+    if below < 0.28:
+        return grey(0.78 if timber else 0.86)
+    if timber:
+        if z < 0.12:
+            return grey(0.7)
+        if side < min(width * 0.14, 1.26) and 0.42 < z < min(1.43, rise * 0.52):
+            if side < 0.07 or z < 0.52:
+                return grey(0.72)
+            return grey(0.46 if side % 0.27 < 0.16 else 0.78)
+        return grey(0.78 if u % 0.38 < 0.06 else 0.95)
+    centre = 0.43 * rise
+    v = abs(z - centre)
+    if rise < 2.575 or width < 5.295:
+        radius = math.hypot(side, v)
+        if radius < 0.22:
+            return (0.33, 0.41, 0.42)
+        return grey(0.81 if radius < 0.34 else 1.0)
+    if width > 10.205 and rise > 3.175:
+        side = abs(side - 1.0)
+    if side < 0.57 and 0.57 < centre - z < 0.68:
+        return grey(0.7)
+    if side < 0.49 and v < 0.57:
+        if side > 0.385 or v > 0.49:
+            return grey(0.86)
+        if side < 0.04 or abs(z - centre - 0.18) < 0.04:
+            return grey(0.91)
+        return (0.36, 0.49, 0.59) if z > centre - 0.33 else (0.29, 0.39, 0.45)
+    return grey(1.0)
+
+
+@njit(cache=True)
 def paint(kind, u, z, width):
     """RGB multipliers in local metres. Keep in sync with regional-geometry.ts."""
     role = kind % 16
     n = kind // 16
     if role <= 2:
         return grey(roof_tone(role, n, u, z, width))
+    if role == 3 or role == 4:
+        return attic(role == 4, n * 0.05, u, z, width)
     if role == 6 or role == 7:
         return house(n, role == 7, u, z, width)
     if role == 9 or role == 11:

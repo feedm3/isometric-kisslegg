@@ -122,6 +122,51 @@ test("light and dark field rows at Straßburg remain distinct on a phone", async
   });
 });
 
+test("Straßburg dormers have glazed fronts, flashing and a raised cover", async ({ page }) => {
+  const detail = await sampleTile(page, 2418, 4183, {
+    face: [2424.7812, 4187.5938],
+    glass: [2424.7188, 4186.7812],
+    step: [2425.4688, 4185.3438],
+    cover: [2412.8438, 4181.0938],
+  });
+  await detail.toEqual({
+    face: rgb(66, 89, 101),
+    glass: rgb(113, 147, 158),
+    step: rgb(88, 98, 101),
+    cover: rgb(162, 175, 172),
+  });
+});
+
+test("the attic glazing and sill sit below the Burgermoos gable", async ({ page }) => {
+  const detail = await sampleTile(page, -4907, 4719, {
+    attic: [-4902.3438, 4717.0938],
+    divider: [-4903.1562, 4716.3438],
+    sill: [-4902.4062, 4718.7188],
+    trim: [-4907.0938, 4706.5312],
+  });
+  await detail.toEqual({
+    attic: rgb(78, 106, 119),
+    divider: rgb(199, 198, 184),
+    sill: rgb(153, 152, 141),
+    trim: rgb(120, 120, 111),
+  });
+});
+
+test("two chimney tops stand above the roof at Bachmühle", async ({ page }) => {
+  const detail = await sampleTile(page, 1125, 9435, {
+    opening: [1124.5312, 9434.8438],
+    brick: [1125.1562, 9437.4688],
+    flank: [1123.6562, 9437.3438],
+    rim: [1144.7188, 9436.0938],
+  });
+  await detail.toEqual({
+    opening: rgb(68, 72, 73),
+    brick: rgb(162, 125, 95),
+    flank: rgb(182, 140, 107),
+    rim: rgb(225, 220, 203),
+  });
+});
+
 // Allow minor rounding of the packed colour and framebuffer conversion.
 function rgb(...values: number[]) {
   return values.map((value) => expect.closeTo(value, -1));

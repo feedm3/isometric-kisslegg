@@ -55,9 +55,37 @@ seams. See the [scale checks](landscape-detail.md) for the illustration.
 
 All wall detail uses the original triangles. The [regional shader](regional-houses.md)
 and offline rasterizer share the wall coordinates, material code and width.
-No extra texture requests, animation work or picking geometry are needed.
-After changing the painter, update both renderers, run
-`.venv/bin/python -m unittest discover -s scripts/map -p 'test_facades.py'`,
-and [regenerate the scenery tiers](rendering.md). Numba caches imported
-functions inside compiled callers. Use a fresh `NUMBA_CACHE_DIR` when testing
-changes to the tone function alone.
+
+## Pitched ends
+
+The survey often separates a triangular end from the wall below. Match both
+ends of its base to the same complete upper edge in three dimensions. Allow
+5 cm of difference in eave height and 15 cm of lateral ridge offset. Use
+only fitted house or farm walls 4–28 m wide with a rise of 1.8 to under 8 m.
+Leave unsplit walls and partial matches alone.
+
+Within the camera outline, 555 matching triangles have their projected
+centre inside the map. Of these, 279 face the viewer. Requiring a dot
+product of at least 0.18 between the unit normal and the camera direction
+leaves 253 clear viewing angles on 248 buildings, before testing trees
+or other obstructions. These comprise 101 single windows, 49 pairs,
+39 round openings and 64 timber vents. The openings are illustrations.
+
+In the regional mesh, material roles 3 and 4 above code 21 carry the
+rise in 5 cm units. The lower eave is the height origin. This reuses the
+existing triangle, with no extra vertices, textures or requests.
+The 0.98 × 1.14 m frame is 3.41 px high at zoom 3 and 27.3 px at zoom 6,
+compared with 5.39 and 43.1 px for an adult. The round opening has a 44 cm
+diameter. The 13 cm strip under the roof edge and 8 cm mullions are
+emphasised to remain legible. Inspect `?view=-4907,4719,6` for the
+plastered end and `?view=1030,6255,6` for a timber vent.
+
+After changing the painter, update both renderers and
+[regenerate the scenery tiers](rendering.md). Numba caches imported
+functions inside compiled callers. Use a fresh `NUMBA_CACHE_DIR` for the
+rebuild so an older `raster.triangle` cannot silently paint plain gables.
+Run the painter checks in a disposable cache.
+
+```sh
+pnpm review:run sh -c 'NUMBA_CACHE_DIR="$ATLAS_REVIEW_DIR" .venv/bin/python -m unittest discover -s scripts/map -p test_facades.py'
+```

@@ -127,6 +127,9 @@ def scenery(terrain, models, trees, scene, density, rect):
     plant.stock()
     administration(rgb, depth, (l, t), density, 7.7)  # Surveyed base of the office.
     mask = np.any(old != rgb, axis=2)
+    # The lossless base sheet preserves RGB even under transparent pixels.
+    # Don't encode the surrounding scenery a second time.
+    rgb[~mask] = 0
     return Image.fromarray(np.dstack((rgb, mask.astype(np.uint8) * 255))), depth
 
 

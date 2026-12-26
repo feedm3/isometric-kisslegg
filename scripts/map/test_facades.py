@@ -79,3 +79,37 @@ class Facades(unittest.TestCase):
         self.assertGreater(box[0], box[1] + 30)
         self.assertGreater(wall(1.65, 1.17)[0], box[0])
         self.assertLess(wall(4.95, 0.73)[0], box[0] - 25)
+
+    def test_only_a_full_shared_eave_receives_an_attic_window(self):
+        wall = front(8, 6)
+        upper = np.array([[8, 0, 6], [4, 0, 9], [0, 0, 6]], float)
+
+        def sample(width, triangle, use="31001_1010"):
+            faces = SurveyFaces([(1, [triangle]), (1, [front(width, 6)])], use)
+            depth = np.full((480, 700), -1.0, np.float32)
+            image = np.zeros((*depth.shape, 3), np.uint8)
+            draw_buildings(
+                image, depth, [(3, faces, 0.0, 9.0)], offset=(2048, 1480), density=8
+            )
+
+            def pixel(x, z):
+                px, py = project(x, 0, z)
+                return image[int((py - 1480) * 8), int((px - 2048) * 8)].astype(int)
+
+            return pixel, depth
+
+        paint, depth = sample(8, upper)
+        plain, original = sample(8, upper, "31001_2523")
+        np.testing.assert_array_equal(depth, original)
+        self.assertLess(paint(3.75, 7.2)[0], paint(3, 7.2)[0] * 0.6)
+        self.assertGreater(paint(4, 7.2)[0], paint(3.75, 7.2)[0] * 1.7)
+        self.assertTrue(np.all(plain(3.75, 7.2) > paint(3.75, 7.2)))
+        for width, triangle in [
+            (9, upper),
+            (8, upper + np.array([0.3, 0, 0])),
+            (8, np.array([wall[0], [5.3, 0, 9], wall[1]])),
+        ]:
+            fragment, _ = sample(width, triangle)
+            np.testing.assert_array_equal(fragment(3.75, 7.2), fragment(3, 7.2))
+        timber, _ = sample(8, upper, "31001_2721")
+        self.assertLess(timber(3.65, 7.19)[0], timber(3.51, 7.19)[0] * 0.8)

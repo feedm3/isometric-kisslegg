@@ -166,6 +166,14 @@ and the zero-based roof face. The roof edges align the two source editions.
 The grid is an illustration of the visible spacing. Module counts and electrical
 specifications have not been independently verified.
 
+The [smaller roof fittings](roof-observations.md#small-roof-fittings) use
+the same projection and survey datum. Ground shadows, sprite bounds, depth
+masks, town images and regional geometry share the raised models. Regenerate
+both the scenery and the moving-object masks after changing a fitting.
+Run `.venv/bin/python scripts/map/footprint.py` last to refresh the mist
+and camera contour from the published geometry.
+The [gable artwork](facades.md#pitched-ends) stays on the LoD2 triangles.
+
 The LoD2 survey supplies detailed roof and wall geometry. The October 2026
 ALKIS Hausumringe edition also covers newer construction. Run
 `.venv/bin/python scripts/map/cadastre.py` before rebuilding the two maps

@@ -7,7 +7,7 @@ import numpy as np
 import street_scene
 from bikepark import park_geometry
 from detail_zoom import WEBP_QUALITY
-from landscape import draw_buildings
+from landscape import draw_buildings, model_points
 from PIL import Image
 from raster import HEIGHT, TOWN_MARGIN, WIDTH, draw_face, project
 from region import Scene
@@ -91,7 +91,7 @@ def main():
         faces.add(bounds, (points, indices, color, *style))
 
     def building(model):
-        points = np.vstack([rings[0] for _, rings in model[1]])
+        points = model_points(model)
         x, y = project(*points.T)
         if any(
             cell in selected

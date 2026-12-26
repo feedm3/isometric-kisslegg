@@ -19,6 +19,7 @@ import numpy as np
 import old_castle
 import palace
 import road_details
+import roof_fixtures
 import site_surfaces
 import wetlands
 from PIL import Image, ImageDraw, ImageFilter
@@ -223,7 +224,11 @@ def shadow_faces(model):
             for p, _, kind, *_ in gartenstrasse.faces(model[0], model[2])
             if kind == 2 or np.ptp(p[:, 2]) == 0
         ]
-    return old_castle.shadow_roofs() if model[0] == old_castle.SEED else model[1]
+    if model[0] == old_castle.SEED:
+        return old_castle.shadow_roofs()
+    if model[0] in roof_fixtures.register():
+        return [*model[1], *roof_fixtures.shadow_faces(model)]
+    return model[1]
 
 
 def model_points(model):
@@ -233,6 +238,7 @@ def model_points(model):
     if model[0] == old_castle.SEED:
         return np.vstack([face[0] for face in old_castle.castle_faces()])
     points = [rings[0] for _, rings in model[1]]
+    points.extend(fixture.top for fixture in roof_fixtures.structures(model))
     if model[0] == palace.SEED:
         palace.fittings(lambda _color, vertices: points.append(vertices))
     return np.vstack(points)
@@ -352,6 +358,7 @@ def draw_buildings(rgb, depth, models, offset=(0, 0), density=1, emit=draw_face)
         observations = iter(assignments().get(str(seed), ()))
         panels = array_meshes().get(seed) or observed_meshes().get(seed)
         layout = facades.layout(seed, faces, base, top)
+        fittings = roof_fixtures.register().get(seed, {})
         roof_index = -1
         for kind, rings in faces:
             if kind == 2:
@@ -380,6 +387,8 @@ def draw_buildings(rgb, depth, models, offset=(0, 0), density=1, emit=draw_face)
                 kind = 4 if p[:, 2].max() > 35 else 3
                 col = np.array([246, 232, 203])
             paint, origin = kind, base
+            if kind > 21 and kind % 16 in (3, 4):
+                origin = float(p[:, 2].min())
             lid = None
             if kind == 2 and seed not in (palace.SEED, 3516320319):
                 use = getattr(faces, "function", "")
@@ -435,6 +444,15 @@ def draw_buildings(rgb, depth, models, offset=(0, 0), density=1, emit=draw_face)
                     emit(
                         rgb, depth, points, triangles, tint * light, code,
                         rows, cols, offset=offset, density=density,
+                    )
+
+                for points, triangles, tint in roof_fixtures.fitted(
+                    fittings.get(roof_index, ()), p[0], normal, rings
+                ):
+                    emit(
+                        rgb, depth, points, triangles,
+                        col * light * 0.71 if tint is None else np.asarray(tint, dtype=float),
+                        offset=offset, density=density,
                     )
 
         if seed == palace.SEED:

@@ -5,6 +5,7 @@ import math
 from functools import cache
 
 import numpy as np
+from facades import SurveyFaces
 from PIL import Image, ImageDraw, ImageFont
 from raster import draw_face
 
@@ -19,7 +20,12 @@ def retained_faces(model):
         return []
     if seed == SILO_HALL:
         # Keep the long east wing. The high west end is the mixing plant.
-        faces = [(kind, rings) for kind, rings in faces if rings[0][:, 0].max() > 30]
+        # Preserve its industrial cladding and standing seam roof. Losing the
+        # survey use here repaints the unedited wing in the transparent overlay.
+        faces = SurveyFaces(
+            [(kind, rings) for kind, rings in faces if rings[0][:, 0].max() > 30],
+            faces.function,
+        )
     return [(seed, faces, base, top)]
 
 

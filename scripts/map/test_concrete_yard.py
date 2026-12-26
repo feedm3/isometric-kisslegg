@@ -7,6 +7,7 @@ import unittest
 import cv2
 import numpy as np
 from authored_traffic import RELATIVE_ANCHOR_ERROR
+from concrete_plant import SILO_HALL, retained_faces
 from concrete_yard import (
     CREW,
     CYCLE,
@@ -17,6 +18,8 @@ from concrete_yard import (
     journey,
     mixer_journey,
 )
+from facades import SurveyFaces
+from landscape import draw_buildings
 from PIL import Image
 from pose_stream import read_poses
 from raster import project
@@ -26,6 +29,25 @@ from sources import OSM, ROOT
 
 
 class MixerJourney(unittest.TestCase):
+    def test_tower_cutout_leaves_the_east_wing_unchanged(self):
+        wing = np.array([[32, 0, 5], [44, 0, 5], [44, 6, 8], [32, 6, 8]])
+        tower = wing - [26, 0, 0]
+        faces = SurveyFaces([(2, [wing]), (2, [tower])], "31001_2112")
+        model = (SILO_HALL, faces, 0, 8)
+
+        def materials(models):
+            result = []
+
+            def collect(_rgb, _depth, p, _indices, tint, kind, *args, **kwargs):
+                result.append((p.tobytes(), tint.tolist(), kind))
+
+            draw_buildings(None, None, models, emit=collect)
+            return result
+
+        original = materials([model])
+        self.assertEqual(len(original), 2)
+        self.assertEqual(materials(retained_faces(model)), original[:1])
+
     def test_workers_have_no_detached_hands_during_inspection_or_walking(self):
         poses = read_poses(OUT / "actors.bin")
         codes = np.fromfile(OUT / "models/frames.bin", dtype="<i2")

@@ -5,6 +5,7 @@ from functools import cache
 
 import numpy as np
 from roof_arrays import TRIANGLES
+from roof_fixtures import register
 from roof_materials import source_editions
 from sources import ROOT
 
@@ -22,6 +23,13 @@ def catalogue():
     result = {(seed, face): fields for seed, face, _, _, fields in checks}
     if len(result) != len(checks):
         raise ValueError("Repeated roof observation")
+    for seed, planes in register().items():
+        for face, items in planes.items():
+            if (seed, face) in result:
+                raise ValueError(f"Duplicate roof insert {seed}/{face}")
+            fields = [r for r in items if r[0] in ("blue", "pale")]
+            if fields:
+                result[seed, face] = fields
     return result
 
 

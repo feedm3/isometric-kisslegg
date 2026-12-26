@@ -330,6 +330,10 @@ The [garden cover](data/garden-cover.json.gz) combines LGL DOP20 colour
 samples, RGBI vegetation, nDOM1 and roof outlines with the OSM exclusions
 above. The [roof field register](data/roof-inlays.json) records contrasts
 observed in LGL DOP20 RGB at 20 cm per pixel on 26 December 2026.
+The [roof fittings](data/roof-fixtures.json) use 31 further crops of that
+service and the pinned LGL LoD2 roof planes. Centres and simplified outlines
+follow visible contrasts. Heights, glazing, trim and gable openings are
+illustrative. See the [survey and scale notes](docs/roof-observations.md#small-roof-fittings).
 The [landscape detail](docs/landscape-detail.md) includes simplified
 planting, pond edges, parking rows, yards and field variations. Riding
 grounds and sports markings use the OSM pitch outlines and DOP20 checks.

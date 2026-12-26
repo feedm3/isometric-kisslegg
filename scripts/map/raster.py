@@ -58,7 +58,12 @@ def inlay_tone(kind, u, v, span):
 
 @njit(cache=True)
 def triangle(rgb, depth, v, color, kind=0, base=0.0, phase=0.0, rows=(0.0, 0.0, 0.0)):
-    # v columns: screen x, screen y, world height, metres along the wall or roof
+    """Paint vertices in screen x, screen y, world height and local metres.
+
+    On fitted walls phase holds the width. The height origin is the eave for
+    a separate gable triangle and the building base for the wall below it.
+    Inlays 19–21 use normalised coordinates and leave roof depth intact.
+    """
     x0, y0, z0, u0 = v[0]
     x1, y1, z1, u1 = v[1]
     x2, y2, z2, u2 = v[2]
