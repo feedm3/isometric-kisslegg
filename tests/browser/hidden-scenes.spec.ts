@@ -8,6 +8,25 @@ import { expectSameView, renderedView } from "./map-view";
 const activities = mapActivities(sceneBounds).filter((a) => !a.minor);
 const tips = { name: "Geheimtipps", exact: true };
 
+test("the guide explains the choice and opens tips without scrolling", async ({ page }) => {
+  await page.goto("/");
+  const guide = page.getByRole("complementary");
+  const toggle = guide.getByRole("button", tips);
+  const hint = guide.getByText("Finde versteckte Szenen selbst oder decke sie hier auf.");
+  await toggle.scrollIntoViewIfNeeded();
+  await expect(hint).toBeInViewport({ ratio: 1 });
+  await expect(toggle).toHaveAccessibleDescription(await hint.innerText());
+  const top = await toggle.evaluate((el) => el.getBoundingClientRect().top);
+  expect(await hint.evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(top);
+  const position = await guide.evaluate((el) => el.scrollTop);
+  expect(position).toBeGreaterThan(0);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(guide.getByText("Saurier im Wald")).toBeAttached();
+  expect(await guide.evaluate((el) => el.scrollTop)).toBe(position);
+  expect(await toggle.evaluate((el) => el.getBoundingClientRect().top)).toBe(top);
+});
+
 test("the sidebar reveals more scenes without moving the map and remembers both choices", async ({
   page,
   context,

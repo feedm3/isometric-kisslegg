@@ -151,10 +151,15 @@ test("the phone drawer reveals hidden scenes in place and lets visitors pick a s
   await page.getByRole("button", { name: "Entdecken", exact: true }).tap();
   const drawer = page.getByRole("complementary");
   const tips = drawer.getByRole("button", { name: "Geheimtipps" });
+  await tips.scrollIntoViewIfNeeded();
+  const position = await drawer.evaluate((el) => el.scrollTop);
+  expect(position).toBeGreaterThan(0);
   await tips.tap();
-  await expect(tips).toBeInViewport();
+  await expect(tips).toBeInViewport({ ratio: 1 });
   await expect(tips).toHaveAttribute("aria-expanded", "true");
+  expect(await drawer.evaluate((el) => el.scrollTop)).toBe(position);
   const first = drawer.getByRole("button", { name: /Alle mal lächeln/ });
+  await first.scrollIntoViewIfNeeded();
   await expect(first).toBeInViewport({ ratio: 1 });
   const box = await drawer.locator(".guide-top").boundingBox();
   if (!box) throw Error("Missing guide heading");

@@ -64,7 +64,9 @@ game at Am Sonnenbühl and a lakeside picnic by the Zellersee.
 <details>
 <summary>Complete guide (spoiler)</summary>
 
-Choose **Geheimtipps** at the bottom of the list to see more scenes.
+The short note above **Geheimtipps** at the bottom of the list offers a
+choice. Find the hidden scenes on the map yourself or expand the list to
+reveal them. Opening it keeps your scroll position in the guide.
 In **Alle**, these follow the same three themes as the tabs. Pick a theme
 to see only its tips. For example, look under **Natur** for the flock of
 geese or the calf by the tracks, **Dorfleben** for the toy duck and

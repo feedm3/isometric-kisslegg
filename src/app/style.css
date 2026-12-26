@@ -745,6 +745,14 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
 .scene-tips {
   border-top: 1px solid var(--line);
 }
+.scene-tips > p {
+  margin: 0;
+  padding: 12px 6px 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+  text-wrap: pretty;
+}
 .scene-tips > button {
   display: flex;
   align-items: center;
@@ -752,9 +760,9 @@ canvas:is([data-map-activity], [data-map-actor]):focus-visible {
   padding: 10px 6px;
   min-height: 46px;
   width: 100%;
-  color: var(--muted);
+  color: var(--green);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
 }
 .scene-tips h3 {
   color: var(--green);

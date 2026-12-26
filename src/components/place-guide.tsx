@@ -13,7 +13,6 @@ import {
   TrainFront,
 } from "lucide-react";
 import { memo, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import type { MapActivity } from "../lib/map-activities";
 import { mapAsset } from "../lib/map-asset";
 import type { Tracking } from "../lib/map-follow";
@@ -208,13 +207,12 @@ function SceneGuide({
         })}
         {activities.length > 0 && (
           <li className="scene-tips">
+            <p id="scene-tips-hint">Finde versteckte Szenen selbst oder decke sie hier auf.</p>
             <button
               type="button"
+              aria-describedby="scene-tips-hint"
               aria-expanded={expanded}
-              onClick={(event) => {
-                flushSync(() => onExpand(!expanded));
-                event.currentTarget.scrollIntoView({ block: "start" });
-              }}
+              onClick={() => onExpand(!expanded)}
             >
               Geheimtipps
               <ChevronDown size={16} aria-hidden="true" />
