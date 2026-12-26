@@ -457,20 +457,24 @@ painted tiles continue to display their 2D copy. Leaving the regional detail
 view releases the buffers and scratch context. An unavailable GPU or failed
 pack resolves to the existing signed regional raster parent.
 
-The opening view paints as soon as the geometry arrives. After the first
-pan, tile zoom change, key or touch, tiles take turns copying the WebGL canvas
-to 2D. This gives the browser a chance to process input between copies.
-The next timer starts before the copy. A cancelled tile skips its turn.
-Downloads and shared cell decoding stay in parallel.
+While the first survey cell downloads, the painter draws a triangle to a
+one-pixel WebGL canvas and copies that pixel to a scratch texture. This
+prepares the shader and antialiasing even when the map opens on grass.
+The first visible mesh replaces both uploads and clears the resized canvas.
+Draw and copy must happen in the same turn because WebGL can discard the
+scratch buffer between frames.
 
-An open field can fill the screen without a single tree or building. If no
-mesh has drawn by the next frame, the painter draws a triangle to a one-pixel
-WebGL canvas and copies that pixel to a scratch texture. This lets the driver prepare the shader and
-antialiasing while the visitor looks at the field. There is no CPU readback
-or new download. The first visible mesh replaces the texture and vertices,
-resizes the canvas to the tile and clears it before drawing. A view starting
-with a visible mesh goes directly to that draw. The same rules apply after
-context recovery.
+On WebGL 2 the painter polls a GPU fence once per frame with zero timeout.
+Ground-only tiles can finish immediately. A tile with a mesh can paint
+its ground, then wait for the fence before copying the mesh into that same
+tile. An unloaded tile releases its canvas even during this wait. The wait
+ends after 600 ms at the latest, on a failed fence or when the painter
+closes. WebGL 1 skips the fence. Recovery uses the same preparation.
+
+During preparation and after the first pan, tile zoom change, key or touch,
+the affected tiles take turns painting. This gives the browser a chance to
+process input between copies. The next timer starts before the copy. A
+cancelled tile skips its turn. Downloads and shared decoding stay in parallel.
 
 Every ground path carries four inclusive indices in a 16-bit integer.
 Read left, top, right and bottom from the low nibble upwards, in 32-pixel

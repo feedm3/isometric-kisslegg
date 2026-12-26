@@ -161,22 +161,23 @@ test("open grass prepares the GPU before the first pan to a tree", async ({ page
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(() => {
     const drawn = new WeakSet();
-    const gl = WebGLRenderingContext.prototype;
-    gl.drawArrays = new Proxy(gl.drawArrays, {
-      apply(target, context, args) {
-        drawn.add(context.canvas);
-        return Reflect.apply(target, context, args);
-      },
-    });
-    gl.copyTexSubImage2D = new Proxy(gl.copyTexSubImage2D, {
-      apply(target, context, args) {
-        const result = Reflect.apply(target, context, args);
-        if (drawn.has(context.canvas)) {
-          performance.mark("prepared", { detail: [args[6], args[7], context.getError()] });
-        }
-        return result;
-      },
-    });
+    for (const gl of [WebGLRenderingContext.prototype, WebGL2RenderingContext.prototype]) {
+      gl.drawArrays = new Proxy(gl.drawArrays, {
+        apply(target, context, args) {
+          drawn.add(context.canvas);
+          return Reflect.apply(target, context, args);
+        },
+      });
+      gl.copyTexSubImage2D = new Proxy(gl.copyTexSubImage2D, {
+        apply(target, context, args) {
+          const result = Reflect.apply(target, context, args);
+          if (drawn.has(context.canvas)) {
+            performance.mark("prepared", { detail: [args[6], args[7], context.getError()] });
+          }
+          return result;
+        },
+      });
+    }
     const ctx = CanvasRenderingContext2D.prototype;
     ctx.drawImage = new Proxy(ctx.drawImage, {
       apply(target, context, args) {
@@ -206,6 +207,122 @@ test("open grass prepares the GPU before the first pan to a tree", async ({ page
   }
 });
 
+for (const mode of [
+  "WebGL 1 only",
+  "a failed WebGL 2 shader",
+  "a stalled WebGL 2 fence",
+  "a recovered WebGL 2 context",
+]) {
+  test(`the first village still paints its buildings with ${mode}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const failed = mode === "a failed WebGL 2 shader";
+    const legacy = failed || mode === "WebGL 1 only";
+    const recover = mode === "a recovered WebGL 2 context";
+    if (recover) {
+      // Exercise two successful fence polls without racing the driver's
+      // fallback timer on a busy runner. The stalled case uses real time.
+      await page.clock.install({ time: new Date(-1000) });
+      await page.clock.pauseAt(new Date(0));
+    }
+    await page.addInitScript(
+      ({ legacy, failed, recover }) => {
+        const canvases = new WeakSet();
+        const released = new WeakSet();
+        const gpuEvents: string[] = [];
+        Object.assign(window, { gpuEvents });
+        let lost = false;
+        if (failed) {
+          const gl = WebGL2RenderingContext.prototype;
+          gl.getProgramParameter = new Proxy(gl.getProgramParameter, {
+            apply(target, context, args) {
+              if (args[1] !== context.LINK_STATUS) return Reflect.apply(target, context, args);
+              gpuEvents.push("failed");
+              return false;
+            },
+          });
+        } else if (legacy) {
+          const canvas = HTMLCanvasElement.prototype;
+          canvas.getContext = new Proxy(canvas.getContext, {
+            apply(target, context, args) {
+              if (args[0] === "webgl2") return null;
+              return Reflect.apply(target, context, args);
+            },
+          });
+        } else {
+          const gl = WebGL2RenderingContext.prototype;
+          const polls = new WeakSet();
+          gl.clientWaitSync = function (_sync, _flags, timeout) {
+            gpuEvents.push(timeout === 0 ? "poll" : "blocked");
+            if (recover && polls.has(this)) {
+              gpuEvents.push("ready");
+              return this.CONDITION_SATISFIED;
+            }
+            polls.add(this);
+            return this.TIMEOUT_EXPIRED;
+          };
+          gl.deleteSync = new Proxy(gl.deleteSync, {
+            apply(target, context, args) {
+              gpuEvents.push("released");
+              released.add(context);
+              return Reflect.apply(target, context, args);
+            },
+          });
+        }
+        const gl = legacy ? WebGLRenderingContext.prototype : WebGL2RenderingContext.prototype;
+        gl.drawArrays = new Proxy(gl.drawArrays, {
+          apply(target, context, args) {
+            if (context.drawingBufferWidth > 1) {
+              if (!legacy && !released.has(context)) gpuEvents.push("premature");
+              if (recover && !lost) {
+                lost = true;
+                context.getExtension("WEBGL_lose_context").loseContext();
+                gpuEvents.push("lost");
+                return;
+              }
+            }
+            const result = Reflect.apply(target, context, args);
+            if (context.drawingBufferWidth > 1 && args[2] > 0 && !context.getError())
+              canvases.add(context.canvas);
+            return result;
+          },
+        });
+        const ctx = CanvasRenderingContext2D.prototype;
+        ctx.drawImage = new Proxy(ctx.drawImage, {
+          apply(target, context, args) {
+            const result = Reflect.apply(target, context, args);
+            if (canvases.has(args[0])) context.canvas.dataset.mesh = "true";
+            return result;
+          },
+        });
+      },
+      { legacy, failed, recover },
+    );
+    // Both empty and occupied tiles are visible. A painted road alone
+    // would mask a permanently pending draw of the houses next to it.
+    await page.goto("/?view=6995,2954,6");
+    const tiles = page.locator(".leaflet-tile-loaded canvas.regional-detail");
+    if (recover) {
+      await expect(tiles.first()).toBeVisible();
+      await page.clock.runFor(180);
+    }
+    await expect(tiles.and(page.locator("[data-mesh]")).first()).toBeVisible();
+    const marks = await page.evaluate(
+      () => (window as unknown as { gpuEvents: string[] }).gpuEvents,
+    );
+    if (failed) expect(marks).toContain("failed");
+    if (!legacy) {
+      expect(marks).toContain("poll");
+      expect(marks).not.toContain("blocked");
+      expect(marks).not.toContain("premature");
+      expect(marks.filter((m) => m === "released")).toHaveLength(recover ? 2 : 1);
+      if (recover) {
+        expect(marks).toContain("lost");
+        expect(marks.filter((m) => m === "ready")).toHaveLength(2);
+      }
+    }
+  });
+}
+
 for (const gesture of ["touch", "wheel"]) {
   test(`a rural ${gesture} leaves time for input between new tiles`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -217,6 +334,7 @@ for (const gesture of ["touch", "wheel"]) {
     const tiles = map.locator(".leaflet-tile-loaded canvas.regional-detail");
     await expect(tiles.first()).toBeVisible();
     await page.waitForLoadState("networkidle");
+    await expect(map.locator(".leaflet-tile:not(.leaflet-tile-loaded)")).toHaveCount(0);
     const arrivals = await map.evaluateHandle((pane) => {
       const result = { count: 0, afterYield: 0, largestBatch: 0 };
       let yielded = false;

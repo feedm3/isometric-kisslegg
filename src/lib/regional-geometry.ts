@@ -11,6 +11,7 @@ type Elevations = [number, number, string];
 // Compact cells append path units per native pixel and difference both grids.
 type Pack = [Surface[], string, string, Face[], Crown[], Elevations, number?];
 type TreeFace = [number[], number[], number[]];
+type MeshRange = { first: number; count: number };
 type Cell = {
   paths: Surface[];
   pathUnits: number;
@@ -411,15 +412,42 @@ void main() {
 // A single scratch context paints a tile once. Each retained tile owns only a
 // flat canvas; panning and scene animation do not redraw stationary geometry.
 function createPainter() {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 1;
-  const gl = canvas.getContext("webgl", {
+  const options: WebGLContextAttributes = {
     antialias: true,
     alpha: true,
     depth: true,
     preserveDrawingBuffer: false,
-  });
-  if (!gl) throw Error("WebGL unavailable");
+  };
+  // A driver may expose WebGL 2 but fail to link the survey shader.
+  // A canvas cannot switch context types once the first one was granted.
+  for (const kind of ["webgl2", "webgl"] as const) {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const gl =
+      kind === "webgl2"
+        ? canvas.getContext("webgl2", options)
+        : canvas.getContext("webgl", options);
+    if (!gl) continue;
+    try {
+      return configurePainter(canvas, gl);
+    } catch (error) {
+      releaseContext(gl);
+      if (kind === "webgl") throw error;
+    }
+  }
+  throw Error("WebGL unavailable");
+}
+
+function releaseContext(gl: WebGLRenderingContext | WebGL2RenderingContext) {
+  if (!gl.isContextLost()) gl.getExtension("WEBGL_lose_context")?.loseContext();
+  gl.canvas.width = gl.canvas.height = 0;
+}
+
+function configurePainter(
+  canvas: HTMLCanvasElement,
+  gl: WebGLRenderingContext | WebGL2RenderingContext,
+) {
+  const gl2 = "fenceSync" in gl ? gl : undefined;
   const program = gl.createProgram();
   if (!program) throw Error("WebGL unavailable");
   for (const [type, source] of [
@@ -460,30 +488,43 @@ function createPainter() {
     gl.texParameteri(gl.TEXTURE_2D, param, gl.LINEAR);
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
   const groundRange = gl.getUniformLocation(program, "groundRange");
-  // Give adjacent visible meshes the first draw. If the screen is all
-  // grass, let the GPU prepare the shader and antialias resolve on a single
-  // pixel. The first visible mesh replaces both scratch uploads.
-  let preparation: number | undefined;
-  const prepare = () => {
-    preparation = undefined;
-    if (previous || gl.isContextLost()) return;
-    const triangle = new Float32Array(3 * vertexStride);
-    triangle[vertexStride] = triangle[2 * vertexStride + 1] = 2;
-    gl.bufferData(gl.ARRAY_BUFFER, triangle, gl.STATIC_DRAW);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, 1, 1, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, null);
-    gl.uniform4f(view, 0, 0, 1, 1);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, 1, 1);
-    gl.flush();
-    previous = triangle;
-  };
-  const draw = (cell: Cell, x: number, y: number, span: number, side: number) => {
+  // Start the first shader draw and antialias resolve while the first
+  // survey cell is in flight. Both uploads are replaced by the first mesh.
+  const triangle = new Float32Array(3 * vertexStride);
+  triangle[vertexStride] = triangle[2 * vertexStride + 1] = 2;
+  gl.bufferData(gl.ARRAY_BUFFER, triangle, gl.STATIC_DRAW);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, 1, 1, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, null);
+  gl.uniform4f(view, 0, 0, 1, 1);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, 1, 1);
+  const fence = gl2?.fenceSync(gl2.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  gl.flush();
+  // The first synchronous canvas copy can wait hundreds of ms for the GPU.
+  // Poll once per frame with a zero timeout. WebGL 1, lost contexts and
+  // drivers that never signal can all use the regular synchronous draw.
+  let preparing: Promise<void> | undefined;
+  let finish: (() => void) | undefined;
+  if (gl2 && fence) {
+    preparing = new Promise((resolve) => {
+      const done = () => {
+        cancelAnimationFrame(frame);
+        window.clearTimeout(timer);
+        if (!gl2.isContextLost()) gl2.deleteSync(fence);
+        preparing = finish = undefined;
+        resolve();
+      };
+      const check = () => {
+        if (!gl2.isContextLost() && gl2.clientWaitSync(fence, 0, 0) === gl2.TIMEOUT_EXPIRED)
+          frame = requestAnimationFrame(check);
+        else done();
+      };
+      let frame = requestAnimationFrame(check);
+      const timer = window.setTimeout(done, 600);
+      finish = done;
+    });
+  }
+  const draw = (cell: Cell, range: MeshRange, x: number, y: number, span: number, side: number) => {
     const { vertices, ground } = cell;
-    const range = cell.mesh?.(x, y, span);
-    if (!range) {
-      if (!previous && preparation === undefined) preparation = requestAnimationFrame(prepare);
-      return;
-    }
     if (gl.isContextLost()) throw Error("Survey context lost");
     if (canvas.width !== side || canvas.height !== side) canvas.width = canvas.height = side;
     if (previous !== vertices) {
@@ -515,11 +556,13 @@ function createPainter() {
   };
   return {
     draw,
+    get preparing() {
+      return preparing;
+    },
     lost: () => gl.isContextLost(),
     close() {
-      if (preparation !== undefined) cancelAnimationFrame(preparation);
-      if (!gl.isContextLost()) gl.getExtension("WEBGL_lose_context")?.loseContext();
-      canvas.width = canvas.height = 0;
+      finish?.();
+      releaseContext(gl);
     },
   };
 }
@@ -535,9 +578,10 @@ export class RegionalGeometry {
   private nextPaint = Promise.resolve();
   constructor(private readonly yieldBetweenTiles: () => boolean) {}
 
-  private drawMesh(cell: Cell, left: number, top: number, span: number, size: number) {
+  private drawMesh(...args: Parameters<typeof this.painter.draw>) {
+    if (this.painter.preparing) return;
     try {
-      return this.painter.draw(cell, left, top, span, size);
+      return this.painter.draw(...args);
     } catch (error) {
       if (!this.painter.lost() || performance.now() < this.nextRecovery) throw error;
       // A load queue can contain dozens of tiles. Try a single replacement for
@@ -545,7 +589,7 @@ export class RegionalGeometry {
       this.nextRecovery = performance.now() + 10_000;
       this.painter.close();
       this.painter = createPainter();
-      return this.painter.draw(cell, left, top, span, size);
+      if (!this.painter.preparing) return this.painter.draw(...args);
     }
   }
   private abort = new AbortController();
@@ -600,29 +644,32 @@ export class RegionalGeometry {
       release();
     }
   }
+  // Neighbours often share a decoded cell. Copying all their GPU results
+  // in the same task can block a drag for several frames. Start the timer
+  // before painting so its delay overlaps this copy.
+  private queueTurn(signal: AbortSignal) {
+    const turn = this.nextPaint;
+    this.nextPaint = turn.then(() => {
+      if (signal.aborted || this.abort.signal.aborted) return;
+      return new Promise<void>((resume) => window.setTimeout(resume, 0));
+    });
+    return turn;
+  }
+
   async paint(x: number, y: number, span: number, signal: AbortSignal) {
     const col = Math.floor(x / cellSize),
       row = Math.floor(y / cellSize);
     const cell = await this.cell(`${col}/${row}`, signal);
-    if (this.yieldBetweenTiles()) {
-      // Neighbours often share a decoded cell. Copying all their GPU
-      // results in the same task can block a drag for several frames.
-      // Start the timer before painting so its delay overlaps this copy.
-      const turn = this.nextPaint;
-      this.nextPaint = turn.then(() => {
-        if (signal.aborted || this.abort.signal.aborted) return;
-        return new Promise<void>((resume) => window.setTimeout(resume, 0));
-      });
-      await turn;
-      this.abort.signal.throwIfAborted();
-    }
-    signal.throwIfAborted();
-    const size = Math.ceil(256 * Math.min(2, window.devicePixelRatio || 1));
     const left = x - col * cellSize,
       top = y - row * cellSize;
-    // Resolve the GPU pass before allocating a tile backing store. Failed GPU
-    // allocation can fall straight back to the existing regional image.
-    const mesh = this.drawMesh(cell, left, top, span, size);
+    const range = cell.mesh?.(left, top, span);
+    if ((range && this.painter.preparing) || this.yieldBetweenTiles()) await this.queueTurn(signal);
+    this.abort.signal.throwIfAborted();
+    signal.throwIfAborted();
+    const size = Math.ceil(256 * Math.min(2, window.devicePixelRatio || 1));
+    // On a warm GPU resolve before allocating the tile. During startup paint
+    // the ground in parallel and let mesh-free tiles finish immediately.
+    let mesh = range && this.drawMesh(cell, range, left, top, span, size);
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = size;
     canvas.className = "regional-detail";
@@ -663,6 +710,29 @@ export class RegionalGeometry {
     ctx.setTransform(pathScale, 0, 0, pathScale, -left * scale, -top * scale);
     ctx.fill(cell.shadows);
     ctx.resetTransform();
+    if (range && !mesh) {
+      const release = () => {
+        canvas.width = canvas.height = 0;
+      };
+      signal.addEventListener("abort", release, { once: true });
+      try {
+        // A neighbour can replace a lost context while we wait. A new
+        // painter prepares its own scratch buffer, once for the whole queue.
+        while (!mesh) {
+          await this.painter.preparing;
+          await this.queueTurn(signal);
+          this.abort.signal.throwIfAborted();
+          signal.throwIfAborted();
+          mesh = this.drawMesh(cell, range, left, top, span, size);
+        }
+      } catch (error) {
+        release();
+        throw error;
+      } finally {
+        signal.removeEventListener("abort", release);
+      }
+    }
+    // The scratch buffer must be copied in the same turn as its draw.
     if (mesh) ctx.drawImage(mesh, 0, 0);
     return canvas;
   }

@@ -346,3 +346,46 @@ edge tiles as frame timing changes. Across the five views and a forest,
 572 visible tile comparisons matched all 149,946,368 sampled pixels on
 Chromium and WebKit. The test measures browser callbacks on macOS. Device
 drivers, heat and battery consumption can differ on a phone.
+
+### Moving the map as a shared view opens
+
+On a cold view with trees or houses, the first WebGL-to-2D copy could hold
+the main thread for over 200 ms. Version 0.45.8 starts the one-pixel draw
+while the survey loads. [The regional painter](rendering.md) uses a WebGL 2
+fence to let input and terrain painting proceed while the GPU works. No
+fence is required on WebGL 1. The [browser checks](../tests/browser/regional-pinch.spec.ts)
+also exercise a shader link failure, a stalled fence and context eviction.
+
+We alternated the local exports on the Chromium profile above for three
+rounds at seven positions. The `view` values were `6995,2954,6`,
+`-3930,3030,4`, `995,9469,6`, `4500,-440,4.25`, `2418,4183,6`,
+`1125,9435,6` and `-3072,7680,5.6`. The table gives medians across the
+21 starts per build. For the input rows we made two more visits to each
+location except the town edge at `4500,-440,4.25`. An external driver
+sent a touch 125 ms after the first regional pack request and followed
+it with 16 moves. Timing starts at dispatch and includes event delivery.
+
+| Measurement | 0.45.7 | 0.45.8 |
+| --- | ---: | ---: |
+| First regional detail canvas attached | 631 ms | 538 ms |
+| Last initial regional detail canvas attached | 632 ms | 612 ms |
+| Longest frame gap during opening | 383 ms | 67 ms |
+| Longest main-thread task during opening | 296 ms | 74 ms |
+| Touch to first map translation | 437 ms | 100.5 ms |
+| Touch to next frame callback after translation | 437.5 ms | 100.5 ms |
+
+Both builds peaked at 34 regional tile buffers during these early drags.
+No detached tile retained a nonzero backing store at the last sample.
+The slowest start for input in 0.45.8 was the Langenacker meadow, where
+no initial mesh needs copying. Its first translation still took up to
+293 ms. On the WebKit iPhone SE profile the median last tile across two
+rounds at the seven positions took 110 ms before and 111 ms after.
+These are local browser measurements on macOS, including driver overhead
+for touch input. They exclude a real phone's display scanout and mobile
+network latency.
+
+Once the view had settled, neither build had a frame gap above 50 ms
+in 28 drags per build. The initial map response bytes matched at all
+seven replay positions, including a gable view in place of the town
+edge. At eleven locations 1,032 tile comparisons across Chromium and
+WebKit matched every pixel, including tiles brought back into view.

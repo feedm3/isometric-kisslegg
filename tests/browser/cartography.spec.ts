@@ -5,7 +5,7 @@ test("an outer village retains its native raster when WebGL is unavailable", asy
     const proto = HTMLCanvasElement.prototype;
     proto.getContext = new Proxy(proto.getContext, {
       apply(target, canvas, args) {
-        if (args[0] === "webgl") return null;
+        if (args[0] === "webgl" || args[0] === "webgl2") return null;
         return Reflect.apply(target, canvas, args);
       },
     });
