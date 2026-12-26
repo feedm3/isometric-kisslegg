@@ -30,7 +30,7 @@ def main():
         )
     )
     trees = town_trees(canopy, height, models)
-    faces = geometry(models, trees)
+    faces = geometry(models, trees, height)
     records = []
     for col, row in [(29, 15), (30, 16), (35, 19)]:
         x, y = col * 64, row * 64

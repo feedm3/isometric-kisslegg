@@ -57,6 +57,16 @@ COLORS = {
     "local": "#c2beb0",
     "arterial": "#a2a3a0",
     "mark": "#eeeae0",
+    "dash-gap": "#a2a3a0",
+    "zebra": "#f0ede0",
+    "apron": "#bbb6aa",
+    "apron-slab": "#b2afa6",
+    "splitter": "#ece6d8",
+    "splitter-inset": "#c7bfb1",
+    "kerb-light": "#ded9cb",
+    "dry-grass": "#b1a77a",
+    "island-grass": "#8fa26a",
+    "ring-line": "#eeeae0",
 }
 ORDER = list(COLORS)
 
@@ -189,6 +199,11 @@ def surfaces(tags, points):
     if axes is None:
         return
     p, length, normal, miter = axes
+    if len(p) > 3 and np.array_equal(p[0], p[-1]):
+        # A closed ribbon needs one shared join. Two butt ends cut a
+        # triangular hole in the road across the first vertex.
+        joint = normal[-1] + normal[0]
+        miter[[0, -1]] = joint / max(joint @ normal[0], 0.5)
 
     def strip(a, b):
         return np.vstack((p + miter * a, (p + miter * b)[::-1]))

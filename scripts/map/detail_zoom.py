@@ -3,6 +3,7 @@
 import json
 
 import numpy as np
+import street_scene
 from bridges import paint_decks, town_decks
 from building_supplement import models as supplementary_models
 from landscape import (
@@ -30,7 +31,7 @@ DENSITY = 10  # antialias geometry before exporting eight samples per logical pi
 WEBP_QUALITY = 80
 
 
-def geometry(models, trees, coverage=BOUNDS):
+def geometry(models, trees, height, coverage=BOUNDS):
     index = SpatialIndex()
 
     def collect(_rgb, _depth, points, indices, color, *style, **_):
@@ -43,6 +44,7 @@ def geometry(models, trees, coverage=BOUNDS):
     # Visit every crown once to keep its seeded colour and shape across all tiers.
     draw_buildings(None, None, models, emit=collect)
     draw_trees(None, None, trees, emit=collect)
+    street_scene.town(None, None, height, emit=collect)
     return index
 
 
@@ -90,7 +92,7 @@ def main():
         )
     )
     trees = town_trees(canopy, height, models)
-    faces = geometry(models, trees)
+    faces = geometry(models, trees, height)
     elevations = (min(float(height.min()), 8.0), max(float(height.max()), 8.0))
     left, top, right, bottom = BOUNDS
     out = ROOT / "public/map"

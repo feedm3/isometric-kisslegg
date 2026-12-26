@@ -98,8 +98,6 @@ def car(angle, body, wagon=False, density=DENSITY, *, punto=False, open_hatch=Fa
     cell = CELL * density // DENSITY
     rgb = np.zeros((cell, cell, 3), np.uint8)
     depth = np.full((cell, cell), -100.0, np.float32)
-    paint = np.array(body)
-    tyre, hub = [48, 47, 41], [157, 151, 129]
 
     def face(points, colour):
         lng, side, z = np.asarray(points).T
@@ -113,6 +111,15 @@ def car(angle, body, wagon=False, density=DENSITY, *, punto=False, open_hatch=Fa
         for i in range(1, len(q) - 1):
             triangle(rgb, depth, q[[0, i, i + 1]], col)
 
+    car_faces(angle, body, wagon, face, density > DENSITY, punto, open_hatch)
+    return rgb, depth
+
+
+def car_faces(angle, body, wagon, face, detailed=True, punto=False, open_hatch=False):
+    """Local metre polygons shared by traffic sprites and baked parking bays."""
+    co, si = math.cos(angle), math.sin(angle)
+    paint = np.array(body)
+    tyre, hub = [48, 47, 41], [157, 151, 129]
     # Narrower bumpers and a dropped bonnet give the lower body its silhouette.
     stations = [
         (-2.2, 0.65, 0.72),
@@ -277,7 +284,7 @@ def car(angle, body, wagon=False, density=DENSITY, *, punto=False, open_hatch=Fa
                 [178, 63, 38],
             )
 
-    if density > DENSITY:
+    if detailed:
         for side in (-1, 1):
             # Flush door handles sit just below the split side glass.
             for x in (-1.10, 0.24):
@@ -314,7 +321,6 @@ def car(angle, body, wagon=False, density=DENSITY, *, punto=False, open_hatch=Fa
                     ],
                     colour,
                 )
-    return rgb, depth
 
 
 def visible_pixels(car_z, road_z, scene_z):

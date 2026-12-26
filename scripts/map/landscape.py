@@ -18,6 +18,7 @@ import mapbox_earcut
 import numpy as np
 import old_castle
 import palace
+import road_details
 import site_surfaces
 import wetlands
 from PIL import Image, ImageDraw, ImageFilter
@@ -154,6 +155,7 @@ def ground_art(features, window=GroundWindow()):
     for k in ORDER:
         for polygon in by_material[k]:
             d.polygon([window.point(x, y) for x, y in polygon], fill=COLORS[k])
+    ground_surfaces.paint(im, window, road_details.paint, road_details.PALETTE)
     for t, pts, _ in features:
         if t.get("railway") == "rail" and not bridges.is_span(t):
             d.line([window.point(*p) for p in pts], fill="#8d8c7c", width=g)
@@ -237,9 +239,12 @@ def model_points(model):
 
 
 def ground_shadows(size, models, trees, window):
+    from street_scene import town_shadows
+
     g = window.resolution
     shadow = Image.new("L", size)
     d = ImageDraw.Draw(shadow)
+    town_shadows(d, window)
     for model in models:
         faces, z0 = shadow_faces(model), model[2]
         if isinstance(faces, bridges.SurveyDeck):

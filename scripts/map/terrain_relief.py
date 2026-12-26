@@ -41,8 +41,14 @@ def relief_material(rgb):
     # The grassy strips are intentionally green. Fade them separately so a
     # filtered edge can still meet the surrounding meadow without a step.
     weight = np.clip((green_minus_blue - 41) / 10, 0, 1)
-    # The planting between bays lies only three levels from the wood tone.
-    for colour, margin in ((ROADS["track-grass"], 8), (SITES["bay-divider"], 3)):
+    # Keep road islands as smooth as their kerbs. The greener island and
+    # the planting between bays lie only three levels from the wood tone.
+    for colour, margin in (
+        (ROADS["track-grass"], 8),
+        (ROADS["dry-grass"], 8),
+        (ROADS["island-grass"], 3),
+        (SITES["bay-divider"], 3),
+    ):
         diff = np.subtract(rgb, ImageColor.getrgb(colour), dtype=np.int16)
         weight *= np.minimum(np.max(np.abs(diff), axis=-1) / margin, 1)
     return weight

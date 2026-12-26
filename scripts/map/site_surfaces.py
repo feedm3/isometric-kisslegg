@@ -163,6 +163,35 @@ def bays(centre, step, count, depth=4.9, bed="bay-bed"):
         yield "bay-stripe", stripe([p - side * 0.93, p + side * 0.93], 0.13)
 
 
+# First bay and step in survey metres. DOP20 shows the occupied rows, with
+# gaps for doors, an intervening outbuilding, through routes and ambiguous
+# positions. Each dot is still a bay. Digits use the vehicle yard palette.
+PARKING_ROWS = (
+    # Station
+    (211.4, 699, -0.2, -2.46, "63412"),
+    (224.2, 702.8, -0.2, -2.46, "4334143"),
+    (230.2, 702.8, -0.2, -2.46, "...1444"),
+    (243.6, 702.8, -0.2, -2.46, ".442223"),
+    (249.5, 702.8, -0.2, -2.46, ".221246"),
+    (262, 702.8, 2.57, -0.09, "21233443214."),
+    (265.3, 685.3, 2.57, -0.09, "4.4331"),
+    (290.7, 684.4, 2.57, -0.09, ".442."),
+    (264, 678.4, 2.57, -0.09, "3245123.4."),
+    # Town
+    (246.8, 320.6, -0.25, -2.48, ".1634"),
+    (257.2, 319.9, -0.25, -2.48, "4...."),
+    (264.1, 319.4, -0.25, -2.48, "4.333"),
+    (280.5, 321.1, -0.25, -2.48, ".2..."),
+    # Sports hall and nearby yard
+    (707, -114.8, 2.6, -0.08, "....124"),
+    (706, -126.3, 2.6, -0.08, ".....34."),
+    (707.8, -143, 2.6, -0.08, ".33.323"),
+    (694.9, -234.5, 2.27, 1.38, "....."),
+    (699.8, -248.8, 1.71, -2.01, "....."),
+    (659.8, -261.5, 1.71, -2.01, "..4."),
+)
+
+
 def parking():
     # Keep Zaisenhofen in sync with the existing cars. Two or more empty
     # positions indicate an entrance or loading bay, so leave a gap there.
@@ -174,27 +203,9 @@ def parking():
         for group in re.finditer(r"\d+(?:\.\d+)*", occupation):
             yield from bays([x, y] + group.start() * step, step, len(group[0]))
 
-    # LGL DOP20, local survey metres. First bay, displacement and row size.
-    # Station forecourt and the rows by the roundabout.
-    yield from bays([211.4, 699], [-0.2, -2.46], 5)
-    for x in (224.2, 230.2, 243.6, 249.5):
-        yield from bays([x, 702.8], [-0.2, -2.46], 7)
-    for x, y, count in [
-        (262, 702.8, 12),
-        (265.3, 685.3, 6),
-        (290.7, 684.4, 5),
-        (264, 678.4, 10),
-    ]:
-        yield from bays([x, y], [2.57, -0.09], count)
+    for x, y, dx, dy, mask in PARKING_ROWS:
+        yield from bays([x, y], [dx, dy], len(mask))
     yield "bay-divider", stripe([(263.2, 681.4), (306, 679.7)], 1.4)
-    # Smaller lots in the village and by the sports hall.
-    for x, y in [(246.8, 320.6), (257.2, 319.9), (264.1, 319.4), (280.5, 321.1)]:
-        yield from bays([x, y], [-0.25, -2.48], 5)
-    for x, y, n in [(707, -114.8, 7), (706, -126.3, 8), (707.8, -143, 7)]:
-        yield from bays([x, y], [2.6, -0.08], n)
-    yield from bays([694.9, -234.5], [2.27, 1.38], 5)
-    yield from bays([699.8, -248.8], [1.71, -2.01], 5)
-    yield from bays([659.8, -261.5], [1.71, -2.01], 4)
     # Feneberg's shopping scene supplies the lines and cars for six rows.
     # Keep the concrete below those rows, including reserved visitor bays.
     from shopping import BAY_PITCH, SITES

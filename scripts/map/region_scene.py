@@ -16,6 +16,7 @@ import garden_cover
 import gartenstrasse
 import ground_surfaces
 import numpy as np
+import road_details
 import site_surfaces
 import wetlands
 from bridges import Deck, SurveyDeck, draw_faces, is_span
@@ -309,6 +310,7 @@ def read_ground(terrain):
         wetlands.surfaces()[0],
         countryside.pond_surfaces()[0],
         countryside.waterways()[0],
+        road_details.paint()[0],
     ):
         projected = []
         for points in rings:

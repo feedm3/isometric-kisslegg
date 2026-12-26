@@ -85,6 +85,25 @@ test("roof fields in Zaisenhofen retain their dividers and exposed roof seams", 
   });
 });
 
+test("the stop outside town shows its green H, yellow disc, pole and timetable", async ({
+  page,
+}) => {
+  // Boarding platform 389498448. These narrow details must survive the
+  // journey from survey height through the mesh pack to a mobile tile.
+  const stop = await sampleTile(page, 6996, 2954, {
+    letter: [6995.4688, 2949.9062],
+    disc: [6995.8438, 2949.4688],
+    post: [6995.8438, 2950.9062],
+    timetable: [6995.4688, 2952.2812],
+  });
+  await stop.toEqual({
+    letter: rgb(38, 102, 76),
+    disc: rgb(247, 217, 90),
+    post: rgb(91, 97, 91),
+    timetable: rgb(230, 220, 192),
+  });
+});
+
 // Allow minor rounding of the packed colour and framebuffer conversion.
 function rgb(...values: number[]) {
   return values.map((value) => expect.closeTo(value, -1));

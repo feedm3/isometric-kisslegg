@@ -4,6 +4,7 @@ import argparse
 import json
 
 import numpy as np
+import street_scene
 from bridges import paint_decks, town_decks
 from building_supplement import models as supplementary_models
 from ducks import bake_ducks
@@ -65,11 +66,16 @@ def main(*, scenery_only=False):
         y0 * density : y1 * density, x0 * density : x1 * density
     ].copy()
     draw_trees(rgb, depth, trees, density=density)
+    np.save(CACHE / "town-depth.npy", depth)
+    # Keep the original survey depth for moving actors. Copy-on-write
+    # faults only the pages that contain furniture into a separate buffer.
+    street_scene.town(
+        rgb, np.load(CACHE / "town-depth.npy", mmap_mode="c"), height, density
+    )
     scene = Image.fromarray(rgb).resize(
         (WIDTH * 2, HEIGHT * 2), Image.Resampling.LANCZOS
     )
     del rgb
-    np.save(CACHE / "town-depth.npy", depth)
     np.save(CACHE / "town-height.npy", height)
     scene.save(CACHE / "town-detail.png")
     export_tiles(scene, out)

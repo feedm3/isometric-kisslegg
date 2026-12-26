@@ -4,6 +4,7 @@ import json
 from math import ceil, floor
 
 import numpy as np
+import street_scene
 from bikepark import park_geometry
 from detail_zoom import WEBP_QUALITY
 from landscape import draw_buildings
@@ -113,6 +114,7 @@ def main():
         rgb, depth = scene.ground_surface(l, t, side, side, DENSITY)
         for face in faces.query(l, t, l + side, t + side):
             draw_face(rgb, depth, *face, offset=(l, t), density=DENSITY)
+        street_scene.draw_regional(rgb, depth, scene.street, l, t, side, side, DENSITY)
         scene_image = Image.fromarray(rgb)
         if 0 <= left < WIDTH and 0 <= top < HEIGHT:
             old = Image.new("RGB", (BLOCK * DENSITY,) * 2)

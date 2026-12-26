@@ -119,6 +119,11 @@ small ponds. Regenerate the garden cover after the hardstanding and
 garden borders. The [roof fields](roof-observations.md) also depend on
 the current building edition.
 
+The [street detail survey](street-details.md) places furniture, crossings,
+roundabout markings and static vehicles in the same painters. Regenerate
+its node selection after changing the OSM extract, household placements,
+vehicle reservations or retained buildings.
+
 ## Reconciling building editions
 
 The renderer assigns illustrated colours to individual surveyed roof planes

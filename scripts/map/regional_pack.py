@@ -6,6 +6,9 @@ import re
 import numpy as np
 
 PATH_UNITS = 100
+# Untextured like material zero, but excluded from the survey used by
+# offline actor clearance and the roof mask for the moor mist.
+STREET_MATERIAL = -1
 
 
 def commands(points, close):

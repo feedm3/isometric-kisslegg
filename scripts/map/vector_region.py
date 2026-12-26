@@ -7,13 +7,14 @@ from math import ceil, floor
 
 import ground_marks
 import numpy as np
+import street_scene
 from bikepark import park_geometry
 from landscape import PALETTE, draw_buildings
-from raster import SCALE, A, B, C, D, face_coordinate, project
+from raster import HEIGHT, SCALE, WIDTH, A, B, C, D, face_coordinate, project
 from region import LAND
 from region_scene import SpatialIndex, Terrain, read_ground, visit_survey
 from region_sources import BOUNDS, cells, inverse, prepare
-from regional_pack import PATH_UNITS, commands, encode_grid
+from regional_pack import PATH_UNITS, STREET_MATERIAL, commands, encode_grid
 from roads import COLORS, ORDER
 from shapely import box, make_valid
 from shapely.geometry import LineString, Polygon
@@ -145,6 +146,71 @@ def index_building(index, model):
     draw_buildings(None, None, [model], emit=capture)
 
 
+def index_street(terrain, buildings, shadows):
+    def covered(u, v):
+        # Only the town rectangle is permanently rasterised. Include the
+        # tallest lamp and the longest shadow across its boundary.
+        return 18 <= u < WIDTH - 18 and 18 <= v < HEIGHT - 18
+
+    street = SpatialIndex()
+    street_scene.regional(terrain, street, shadows, covered)
+    for bounds, (points, indices, color) in street.items:
+        x, y = project(*points.T)
+        coords = np.column_stack([x, y, points[:, 2], np.zeros(len(x))])
+        buildings.add(
+            bounds,
+            (
+                coords,
+                indices.ravel().tolist(),
+                color.astype(int).tolist(),
+                STREET_MATERIAL,
+                0,
+                0,
+            ),
+        )
+
+
+def inspection_blocks():
+    """Local raster blocks per pack, from the same manifest as the client."""
+    data = json.loads((ROOT / "src/data/inspection-region.json").read_text())
+    span = data["span"]
+    if SPAN % span:
+        raise ValueError("Regional inspection must align with geometry cells")
+    side = SPAN // span
+    result = {}
+    for row, runs in data["rows"].items():
+        y = int(row)
+        for start, end in runs:
+            for x in range(start, end):
+                cell = f"{x // side}/{y // side}.pack"
+                result.setdefault(cell, set()).add((x % side, y % side))
+    return span, result
+
+
+def omit_baked(data, span, blocks):
+    """Keep the original cached faces if inspection coverage later shrinks."""
+    pack = json.loads(gzip.decompress(data))
+
+    def needed(face):
+        if face[3] != STREET_MATERIAL:
+            return True
+        xs, ys = face[0][::4], face[0][1::4]
+        # Leave one pixel at the edge for sample coverage in adjacent tiles.
+        return any(
+            (x, y) not in blocks
+            for x in range(floor((min(xs) - 1) / span), floor((max(xs) + 1) / span) + 1)
+            for y in range(floor((min(ys) - 1) / span), floor((max(ys) + 1) / span) + 1)
+        )
+
+    kept = [face for face in pack[3] if needed(face)]
+    if len(kept) == len(pack[3]):
+        return data
+    pack[3] = kept
+    return gzip.compress(
+        json.dumps(pack, separators=(",", ":")).encode(), compresslevel=9, mtime=0
+    )
+
+
 def tree_templates():
     return [
         [
@@ -193,16 +259,17 @@ def publish():
     # The authored marks stand on the published terrain. They are added to
     # the survey's cells here, so the cache keeps the survey alone.
     touched = {f"{x}/{y}.pack": (x, y) for x, y in ground_marks.cells(SPAN)}
+    span, baked = inspection_blocks()
+
+    def surveyed(path):
+        data = (STORE / path).read_bytes()
+        return omit_baked(data, span, baked[path]) if path in baked else data
+
     for path in sorted(wanted):
         if path not in touched:
-            write(path, (STORE / path).read_bytes())
+            write(path, surveyed(path))
     for path in sorted(wanted & touched.keys()):
-        write(
-            path,
-            ground_marks.marked(
-                (STORE / path).read_bytes(), *touched[path], SPAN, paths
-            ),
-        )
+        write(path, ground_marks.marked(surveyed(path), *touched[path], SPAN, paths))
     for public in OUT.glob("*/*.pack"):
         relative = public.relative_to(OUT)
         if relative.as_posix() not in wanted:
@@ -248,6 +315,7 @@ def main():
         )
 
     visit_survey(terrain, shadows, tiles, building, tree)
+    index_street(terrain, buildings, shadows)
     STORE.mkdir(parents=True, exist_ok=True)
     (STORE / "trees.pack").write_bytes(
         gzip.compress(

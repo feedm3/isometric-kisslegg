@@ -33,7 +33,7 @@ def town():
         )
     )
     trees = town_trees(canopy, height, models)
-    faces = geometry(models, trees, (0, 0, WIDTH, HEIGHT))
+    faces = geometry(models, trees, height, (0, 0, WIDTH, HEIGHT))
     ground = TownGround(
         height, json.loads(OSM.read_text()), models, trees, fine_terrain()
     )

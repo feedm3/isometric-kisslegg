@@ -11,6 +11,7 @@ import garden_cover
 import ground_surfaces
 import numpy as np
 import site_surfaces
+import street_scene
 import wetlands
 from bikepark import park_geometry
 from build import export_tiles
@@ -99,6 +100,8 @@ class Scene:
             shadows,
         )
         self.marks, self.faces = SpatialIndex(), SpatialIndex()
+        self.street = SpatialIndex()
+        street_scene.regional(terrain, self.street, shadows)
 
     def add_schools_and_pitches(self):
         from ground_marks import catalogue
@@ -244,6 +247,7 @@ class Scene:
             points[:, :2] = (points[:, :2] - [l, t]) * density
             for indices in ([0, 1, 2], [0, 2, 3]):
                 triangle(rgb, depth, points[indices], colour)
+        street_scene.draw_regional(rgb, depth, self.street, l, t, w, h, density)
         return Image.fromarray(rgb)
 
 

@@ -8,7 +8,7 @@ from functools import cache, lru_cache
 import numpy as np
 from raster import SCALE, A, B, C, D, project, triangle
 from region_sources import inverse
-from regional_pack import height_grid
+from regional_pack import STREET_MATERIAL, height_grid
 from shapely import LineString, STRtree, box
 from shapely.affinity import rotate, translate
 from sources import ROOT
@@ -58,7 +58,9 @@ def solid_faces(faces):
     Roof ink adds no height. In particular a painted tank disc uses a square
     with transparent corners that cannot hide passing actors.
     """
-    return (face for face in faces if not 19 <= face[3] <= 21)
+    return (
+        face for face in faces if face[3] != STREET_MATERIAL and not 19 <= face[3] <= 21
+    )
 
 
 @lru_cache(maxsize=32)
