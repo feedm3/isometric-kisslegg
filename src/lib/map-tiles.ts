@@ -20,7 +20,6 @@ const grid = L.GridLayer.prototype as L.GridLayer & {
 // Native raster imagery and regional geometry share Leaflet’s tile queue and footprint.
 export class AtlasTiles extends BufferedGridLayer {
   private panStarted = false;
-  private zoomChanged = false;
   private restingCenter?: L.Point;
   private previousView?: { center: L.Point; zoom: number };
   private lead = L.point(0, 0);
@@ -121,9 +120,6 @@ export class AtlasTiles extends BufferedGridLayer {
     const center = view.getCenter();
     const previous = this.previousView;
     if (!previous || previous.zoom !== zoom) {
-      // Wheel zoom can change levels before any pointer contact. Split
-      // the GPU work without also requesting a drag margin.
-      if (previous) this.zoomChanged = true;
       this.lead = L.point(0, 0);
       this.restingCenter = center;
     } else if (!center.equals(previous.center)) {
@@ -184,7 +180,6 @@ export class AtlasTiles extends BufferedGridLayer {
     node.removeEventListener("pointerdown", this.preparePan);
     node.removeEventListener("keydown", this.preparePan);
     this.panStarted = false;
-    this.zoomChanged = false;
     window.clearTimeout(this.pruneTimer);
     this.previousView = undefined;
     this.lastLevel = this.warmLevel = undefined;
@@ -279,9 +274,7 @@ export class AtlasTiles extends BufferedGridLayer {
       const controller = new AbortController();
       this.regionTiles.set(tile, controller);
       this.renderer ??= import("./regional-geometry")
-        .then(
-          ({ RegionalGeometry }) => new RegionalGeometry(() => this.panStarted || this.zoomChanged),
-        )
+        .then(({ RegionalGeometry }) => new RegionalGeometry())
         .catch((error) => {
           checkMapRelease();
           this.renderer = undefined;

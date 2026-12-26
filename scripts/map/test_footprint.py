@@ -68,19 +68,20 @@ class CloudEdgeTests(unittest.TestCase):
         with Image.open(OUT / "clouds.webp") as image:
             sx, sy = image.width / (east - west), image.height / (south - north)
             alpha = image.getchannel("A")
-            for row, (l, r) in enumerate(sky["rows"]):
-                if l >= r:
-                    continue
-                t = sky["top"] + row * sky["span"]
-                area = alpha.crop(
-                    (
-                        math.floor((l - west) * sx) - 2,
-                        math.floor((t - north) * sy) - 2,
-                        math.ceil((r - west) * sx) + 2,
-                        math.ceil((t + sky["span"] - north) * sy) + 2,
+            for row, edges in enumerate(sky["rows"]):
+                self.assertEqual(len(edges) % 2, 0)
+                self.assertEqual(sorted(set(edges)), edges)
+                for l, r in zip(edges[::2], edges[1::2], strict=True):
+                    t = sky["top"] + row * sky["span"]
+                    area = alpha.crop(
+                        (
+                            math.floor((l - west) * sx) - 2,
+                            math.floor((t - north) * sy) - 2,
+                            math.ceil((r - west) * sx) + 2,
+                            math.ceil((t + sky["span"] - north) * sy) + 2,
+                        )
                     )
-                )
-                self.assertIsNone(area.getbbox(), (row, l, r))
+                    self.assertIsNone(area.getbbox(), (row, l, r))
 
     def test_camera_boundary_stays_over_visible_land(self):
         from shapely import LinearRing

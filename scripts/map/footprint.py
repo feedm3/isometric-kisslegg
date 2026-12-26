@@ -55,29 +55,23 @@ def outline_mask(bounds, step, outline):
 
 
 def clear_sky(bounds, cloud_bounds):
-    """Record only the longest fully transparent land span of each 256 px row."""
+    """Keep all clear stretches, including small gaps between cloud banks."""
     l, t, r, b = bounds
-    left, top, *_ = cloud_bounds
-    rows = []
+    left, top, right, bottom = cloud_bounds
+    step, span = 32, 128
     with Image.open(OUT / "clouds.webp") as image:
-        # Use the shipped alpha, including the mist. Keep a two-
-        # texel halo for filtering when the client scales the backdrop.
-        alpha = image.getchannel("A")
-        for y in range(t, b, 256):
-            longest = [0, 0]
-            start = None
-            for x in range(l, r, 256):
-                i, j = (x - left) // 32, (y - top) // 32
-                covered = alpha.crop((i - 2, j - 2, i + 10, j + 10)).getbbox()
-                if covered:
-                    start = None
-                else:
-                    if start is None:
-                        start = x
-                    if x + 256 - start > longest[1] - longest[0]:
-                        longest = [start, x + 256]
-            rows.append(longest)
-    return {"top": t, "span": 256, "rows": rows}
+        if (image.width * step, image.height * step) != (right - left, bottom - top):
+            raise ValueError("Check cloud filtering against the new texel size")
+        # Use the shipped alpha with a two-texel halo on every side. A
+        # single nonzero sample disqualifies its column for the entire row.
+        alpha = image.getchannel("A").filter(ImageFilter.MaxFilter(5))
+        rows = []
+        for y in range(t, b, span):
+            rect = ((l - left) // step, (y - top) // step, (r - left) // step, (y + span - top) // step)
+            clear = ~np.asarray(alpha.crop(rect)).any(axis=0)
+            edges = np.flatnonzero(np.diff(clear, prepend=False, append=False))
+            rows.append((l + edges * step).tolist())
+    return {"top": t, "span": span, "rows": rows}
 
 
 def export_footprint():

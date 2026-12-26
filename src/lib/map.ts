@@ -560,7 +560,8 @@ export function createMap(node: HTMLElement, options: Options) {
   function updateClouds() {
     // Preload the feathered bank while approaching the edge. Keep its large image
     // out of the street-level compositor while the whole viewport is inland.
-    // Shift-minus zooms out 1.5 levels in one animation (2.83× the current width).
+    // Keep a viewport of lead for a fast drag or pinch. Individual texture
+    // tiles still test their own bounds so a clear farm needs no canvases.
     const view = map.getBounds().pad(1);
     const nw = map.project(view.getNorthWest(), atlas.nativeZoom);
     const se = map.project(view.getSouthEast(), atlas.nativeZoom);

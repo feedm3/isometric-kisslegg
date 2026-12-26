@@ -182,7 +182,7 @@ test("the silage covers meet at a concrete divider with a dark strap", async ({ 
   });
 });
 
-test("a foreground crown still screens the near end of the storage bay", async ({ page }) => {
+async function checkStorageBay(page: Page) {
   const detail = await sampleTile(page, -445, 11066, {
     earth: [-440.1562, 11043.2812],
     crown: [-444.2812, 11065.0312],
@@ -193,6 +193,41 @@ test("a foreground crown still screens the near end of the storage bay", async (
     crown: rgb(139, 178, 91),
     rim: rgb(232, 225, 205),
   });
+}
+
+test("a foreground crown still screens the near end of the storage bay", async ({ page }) => {
+  await checkStorageBay(page);
+});
+
+test("WebGL 1 keeps the tree and storage bay in the right depth order", async ({ page }) => {
+  await page.addInitScript(() => {
+    const canvas = HTMLCanvasElement.prototype;
+    canvas.getContext = new Proxy(canvas.getContext, {
+      apply(target, context, args) {
+        if (args[0] === "webgl2") return null;
+        return Reflect.apply(target, context, args);
+      },
+    });
+  });
+  await checkStorageBay(page);
+});
+
+test("the storage bay and foreground tree survive WebGL context loss", async ({ page }) => {
+  await page.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype;
+    const draw = gl.drawArrays;
+    gl.drawArrays = function (...args) {
+      if (this.drawingBufferWidth > 1) {
+        gl.drawArrays = draw;
+        this.getExtension("WEBGL_lose_context")?.loseContext();
+        if (this.isContextLost()) performance.mark("lost-survey");
+        return;
+      }
+      return draw.apply(this, args);
+    };
+  });
+  await checkStorageBay(page);
+  expect(await page.evaluate(() => performance.getEntriesByName("lost-survey").length)).toBe(1);
 });
 
 test("training poles are visible on the sand at the open riding arena", async ({ page }) => {
@@ -209,6 +244,41 @@ test("training poles are visible on the sand at the open riding arena", async ({
     east: rgb(242, 235, 218),
     sand: rgb(223, 202, 171),
   });
+});
+
+test("dense woodland stays below 1.5 MiB per geometry upload and keeps its colours", async ({
+  page,
+}) => {
+  // 438 measured crowns share the forest cell west of town. Record the
+  // actual uploads to the survey canvas.
+  await page.addInitScript(() => {
+    const buffers: number[] = [];
+    Object.assign(window, { surveyUploads: buffers });
+    for (const gl of [WebGLRenderingContext.prototype, WebGL2RenderingContext.prototype]) {
+      gl.bufferData = new Proxy(gl.bufferData, {
+        apply(target, context, args) {
+          if (args[0] === context.ARRAY_BUFFER && ArrayBuffer.isView(args[1]))
+            buffers.push(args[1].byteLength);
+          return Reflect.apply(target, context, args);
+        },
+      });
+    }
+  });
+  const forest = await sampleTile(page, -4407, 2348, {
+    crown: [-4398.66, 2358.09],
+    trunk: [-4404.16, 2339.66],
+    tip: [-4400.16, 2366.47],
+  });
+  await forest.toEqual({
+    crown: rgb(131, 167, 85),
+    trunk: rgb(96, 86, 62),
+    tip: rgb(157, 197, 96),
+  });
+  const uploads = await page.evaluate(
+    () => (window as typeof window & { surveyUploads: number[] }).surveyUploads,
+  );
+  expect(uploads.some((bytes) => bytes > 1024)).toBe(true);
+  expect(Math.max(...uploads)).toBeLessThan(1.5 * 1024 * 1024);
 });
 
 // Allow minor rounding of the packed colour and framebuffer conversion.

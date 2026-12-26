@@ -323,6 +323,42 @@ for (const mode of [
   });
 }
 
+test("a cold meadow leaves time for input before its last tile arrives", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 785 });
+  await page.addInitScript(() => {
+    let first = true;
+    new MutationObserver((batch) => {
+      let tiles = 0;
+      for (const record of batch) {
+        for (const child of record.addedNodes) {
+          if (!(child instanceof HTMLCanvasElement && child.matches(".regional-detail"))) continue;
+          tiles++;
+        }
+      }
+      if (!tiles) return;
+      performance.mark("meadow-batch", { detail: tiles });
+      if (first) setTimeout(() => performance.mark("input-turn"), 0);
+      first = false;
+    }).observe(document, { childList: true, subtree: true });
+  });
+  // Every visible tile belongs to the same pack and has no mesh. Neither
+  // a second response nor GPU preparation can supply the missing yield.
+  await page.goto("/?view=995,9469,6");
+  const tiles = page.locator("canvas.regional-detail");
+  await expect.poll(() => tiles.count()).toBeGreaterThanOrEqual(6);
+  await expect(page.locator(".leaflet-tile:not(.leaflet-tile-loaded)")).toHaveCount(0);
+  const result = await page.evaluate(() => {
+    const [turn] = performance.getEntriesByName("input-turn");
+    const batches = performance.getEntriesByName("meadow-batch");
+    return {
+      largest: Math.max(...batches.map((batch) => (batch as PerformanceMark).detail)),
+      afterYield: batches.some((batch) => batch.startTime > turn?.startTime),
+    };
+  });
+  expect(result.largest).toBe(1);
+  expect(result.afterYield).toBe(true);
+});
+
 for (const gesture of ["touch", "wheel"]) {
   test(`a rural ${gesture} leaves time for input between new tiles`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });

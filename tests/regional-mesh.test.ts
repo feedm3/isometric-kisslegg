@@ -31,8 +31,8 @@ test("ground culling keeps every tile touched by a path at all three zooms", () 
 
 function mesh(...points: [number, number][]) {
   // Position.xy followed by elevation, wall and colour attributes.
-  const vertices = new Float32Array(points.length * 10);
-  for (const [i, point] of points.entries()) vertices.set(point, 10 * i);
+  const vertices = new Float32Array(points.length * 8);
+  for (const [i, point] of points.entries()) vertices.set(point, 8 * i);
   return meshIndex(vertices);
 }
 
@@ -68,4 +68,15 @@ test("seam clearance includes both sides without wrapping to the next row", () =
   expect(tile(480, 32, 32)).toEqual({ first: 0, count: 3 });
   expect(tile(0, 32, 32)).toBeUndefined();
   expect(tile(480, 64, 32)).toBeUndefined();
+});
+
+test("tree tiles address the shared buffer beyond the building vertices", () => {
+  // Six 32-byte wall vertices occupy the first twelve 16-byte tree slots.
+  const crowns = new Float32Array([
+    0, 0, 0, 0, 16, 16, 0, 0, 1, 7, 0, 0, 100, 10, 0, 0, 101, 12, 0, 0, 101, 10, 0, 0,
+  ]);
+  const tile = meshIndex(crowns, 4, 12);
+  expect(tile(96, 0, 32)).toEqual({ first: 15, count: 3 });
+  expect(tile(32, 0, 32)).toBeUndefined();
+  expect(tile(0, 0, 128)).toEqual({ first: 12, count: 6 });
 });

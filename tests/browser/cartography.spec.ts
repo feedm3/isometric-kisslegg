@@ -110,6 +110,33 @@ test.describe("retina map detail", () => {
     expect(bytes).toBeLessThan(78_000);
   });
 
+  test("the farm clearing avoids allocating transparent cloud tiles", async ({ page }) => {
+    // The farm is in a gap between two banks, west of the widest clearing.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/?view=-445,11066,6");
+    await expect(page.locator(".leaflet-tile-loaded canvas.regional-detail").first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    const pane = page.locator(".leaflet-clouds-pane");
+    await expect(pane.locator("canvas")).toHaveCount(0);
+
+    // Once even the preload margin is inland, release the backdrop too.
+    // Zoom back across the boundary without reloading the shared link.
+    await page.locator(".map-canvas").focus();
+    const zoomTo = async (key: string, levels: number[]) => {
+      for (const zoom of levels) {
+        await page.keyboard.press(key);
+        await expect(page).toHaveURL(
+          (url) => Number(url.searchParams.get("view")?.split(",")[2]) === zoom,
+        );
+      }
+    };
+    await zoomTo("=", [6.5, 7]);
+    await expect(pane.locator("img")).toHaveCount(0);
+    await zoomTo("-", [6.5, 6, 5.5, 5, 4.5, 4]);
+    await expect(pane.locator("img")).toBeVisible();
+    await expect(pane.locator("canvas.leaflet-tile-loaded").first()).toBeVisible();
+  });
+
   test("a shared rural close-up paints local geometry within a phone transfer budget", async ({
     page,
   }) => {

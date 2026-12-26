@@ -6,11 +6,14 @@ const { outline, clearSky } = footprint;
 // cloud margin. The export only marks spans with zero decoded alpha.
 export function needsClouds(left: number, top: number, right: number, bottom: number) {
   const first = Math.floor((top - clearSky.top) / clearSky.span);
-  const last = Math.floor((bottom - clearSky.top) / clearSky.span);
-  if (first < 0 || last >= clearSky.rows.length) return true;
-  for (let row = first; row <= last; row++) {
-    const [west, east] = clearSky.rows[row];
-    if (left < west || right > east) return true;
+  const end = Math.ceil((bottom - clearSky.top) / clearSky.span);
+  if (first < 0 || end > clearSky.rows.length) return true;
+  for (let row = first; row < end; row++) {
+    // Both sides must fit in the same transparent interval on every row.
+    const edges = clearSky.rows[row];
+    let i = 0;
+    while (i < edges.length && edges[i + 1] < right) i += 2;
+    if (i === edges.length || left < edges[i]) return true;
   }
   return false;
 }

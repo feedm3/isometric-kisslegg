@@ -457,9 +457,10 @@ painted tiles continue to display their 2D copy. Leaving the regional detail
 view releases the buffers and scratch context. An unavailable GPU or failed
 pack resolves to the existing signed regional raster parent.
 
-While the first survey cell downloads, the painter draws a triangle to a
-one-pixel WebGL canvas and copies that pixel to a scratch texture. This
-prepares the shader and antialiasing even when the map opens on grass.
+While the first survey cell downloads, the painter draws one triangle per
+vertex layout to a one-pixel WebGL canvas and copies that pixel to a
+scratch texture. This prepares the shader and antialiasing even when
+the map opens on grass.
 The first visible mesh replaces both uploads and clears the resized canvas.
 Draw and copy must happen in the same turn because WebGL can discard the
 scratch buffer between frames.
@@ -471,10 +472,12 @@ tile. An unloaded tile releases its canvas even during this wait. The wait
 ends after 600 ms at the latest, on a failed fence or when the painter
 closes. WebGL 1 skips the fence. Recovery uses the same preparation.
 
-During preparation and after the first pan, tile zoom change, key or touch,
-the affected tiles take turns painting. This gives the browser a chance to
-process input between copies. The next timer starts before the copy. A
-cancelled tile skips its turn. Downloads and shared decoding stay in parallel.
+Regional tiles take turns painting, including a cold start on open grass.
+The browser can process input between copies even when one pack supplies
+the entire view and the GPU has no mesh to draw. The next timer starts
+before the copy. A cancelled tile skips its turn. Background tabs skip
+the delay to avoid throttled timers. Downloads and shared decoding stay
+in parallel.
 
 Every ground path carries four inclusive indices in a 16-bit integer.
 Read left, top, right and bottom from the low nibble upwards, in 32-pixel
@@ -483,14 +486,31 @@ The painter constructs a `Path2D` on first use in an overlapping tile.
 Packs without indices still paint the entire layer. No per-frame path
 checks or extra requests are needed.
 
-Each populated 512-pixel cell records a conservative triangle range for
-each of its 16 × 16 finest tiles. The index takes 2 KiB per cell. It
-includes every tile touched by a triangle's projected bounding box plus
-one native pixel of clearance. Coarser tiles take the union of those
-ranges. Empty tiles skip the mesh pass and copy. Keeping one contiguous
-range preserves draw order for equal-depth faces and needs no second
-vertex buffer. Test boundaries and long faces with
-`tests/regional-mesh.test.ts`.
+Each populated 512-pixel cell uses one vertex buffer. Faces come first,
+with seven floats for position, surface coordinate and material, then
+three RGB bytes and a padding byte (32 bytes total). Trees need only
+three position floats and the same colour word (16 bytes total). Both
+layouts read the bytes directly without normalisation. On tree draws the
+disabled material attribute supplies the default zero surface code.
+
+Index the two ranges separately for the 16 × 16 finest tiles. Each index
+uses 2 KiB, so cells with both buildings and trees need 4 KiB. Include
+every tile touched by a triangle's projected bounding box plus one native
+pixel of clearance. Coarser tiles take the union within each range. Draw
+faces before trees, preserving source order for equal-depth triangles.
+Tree offsets count 16-byte vertices from the start of the shared buffer.
+Empty tiles skip the mesh pass and copy. Check boundaries and long faces
+in `tests/regional-mesh.test.ts` and the woodland upload budget in
+`tests/browser/regional-houses.spec.ts`.
+
+The cloud texture uses a separate grid. `footprint.py` dilates the
+decoded cloud alpha by two texels on each side to allow for filtering,
+then records every fully clear horizontal interval in each 128-pixel
+band. Each pair in `clearSky.rows` gives the left and right edges in
+native coordinates. A rectangle can skip its cloud tiles only when its
+full width fits in one clear interval in every band it crosses. Keep
+separate gaps even when only a thin wisp splits them. The generator test
+checks each interval against the shipped WebP, including the margin.
 
 For new models, prefer reusable geometry and per-instance position and scale.
 Add stationary geographic surfaces to the survey visitor or ground layers,

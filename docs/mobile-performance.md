@@ -389,3 +389,76 @@ in 28 drags per build. The initial map response bytes matched at all
 seven replay positions, including a gable view in place of the town
 edge. At eleven locations 1,032 tile comparisons across Chromium and
 WebKit matched every pixel, including tiles brought back into view.
+
+## Vertex storage in wooded areas
+
+Version 0.45.10 packs RGB as bytes and omits the unused surface coordinate
+and material from tree vertices. We decoded all 1,479 regional cells in
+0.45.9 with both layouts. The 12,756,276 tree vertices and 569,130 face
+vertices retain their positions, colours and relevant shader inputs.
+
+| Vertex storage | 0.45.9 | 0.45.10 |
+| --- | ---: | ---: |
+| Largest individual upload, western forest | 3,363,840 B | 1,345,536 B |
+| Six largest cells combined | 18,872,400 B | 7,548,960 B |
+| Sum across the atlas | 533,016,240 B | 222,312,576 B |
+
+These are decoded vertex bytes. The browser caches up to six cells and
+reuses one GPU buffer. The sum describes the dataset, not resident memory.
+The [woodland check](../tests/browser/regional-houses.spec.ts) samples
+the trunk and foliage at `-4407,2348,6` and caps uploads at 1.5 MiB.
+
+Indexing faces and trees separately adds a 2 KiB index to mixed cells.
+Across the 378,624 finest subtiles, drawing each once would submit
+481,049,067 vertices instead of 562,312,833, with 152,899 draws instead
+of 142,297. Each tile still needs at most one canvas copy. We checked
+the bounds and visible triangle order at all three regional detail zooms.
+
+## Clearings at the cloud fringe
+
+The farm at `-445,11066,6` sits between separate bands of mist. The old
+index retained only the widest clearing per row. At this position the
+phone loaded 20 entirely transparent 512 × 512 texture canvases.
+In Chromium's trace, finalising a batch of canvas draws delayed input
+even after the JavaScript callbacks had finished. The new clear intervals
+remove all 20 canvases. We keep the original preload margin for the
+single cloud backdrop while approaching a bank.
+
+In eight views per browser, including the farm, the covered silos and a
+solid cloud bank, Chromium allocated 57 cloud tiles instead of 123 and
+WebKit allocated 31 instead of 82. The positions and RGBA bytes of all
+tiles containing any visible mist matched. The cloud images did not change.
+
+We replayed two opposing swipes in two rounds at eight positions per
+build on the 4× CPU, 64 MB GPU Chromium profile. The other seven views
+were `-4407,2348,6`, `1392,-3662,6`, `11046,4560,4.7`, `11726,8115,5.3`,
+`-3930,3030,4`, `2304,3840,6` and `5888,1280,5.1`.
+
+| Measurement | 0.45.9 | 0.45.10 |
+| --- | ---: | ---: |
+| Frame gaps above 50 ms across 32 swipes | 4 | 0 |
+| Longest frame gap | 66.7 ms | 33.4 ms |
+| Median time to first regional tile | 545 ms | 555 ms |
+| Median time to last initial regional tile | 655 ms | 652 ms |
+| Peak canvas area at the farm | 13.5 MP | 6.9 MP |
+| Peak canvas area at the covered silos | 12.1 MP | 6.9 MP |
+
+These are paired local browser runs on macOS. Initial loads vary,
+especially with shader compilation and GPU scheduling. The main gains
+here are lower memory use and fewer interruptions once the map is open.
+
+The opening queue also splits up terrain-only work. In two further rounds
+at seven locations we dispatched the first drag 125 ms after the first
+pack request. We used the bus stop, two meadows, two woodland views,
+the nursery and the farm. The median time to the first map translation
+fell from 107.5 to 93.5 ms, with a slowest sample of 444 and 112 ms
+respectively. Both peaked at 34 regional tile buffers and left none
+detached with their backing store still allocated.
+
+At `-3072,7680,5.6` the meadow's last canvas attaches later because
+the renderer yields before painting the next tile. On the throttled
+Chromium profile the median for that view rose from 398 to 628 ms.
+The longest gap during opening fell from 183 to 67 ms at the median,
+and both first drags moved the map within 100 ms. Across all seven
+views the WebKit iPhone SE profile's median last tile changed from
+113.5 to 114.5 ms.
