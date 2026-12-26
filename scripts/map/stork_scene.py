@@ -2,22 +2,93 @@
 
 import math
 
+from neighbourhood_art import Paint
+
 # Western junction of the roof ridges, LGL LoD2, building CRC32 845990012.
 # The historical nest is documented at building level. Its exact spot is artistic.
 RIDGE = (40.705, 177.871, 30.978)
 WHITE, SHADE, BLACK = "#fffdf1", "#d7dcd5", "#29313a"
 VERMILION = "#ff7337"
+# The biplane passes in front of the ridge at 696.87 s. Both ends of
+# this strip coincide with a sample of the usual six-second nest cycle.
+OVERFLIGHT = {"start": 695.25, "duration": 3.875}
+OVERFLIGHT_FRAMES = 32
+PERIOD = 6
+
+
+def overflight(_kind, phase, _shade, density):
+    # Include the matching ordinary pose at both ends of the strip.
+    sample = round(phase * OVERFLIGHT_FRAMES) / (OVERFLIGHT_FRAMES - 1)
+    elapsed = OVERFLIGHT["start"] + sample * OVERFLIGHT["duration"]
+    p = Paint(density)
+    nest(p, (elapsed % PERIOD) / PERIOD, sample)
+    return p
 
 
 def stretch(phase, start, end):
     return math.sin(math.pi * max(0, min(1, (phase - start) / (end - start)))) ** 2
 
 
-def adult(p, t):
+def ease(t):
+    a = min(1.0, max(0.0, t))
+    return a * a * (3 - 2 * a)
+
+
+def wings(p, spread, beat):
+    # 9.6 drawing units tip to tip at full extension. With the 0.79 nest
+    # scale this gives an adult wingspan just under two metres.
+    for sign in (-1, 1):
+        x, y = -1.7 + sign * 0.37, -2.96
+        span = spread * (4.43 - 0.72 * beat)
+        lift = spread * (0.50 + 2.15 * beat)
+
+        def at(along, down, x=x, across=sign * span, y=y, lift=lift):
+            return x + across * along, y - lift * along + down * spread
+
+        # Five separated dark primaries open beyond the white coverts.
+        for i in range(5):
+            a = 0.49 - 0.10 * i
+            tip = 1 - 0.045 * i
+            p.poly(
+                [
+                    at(a, -0.22),
+                    at(tip, -0.27 + 0.35 * i),
+                    at(tip - 0.07, -0.04 + 0.34 * i),
+                    at(a, 0.72),
+                ],
+                BLACK,
+                1.15,
+            )
+        p.poly(
+            [
+                at(0, 0.52),
+                at(0.53, 0.32),
+                at(0.78, -0.32),
+                at(0.4, -0.67),
+                at(0, -0.32),
+            ],
+            SHADE,
+            1.16,
+        )
+        p.poly(
+            [at(0, 0.24), at(0.44, 0.15), at(0.76, -0.40), at(0.4, -0.75), at(0, -0.4)],
+            WHITE,
+            1.17,
+        )
+
+
+def adult(p, t, flyby):
     # The head folds back for a bill clatter, then dips to the chicks.
     arch = min(1, 1.65 * stretch(t, 0.02, 0.53))
     dip = stretch(t, 0.55, 0.98)
     jaw = arch * (0.5 - 0.5 * math.cos(2 * math.tau * 6 * t))
+    watch = ease(flyby / 0.22) * ease((1 - flyby) / 0.26)
+    follow = ease((flyby - 0.20) / 0.47)
+    spread = ease((flyby - 0.1) / 0.22) * ease((0.86 - flyby) / 0.18)
+    dip *= 1 - watch
+    arch += (follow - arch) * watch
+    if spread:
+        wings(p, spread, 0.5 - 0.5 * math.cos(math.tau * (flyby - 0.20) * 4))
     for side in (-1, 1):
         x = -1.7 + side * 0.30
         p.line(
@@ -51,6 +122,7 @@ def adult(p, t):
     )
     p.oval(-1.83, -3.11, 0.6, 0.32, WHITE, 1)
     angle = 0.23 - 2.15 * arch + dip * 0.51
+    angle -= 0.79 * watch
     for side in (-1, 1):
         a = angle + side * (0.02 + 0.18 * jaw)
         tip = (hx + math.cos(a) * 1.44, hy + math.sin(a) * 1.44)
@@ -91,7 +163,7 @@ def chick(p, x, up, flap):
     )
 
 
-def nest(p, phase):
+def nest(p, phase, flyby=0):
     # Keep the nest on the surveyed ridge and the standing bird near 1.1 m.
     p.afloat()  # the roof ridge carries the nest's own painted shade
     p = p.scaled(0.79)
@@ -102,10 +174,13 @@ def nest(p, phase):
     p.oval(0, -1.14, 2.77, 0.84, "#b58a54", 0.37)
     for i in range(32):
         if i == 16:
-            adult(p, phase)
-            # One watches the adult, the other tries out its wings late.
-            chick(p, 0.87, 0.3 + 0.69 * stretch(phase, 0.08, 0.62), 0)
+            adult(p, phase, flyby)
+            # Duck in succession. The second chick copies the last wingbeat.
+            peek = ease((flyby - 0.18) / 0.15) * ease((0.7 - flyby) / 0.12)
+            chick(p, 0.87, (0.3 + 0.69 * stretch(phase, 0.08, 0.62)) * (1 - peek), 0)
             up = min(1, 1.4 * stretch(phase, 0.34, 0.95))
+            echo = stretch(flyby, 0.66, 0.93)
+            up += (1 - up) * echo
             chick(p, 2.07, up, up * (0.6 + 0.4 * math.sin(phase * math.tau * 6)))
         a = math.pi * (i + 0.5) / 16 + math.pi
         x, y = 3.12 * math.cos(a), -1.1 + math.sin(a)
@@ -124,5 +199,12 @@ def nest(p, phase):
 
 
 SCENES = [
-    ("schlossstoerche", "Klappern auf dem Schlossdach", "Neues Schloss", RIDGE, 6, nest)
+    (
+        "schlossstoerche",
+        "Klappern auf dem Schlossdach",
+        "Neues Schloss",
+        RIDGE,
+        PERIOD,
+        nest,
+    )
 ]

@@ -36,10 +36,9 @@ that loads the whole dressing. `src/data/scene-dressing.json` holds the
 loops of the cells.
 
 In the browser, [scene-dressing.ts](../src/lib/scene-dressing.ts) paints
-the cells into the story's pane. They are not activities: the dice, the
-guide and the hidden chapters never list them, they have no link of their
-own and a cell that fails to load leaves the story running. A moving cell
-can be picked like any actor and shows the story's title.
+the cells into the story's pane. Only the story appears in the guide or
+dice results and has its own link. Picking a moving cell shows the story's
+title. The story keeps running if a cell fails to load.
 
 ## Budgets
 

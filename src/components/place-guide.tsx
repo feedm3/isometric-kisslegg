@@ -1,33 +1,30 @@
 import {
-  ArrowDown,
   ArrowLeft,
   ArrowUpRight,
-  Car,
   ChevronDown,
   ChevronRight,
   Clock3,
+  House,
+  LayoutGrid,
+  Leaf,
   LocateFixed,
-  MapPin,
-  PartyPopper,
   Pause,
   Plane,
-  Search,
-  Sparkles,
   TrainFront,
-  WandSparkles,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { MapActivity } from "../lib/map-activities";
 import { mapAsset } from "../lib/map-asset";
 import type { Tracking } from "../lib/map-follow";
 import { type PlaceId, places } from "../lib/places";
-import { beaverInterview, hiddenChapters } from "../lib/scene-guide";
+import { publicScenes, sceneThemes, tipGroups } from "../lib/scene-guide";
 
 type GuideProps = {
   activities: MapActivity[];
   waitingTrains: ReadonlySet<string>;
-  watched: string | null;
+  watched: MapActivity | null;
+  drawer: boolean;
   tracking: Tracking;
   watch: (activity: MapActivity) => void;
   selected: PlaceId | null;
@@ -38,10 +35,15 @@ type GuideProps = {
 // Share one observer per drawer and warm about two rows past either edge.
 const previewObservers = new WeakMap<Element, IntersectionObserver>();
 
+function loadPreview(img: HTMLImageElement) {
+  const id = img.dataset.preview;
+  img.srcset = [1, 2, 3].map((d) => `${mapAsset(`guide/${id}-${d}.webp`)} ${d}x`).join(", ");
+}
+
 function watchPreview(img: HTMLImageElement) {
   const root = img.closest("aside");
   if (!root || typeof IntersectionObserver === "undefined") {
-    img.srcset = img.dataset.preview ?? "";
+    loadPreview(img);
     return;
   }
   let observer = previewObservers.get(root);
@@ -51,7 +53,7 @@ function watchPreview(img: HTMLImageElement) {
         for (const { target, isIntersecting } of entries) {
           if (!isIntersecting || !(target instanceof HTMLImageElement)) continue;
           current.unobserve(target);
-          target.srcset = target.dataset.preview ?? "";
+          loadPreview(target);
         }
       },
       { root, rootMargin: "144px 0px" },
@@ -60,23 +62,6 @@ function watchPreview(img: HTMLImageElement) {
   }
   observer.observe(img);
   return () => observer.unobserve(img);
-}
-
-function GuideThumbnail({ id }: { id: string }) {
-  const preview = (density: number) => mapAsset(`guide/${id}-${density}.webp`);
-  return (
-    <picture>
-      <img
-        key={id}
-        ref={watchPreview}
-        decoding="async"
-        data-preview={[1, 2, 3].map((density) => `${preview(density)} ${density}x`).join(", ")}
-        alt=""
-        width={68}
-        height={48}
-      />
-    </picture>
-  );
 }
 
 type SceneProps = Pick<GuideProps, "watched" | "watch" | "tracking">;
@@ -93,10 +78,10 @@ function SceneRow({
   compact?: boolean;
   away?: boolean;
 }) {
-  const following = !!activity.pointAt && watched === activity.id && !!tracking;
-  const active = activity.pointAt ? following : watched === activity.id;
+  const following = !!activity.pointAt && watched?.id === activity.id && !!tracking;
+  const active = activity.pointAt ? following : watched?.id === activity.id;
   const waiting = activity.group === "rail" && (following ? tracking === "waiting" : away);
-  const ActionIcon = waiting ? Clock3 : following ? Pause : activity.pointAt ? LocateFixed : MapPin;
+  const ActionIcon = waiting ? Clock3 : following ? Pause : LocateFixed;
   const waitHint = waiting ? "Der Zug wendet gerade am Kartenrand." : undefined;
   const description = waitHint ? `${activity.location}. ${waitHint}` : activity.location;
   const action = activity.pointAt ? "Folgen" : "Zum Ort";
@@ -105,20 +90,27 @@ function SceneRow({
       <button
         type="button"
         className="place-row scene-row"
-        ref={active ? revealSelection : undefined}
         aria-current={active ? "location" : undefined}
         aria-pressed={activity.pointAt ? following : undefined}
         aria-description={activity.pointAt ? description : undefined}
         title={following ? "Verfolgung beenden" : waitHint}
         onClick={() => watch(activity)}
       >
-        <GuideThumbnail id={activity.id} />
+        {/* biome-ignore lint/performance/noImgElement: Load the precomputed thumbnail as its row approaches the viewport. */}
+        <img
+          ref={watchPreview}
+          decoding="async"
+          data-preview={activity.id}
+          alt=""
+          width={68}
+          height={48}
+        />
         <span>
           <strong>{activity.title}</strong>
           {!compact && activity.location !== activity.title && <small>{activity.location}</small>}
         </span>
         <span className="scene-action">
-          <ActionIcon size={15} aria-hidden="true" />
+          {activity.pointAt && <ActionIcon size={15} aria-hidden="true" />}
           {following ? (tracking === "waiting" ? "Wartet" : "Stopp") : action}
         </span>
       </button>
@@ -131,101 +123,75 @@ const groups = [
   { id: "flight", name: "Segelflug Wallmusried", Icon: Plane },
 ] as const;
 
-const chapterIcons = {
-  picks: Sparkles,
-  tales: WandSparkles,
-  play: PartyPopper,
-  traffic: Car,
+const themeIcons = {
+  all: LayoutGrid,
+  village: House,
+  nature: Leaf,
+  travel: TrainFront,
 };
 
-// Native disclosures remember manual toggles. Only open ancestors when a
-// selected target appears, for example after a dice pick or a shared link.
-function revealSelection(button: HTMLButtonElement | null) {
-  let group = button?.closest("details");
-  while (group) {
-    group.open = true;
-    group = group.parentElement?.closest("details");
-  }
-}
+const all = { id: "all", name: "Alle", ids: null } as const;
+const themes = [all, ...sceneThemes];
+type Theme = (typeof themes)[number];
 
 function SceneGuide({
   activities,
   expanded,
   onExpand,
+  theme,
+  onTheme,
   waitingTrains,
   ...actions
 }: SceneProps &
   Pick<GuideProps, "activities" | "waitingTrains"> & {
     expanded: boolean;
     onExpand: (value: boolean) => void;
+    theme: Theme;
+    onTheme: (theme: Theme) => void;
   }) {
-  const [query, setQuery] = useState("");
-  const term = query.trim().toLowerCase().replaceAll("ß", "ss");
-  const chapters = useMemo(
-    () => (expanded ? hiddenChapters(activities) : []),
-    [activities, expanded],
-  );
+  const { listed, tips } = useMemo(() => {
+    const ids = theme.ids && new Set<string>(theme.ids);
+    const choices = ids ? activities.filter(({ id }) => ids.has(id)) : activities;
+    return {
+      listed: publicScenes(choices),
+      tips: expanded ? tipGroups(choices) : [],
+    };
+  }, [activities, expanded, theme]);
 
-  const picks = useRef<HTMLDetailsElement>(null);
-  const includesTerm = (text: string) => text.toLowerCase().replaceAll("ß", "ss").includes(term);
-  const matches = (activity: MapActivity) =>
-    includesTerm(`${activity.title} ${activity.location} ${activity.id.replaceAll("-", " ")}`);
-  const listed = activities.filter((activity) => !activity.ambient && matches(activity));
-  const results = chapters.map((chapter) => {
-    const scenes = chapter.scenes.filter(matches);
-    return { ...chapter, scenes, count: scenes.length };
-  });
-  const count = listed.length + results.reduce((n, section) => n + section.count, 0);
-
-  function jumpToPicks() {
-    const section = picks.current;
-    if (!section) return;
-    section.open = true;
-    section.querySelector("summary")?.focus({ preventScroll: true });
-    section.scrollIntoView({ block: "start" });
-  }
   function row(activity: MapActivity) {
     return <SceneRow key={activity.id} activity={activity} {...actions} />;
   }
   return (
     <>
-      {expanded && (
-        <div className="scene-search">
-          <Search size={16} aria-hidden="true" />
-          <input
-            type="search"
-            aria-label="Szene suchen"
-            placeholder="Szene"
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              event.target.closest("aside")?.scrollTo(0, 0);
-            }}
-          />
-          <output aria-label="Treffer">{count}</output>
-        </div>
-      )}
-      {expanded && !term && (
-        <button type="button" className="jump-picks" onClick={jumpToPicks}>
-          <Sparkles size={16} aria-hidden="true" /> Zu den Geheimtipps{" "}
-          <ArrowDown size={15} aria-hidden="true" />
-        </button>
-      )}
-      {expanded && !count && <p>Keine Treffer. Versuch einen anderen Suchbegriff.</p>}
+      <div className="scene-filters">
+        <fieldset className="scene-themes" aria-label="Thema">
+          {themes.map((topic) => {
+            const Icon = themeIcons[topic.id];
+            return (
+              <button
+                type="button"
+                key={topic.id}
+                aria-pressed={theme === topic}
+                onClick={() => onTheme(theme === topic ? all : topic)}
+              >
+                <Icon size={18} aria-hidden="true" />
+                {topic.name}
+              </button>
+            );
+          })}
+        </fieldset>
+      </div>
       <ul className="scene-list" aria-label="Szenen">
-        {[beaverInterview, "rundflug"].map((id) => {
-          const scene = listed.find((item) => item.id === id);
-          return scene ? row(scene) : null;
-        })}
+        {listed.filter(({ group }) => !group).map(row)}
         {groups.map(({ id, name, Icon }) => {
           const members = listed.filter((activity) => activity.group === id);
           if (!members.length) return null;
           return (
             <li key={id} className={`scene-group group-${id}`}>
-              <h2 className="group-heading">
+              <h3 className="group-heading">
                 <Icon size={16} aria-hidden="true" />
                 {name}
-              </h2>
+              </h3>
               <ul aria-label={name}>
                 {members.map((activity) => (
                   <SceneRow
@@ -240,20 +206,8 @@ function SceneGuide({
             </li>
           );
         })}
-        {listed
-          .filter(({ group, id }) => !group && id !== beaverInterview && id !== "rundflug")
-          .map(row)}
-        {!term && activities.length > 0 && (
-          <li className="scene-hint">
-            {!expanded && (
-              <>
-                <h3>Noch mehr entdecken?</h3>
-                <p>
-                  Auf der Karte verstecken sich weitere Szenen. Du kannst sie selbst suchen oder dir
-                  hier anzeigen lassen.
-                </p>
-              </>
-            )}
+        {activities.length > 0 && (
+          <li className="scene-tips">
             <button
               type="button"
               aria-expanded={expanded}
@@ -262,27 +216,19 @@ function SceneGuide({
                 event.currentTarget.scrollIntoView({ block: "start" });
               }}
             >
-              {expanded ? "Wieder verstecken" : "Versteckte Szenen anzeigen"}
+              Geheimtipps
+              <ChevronDown size={16} aria-hidden="true" />
             </button>
+            {tips.map(({ id, name, scenes }) =>
+              scenes.length ? (
+                <section key={id}>
+                  {theme === all && <h3>{name}</h3>}
+                  <ul aria-label={name}>{scenes.map(row)}</ul>
+                </section>
+              ) : null,
+            )}
           </li>
         )}
-        {results.map(({ id, title, count, scenes }) => {
-          if (!count) return null;
-          const Icon = chapterIcons[id];
-          return (
-            <li className={`scene-section chapter-${id}`} key={`${id}-${!!term}`}>
-              <details ref={id === "picks" ? picks : undefined} open={id === "picks" || !!term}>
-                <summary className="chapter-heading">
-                  <Icon size={17} aria-hidden="true" />
-                  {title}
-                  <span className="chapter-count">{count}</span>
-                  <ChevronDown className="chapter-chevron" size={16} aria-hidden="true" />
-                </summary>
-                <ul aria-label={title}>{scenes.map(row)}</ul>
-              </details>
-            </li>
-          );
-        })}
       </ul>
     </>
   );
@@ -290,16 +236,52 @@ function SceneGuide({
 
 const visibilityKey = "isometric-kisslegg.all-scenes";
 
-export function PlaceGuide({
+export const PlaceGuide = memo(function PlaceGuide({
   selected,
   showScenes,
   activities,
   waitingTrains,
   watched,
+  drawer,
   tracking,
   watch,
 }: GuideProps) {
+  const [theme, setTheme] = useState<Theme>(all);
   const [expanded, setExpanded] = useState(false);
+  const index = useRef<HTMLElement>(null);
+  const pending = useRef<MapActivity | null>(null);
+
+  function filter(topic: Theme) {
+    pending.current = null;
+    setTheme(topic);
+    index.current?.closest("aside")?.scrollTo(0, 0);
+  }
+
+  // Only an explicit pick outside the filter can reset it. A fresh pick of
+  // the same actor has a new object but keeps its ID. Never unfold tips here.
+  const showPick = useEffectEvent((pick: MapActivity | null) => {
+    pending.current = null;
+    if (!pick || !theme.ids || theme.ids.some((id) => id === pick.id)) return;
+    if (activities.some((s) => s.id === pick.id && !s.minor && (!s.ambient || expanded))) {
+      pending.current = pick;
+      setTheme(all);
+    }
+  });
+  useEffect(() => {
+    showPick(watched);
+  }, [watched]);
+
+  // Moving rows become current on the next camera frame. A phone may
+  // also need to reopen the sheet. Reveal the row without moving focus.
+  useLayoutEffect(() => {
+    if (!watched || pending.current !== watched || theme !== all) return;
+    if (watched.pointAt && !tracking) return;
+    const row = index.current?.querySelector('[aria-current="location"]');
+    if (!row || (!drawer && !row.getClientRects().length)) return;
+    pending.current = null;
+    row.scrollIntoView({ block: "center" });
+  }, [theme, watched, drawer, tracking]);
+
   useEffect(() => {
     try {
       setExpanded(localStorage.getItem(visibilityKey) === "1");
@@ -359,8 +341,10 @@ export function PlaceGuide({
       </section>
     );
   return (
-    <section className="place-index">
+    <section className="place-index" ref={index}>
       <SceneGuide
+        theme={theme}
+        onTheme={filter}
         expanded={expanded}
         onExpand={changeVisibility}
         activities={activities}
@@ -371,4 +355,4 @@ export function PlaceGuide({
       />
     </section>
   );
-}
+});

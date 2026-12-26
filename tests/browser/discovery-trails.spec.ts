@@ -110,13 +110,16 @@ test("the small phone sheet opens a walk and leaves the artwork and controls in 
   const card = page.locator(".trail-card");
   await expect(card).toBeInViewport({ ratio: 1 });
   await page.waitForFunction(paintedFrame, sceneShots.schlossstoerche);
-  const position = await page
-    .locator('canvas[data-route="schlossstoerche"]:visible')
-    .first()
-    .boundingBox();
-  const overlay = await card.boundingBox();
-  if (!position || !overlay) throw Error("Missing storks or overlay");
-  expect(position.y + position.height / 2).toBeGreaterThan(overlay.y + overlay.height + 40);
+  // The detailed painting can replace the preview between two browser calls.
+  const clearance = await card.evaluate((overlay, selector) => {
+    const nest = [...document.querySelectorAll(selector)].find((node) =>
+      node.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+    );
+    if (!nest) throw Error("Missing storks");
+    const rect = nest.getBoundingClientRect();
+    return rect.top + rect.height / 2 - overlay.getBoundingClientRect().bottom;
+  }, sceneShots.schlossstoerche.selector);
+  expect(clearance).toBeGreaterThan(40);
   await page.getByRole("button", { name: "Entdecken", exact: true }).click();
   await page.getByRole("button", { name: "Streifzüge", exact: true }).press("Enter");
   await picker.getByRole("button", { name: /^Drei Seen/ }).press("Enter");

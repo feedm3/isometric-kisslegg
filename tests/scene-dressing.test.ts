@@ -8,7 +8,7 @@ import { WORLD_LOOP_SECONDS } from "../src/lib/map-clock";
 import { zoomAround } from "../src/lib/map-url";
 import { sceneBounds } from "../src/lib/scene-bounds";
 import { dressedScene } from "../src/lib/scene-dressing";
-import { hiddenChapters } from "../src/lib/scene-guide";
+import { tipGroups } from "../src/lib/scene-guide";
 import type { StreetScene } from "../src/lib/street-sprites";
 import { surprisePicker } from "../src/lib/surprise";
 
@@ -25,7 +25,7 @@ test("companion cells never become scenes of their own in the dice or the guide"
   );
   expect(names.size).toBeGreaterThan(0);
   expect(activities.filter(({ id }) => names.has(id))).toEqual([]);
-  const guide = hiddenChapters(activities).flatMap((chapter) => chapter.scenes);
+  const guide = tipGroups(activities).flatMap((group) => group.scenes);
   expect(guide.filter(({ id }) => names.has(id))).toEqual([]);
   // Each dressed story is still drawn once, however many cells surround it.
   const draw = surprisePicker(activities, () => 0.999999);

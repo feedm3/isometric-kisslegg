@@ -105,6 +105,11 @@ def journey(name, manifest, driver):
         outbound, parked = outward + 1, finish + 1
     camera[-1] = camera[0]
     assert np.linalg.norm(np.diff(camera, axis=0), axis=1).max() < 7, name
+    # Keep the existing 0.001 px precision. Integer differences avoid
+    # accumulating rounding errors on a long route such as the pizza run.
+    frames = simplify(camera, 0, ticks)
+    samples = np.column_stack((frames, np.rint(camera[frames] * 1000))).astype(np.int64)
+    deltas = np.diff(samples, axis=0, prepend=0)
     return {
         "car": car["id"],
         "driver": driver["id"],
@@ -114,9 +119,8 @@ def journey(name, manifest, driver):
         "visits": visits,
         "home": home / fps,
         "parked": parked / fps,
-        "camera": [
-            [i / fps, *camera[i].round(3).tolist()] for i in simplify(camera, 0, ticks)
-        ],
+        "fps": fps,
+        "cameraDeltas": deltas.ravel().tolist(),
     }
 
 

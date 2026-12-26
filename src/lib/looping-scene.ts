@@ -2,7 +2,7 @@ import { type SheetCasts, sheetCasts } from "./cast-shadow";
 import { venueJourney } from "./journey";
 import { bindActor } from "./map-actor";
 import { mapAsset } from "./map-asset";
-import { fitWorldPeriod } from "./map-clock";
+import { fitWorldPeriod, WORLD_LOOP_SECONDS } from "./map-clock";
 import { loadMapTexture } from "./map-texture";
 import { detailCodes } from "./model-art";
 import { minimumRepeatDistance } from "./resident-spacing";
@@ -26,6 +26,9 @@ type Route = {
   period: number;
   samplePeriod?: number;
   phase: number;
+  // A stationary actor can briefly interrupt the regular gesture. Each
+  // strip uses the last detail tier's density, columns and ground anchor.
+  flyby?: { start: number; duration: number; poses: number[]; art: string; frame: Rect };
   point?: number[];
   repeatDistance?: number;
 };
@@ -33,7 +36,14 @@ type Detail = {
   scale: number;
   columns: number;
   decor?: string;
-  groups: { first: number; count: number; bounds: number[]; art: string; frame: Rect }[];
+  groups: {
+    first: number;
+    count: number;
+    bounds: number[];
+    art: string;
+    frame: Rect;
+    firstFrame?: number;
+  }[];
 };
 export type LoopManifest = {
   fixed?: boolean;
@@ -202,8 +212,88 @@ function actors(
   });
 }
 
-// A detail page has one cropped image per pose. Reuse the base coordinates;
-// the generator's fixed ordering eliminates a second network request per page.
+function scaledStyle(manifest: SceneStyle, scale: number) {
+  return {
+    ...manifest,
+    cell: manifest.cell * scale,
+    anchorX: manifest.anchorX * scale,
+    anchorY: manifest.anchorY * scale,
+    density: manifest.density * scale,
+  };
+}
+
+// One short strip per reacting actor, only near an actual pass. Keep the
+// ordinary tier warm so a late download or a quick reversal never leaves
+// an empty nest or an empty spot in the playground.
+function flybyStrip(
+  manifest: SceneStyle,
+  route: Route,
+  strip: NonNullable<Route["flyby"]>,
+  detail: Detail,
+  data: Book["data"],
+  actorClass: string,
+  refresh: () => void,
+) {
+  let loading: AbortController | undefined;
+  let ready: { sprite: ReturnType<typeof streetSprite>; container: HTMLDivElement } | undefined;
+  function hide() {
+    if (!loading) return;
+    loading.abort();
+    loading = undefined;
+    ready = undefined;
+  }
+  return {
+    hide,
+    draw(elapsed: number, view: View) {
+      const age = (elapsed - strip.start + WORLD_LOOP_SECONDS) % WORLD_LOOP_SECONDS;
+      if (age >= strip.duration && age < WORLD_LOOP_SECONDS - 4) {
+        hide();
+        return;
+      }
+      if (!loading) {
+        const controller = new AbortController();
+        loading = controller;
+        loadMapTexture(strip.art, controller.signal)
+          .then((sheet) => {
+            if (controller.signal.aborted) return;
+            const style = scaledStyle(manifest, detail.scale);
+            const point = route.point ?? spritePoint(data, style.positionScale, 0, 0, 0);
+            const container = document.createElement("div");
+            const sprite = streetSprite(
+              { ...style, sheet, columns: detail.columns, frame: strip.frame, data },
+              container,
+              actorClass,
+              route.id,
+              { ...style, fixedPoint: point, poses: { offset: 0, length: 1 } },
+            );
+            // A schoolchild is selectable as a moving actor even though
+            // the gesture itself stays put. Preserve the same follow mode.
+            if (route.length > 1 && !sprite.canvas.dataset.mapActivity)
+              bindActor(sprite.canvas, {
+                title: style.sceneTitle,
+                point: route.point,
+                pointAt: route.point
+                  ? undefined
+                  : loopTrack(data, style.positionScale, route).pointAt,
+                minZoom: sprite.widestZoom,
+              });
+            ready = { sprite, container };
+            refresh();
+          })
+          .catch(() => {
+            // The normal cycle continues until the next approach.
+          });
+      }
+      if (!ready || age >= strip.duration) return;
+      const sample = Math.round((age * (strip.poses.length - 1)) / strip.duration);
+      ready.sprite(strip.poses[sample], 1, view);
+      return ready.container;
+    },
+  };
+}
+
+// Reuse the base coordinates. Most detail pages hold one image per pose.
+// A page with firstFrame shares the preview's deduplicated frame order.
 function detailGroup(
   book: Book,
   pane: HTMLElement,
@@ -217,6 +307,7 @@ function detailGroup(
   const {
     first,
     count,
+    firstFrame,
     bounds: [left, top, right, bottom],
   } = details[0].groups[index];
   const routes = manifest.routes.slice(first, first + count);
@@ -231,20 +322,47 @@ function detailGroup(
   const data = new DataView(
     book.data.buffer.slice(offset * 6, (offset + last.offset + last.length) * 6),
   );
-  for (let pose = 0; pose < data.byteLength / 6; pose++) data.setUint16(pose * 6 + 4, pose, true);
+  for (let pose = 0; pose < data.byteLength / 6; pose++) {
+    const at = pose * 6 + 4;
+    const frame = firstFrame === undefined ? pose : data.getUint16(at, true) - firstFrame;
+    data.setUint16(at, frame, true);
+  }
   let current: Detail | undefined;
   let loading: AbortController | undefined;
-  let paint = preview;
-  let ready: { container: HTMLElement; paint: typeof preview } | undefined;
+  const fallback = { container: base, paint: preview };
+  let ordinary = fallback;
+  let attached = base;
+  let showFlyby = false;
+  const [route] = localRoutes;
+  const flyby =
+    route.flyby &&
+    flybyStrip(
+      manifest,
+      route,
+      route.flyby,
+      details[details.length - 1],
+      data,
+      actorClass,
+      refresh,
+    );
+  function attach(container: HTMLDivElement) {
+    if (attached === container) return;
+    const focused = attached.contains(document.activeElement) && document.activeElement;
+    slot.replaceChildren(container);
+    attached = container;
+    if (focused instanceof HTMLCanvasElement) {
+      for (const canvas of container.querySelectorAll("canvas")) {
+        if (canvas.dataset.actor === focused.dataset.actor) canvas.focus({ preventScroll: true });
+      }
+    }
+  }
   function select(detail?: Detail) {
     if (current === detail) return;
     current = detail;
-    ready = undefined;
     loading?.abort();
     loading = undefined;
     if (!detail) {
-      paint = preview;
-      slot.replaceChildren(base);
+      ordinary = fallback;
       return;
     }
     const controller = new AbortController();
@@ -255,14 +373,7 @@ function detailGroup(
       .then((target) => {
         if (controller.signal.aborted || signal.aborted) return;
         const container = document.createElement("div");
-        const { scale } = detail;
-        const style = {
-          ...manifest,
-          cell: manifest.cell * scale,
-          anchorX: manifest.anchorX * scale,
-          anchorY: manifest.anchorY * scale,
-          density: manifest.density * scale,
-        };
+        const style = scaledStyle(manifest, detail.scale);
         const next = actors(
           { ...style, columns: detail.columns, data, sheet: target, frame: group.frame },
           container,
@@ -270,7 +381,7 @@ function detailGroup(
           localRoutes,
           style,
         );
-        ready = { container, paint: next };
+        ordinary = { container, paint: next };
         refresh();
       })
       .catch(() => {
@@ -279,29 +390,35 @@ function detailGroup(
   }
   return {
     select(detail: Detail | undefined, view: View) {
-      // The preview already contains every gesture. A newly exposed group
-      // doesn't need the close-up sheet for the zoom we are leaving.
-      if (view.deferDetail && !current) return;
       const padding = view.padding ?? 0;
+      const visible =
+        left <= view.right - padding &&
+        right >= view.left + padding &&
+        top <= view.bottom - padding &&
+        bottom >= view.top + padding;
+      // Below native zoom the wave is less than a pixel. Keep the usual
+      // figures there even when a whole town fits on a high-DPI screen.
+      showFlyby = visible && (view.scale ?? 1) >= 1;
+      if (!showFlyby) flyby?.hide();
+      // A newly exposed group doesn't need the tier we are leaving.
+      if (view.deferDetail && !current) return;
       select(
-        routes.some((route) => (route.repeatDistance ?? Infinity) >= minimumRepeatDistance(view)) &&
-          left <= view.right - padding &&
-          right >= view.left + padding &&
-          top <= view.bottom - padding &&
-          bottom >= view.top + padding
+        visible &&
+          routes.some((route) => (route.repeatDistance ?? Infinity) >= minimumRepeatDistance(view))
           ? detail
           : undefined,
       );
     },
-    hide: () => select(),
+    hide() {
+      flyby?.hide();
+      select();
+      attach(base);
+    },
     draw(elapsed: number, view: View) {
       // Keep the old image attached until the replacement has pixels.
-      if (ready) {
-        ready.paint(elapsed, view);
-        slot.replaceChildren(ready.container);
-        paint = ready.paint;
-        ready = undefined;
-      } else paint(elapsed, view);
+      const special = showFlyby && flyby?.draw(elapsed, view);
+      if (!special) ordinary.paint(elapsed, view);
+      attach(special || ordinary.container);
     },
   };
 }

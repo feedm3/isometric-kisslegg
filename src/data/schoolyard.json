@@ -190,6 +190,7 @@
         {
           "first": 0,
           "count": 1,
+          "firstFrame": 0,
           "bounds": [
             3135.0,
             884.0,
@@ -207,6 +208,7 @@
         {
           "first": 1,
           "count": 1,
+          "firstFrame": 11,
           "bounds": [
             3148.0,
             879.0,
@@ -224,6 +226,7 @@
         {
           "first": 2,
           "count": 1,
+          "firstFrame": 22,
           "bounds": [
             3147.0,
             871.0,
@@ -241,6 +244,7 @@
         {
           "first": 3,
           "count": 1,
+          "firstFrame": 33,
           "bounds": [
             3137.0,
             869.0,
@@ -258,6 +262,7 @@
         {
           "first": 4,
           "count": 1,
+          "firstFrame": 44,
           "bounds": [
             3113.0,
             856.0,
@@ -275,6 +280,7 @@
         {
           "first": 5,
           "count": 1,
+          "firstFrame": 50,
           "bounds": [
             3134.0,
             861.0,
@@ -292,6 +298,7 @@
         {
           "first": 6,
           "count": 1,
+          "firstFrame": 56,
           "bounds": [
             3119.0,
             871.0,
@@ -309,6 +316,7 @@
         {
           "first": 7,
           "count": 1,
+          "firstFrame": 67,
           "bounds": [
             3118.0,
             851.0,
@@ -326,6 +334,7 @@
         {
           "first": 8,
           "count": 1,
+          "firstFrame": 78,
           "bounds": [
             3168.0,
             869.0,
@@ -343,6 +352,7 @@
         {
           "first": 9,
           "count": 1,
+          "firstFrame": 79,
           "bounds": [
             3095.0,
             875.0,
@@ -360,6 +370,7 @@
         {
           "first": 10,
           "count": 1,
+          "firstFrame": 80,
           "bounds": [
             3090.0,
             875.0,
@@ -435,14 +446,106 @@
       "offset": 80,
       "length": 20,
       "period": 2.1,
-      "phase": 0.24
+      "phase": 0.24,
+      "flyby": {
+        "start": 679.6128279883382,
+        "duration": 4.198250728862973,
+        "poses": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          9,
+          8,
+          7,
+          10,
+          11,
+          11,
+          10,
+          7,
+          8,
+          9,
+          9,
+          8,
+          7,
+          10,
+          11,
+          11,
+          6,
+          12,
+          13,
+          3,
+          2,
+          1,
+          0,
+          0,
+          0
+        ],
+        "art": "schoolyard-close/flyby-4.rgba.webp",
+        "frame": {
+          "left": 80,
+          "top": 65,
+          "width": 115,
+          "height": 138
+        }
+      }
     },
     {
       "id": "hop-6",
       "offset": 100,
       "length": 20,
       "period": 2.29,
-      "phase": 0.55
+      "phase": 0.55,
+      "flyby": {
+        "start": 679.7579617834394,
+        "duration": 2.2929936305732483,
+        "poses": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          0
+        ],
+        "art": "schoolyard-close/flyby-5.rgba.webp",
+        "frame": {
+          "left": 76,
+          "top": 50,
+          "width": 150,
+          "height": 156
+        }
+      }
     },
     {
       "id": "play-7",
@@ -456,14 +559,106 @@
       "offset": 140,
       "length": 20,
       "period": 2.67,
-      "phase": 0.17
+      "phase": 0.17,
+      "flyby": {
+        "start": 679.5466666666666,
+        "duration": 2.6666666666666665,
+        "poses": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          7,
+          6,
+          9,
+          10,
+          9,
+          6,
+          7,
+          8,
+          7,
+          6,
+          9,
+          10,
+          9,
+          6,
+          11,
+          12,
+          13,
+          2,
+          1,
+          0
+        ],
+        "art": "schoolyard-close/flyby-7.rgba.webp",
+        "frame": {
+          "left": 93,
+          "top": 83,
+          "width": 133,
+          "height": 123
+        }
+      }
     },
     {
       "id": "teacher-9",
       "offset": 160,
       "length": 1,
       "period": 2.1,
-      "phase": 0.48
+      "phase": 0.48,
+      "flyby": {
+        "start": 679.1090379008746,
+        "duration": 4.198250728862973,
+        "poses": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          6,
+          5,
+          4,
+          3,
+          2,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "art": "schoolyard-close/flyby-8.rgba.webp",
+        "frame": {
+          "left": 74,
+          "top": 53,
+          "width": 140,
+          "height": 155
+        }
+      }
     },
     {
       "id": "teacher-10",

@@ -27,15 +27,16 @@ test("arrows and zoom keys move the map without a first click or a second zoom s
   await expect(page).toHaveURL((url) => url.searchParams.get("view")?.endsWith(",3.5") ?? false);
 });
 
-test("camera shortcuts leave the scene search alone", async ({ page }) => {
+test("camera shortcuts leave the focused scene controls alone", async ({ page }) => {
   await page.goto("/#parkfest");
-  await page.getByRole("button", { name: "Versteckte Szenen anzeigen" }).click();
+  await page.getByRole("button", { name: "Geheimtipps" }).click();
   const before = await renderedView(page);
-  const search = page.getByRole("searchbox");
-  await search.fill("Parkfest");
-  await search.press("ArrowLeft");
-  await search.press("-");
-  await expect(search).toHaveValue("Parkfes-t");
+  const village = page.getByRole("button", { name: "Dorfleben", exact: true });
+  await village.press("Enter");
+  await village.press("ArrowLeft");
+  await village.press("-");
+  await expect(village).toBeFocused();
+  await expect(village).toHaveAttribute("aria-pressed", "true");
   await expectSameView(page, before);
   await expect(page).toHaveURL("/#parkfest");
 });

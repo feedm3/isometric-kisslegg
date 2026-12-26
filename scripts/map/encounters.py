@@ -50,7 +50,7 @@ import village_scenes
 import waterside_scenes
 import wedding_dressing
 import wedding_scene
-from neighbourhood import CLOSE, baked_frames, write_json
+from neighbourhood import CLOSE, baked_frames, sheet, write_json
 from neighbourhood_art import (
     BLUE,
     CORAL,
@@ -451,6 +451,32 @@ def bake(destination, only=()):
         bounds, loops[key] = scene_dressing.tiers(
             folder, f"encounters/{key}", key, point, high, art, seconds
         )
+        if draw is stork_scene.nest:
+            # The nest is visible at startup. Keep the four-second flyby
+            # separate so ordinary visits still need only the small cycle.
+            wingbeats, clear, extent = baked_frames(
+                key,
+                point,
+                site,
+                0,
+                terrain,
+                depth,
+                paint=stork_scene.overflight,
+                frames=stork_scene.OVERFLIGHT_FRAMES,
+            )
+            if clear < 0.99:
+                raise ValueError("Check clearance above the ridge")
+            bounds = scene_dressing.union(
+                [bounds, scene_dressing.art_bounds(point, extent)]
+            )
+            for detail in loops[key]["details"]:
+                detail["groups"][0]["bounds"] = bounds
+            loops[key]["routes"][0]["flyby"] = {
+                **stork_scene.OVERFLIGHT,
+                "poses": list(range(len(wingbeats))),
+                "art": f"encounters/{key}/flyby.rgba.webp",
+                "frame": sheet(wingbeats, folder / "flyby.rgba.webp", compact=True),
+            }
         views.append(
             {
                 "id": key,
@@ -481,6 +507,12 @@ def bake(destination, only=()):
     write_json(destination / "encounters.json", views)
     write_json(destination / "encounter-loops.json", loops)
     write_json(destination / "scene-dressing.json", cells)
+    # A visit to the isolated rail meadow needs only the three herd entries,
+    # not the stalls, fences and onlookers from every story around town.
+    write_json(
+        destination / "rail-pasture.json",
+        {name: cells["hatschi"][name] for name in ("kuh-schreck", "kalb", "kuh-liegt")},
+    )
 
 
 if __name__ == "__main__":

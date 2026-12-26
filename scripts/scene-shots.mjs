@@ -5,10 +5,24 @@ import airfield from "../src/data/gliders.json" with { type: "json" };
 
 // Crop widths are CSS pixels at the scene's camera zoom. Only thumbnail capture
 // uses the optional custom view. Browser tests always open the public hash.
-/** @type {Record<string, {selector: string, width: number, offsetY?: number, view?: string, captureTime?: Date}>} */
+/** @type {Record<string, {selector: string, width: number, offsetX?: number, offsetY?: number, view?: string, captureTime?: Date}>} */
 export const sceneShots = {
   rundflug: { selector: ".sightseeing-plane", width: 78, captureTime: new Date(696500) },
+  ballonfahrt: { selector: ".balloon-envelope", width: 310, offsetY: 14, captureTime: new Date(30000) },
+  "gans-schoen-verliebt": {
+    selector: ".balloon-duet",
+    width: 152,
+    offsetX: -4,
+    offsetY: -44,
+    captureTime: new Date(33720),
+  },
   silberschwarm: { selector: ".fish-shoal", width: 175, captureTime: new Date(720000) },
+  zugweide: {
+    selector: 'canvas[data-route="zugweide-kuh-schreck"]',
+    width: 584,
+    offsetY: -102,
+    captureTime: new Date(62600),
+  },
   "der-biber-sitzt-am-laengeren-hebel": {
     selector: 'canvas[data-route="der-biber-sitzt-am-laengeren-hebel"]',
     width: 558,

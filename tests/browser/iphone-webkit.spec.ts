@@ -1,5 +1,6 @@
 import { devices, expect, test } from "@playwright/test";
 import schoolyard from "../../src/data/schoolyard.json";
+import { expectSameView } from "./map-view";
 import { paintedSize } from "./model-scale";
 
 const { viewport, deviceScaleFactor, isMobile, hasTouch, userAgent } = devices["iPhone 13"];
@@ -272,4 +273,51 @@ test("the plane spans the lake at model scale, clears its cell and responds to a
   await plane.tap({ force: true });
   await expect(page).toHaveURL(/#rundflug$/);
   await expect(page.locator(".lake-ripple")).toHaveCount(0);
+});
+
+test("touching the airborne duck picks the story above the lake, and the basket returns to the ride", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(420_000);
+  await page.goto("/?view=1230.59,1793.63,6");
+  const birds = page.locator(".balloon-duet");
+  await expect(birds).toHaveCount(0);
+  await page.clock.setFixedTime(753_720);
+  await expect(birds).toBeInViewport();
+  const size = await paintedSize(birds);
+  expect(size.density).toBeGreaterThanOrEqual(12);
+  expect(size.margin).toBeGreaterThan(0.5);
+  const fabric = await paintedSize(page.locator(".balloon-envelope"));
+  expect(fabric.width / 3.8).toBeCloseTo(17, 0);
+  expect(fabric.margin).toBeGreaterThan(0.5);
+  const point = await birds.evaluate((c: HTMLCanvasElement) => {
+    const rect = c.getBoundingClientRect();
+    const pixels = c.getContext("2d")?.getImageData(0, 0, c.width, c.height).data;
+    if (!pixels) throw Error("The duck has no painted surface");
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (
+        pixels[i] !== 255 ||
+        pixels[i + 1] !== 223 ||
+        pixels[i + 2] !== 67 ||
+        pixels[i + 3] !== 255
+      )
+        continue;
+      const n = i / 4;
+      return {
+        x: rect.left + (((n % c.width) + 0.5) * rect.width) / c.width,
+        y: rect.top + ((Math.floor(n / c.width) + 0.5) * rect.height) / c.height,
+      };
+    }
+    throw Error("Missing yellow duck");
+  });
+  await page.touchscreen.tap(point.x, point.y);
+  await expect(page).toHaveURL(/#gans-schoen-verliebt$/);
+  await expect(page.locator(".lake-ripple")).toHaveCount(0);
+  const basket = page.locator(".balloon-basket");
+  expect((await paintedSize(basket)).width / 3.8).toBeLessThan(2.6);
+  const rect = await basket.boundingBox();
+  if (!rect) throw Error("Basket missing");
+  await page.touchscreen.tap(rect.x + rect.width / 2, rect.y + rect.height * 0.78);
+  await expect(page).toHaveURL(/#ballonfahrt$/);
+  await expectSameView(page, { x: 1217.59, y: 1759.63, scale: 2 ** 1.25 });
 });

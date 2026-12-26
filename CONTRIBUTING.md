@@ -62,8 +62,9 @@ iPhone close-ups. Set `PLAYWRIGHT_CHROME_CHANNEL=chrome` to use installed Chrome
 ## Geometry and generated assets
 
 For Python generator changes, run the geometry suite from the repository
-root. The first two commands set up a new checkout. Running the tests alone
-does not require downloading survey archives.
+root. Keep Node.js 26 on your path so the resident tests can sample the
+same flight path as the browser. The first two commands set up a new
+checkout. Running the tests alone does not require downloading survey archives.
 
 ```sh
 python3.13 -m venv .venv

@@ -1,4 +1,13 @@
-import { CarFront, LocateFixed, MapPin, Maximize, Plane, X } from "lucide-react";
+import {
+  Bird,
+  CarFront,
+  HotAirBalloon,
+  LocateFixed,
+  MapPin,
+  Maximize,
+  Plane,
+  X,
+} from "lucide-react";
 import type { MapActivity } from "../lib/map-activities";
 import type { Tracking } from "../lib/map-follow";
 
@@ -7,19 +16,30 @@ export function ActivityCaption({
   detail,
   tracking,
   enterFullscreen,
+  switchCamera,
   dismiss,
 }: {
   activity: MapActivity | null;
   detail?: string;
   tracking: Tracking;
   enterFullscreen?: () => void;
+  switchCamera: (target: string) => void;
   dismiss: () => void;
 }) {
   if (!activity) return null;
-  const following = !!tracking && !!activity.pointAt;
+  const following = !!activity.pointAt && !!tracking;
   if (!activity.picked && !activity.discovery && !activity.ambient && !following) return null;
+  const ride = activity.id === "ballonfahrt";
+  const story = activity.id === "gans-schoen-verliebt";
+  const Camera = ride ? Bird : HotAirBalloon;
+  const fullscreen = ride
+    ? "Ballonfahrt im Vollbild"
+    : story
+      ? "Gänsegeschichte im Vollbild"
+      : "Rundflug im Vollbild";
+  const FlightIcon = ride ? HotAirBalloon : story ? Bird : Plane;
   const Icon = activity.landmarkAt
-    ? Plane
+    ? FlightIcon
     : activity.drive
       ? CarFront
       : following
@@ -33,13 +53,20 @@ export function ActivityCaption({
         <strong>{activity.title}</strong>
         {detail && <small>{detail}</small>}
       </div>
-      {activity.landmarkAt && enterFullscreen && (
+      {(ride || story) && (
         <button
           type="button"
-          aria-label="Rundflug im Vollbild"
-          title="Rundflug im Vollbild"
-          onClick={enterFullscreen}
+          className="camera-switch"
+          title={ride ? "Zur Gans am Ballonkorb" : "Zurück zur Ballonfahrt"}
+          aria-label={ride ? "Zur Gans am Ballonkorb" : "Zurück zur Ballonfahrt"}
+          onClick={() => switchCamera(ride ? "gans-schoen-verliebt" : "ballonfahrt")}
         >
+          <Camera size={17} aria-hidden="true" />
+          {ride ? "Gans" : "Ballon"}
+        </button>
+      )}
+      {activity.landmarkAt && enterFullscreen && (
+        <button type="button" aria-label={fullscreen} title={fullscreen} onClick={enterFullscreen}>
           <Maximize size={16} aria-hidden="true" />
         </button>
       )}

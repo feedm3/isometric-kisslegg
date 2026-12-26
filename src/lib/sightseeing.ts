@@ -1,5 +1,6 @@
 import { groundMetres, shadowReach } from "./cast-shadow";
-import { WORLD_LOOP_SECONDS } from "./map-clock";
+import { flightCourse } from "./flight-course";
+import { worldPhase } from "./map-clock";
 import type { View } from "./street-sprites";
 
 // Control polygon in the oblique image, at the height of the pilot. A
@@ -33,57 +34,15 @@ const course = [
   [5430, 1050, "Schulzentrum"],
   [3890, 615, "Richtung Schlosspark"],
 ] as const;
-const leg = WORLD_LOOP_SECONDS / course.length;
+const greeting = 680.45;
+const greetingSeconds = 5;
 const height = 72;
-const rise = height * 3.8 * Math.cos((38 * Math.PI) / 180);
+export const flightRise = height * 3.8 * Math.cos((38 * Math.PI) / 180);
 const [dx, dy] = shadowReach(height);
-export const flightShadow = { x: dx, y: dy + rise };
+export const flightShadow = { x: dx, y: dy + flightRise };
 
-function cubic(a: number, b: number, c: number, d: number) {
-  const x = (a + 4 * b + c) / 6;
-  const v = (c - a) / 2;
-  const q = (a - 2 * b + c) / 2;
-  const r = (d - 3 * c + 3 * b - a) / 6;
-  return {
-    at: (t: number) => x + t * (v + t * (q + t * r)),
-    speed: (t: number) => (v + t * (2 * q + 3 * t * r)) / leg,
-    acceleration: (t: number) => (2 * q + 6 * t * r) / (leg * leg),
-  };
-}
-const pieces = course.map((_, i) => {
-  const at = (offset: number) => course[(i + course.length + offset) % course.length];
-  const axis = (k: 0 | 1) => cubic(at(-1)[k], at(0)[k], at(1)[k], at(2)[k]);
-  return { x: axis(0), y: axis(1) };
-});
+const { segment, cruise } = flightCourse(course, 24);
 
-// Parameterise the course by ground distance. Otherwise a tight bend would
-// slow the plane almost to a crawl. No pose files or per-frame integration.
-const steps = 16;
-const distance = [0];
-for (const { x, y } of pieces) {
-  for (let i = 1; i <= steps; i++) {
-    const from = (i - 1) / steps,
-      to = i / steps;
-    const [east, north] = groundMetres(x.at(to) - x.at(from), y.at(to) - y.at(from));
-    distance.push(distance[distance.length - 1] + Math.hypot(east, north));
-  }
-}
-const cruise = distance[distance.length - 1] / WORLD_LOOP_SECONDS;
-
-function segment(seconds: number) {
-  const phase = (((seconds + 24) % WORLD_LOOP_SECONDS) + WORLD_LOOP_SECONDS) % WORLD_LOOP_SECONDS;
-  const target = phase * cruise;
-  let low = 0,
-    high = distance.length - 1;
-  while (low + 1 < high) {
-    const mid = (low + high) >>> 1;
-    if (distance[mid] <= target) low = mid;
-    else high = mid;
-  }
-  const i = Math.floor(low / steps);
-  const t = ((low % steps) + (target - distance[low]) / (distance[high] - distance[low])) / steps;
-  return { x: pieces[i].x, y: pieces[i].y, t, i };
-}
 export function sightseeingPoint(seconds: number) {
   const { x, y, t } = segment(seconds);
   return [x.at(t), y.at(t)];
@@ -95,7 +54,15 @@ export function sightseeingAttitude(seconds: number) {
   const [ax, ay] = groundMetres(x.acceleration(t), y.acceleration(t));
   const speed = Math.hypot(east, north);
   const heading = Math.atan2(north, east);
-  const bank = Math.atan2((east * ay - north * ax) * cruise ** 2, 9.81 * speed ** 3);
+  let bank = Math.atan2((east * ay - north * ax) * cruise ** 2, 9.81 * speed ** 3);
+  // Answer the wave on the schoolyard with one gentle rock of the wings.
+  // The rolls cancel, with zero roll rate at entry and exit. The pilot,
+  // projected shadow and the follow camera stay on the same flight path.
+  const age = worldPhase(seconds * 1000) - greeting;
+  if (age > 0 && age < greetingSeconds) {
+    const t = (Math.PI * age) / greetingSeconds;
+    bank += 0.27 * Math.sin(t) * Math.sin(2 * t);
+  }
   return { heading, bank };
 }
 
@@ -127,6 +94,9 @@ export function planeApproaching(seconds: number, view: View) {
 
 // Narrate the visible landscape, including the turns between landmarks.
 export function sightseeingLandmark(seconds: number) {
+  const time = worldPhase(seconds * 1000);
+  if (time >= greeting - 1 && time < greeting + greetingSeconds) return "Flügelgruß am Pausenhof";
+  if (time >= 694 && time < 699.25) return "Storchennest am Neuen Schloss";
   const { i, t } = segment(seconds);
   return course[(i + Math.round(t)) % course.length][2];
 }

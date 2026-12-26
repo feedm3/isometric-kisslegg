@@ -68,7 +68,7 @@ export function mapSelection(map: L.Map, coord: (point: number[]) => L.LatLng) {
       // Frame the entire encounter whether opened via tap, dice or shared link.
       if (groupBounds) {
         const circle = sceneCircle(groupBounds);
-        span = circle.span;
+        span = activity.highlightSpan ?? circle.span;
         return [circle.x, circle.y];
       }
       span = activity.highlightSpan ?? 17;

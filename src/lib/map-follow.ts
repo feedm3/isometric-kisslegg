@@ -138,7 +138,7 @@ export function followCamera(
   };
   map.on("zoomstart", zoomStart).on("zoomend", zoomEnd);
   function stop() {
-    if (!selected) return;
+    if (!selected) return publish(false);
     selected = undefined;
     mouseDown = false;
     resetTouches();
@@ -163,7 +163,9 @@ export function followCamera(
     { once: true },
   );
   return {
-    active: () => !!selected,
+    // A second switch can arrive while a zoom still holds the first.
+    active: () => !!selected || state === "waiting",
+    pending: () => publish("waiting"),
     start(point: FollowPoint, minZoom = -Infinity, follow = () => true) {
       resetTouches();
       selected = { point, minZoom, follow };

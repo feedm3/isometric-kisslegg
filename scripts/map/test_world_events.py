@@ -174,6 +174,20 @@ class ScheduleTests(unittest.TestCase):
         self.assertEqual(schedule(glide, 15, 0, PERIODS)[0][2], "startle")
         self.assertEqual(schedule(glide, 13, 0, PERIODS), [])  # butterflies carry on
 
+    def test_only_the_closest_gardener_waves_when_the_plane_passes_at_midnight(self):
+        # The nearest two houses are under a second apart on opposite
+        # sides of the world seam. Another neighbour greets the pilot later.
+        houses = [
+            [-8 * PX_EAST, 4 * PX_NORTH, 8, 0],
+            [6 * PX_EAST, 0, 8, 0],
+            [60 * PX_EAST, 0, 8, 0],
+        ]
+        plane = crossing(0, 20, event="biplane")
+        observed = world_events.cues(houses, [plane], PERIODS)
+        self.assertEqual(
+            set(observed), {world_events.actor_key(*row[:2]) for row in houses[1:]}
+        )
+
     def test_lookup_wraps_across_the_seam(self):
         windows = schedule([Pass(719.0, 5.0, -1, "bodo", "train")], 15, 0, PERIODS)
         ((start, duration, *_),) = windows
@@ -232,6 +246,25 @@ class PublishedCueTests(unittest.TestCase):
         self.assertEqual(kinds("-596.75,301.625"), {"startle"})
         self.assertEqual(kinds("943,-84.5"), {"wave"})
         self.assertIn("lookup", kinds("5975,9491.5"))
+
+    def test_the_sweeper_and_photographer_notice_the_westbound_plane(self):
+        # Two households just before the primary school. The pilot crosses
+        # their east-west line from the right, about 1.6 seconds apart.
+        for key, moment, kind in [
+            ("3513.75,929.5", 675.8, "lookup"),
+            ("3383,931.25", 677.4, "wave"),
+        ]:
+            flat = self.manifest["actors"][key]
+            windows = [flat[i : i + 3] for i in range(0, len(flat), 3)]
+            raised, relax = SHAPE[kind]
+            self.assertTrue(
+                any(
+                    code == 2 * KINDS.index(kind) + 1
+                    and raised <= (moment - start) % LOOP / duration <= relax
+                    for start, duration, code in windows
+                ),
+                key,
+            )
 
     def test_height_scale_matches_the_camera(self):
         self.assertAlmostEqual(PX_UP, 3.8 * math.cos(math.radians(38)), delta=0.01)

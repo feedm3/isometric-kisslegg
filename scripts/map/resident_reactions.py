@@ -40,7 +40,13 @@ WILDLIFE = {
 # Hare and fox. The butterflies and the grebes out on the water keep to
 # themselves.
 REACTIONS = {
-    **{style: PEOPLE for style in (*range(12), 16, 17, 18, 19)},
+    # Gardeners wave to the pilot. The sweeper shades their eyes with
+    # the same gesture used when the sailplanes pass.
+    **{
+        style: {**PEOPLE, "biplane": "lookup" if style == 2 else "wave"}
+        for style in range(12)
+    },
+    **{style: PEOPLE for style in (16, 17, 18, 19)},
     12: WILDLIFE,
     15: WILDLIFE,
 }

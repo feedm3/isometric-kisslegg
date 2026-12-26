@@ -45,7 +45,7 @@ test("scene rows frame their activity and keep the guide ready for the next pick
       name: /Zu Fuß durchs Dorf|Autos an der Kreuzung|Verkehr in Zaisenhofen|Einkauf|Besorgung/,
     }),
   ).toHaveCount(0);
-  await expect(guide.getByRole("button", { name: "Versteckte Szenen anzeigen" })).toBeVisible();
+  await expect(guide.getByRole("button", { name: "Geheimtipps" })).toBeVisible();
   await expect(scenes.getByText("Pizza-Tour", { exact: true })).toBeVisible();
   await expect(
     scenes.getByRole("list", { name: "Segelflug Wallmusried" }).getByRole("button"),

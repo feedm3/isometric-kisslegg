@@ -66,6 +66,14 @@ over the existing atlas, and the ripples use colours from the rendered
 shoreline. The guide images for `rundflug` and `silberschwarm` are crops of
 the atlas and carry its map-data credits above.
 
+The balloon, stork emblem, passengers, goose, duck, flower, flight path,
+fish wakes and the additional schoolyard, nest and pasture animation are
+original work by the Isometric Kißlegg contributors (CC BY 4.0).
+The reactions, balloon ride and cattle on the meadow near Burg are
+fictional. The cattle reuse the project's Oberriedgarten illustrations.
+The `ballonfahrt`, `gans-schoen-verliebt` and `zugweide` previews use the
+same underlying atlas and map-data credits.
+
 ### Train dimensions
 
 The original rolling stock illustrations use these dimensional references.

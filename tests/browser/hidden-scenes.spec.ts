@@ -6,7 +6,7 @@ import { expectSameView, renderedView } from "./map-view";
 
 // Everyday scenes stay on the map and out of the guide.
 const activities = mapActivities(sceneBounds).filter((a) => !a.minor);
-const reveal = "Versteckte Szenen anzeigen";
+const tips = { name: "Geheimtipps", exact: true };
 
 test("the sidebar reveals more scenes without moving the map and remembers both choices", async ({
   page,
@@ -21,12 +21,12 @@ test("the sidebar reveals more scenes without moving the map and remembers both 
   await expect(scenes.getByText("Saurier im Wald")).toHaveCount(0);
   const original = await scenes.locator("button strong").allTextContents();
   const before = await renderedView(page);
-  const toggle = page.getByRole("button", { name: reveal });
+  const toggle = scenes.getByRole("button", tips);
+  await expect(scenes.getByRole("button").last()).toHaveAccessibleName("Geheimtipps");
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await toggle.press("Enter");
-  const hide = page.getByRole("button", { name: "Wieder verstecken" });
-  await expect(hide).toBeFocused();
-  await expect(hide).toHaveAttribute("aria-expanded", "true");
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect(page).toHaveURL("/#parkfest");
   await expectSameView(page, before);
   await expect(scenes.locator(".scene-row")).toHaveCount(activities.length);
@@ -36,16 +36,20 @@ test("the sidebar reveals more scenes without moving the map and remembers both 
   for (const title of ["Parkende Autos", ...Object.values(formerGuideEntries)]) {
     await expect(scenes.getByText(title, { exact: true })).toHaveCount(0);
   }
-  await page.getByRole("button", { name: "Zu den Geheimtipps" }).click();
-  const picks = page.getByRole("list", { name: "Geheimtipps" });
-  await expect(picks.getByRole("button").first()).toBeInViewport({ ratio: 1 });
-  await expect(picks.getByRole("button").first()).toContainText("Saurier im Wald");
-  await expect(picks.getByRole("button")).toHaveCount(12);
-  await expect(picks.getByRole("button", { name: /^Gold zwischen Silber/ })).toBeVisible();
-  const search = page.getByRole("searchbox");
-  await search.fill("erdbeereis");
+  await expect(scenes.getByText(/Versteckte Szenen|Wieder verstecken/)).toHaveCount(0);
+  const nature = scenes.getByRole("list", { name: "Natur" });
+  await expect(nature.getByText("Saurier im Wald")).toBeVisible();
+  await expect(nature.getByText("Gold zwischen Silber")).toBeVisible();
+  await expect(nature.getByText("Wenn der Zug vorbeifährt")).toBeVisible();
+  await expect(
+    scenes.getByRole("list", { name: "Dorfleben" }).getByText("Die Badeente fährt Riesenrad"),
+  ).toBeVisible();
+  await expect(
+    scenes.getByRole("list", { name: "Unterwegs" }).getByText("Schranken am Bahnübergang"),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Dorfleben", exact: true }).click();
   const ice = scenes.getByRole("button", { name: /Eine Nase voll Erdbeereis/ });
-  await expect(scenes.getByRole("button")).toHaveCount(1);
+  await ice.scrollIntoViewIfNeeded();
   await expect(ice).toContainText("Eisdiele Dolomiti");
   await expect
     .poll(() => ice.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth))
@@ -58,20 +62,21 @@ test("the sidebar reveals more scenes without moving the map and remembers both 
   await returning.goto("/");
   const guide = returning.getByRole("list", { name: "Szenen", exact: true });
   await expect(guide.locator(".scene-row")).toHaveCount(activities.length);
-  await returning.getByRole("searchbox").fill("Schleudergang");
   const local = guide
-    .getByRole("list", { name: "Märchenhaftes Allgäu" })
-    .getByRole("button", { name: /Unterriedgarten/ });
+    .getByRole("list", { name: "Natur" })
+    .getByRole("button", { name: /Schleudergang.*Unterriedgarten/ });
   await local.click();
   await expect(returning).toHaveURL(/#sockenkarussell$/);
   await expect(local).toHaveAttribute("aria-current", "location");
-  await returning.getByRole("searchbox").fill("");
-  await returning.getByRole("button", { name: "Wieder verstecken" }).click();
-  await expect(returning.getByRole("searchbox")).toHaveCount(0);
+  const collapse = guide.getByRole("button", tips);
+  await collapse.press("Space");
+  await expect(collapse).toBeFocused();
+  await expect(collapse).toHaveAttribute("aria-expanded", "false");
+  await expect(guide.getByText("Eine Maus im Schleudergang")).not.toBeAttached();
   await expect(guide.getByText("Saurier im Wald")).toHaveCount(0);
   await expect(returning).toHaveURL(/#sockenkarussell$/);
   await returning.reload();
-  await expect(returning.getByRole("button", { name: reveal })).toBeVisible();
+  await expect(collapse).toHaveAttribute("aria-expanded", "false");
   await expect(guide.getByText("Saurier im Wald")).toHaveCount(0);
   await returning.close();
 });
@@ -85,15 +90,17 @@ test("the guide works for the current visit when storage is blocked", async ({ p
     }),
   );
   await page.goto("/");
-  const toggle = page.getByRole("button", { name: reveal });
+  const toggle = page.getByRole("button", tips);
   await toggle.click();
   await expect(page.getByText("Opa blüht auf")).toBeAttached();
-  await page.getByRole("button", { name: "Wieder verstecken" }).click();
-  await expect(toggle).toBeVisible();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await toggle.click();
   await page.reload();
   await expect(toggle).toBeVisible();
-  await expect(page.getByRole("searchbox")).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Thema" })).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByText("Opa blüht auf")).not.toBeAttached();
 });
 
 test("an everyday scene opens from its link and stays out of the expanded guide", async ({
@@ -101,11 +108,11 @@ test("an everyday scene opens from its link and stays out of the expanded guide"
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await page.getByRole("button", { name: reveal }).click();
-  const search = page.getByRole("searchbox");
-  for (const term of ["Feldhase", "Parkende Autos", "Lauf im Schlosspark"]) {
-    await search.fill(term);
-    await expect(page.getByText("Keine Treffer.")).toBeVisible();
+  await page.getByRole("button", tips).click();
+  const guide = page.getByRole("complementary");
+  await expect(guide.getByText("Saurier im Wald")).toBeAttached();
+  for (const title of ["Feldhase", "Parkende Autos", "Lauf im Schlosspark"]) {
+    await expect(guide.getByText(title)).not.toBeAttached();
   }
   await page.goto("/#spaziergang");
   await expect(page.locator(".discovery-caption strong, .activity-caption strong")).toHaveText(

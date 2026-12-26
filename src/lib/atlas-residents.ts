@@ -10,7 +10,7 @@ import {
 import witnesses from "../data/resident-discoveries.json";
 import { bindActor } from "./map-actor";
 import { fetchMapAsset } from "./map-asset";
-import { fitWorldPeriod } from "./map-clock";
+import { fitWorldPeriod, WORLD_LOOP_SECONDS } from "./map-clock";
 import { loadMapTexture, type MapTexture } from "./map-texture";
 import { type CueWindows, cueAt, parseCues } from "./resident-cues";
 import { residentDiscovery, residentMinZoom, residentTitles } from "./resident-discoveries";
@@ -23,6 +23,7 @@ const size = 12;
 type ReactionSheet = { codes: number[]; 6: number[]; 12: number[] };
 const reactionSheets: Partial<Record<string, ReactionSheet>> = reactions;
 const cueKinds = ["wave", "lookup", "startle"];
+const prefetchSeconds = 4;
 const discoveries = new Map(
   witnesses.map((witness) => [witness.point.join(","), residentDiscovery(witness)]),
 );
@@ -32,7 +33,7 @@ const folder = "atlas-residents";
 const maxCells = 96;
 const maxActors = 160;
 
-// Who notices which train, glider, runner or walker, and when on the loop.
+// Who notices which train, aircraft, runner or walker, and when on the loop.
 async function residentCues(_name: string, signal: AbortSignal) {
   const response = await fetchMapAsset(`${folder}/cues.json`, { signal });
   if (!response.ok) throw Error("Missing resident cues");
@@ -167,6 +168,7 @@ function residentActor(pane: HTMLElement, cell: string, row: Row) {
   let previousFrame = -1;
   let previousImage: MapTexture | undefined;
   let previousCue = -1;
+  let previousDensity = 0;
   const period = fitWorldPeriod(periods[style] * (1 + phase / 2048));
   const sheet = reactionSheets[style];
   return {
@@ -205,7 +207,10 @@ function residentActor(pane: HTMLElement, cell: string, row: Row) {
       if (canvas.width !== backing || canvas.height !== backing) {
         canvas.width = canvas.height = backing;
       } else ctx.clearRect(0, 0, backing, backing);
-      canvas.dataset.density = String(sourceDensity);
+      if (previousDensity !== sourceDensity) {
+        previousDensity = sourceDensity;
+        canvas.dataset.density = String(sourceDensity);
+      }
       if (row !== previousCue) {
         previousCue = row;
         if (row < 0) delete canvas.dataset.cue;
@@ -271,6 +276,25 @@ export async function atlasResidents(
     },
   );
   let spareDetails: string[] = [];
+  let selectedAt = 0;
+  let reselectAt = Infinity;
+
+  // Extend each window by four seconds on the left for the download.
+  // One deadline for the whole viewport keeps the clock in charge even
+  // when a paused tab wakes up partway through a different reaction.
+  function needsReaction(windows: CueWindows) {
+    for (let i = 0; i < windows.length; i += 3) {
+      const age =
+        (selectedAt - windows[i] + prefetchSeconds + WORLD_LOOP_SECONDS) % WORLD_LOOP_SECONDS;
+      const duration = prefetchSeconds + windows[i + 1];
+      if (age < duration) {
+        reselectAt = Math.min(reselectAt, selectedAt + (duration - age));
+        return true;
+      }
+      reselectAt = Math.min(reselectAt, selectedAt + (WORLD_LOOP_SECONDS - age));
+    }
+    return false;
+  }
 
   function selectBooks(needed: Set<string>) {
     // Keep an already decoded base across an empty garden cell. Keep the two
@@ -366,7 +390,7 @@ export async function atlasResidents(
       if (tier === 2) continue;
       needed.add(`${row[2]}-${tier}`);
       const windows = reactionSheets[row[2]] && cues?.get(`${row[0]},${row[1]}`);
-      if (!windows) continue;
+      if (!windows || !needsReaction(windows)) continue;
       noticing.set(row, windows);
       needed.add(`${row[2]}r-${tier}`);
     }
@@ -399,9 +423,11 @@ export async function atlasResidents(
     }
   }
   function paint(time: number, view: View) {
-    if (view !== previous || dirty) {
+    if (view !== previous || dirty || time < selectedAt || time >= reselectAt) {
       previous = view;
       dirty = false;
+      selectedAt = time;
+      reselectAt = Infinity;
       select(view);
     }
     for (const { actor, image, sourceDensity, windows, reaction } of cast)

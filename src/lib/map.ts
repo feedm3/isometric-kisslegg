@@ -445,6 +445,7 @@ export function createMap(node: HTMLElement, options: Options) {
     const pickedTime = route && activity.picked ? clock.seconds() : undefined;
     // A repeat tap on a centred aircraft must keep a manual close-up.
     // Capture the current selection before navigate clears it.
+    const switchingFlight = tracking.active() && activity.landmarkAt && activity.pointAt;
     const sameRide = tracking.active() && selection.matches(activity.id);
     navigate(() => {
       const { view, pointAt, storyAt } = activity;
@@ -503,6 +504,9 @@ export function createMap(node: HTMLElement, options: Options) {
         });
       }
     }, true);
+    // Keep the focused camera switch mounted until the map can change
+    // views after a zoom. Cancelling the queued visit also ends the wait.
+    if (switchingFlight && destination) tracking.pending();
   }
   const pick = actorPicker(
     node,
@@ -784,7 +788,7 @@ export function createMap(node: HTMLElement, options: Options) {
     map.invalidateSize();
     limits();
     if (!previousSize.equals(map.getSize()) && window.location.hash) window.clearTimeout(urlTimer);
-    if (wasOverview) showRegion();
+    if (wasOverview && !destination) showRegion();
     else if (!previousSize.equals(map.getSize())) route?.resize();
   }
   const observer = new ResizeObserver(resize);
@@ -929,7 +933,7 @@ export function createMap(node: HTMLElement, options: Options) {
     showRegion,
     activities,
     seconds: clock.seconds,
-    surprise: (current?: string) => surprise(clock.seconds(), current),
+    surprise: (current?: string) => surprise(clock.seconds(), current, liveMotion),
     watch,
     showNames: (enabled: boolean) => {
       namesEnabled = enabled;

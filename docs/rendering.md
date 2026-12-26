@@ -1075,6 +1075,81 @@ expiry. After a longer absence the scene aborts its own outstanding work,
 releases its DOM children and reloads on demand. The road and rail
 renderers manage their own cross-scene handoffs.
 
+### Balloon and basket cameras
+
+`#ballonfahrt` and `#gans-schoen-verliebt` share one lazy layer, one
+balloon and one clock. The camera follows the fabric or the basket's
+right side. Both sample the same 24-span spline as the renderer. The
+illustrated 11.5 km circuit takes 720 s, faster than a leisurely real
+ride. Varying the control spacing slows the ride over town. The three
+coordinates give the ground projection in native pixels and the basket
+height in metres. Cast a diffuse ground shadow from 15 m above the
+basket. The shadow is an approximation on the map plane, including
+where it crosses a roof. The travel and shadow hulls reserve both
+projections. Check the clock join at `719.99 → 0.01` above Neues Schloss.
+
+The envelope is 17 m across. Its crown rises 23.16 m above the floor
+of a 1.90 × 1.50 × 1.12 m basket. At phase zero on the iPhone 13
+WebKit profile the fabric measured 64.40 native pixels at zoom 3.5
+and 64.17 at zoom 6. The 9.5 pixel basket includes its diagonal and
+rim. At zoom 6 this gives a 76 CSS pixel basket against a 43 pixel
+standing adult. Hats and hands are oversized like those of the park
+guests. The stork band, rigging and basket weave use thicker lines
+for legibility. The envelope paints only when its backing resolution
+changes. Two smaller canvases animate the passengers and the birds at
+6 poses/s below half scale, 15 at the opening zoom and 30 from twice
+native scale. The shared street clock moves the entire group at display rate.
+When off screen each backing store shrinks to one pixel.
+
+The 45 s courtship repeats 16 times. Undo the vertical foreshortening
+of the flight tangent before projecting the goose's wings, head, bill
+and feet. The balloon's altitude change does not turn the bird. Use
+the projected bill tip at 18.55 and 25 s as the endpoints of the
+falling flower. At 32 and 39.7 s the stem passes between the bill and
+the duck's crown. In profile the tethered duck measures about 7 native
+pixels (1.84 m) and the goose about 5.85 from bill to feet (1.54 m).
+The 8.4 pixel extended wingspan represents 2.21 m before projection.
+The goose, 0.42 m flower and 0.46 m heart symbols are deliberately
+large beside the basket so the exchange reads at zoom 6. The string
+is tied to the rim beside the passenger. Follow the [turn and handoff tests](../tests/balloon.test.ts)
+and [camera checks](../tests/browser/balloon.spec.ts) after changing a pose.
+
+### Connected reactions
+
+- At 680.45–685.45 s the pilot tips the wings. Around 681.7 s the
+  shadow sweeps through the primary school yard. The teacher points,
+  children wave and one jumps. A 0.79-scale pupil normally measures
+  4.7 native pixels to the hair beside the 5.96 pixel teacher. An arm
+  starts from 0.32 m and 0.36 m segments at adult scale. At the peak
+  of the jump the feet lift 0.58 native pixels (0.20 m) while the shadow
+  stays on the ground. At 695.25–699.125 s the plane crosses the image
+  of the castle nest. The adult stork tracks it, then a chick echoes
+  the movement. Its spread wings measure 7.58 native pixels (2 m) at
+  zoom 3.5 and 6. Both scenes use optional close strips. Prefetch up
+  to four seconds ahead and leave the normal pose in place until the
+  new texture is ready. Keep the low-resolution background unchanged.
+- At `#zugweide` the real-time trigger is the leading cab of the
+  illustrated bodo shuttle passing metre 1720 on the Reute branch.
+  Stagger the three reactions by 0, 0.32 and 0.58 s. The calf uses
+  0.67 of the adult scale. At 62.6 s the raised cow measures 8.83 and
+  9.00 native pixels across at zoom 3.5 and 6, the calf 5.83 and 5.92.
+  The animals are 14–19 m from the line. They reuse the three
+  Oberriedgarten poses and sheets through `rail-pasture.json`.
+- Only a school within 18 ground pixels (4.74 m) of the contact at
+  that instant reacts. The crest travels from the splash towards the
+  fish for 0.9 s. The near fish turn first and the group reforms.
+  Freeze at 10.66 s by the dive, 12.93 s by the hook and 5.95 s by
+  the paper boat. The angler's wake spans about 10 pixels at zoom
+  3.5 and 6, just under the width of the school. A tap takes priority.
+
+With the survey cache present, regenerate the two illustrated close
+sequences with `.venv/bin/python scripts/map/schoolyard.py` and
+`.venv/bin/python scripts/map/encounters.py schlossstoerche`.
+The latter also derives the small herd manifest from the published
+pasture. After a build, refresh the nine new guide WebPs with
+`pnpm review:run node scripts/scene-previews.mjs ballonfahrt gans-schoen-verliebt zugweide`
+and rebuild.
+
 ## Wallmusried gliders
 
 At `#segelflug`, the ASK 13, DG 300 and Twin Astir II Acro share one 240-second circuit, launching 80 seconds apart. Each flight and ground retrieval follows the original route and pace. Time at the launch point completes the circuit, and the same three aircraft run it three times per atlas cycle. The generator checks separation throughout the sampled taxi, takeoff, flight and landing tracks. The club's sketch and the DOP20 locate the NW launch and the approach from beyond the railway to runway 25. The northern excursion and the return to the start on the grass are authored for the atlas.
@@ -1214,6 +1289,14 @@ and build again to include the guide thumbnails.
 
 ## Venue activities and driving tours
 
+To refresh the follow tracks alone, run
+`.venv/bin/python scripts/map/driver_journeys.py`. Each triple in
+`driver-journeys.json` stores changes in frame number and the two map
+coordinates in thousandths of a native pixel, starting from zero.
+Accumulate all three as integers before converting by the route's frame
+rate and position scale. The browser expands a track on first use and
+shares it between the guide and the actors.
+
 Run `.venv/bin/python scripts/map/venue_life.py` from the checkout. The generator uses the committed projected survey cells for ground height and building/tree depth, and the OSM street extract for directed driving routes. Ground anchors are fitted to the visible atlas edition. Each of the five driving tours shares a 720-second timetable between car and driver. The follow camera comes from the same baked poses as the actors. It follows the driver from each parked bay to the door and back.
 
 The pizza round starts at Da Salvatore in Zaisenhofen. The Punto covers
@@ -1272,7 +1355,23 @@ The rows of every resident ship in one file, `public/map/atlas-residents/cells.j
 
 ### Residents that notice a pass
 
-Run `.venv/bin/python scripts/map/world_events.py`, then `.venv/bin/python scripts/map/atlas_resident_art.py`, after a change to a timetable, a route, the resident rows or a reaction. The first samples every train, glider, runner, walker and hiker along the 720-second loop and writes `public/map/atlas-residents/cues.json`: per resident a list of `start, duration, code` with `code = 2 × kind + side` (kinds `wave`, `lookup`, `startle`; side 1 when the passer arrives from the right). The second paints one reaction sheet per style and density (`art/<style>r-<density>.rgba.webp`), one row per code that the style meets.
+Run `.venv/bin/python scripts/map/world_events.py`, then
+`.venv/bin/python scripts/map/atlas_resident_art.py`, after a change to a
+timetable, a route, the resident rows or a reaction. The first samples
+trains, gliders, the biplane, runners, walkers and hikers on the 720 s
+loop. It uses Node.js 26 to sample the same biplane spline as the browser
+at 0.25 s intervals. Project the aircraft directly down to the ground
+before checking the 18 m radius. The sun casts the shadow to one side.
+The closest observer in a cluster gets the greeting, with 1.5 s between
+neighbours. The flight adds 17 cues to the existing schedule.
+
+`public/map/atlas-residents/cues.json` holds triples of start, duration and
+code per observer. The code is twice the index of the gesture (wave,
+look up or startle) plus one for arrivals from the right. The art script
+paints one reaction sheet per style and density
+(`art/<style>r-<density>.rgba.webp`), one row per code that the style
+meets. The browser asks for a nearby observer's sheet up to four seconds
+before a reaction.
 
 - A window starts on the resting pose of the resident's own gesture and lasts a whole number of gestures. The first and last pose of a reaction row repeat that resting pose, so the renderer changes strip without a jump. `tests/world-loop.test.ts` checks this for every published window.
 - To let another event be noticed, add an `Event` (radius, rank, passes per loop) and its passers in `world_events.py`. To let another style react, add it to `REACTIONS` in `resident_reactions.py` and accept `cue` in its painter. Pose the same figure through `noticing()` so that hat, clothes and props stay the same.

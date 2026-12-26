@@ -15,6 +15,19 @@ hamlets and farmsteads. At zoom 4 and above the map hides all place names.
 
 ## Find a scene
 
+**Alle** opens with the mayor's beaver interview, a balloon ride, the park
+party and the castle storks. Pick **Dorfleben**, **Natur** or **Unterwegs**
+to narrow the list without moving the map. The train and sailplane groups
+are together at the end of the public stories. Select **Alle** or tap the
+active theme again to return.
+
+Choose **Ballonfahrt** (`#ballonfahrt`) for a twelve-minute trip over
+the three lakes, Burg, Burgermoos and Zaisenhofen. **Gans** takes you to
+the basket. A goose has fallen for a yellow duck balloon. Follow the
+flower for 45 seconds, then choose **Ballon** to see where you are.
+**Natur → Gans schön verliebt!** (`#gans-schoen-verliebt`) opens the
+close-up directly. Both views follow the same flight, even when paused.
+
 Choose **Streifzüge** in the scene list for four short outings. Visit three
 lakes, start on the castle roof, meet the animals on the farms or look for
 fairy tales. Use the arrows on the card or the left and right arrow keys
@@ -26,32 +39,40 @@ On **Drei Seen**, look for the gold fish under the angler's boat at
 `#silberschwarm`. Tap the water beside the fish and watch them scatter
 and rejoin the school. Try the same near the diving platform on the
 Obersee and the paper boat on the Lautersee. It works with motion on,
-from zoom 3.25. A double tap still zooms.
+from zoom 3.25. Watch for ripples when the diver lands, the fish escapes
+the hook or the paper boat touches down. A splash sends the fish darting
+away only when they are close enough. A double tap still zooms.
 
 Choose **Rundflug im Doppeldecker** (`#rundflug`) or tap the red plane as
 it passes. The caption names the areas along the flight. Its expand
 button gives the landscape the full screen. Tap empty ground or press
 Escape to return to the controls. Zoom in to see the pilot and watch the
 plane bank. The circuit takes twelve minutes and resumes at the current
-position on the shared clock.
+position on the shared clock. Near the end of the trip, look for the
+pilot's wing waggle. On the ground, watch the children at `#grundschule`
+and the storks at `#schlossstoerche` when the plane passes.
 
 Choose **Überrasch mich** (the dice in the header) to visit a listed or hidden
 activity. The first three rolls go to crowd-pullers from the scene list, such
 as the park party, the Bärenexpress or a train that is on the map at that moment.
-After that the picker varies the activity before repeating a garden routine at
+With motion enabled, a roll can take you to the schoolyard just before
+the plane passes, or to the lakes in time for a splash. After the opening
+rolls the picker varies the activity before repeating a garden routine at
 another address. Look for a dog catching a disc in Burg, a football
 game at Am Sonnenbühl and a lakeside picnic by the Zellersee.
 
 <details>
 <summary>Complete guide (spoiler)</summary>
 
-Choose **Versteckte Szenen anzeigen** at the end of the public scene list to
-reveal the hidden chapters and search. **Wieder verstecken** above the first
-chapter restores the shorter list. Neither action moves the map. Use
-**Zu den Geheimtipps** to jump to the first of four chapters. Activities marked
+Choose **Geheimtipps** at the bottom of the list to see more scenes.
+In **Alle**, these follow the same three themes as the tabs. Pick a theme
+to see only its tips. For example, look under **Natur** for the flock of
+geese or the calf by the tracks, **Dorfleben** for the toy duck and
+**Unterwegs** for the level crossing. Choose **Geheimtipps** again to
+fold the list. Neither action moves the map. Activities marked
 `minor`, including the park ducks and the lido, stay out of both lists.
 They remain on the map, in shared links and in the dice.
-Search by title, place or words from a scene link to open matching groups. The [editorial order](../src/lib/scene-guide.ts)
+The [editorial order](../src/lib/scene-guide.ts)
 is independent of the map layers and dice. The browser remembers the choice
 in `localStorage` under `isometric-kisslegg.all-scenes`. With storage blocked,
 the choice lasts until the page closes or reloads.
@@ -96,7 +117,11 @@ unnamed selections share the map view where you picked them.
 
 ## Watch the trains
 
-Select **ICE**, **Arverio** or **bodo-Regionalzug** under **Szenen** to
+The cows by the track near Burg notice the approaching regional train.
+At `#zugweide`, watch the calf and the ears of the resting cow as the
+train draws level with the meadow.
+
+Select **ICE**, **Arverio** or **bodo-Regionalzug** under **Unterwegs** to
 follow that train. The links `#ice`, `#arverio` and `#bodo` open the same
 views. `#bahnhof` also opens the ICE. In each twelve-minute loop, the ICE
 and Arverio each make two short return trips towards Leutkirch and one

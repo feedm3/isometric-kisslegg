@@ -35,8 +35,9 @@ class PlaygroundTest(unittest.TestCase):
             ]
             feet, shadows = [], []
             for index in range(actor["length"]):
-                alpha = frames[index][:, :, 3]
-                y = poses[actor["offset"] + index, 1] / manifest["positionScale"]
+                _, encoded_y, frame = poses[actor["offset"] + index]
+                alpha = frames[frame - group["firstFrame"]][:, :, 3]
+                y = encoded_y / manifest["positionScale"]
                 feet.append(y + np.where(alpha == 255)[0].max() / density)
                 shadows.append(
                     y + np.where((alpha > 0) & (alpha < 255))[0].max() / density

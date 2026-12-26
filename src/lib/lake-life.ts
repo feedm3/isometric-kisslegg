@@ -1,15 +1,9 @@
-import { paintShoal, paintSplash, tilt } from "./lake-paint";
+import { closeSplash, shoals, swimPhase, tilt, wake, wakeSeconds } from "./lake-motion";
+import { paintShoal, paintSplash, paintWake } from "./lake-paint";
 import { type MapClock, worldPhase } from "./map-clock";
 import type { AtlasTiles } from "./map-tiles";
 import type { StreetScene, View } from "./street-sprites";
 
-// At the angler, diving platform and paper boat respectively. Small moving
-// canvases keep the expanse between the three shoals completely unallocated.
-const shoals = [
-  [1399, 2353, 24, 0],
-  [-577, -649, 30, 8],
-  [901, 5829, 36, 11],
-];
 const circle = Math.PI * 2;
 
 function patch(pane: HTMLElement, name: string) {
@@ -89,11 +83,8 @@ function nearby(view: View, x: number, y: number, w: number, h: number) {
 }
 
 export function lakeLife(pane: HTMLElement, refresh: () => void): StreetScene {
-  const schools = shoals.map(([x, y, period, start]) => ({
-    x,
-    y,
-    period,
-    start,
+  const schools = shoals.map((school) => ({
+    ...school,
     art: patch(pane, "fish-shoal"),
   }));
   type Splash = {
@@ -106,6 +97,7 @@ export function lakeLife(pane: HTMLElement, refresh: () => void): StreetScene {
   };
   const ripples: Splash[] = [];
   const spare: Splash["art"][] = [];
+  let trail: ReturnType<typeof patch> | undefined;
   function release(splash: Splash) {
     splash.art.hide();
     spare.push(splash.art);
@@ -113,6 +105,7 @@ export function lakeLife(pane: HTMLElement, refresh: () => void): StreetScene {
   let active = false;
   function hide() {
     for (const school of schools) school.art.hide();
+    trail?.hide();
     for (const splash of ripples) release(splash);
     ripples.length = 0;
     active = false;
@@ -136,13 +129,15 @@ export function lakeLife(pane: HTMLElement, refresh: () => void): StreetScene {
   function paint(time: number, view: View) {
     const density = Math.min(24, Math.ceil(view.density ?? 1));
     let swimming = false;
-    for (const { x, y, period, start, art } of schools) {
+    let showingWake = false;
+    for (const school of schools) {
+      const { x, y, start, art } = school;
       if (!nearby(view, x, y, 25, 14)) {
         art.hide();
         continue;
       }
       swimming = true;
-      const phase = ((time + start) / period) * circle;
+      const phase = swimPhase(school, time);
       const u = x + 12 * Math.sin(phase),
         v = y + 8 * tilt * Math.cos(phase);
       if (!nearby(view, u, v, 12, 8)) {
@@ -154,15 +149,22 @@ export function lakeLife(pane: HTMLElement, refresh: () => void): StreetScene {
       for (const splash of ripples) {
         const age = splash.age();
         if (age < 0 || age >= 2) continue;
-        // Distance at contact, so swimming away never snaps a fish back.
-        const contact = ((splash.start + start) / period) * circle;
-        const dx = splash.x - x - 12 * Math.sin(contact);
-        const dy = (splash.y - y) / tilt - 8 * Math.cos(contact);
-        if (Math.hypot(dx, dy) > 18) continue;
+        if (!closeSplash(school, splash.start, splash.x, splash.y)) continue;
         scare = Math.max(scare, Math.sin(Math.sqrt(age / 2) * Math.PI) ** 2);
       }
-      paintShoal(art.at(u, v, 24, 16, density), time + start, heading, scare);
+      const reaction = wake(school, time, heading);
+      paintShoal(art.at(u, v, 24, 16, density), time + start, heading, scare, reaction);
+      if (reaction && reaction.age < wakeSeconds && scare < 1) {
+        const cx = school.splash.x + reaction.contact.dx / 2;
+        const cy = school.splash.y + (reaction.contact.dy * tilt) / 2;
+        if (!nearby(view, cx, cy, 9, 6)) continue;
+        // The three lakes are far apart. Reuse one patch for the visible pass.
+        trail ??= patch(pane, "lake-wake");
+        paintWake(trail.at(cx, cy, 18, 12, density), reaction, 1 - scare);
+        showingWake = true;
+      }
     }
+    if (!showingWake) trail?.hide();
     const wasActive = active;
     for (let i = ripples.length - 1; i >= 0; i--) {
       const { x, y, radius, art } = ripples[i];

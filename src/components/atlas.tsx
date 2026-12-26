@@ -34,6 +34,17 @@ export default function Atlas({
   const info = useRef<HTMLDialogElement>(null);
   const [selected, select] = useState<PlaceId | null>(null);
   const [drawer, setDrawer] = useState(false);
+  const [guideReady, setGuideReady] = useState(false);
+  // Skip the hidden list on phones. Once opened, keep the same guide
+  // through orientation changes so its theme and scroll position survive.
+  useEffect(() => {
+    if (guideReady) return;
+    const narrow = window.matchMedia("(max-width:760px)");
+    const prepare = () => setGuideReady(true);
+    if (drawer || !narrow.matches) return prepare();
+    narrow.addEventListener("change", prepare);
+    return () => narrow.removeEventListener("change", prepare);
+  }, [drawer, guideReady]);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [placing, setPlacing] = useState(true);
   const [route, setRoute] = useState<RouteState | null>(null);
@@ -102,25 +113,43 @@ export default function Atlas({
     setDrawer(true);
     api.current?.focus(id);
   }, []);
-  const openActivity = useCallback((activity: Watched, moveCamera = true) => {
-    if (api.current?.editor) {
-      api.current.editor.setPlacing(false);
-      setPlacing(false);
-    }
-    replaceMapTarget(activity.id);
-    if (activity.landmarkAt) setLandmark(activity.landmarkAt(api.current?.seconds() ?? 0));
-    select(null);
-    // Keep the current stop when someone taps its actor for a closer look.
-    setWatchedActivity((current) =>
-      activity.picked && current?.visit && current.id === activity.id
-        ? { ...activity, visit: current.visit }
-        : activity,
-    );
-    setDrawer(false);
-    if (moveCamera) api.current?.watch(activity);
-    if (!activity.visit && window.matchMedia("(max-width:760px)").matches) {
-      host.current?.focus({ preventScroll: true });
-    }
+  const openActivity = useCallback(
+    (activity: Watched, { moveCamera = true, focusMap = true } = {}) => {
+      if (api.current?.editor) {
+        api.current.editor.setPlacing(false);
+        setPlacing(false);
+      }
+      replaceMapTarget(activity.id);
+      if (activity.landmarkAt) setLandmark(activity.landmarkAt(api.current?.seconds() ?? 0));
+      select(null);
+      // Keep the current stop when someone taps its actor for a closer look.
+      setWatchedActivity((current) =>
+        activity.picked && current?.visit && current.id === activity.id
+          ? { ...activity, visit: current.visit }
+          : activity,
+      );
+      setDrawer(false);
+      if (moveCamera) api.current?.watch(activity);
+      if (focusMap && !activity.visit && window.matchMedia("(max-width:760px)").matches) {
+        host.current?.focus({ preventScroll: true });
+      }
+    },
+    [],
+  );
+  // Keep the guide independent of live captions and camera motion.
+  const watchScene = useCallback(
+    (activity: MapActivity) => {
+      if (tracking && watched === activity.id && activity.pointAt) {
+        api.current?.saveView();
+        setWatchedActivity(null);
+      } else openActivity(activity);
+    },
+    [openActivity, tracking, watched],
+  );
+  const showScenes = useCallback(() => {
+    api.current?.saveView();
+    flushSync(() => select(null));
+    guideHeading.current?.focus({ preventScroll: true });
   }, []);
   const openRegion = useCallback(() => {
     replaceMapTarget("region");
@@ -142,7 +171,7 @@ export default function Atlas({
       const { target, view } = readMapLink(new URL(window.location.href));
       const activity = api.current?.activities.find((entry) => entry.id === target);
       const id = places.find((p) => p.id === target)?.id;
-      if (activity) openActivity(activity, moveCamera);
+      if (activity) openActivity(activity, { moveCamera });
       else if (target === "region") openRegion();
       else if (id) openPlace(id);
       else {
@@ -342,7 +371,7 @@ export default function Atlas({
             className="surprise-button"
             disabled={!ready}
             aria-label="Überrasch mich"
-            title="Überrasch mich – auch mit versteckten Szenen"
+            title="Überrasch mich"
             onClick={() => {
               const next = api.current?.surprise(watchedActivity?.title);
               if (next) openActivity({ ...next, discovery: true });
@@ -442,6 +471,10 @@ export default function Atlas({
               detail={landmarkAt ? landmark : playing ? watchedActivity?.tapHint : undefined}
               activity={watchedActivity}
               tracking={tracking}
+              switchCamera={(target) => {
+                const next = api.current?.activities.find((entry) => entry.id === target);
+                if (next) openActivity(next, { focusMap: false });
+              }}
               dismiss={dismiss}
             />
           )}
@@ -547,26 +580,18 @@ export default function Atlas({
               open={openEditor}
               done={() => setDrawer(false)}
             />
-          ) : (
+          ) : (guideReady || drawer) && activities ? (
             <PlaceGuide
               selected={selected}
-              activities={activities ?? []}
+              activities={activities}
               waitingTrains={waitingTrains}
               tracking={tracking}
-              watch={(activity) => {
-                if (tracking && watched === activity.id && activity.pointAt) {
-                  api.current?.saveView();
-                  setWatchedActivity(null);
-                } else openActivity(activity);
-              }}
-              watched={watched}
-              showScenes={() => {
-                api.current?.saveView();
-                flushSync(() => select(null));
-                guideHeading.current?.focus({ preventScroll: true });
-              }}
+              watch={watchScene}
+              watched={watchedActivity?.away ? null : watchedActivity}
+              drawer={drawer}
+              showScenes={showScenes}
             />
-          )}
+          ) : null}
         </aside>
       </div>
       <AtlasInfo dialogRef={info} version={version} />

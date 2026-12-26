@@ -2,99 +2,146 @@ import type { MapActivity } from "./map-activities";
 
 export const beaverInterview = "der-biber-sitzt-am-laengeren-hebel";
 
-// The order is editorial. Keep it independent of the map's draw order and the
-// surprise picker.
-const chapters = [
+// Mix short local stories and journeys first, then keep the train and glider
+// choices together. Each theme reads in the same order as the full guide.
+const publicLineup = [
+  [beaverInterview, "nature"],
+  ["ballonfahrt", "travel"],
+  ["parkfest", "village"],
+  ["schlossstoerche", "nature"],
+  ["skatepark", "village"],
+  ["pizza-express", "travel"],
+  ["rasenmaeher", "nature"],
+  ["rundflug", "travel"],
+  ["eisnase", "village"],
+  ["platsch-am-obersee", "nature"],
+  ["baerenexpress", "village"],
+  ["gans-schoen-verliebt", "nature"],
+  ["endlich-da", "village"],
+  ["burgermoos", "nature"],
+  ["torflore", "nature"],
+  ["apfel-im-hut", "village"],
+  ["strohhutdieb", "nature"],
+  ["notenflug", "village"],
+  ["knapp-am-haken-vorbei", "nature"],
+  ["grundschule", "village"],
+  ["realschule", "village"],
+  ["pausenaufsicht", "village"],
+  ["fahrradschule", "village"],
+  ["bikepark-runden", "village"],
+  ["beinschuss", "village"],
+  ["sandkoepfe", "village"],
+  ["flunkyball", "village"],
+  ["hotel-yoga", "village"],
+  ["klaeranlage", "village"],
+  ["ice", "travel"],
+  ["arverio", "travel"],
+  ["bodo", "travel"],
+  ["segelflug", "travel"],
+  ["segelflug-ask-13", "travel"],
+  ["segelflug-dg-300", "travel"],
+  ["segelflug-twin-astir-ii-acro", "travel"],
+] as const;
+
+type SceneTheme = (typeof publicLineup)[number][1];
+
+function publicIds(theme: SceneTheme) {
+  return publicLineup.filter(([, topic]) => topic === theme).map(([id]) => id);
+}
+
+const ranks = new Map<string, number>(publicLineup.map(([id], index) => [id, index]));
+
+export function publicScenes(activities: MapActivity[]) {
+  const rank = ({ id }: MapActivity) => ranks.get(id) ?? ranks.size;
+  return activities.filter(({ ambient }) => !ambient).sort((a, b) => rank(a) - rank(b));
+}
+
+// Tips follow the same themes in every view. Classify them by the subject
+// of the story, even when it moves (geese) or takes place by a railway (calf).
+export const sceneThemes = [
   {
-    id: "picks",
-    title: "Geheimtipps",
-    order: [
-      "wald-dinos",
+    id: "village",
+    name: "Dorfleben",
+    ids: [
+      ...publicIds("village"),
       "hochzeitsfoto",
-      "frosch-mit-vorsprung",
-      "silberschwarm",
-      "bienenbart",
-      "glanzparade",
-      "zwei-biber-ein-ast",
-      "handstand",
-      "hatschi",
-      "gummistiefel",
       "bluetenregen",
+      "entenlift",
+      "glanzparade",
+      "kaffeepause-am-see",
+      "gartenfest",
       "fliegende-scheibe",
+      "zwergenstart",
+      "handstand",
+      "gartenmusik",
+      "gartendrachen",
+      "hundetrick",
+      "gartentischtennis",
+      "gartenatelier",
+      "seifenblasen",
+      "doppelpass",
+      "seilspringen",
+      "apfelernte",
+      "blumendusche",
     ],
   },
   {
-    id: "tales",
-    title: "Märchenhaftes Allgäu",
-    order: [
+    id: "nature",
+    name: "Natur",
+    ids: [
+      ...publicIds("nature"),
+      "wald-dinos",
+      "graugaense",
+      "zugweide",
       "seegespenst",
-      "flugschwein",
       "maulwurfspost",
-      "zwergenstart",
-      "froschkoenig",
-      "schneckenrennen",
-      "zauberhase",
+      "silberschwarm",
       "dackelflug",
+      "zwei-biber-ein-ast",
+      "hatschi",
+      "frosch-mit-vorsprung",
+      "flugschwein",
+      "bienenbart",
+      "gummistiefel",
+      "froschkoenig",
+      "schafweide",
+      "schneckenrennen",
       "sockenkarussell",
-      "entenlift",
-      "huehnerzirkus",
       "sonnenblumenwunder",
+      "zauberhase",
+      "huehnerzirkus",
       "heuballett",
       "zirkusschaf",
     ],
   },
   {
-    id: "play",
-    title: "Spiel und Garten",
-    order: [
-      "gartenfest",
-      "gartendrachen",
-      "gartenmusik",
-      "hundetrick",
-      "gartentischtennis",
-      "seifenblasen",
-      "doppelpass",
-      "seilspringen",
-      "apfelernte",
-      "schafweide",
-      "gartenatelier",
-      "blumendusche",
-      "kaffeepause-am-see",
-    ],
-  },
-  {
-    id: "traffic",
-    title: "Unterwegs",
-    order: [
-      "besuch-beim-gartenfest",
-      "einkauf-im-viertel",
+    id: "travel",
+    name: "Unterwegs",
+    ids: [
+      ...publicIds("travel"),
+      "bahnuebergang",
       "grosse-landpartie",
+      "besuch-beim-gartenfest",
       "kleine-feierabendrunde",
+      "einkauf-im-viertel",
       "einkauf-feneberg",
       "einkauf-edeka",
       "einkauf-netto",
       "einkauf-aldi",
-      "bahnuebergang",
-      "graugaense",
     ],
   },
 ] as const;
 
-export function hiddenChapters(activities: MapActivity[]) {
+export function tipGroups(activities: MapActivity[]) {
   const hidden = new Map(
     activities.filter(({ ambient, minor }) => ambient && !minor).map((entry) => [entry.id, entry]),
   );
-  const result = chapters.map(({ id, title, order }) => {
+  return sceneThemes.map(({ id, name, ids }) => {
     const scenes: MapActivity[] = [];
-    for (const key of order) {
+    for (const key of ids) {
       const scene = hidden.get(key);
-      if (!scene) continue;
-      hidden.delete(key);
-      scenes.push(scene);
+      if (scene) scenes.push(scene);
     }
-    return { id, title, scenes };
+    return { id, name, scenes };
   });
-  // New registrations remain discoverable until they have an editorial position.
-  result.find((chapter) => chapter.id === "play")?.scenes.push(...hidden.values());
-  return result;
 }

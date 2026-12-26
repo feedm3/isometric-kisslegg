@@ -219,10 +219,20 @@ def save_ground(folder, key, image, point, area):
     }
 
 
+def art_bounds(point, art):
+    return [
+        math.floor(point[0] - AX + art[0]) - 1,
+        math.floor(point[1] - AY + art[1]) - 1,
+        math.ceil(point[0] - AX + art[2]) + 1,
+        math.ceil(point[1] - AY + art[3]) + 1,
+    ]
+
+
 def tiers(folder, prefix, key, point, high, art, seconds):
     """Publish a baked cycle at three densities and return its bounds and loop."""
     details = []
     count = len(high)
+    bounds = art_bounds(point, art)
     close = high[0].width // SIZE
     for density, suffix in ((close, "close"), (MIDDLE, "mid"), (BASE, "actors")):
         frames = (
@@ -235,13 +245,6 @@ def tiers(folder, prefix, key, point, high, art, seconds):
         )
         path = folder / f"{suffix}.rgba.webp"
         rect = sheet(frames, path, compact=count > 1, palette=density == BASE)
-        if density == close:
-            bounds = [
-                math.floor(point[0] - AX + art[0]) - 1,
-                math.floor(point[1] - AY + art[1]) - 1,
-                math.ceil(point[0] - AX + art[2]) + 1,
-                math.ceil(point[1] - AY + art[3]) + 1,
-            ]
         if density != BASE:
             details.append(
                 {

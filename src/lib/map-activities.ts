@@ -15,6 +15,16 @@ import station from "../data/station.json";
 import yard from "../data/vehicle-yard.json";
 import venues from "../data/venues/venue-views.json";
 import { arrival } from "./arrival";
+import {
+  balloonApproaching,
+  balloonBounds,
+  balloonLandmark,
+  balloonPoint,
+  balloonRide,
+  duetChapter,
+  duetPoint,
+  gooseStory,
+} from "./balloon-route";
 import { flockApproaching, flockBounds, flockView } from "./bird-flight";
 import { flightSample } from "./glider-flight";
 import { residentJourney, type StoryAt, venueJourney } from "./journey";
@@ -116,6 +126,20 @@ const encounterZoom: Record<string, number> = {
   eisnase: 5.75,
 };
 
+// Include the school on the far side of the splash in the camera and
+// selection ring. The actors themselves still load at their own bounds.
+const waterFrames: Record<string, { bounds: number[]; span: number }> = {
+  "platsch-am-obersee": { bounds: [-596, -696, -558, -644], span: 54 },
+  "knapp-am-haken-vorbei": { bounds: [1380, 2326, 1418, 2364], span: 43 },
+  seegespenst: { bounds: [882, 5796, 920, 5836], span: 43 },
+};
+
+function waterView({ bounds: [l, t, r, b], span }: (typeof waterFrames)[string], zoom: number) {
+  const x = (l + r) / 2;
+  const radius = span / 2 + 1;
+  return { point: [x, (t + b) / 2], zoom, around: [x - radius, t, x + radius, b] };
+}
+
 // The cropped detail tiles bound the painted parts of the base image too.
 // Keep the full scene rectangle for camera framing and the visibility threshold.
 function paintedBounds(tiles: DecorTile[]) {
@@ -135,6 +159,14 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
     ],
   ] as const;
   const followZoom = 3.5;
+  const balloonLayer: StreetLayer = {
+    load: async (pane) => (await import("./balloon")).balloon(pane),
+    displayRate: true,
+    approaching: balloonApproaching,
+    minZoom: objectZoom(80),
+    bounds: balloonBounds,
+    error: "Der Heißluftballon konnte nicht geladen werden.",
+  };
   const residentLayer: StreetLayer = {
     load: async (...args) => (await import("./atlas-residents")).atlasResidents(...args),
     minZoom: residentMinZoom,
@@ -430,6 +462,24 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       },
     },
     {
+      ...balloonRide,
+      location: "Über den drei Seen",
+      pointAt: balloonPoint,
+      landmarkAt: balloonLandmark,
+      highlightSpan: 94,
+      view: { point: region.points.palace, zoom: 4.25, reframeOnPick: true },
+      layer: balloonLayer,
+    },
+    {
+      ...gooseStory,
+      location: "Am Ballonkorb",
+      pointAt: duetPoint,
+      landmarkAt: duetChapter,
+      highlightSpan: 38,
+      view: { point: region.points.palace, zoom: 6, reframeOnPick: true },
+      layer: balloonLayer,
+    },
+    {
       id: "parkfest",
       title: "Parkfest mit Livemusik",
       location: "Schlosspark",
@@ -638,10 +688,12 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       ].includes(id),
       minor: id === "ufo-landung",
       discovery: true,
-      groupBounds: bounds,
+      groupBounds: waterFrames[id]?.bounds ?? bounds,
+      highlightSpan: waterFrames[id]?.span,
       // Leave space for the highlight ring on a narrow phone.
-      view:
-        id === "wald-dinos"
+      view: waterFrames[id]
+        ? waterView(waterFrames[id], encounterZoom[id] ?? 6)
+        : id === "wald-dinos"
           ? { bounds }
           : id === beaverInterview
             ? { point: [point[0] - 0.5, point[1] - 4.5], zoom: 7, around: bounds }
@@ -761,6 +813,25 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       view: { point: bounds.junction.point, zoom: 4 },
       activeSeconds: bounds.junction.activeSeconds,
       layer: roadLayer,
+    },
+    {
+      id: "zugweide",
+      title: "Wenn der Zug vorbeifährt",
+      location: "Weide bei Burg",
+      ambient: true,
+      view: { point: [-2016, 666], zoom: 5.75, around: [-2034, 629, -1998, 695] },
+      layer: {
+        load: async (pane, signal, refresh) => {
+          const [{ railPasture }, { loopingScene }] = await Promise.all([
+            import("./rail-pasture"),
+            import("./looping-scene"),
+          ]);
+          return railPasture(pane, signal, refresh, trains, loopingScene);
+        },
+        minZoom: 2.5,
+        bounds: [[-2034, 673, -1998, 695]],
+        error: "Die Kühe an der Bahnstrecke konnten nicht geladen werden.",
+      },
     },
     {
       id: "silberschwarm",

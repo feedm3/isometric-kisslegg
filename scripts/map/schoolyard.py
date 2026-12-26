@@ -4,6 +4,7 @@ import itertools
 import json
 import math
 import struct
+from dataclasses import dataclass
 
 import numpy as np
 from figures import figure, save_figure_sheet
@@ -24,6 +25,7 @@ from scene_tiles import save_tile
 from shapely import MultiPoint, Polygon, contains_xy, union_all
 from sources import CACHE, ROOT
 from walkers import MATERIALS, WARDROBES
+from world_time import WORLD_LOOP_SECONDS
 
 DENSITY, CELL, AX, AY = 6, 66, 32, 49
 PAINT = (*MATERIALS, "de714d", "4097ac", "e4b741", "926eae", "549572")
@@ -501,7 +503,55 @@ def hop_height(phase, period):
     return -0.13 * math.sin(math.pi * min(1, (abs(t) - 0.2) / 0.32))
 
 
-def pupil(role, index, heading, beat, scale=1):
+@dataclass(frozen=True)
+class Salute:
+    look: float
+    reach: float
+    swing: float
+
+
+def overflight(route):
+    """Once per flight. The shadow sweeps from the teacher to hop-5 at 681.77 s."""
+    # Whole beats start and end at rest. Let the teacher notice the plane
+    # first, then the clapping child, then the two children on the targets.
+    # Each row: nearest rest, beats, sample intervals, raise, lower.
+    actions = {
+        "teacher-9": (679.1, 2, 36, 2, 23),
+        "play-8": (679.5, 1, 28, 1, 22),
+        "hop-6": (679.8, 1, 24, 8, 18),
+        "hop-5": (679.6, 2, 40, 8, 31),
+    }
+    key = route["id"]
+    if key not in actions:
+        return None
+    near, beats, steps, rise, fall = actions[key]
+    period = WORLD_LOOP_SECONDS / round(WORLD_LOOP_SECONDS / route["period"])
+    phase = route["phase"]
+    start = (round(near / period + phase) - phase) * period
+    duration = period * beats
+
+    def ease(t):
+        u = min(1, max(0, t))
+        return u * u * (3 - 2 * u)
+
+    def pose(j):
+        reach = ease(min(j - rise, fall + 5 - j) / 5)
+        look = ease(min(j - max(0, rise - 2), min(steps, fall + 7) - j) / 5)
+        swing, beat = 0, 0
+        if key == "hop-6":
+            # The orange coat does a star jump under the leading wing.
+            seconds = (j - 18) * duration / steps
+            beat = hop_height(0.5 + seconds / period, period)
+        elif key != "teacher-9":
+            # A broad wave, then a smaller answering one on the other side.
+            cadence = 8 if key == "play-8" else 10
+            swing = math.sin(math.tau * (j - rise - 5) / cadence)
+        return beat, Salute(look, reach, swing)
+
+    return start, duration, [pose(j) for j in range(steps + 1)]
+
+
+def pupil(role, index, heading, beat, scale=1, salute=None):
     pixels, depth, oval = figure(
         heading,
         CELL * scale,
@@ -535,6 +585,35 @@ def pupil(role, index, heading, beat, scale=1):
                 np.array(a) * (1 - fraction) + np.array(b) * fraction, (r, r, r), colour
             )
 
+    def raised(shoulder, elbow, hand, sign):
+        # Point forwards or wave to the side. Two articulated arm segments
+        # keep the hands outside the head silhouette, even mid-swing.
+        amount = salute.reach
+        direction = 0.21 if adult else (1.74 if sign > 0 else 1.37)
+        upper = -1.31 + (1.84 if adult else 2.0) * amount
+        fore = -0.61 + (1.52 if adult else 1.70 if index == 5 else 2.03) * amount
+        fore += 0.53 * salute.swing * amount
+
+        def segment(angle, length):
+            horizontal = length * math.cos(angle)
+            return np.array(
+                [
+                    horizontal * math.cos(direction),
+                    sign * horizontal * math.sin(direction),
+                    length * math.sin(angle),
+                ]
+            )
+
+        arm = shoulder + segment(upper, 0.32)
+        palm = arm + segment(fore, 0.36)
+        e = elbow + (arm - elbow) * amount
+        h = hand + (palm - hand) * amount
+        if amount > 0.5:
+            shape(h, (0.09, 0.094, 0.12), skin)
+            if adult:
+                limb(h, h + segment(fore, 0.14), 0.041, skin)
+        return e, h
+
     for sign in (-1, 1):
         reach = sign * beat
         foot = (0.10 if climbing else 0.04, sign * 0.14, 0.11 + lift)
@@ -566,11 +645,18 @@ def pupil(role, index, heading, beat, scale=1):
             sign * max(0.34, abs(hand[1])),
             (shoulder[2] + hand[2]) * 0.5 - 0.13,
         )
+        if salute and salute.reach and (sign == 1 or index == 5):
+            elbow, hand = raised(shoulder, elbow, hand, sign)
         limb(shoulder, elbow, 0.103, coat)
         limb(elbow, hand, 0.084, skin)
     shape((0.70 * lean, 0, 1.14 + up), (0.235, 0.30, 0.39), coat)
-    shape((lean + 0.035, 0, 1.65 + up), (0.197, 0.202, 0.234), skin)
-    shape((lean - 0.025, 0, 1.765 + up), (0.202, 0.208, 0.148), hair)
+    look = salute.look if salute else 0
+    shape((lean + 0.035, 0, 1.65 + up + 0.035 * look), (0.197, 0.202, 0.234), skin)
+    shape(
+        (lean - 0.025 - 0.105 * look, 0, 1.765 + up - 0.067 * look),
+        (0.202, 0.208, 0.148),
+        hair,
+    )
     return pixels, depth
 
 
@@ -665,7 +751,7 @@ def bake_schoolyard(height, scene, models, out):
         ("teacher", -9.8, 7.8, 0, -0.3),
         ("teacher", -10.8, 8.4, 0, -0.5),
     ]
-    frames, routes, poses = {}, [], bytearray()
+    frames, routes, poses = [], [], bytearray()
     groups = []
     scale = 4
     for i, (role, x, y, lift, yaw) in enumerate(actors):
@@ -679,56 +765,71 @@ def bake_schoolyard(height, scene, models, out):
                 "phase": round((i * 0.31) % 1, 2),
             }
         )
-        high = []
-        positions = []
+        e, n = world(x, y)
+        z = ground(height, e, n) + (lift if role == "climb" else 0.04)
+        px, py = (round(v * 4) for v in project(e, n, z))
+        row = round((py / 4 - t) * DENSITY) - AY
+        col = round((px / 4 - l) * DENSITY) - AX
+        foreground = visible_depth[row : row + CELL, col : col + CELL]
+        rows = (
+            (py / 4 - t) * DENSITY + (np.arange(CELL * scale) + 0.5) / scale - AY
+        ).astype(int)
+        cols = (
+            (px / 4 - l) * DENSITY + (np.arange(CELL * scale) + 0.5) / scale - AX
+        ).astype(int)
+        close = visible_depth[np.ix_(rows, cols)]
+        # A returning hop or reach often revisits the very same pose.
+        # Pair the two densities so a fine detail never disappears just
+        # because two silhouettes look identical in the preview.
+        first_frame = len(frames)
+        unique = {}
         for j in range(count):
             beat = math.sin(math.tau * j / count)
             if role == "hop":
                 beat = hop_height(j / count, routes[-1]["period"])
-            e, n = world(x, y)
-            z = ground(height, e, n) + (lift if role == "climb" else 0.04)
-            px, py = (round(v * 4) for v in project(e, n, z))
             pixels, depth = pupil(role, i, ROT + yaw, beat)
-            row = round((py / 4 - t) * DENSITY) - AY
-            col = round((px / 4 - l) * DENSITY) - AX
-            foreground = visible_depth[row : row + CELL, col : col + CELL]
             sprite = np.where(z + depth + 0.04 >= foreground, pixels, 0).astype(
                 np.uint8
             )
             if np.count_nonzero(sprite > 1) < np.count_nonzero(pixels > 1) * 0.52:
                 raise ValueError(f"{role} {i + 1} is hidden in the courtyard")
             high_pixels, high_z = pupil(role, i, ROT + yaw, beat, scale)
-            rows = (
-                (py / 4 - t) * DENSITY + (np.arange(CELL * scale) + 0.5) / scale - AY
-            ).astype(int)
-            cols = (
-                (px / 4 - l) * DENSITY + (np.arange(CELL * scale) + 0.5) / scale - AX
-            ).astype(int)
-            high.append(
-                np.where(
-                    z + high_z + 0.04 >= visible_depth[np.ix_(rows, cols)],
-                    high_pixels,
-                    0,
-                ).astype(np.uint8)
-            )
-            positions.append([px / 4, py / 4])
-            poses.extend(
-                struct.pack(
-                    "<hhH", px, py, frames.setdefault(sprite.tobytes(), len(frames))
-                )
-            )
+            high = np.where(z + high_z + 0.04 >= close, high_pixels, 0).astype(np.uint8)
+            pair = sprite.tobytes(), high.tobytes()
+            frame = unique.setdefault(pair, first_frame + len(unique))
+            poses.extend(struct.pack("<hhH", px, py, frame))
+        frames.extend(preview for preview, _ in unique)
         file = f"schoolyard-close/actor-{i}.rgba.webp"
-        # Keep duplicate frames in their temporal slots so the base pose offsets still apply.
         picture = save_figure_sheet(
-            [p.tobytes() for p in high], out / file, CELL * scale, 4, PAINT
+            [detail for _, detail in unique], out / file, CELL * scale, 4, PAINT
         )
+        flyby = overflight(routes[-1])
+        if flyby:
+            start, duration, motions = flyby
+            gestures = {}
+            sequence = []
+            for beat, salute in motions:
+                body, depth = pupil(role, i, ROT + yaw, beat, scale, salute)
+                clipped = np.where(z + depth + 0.04 >= close, body, 0)
+                if np.count_nonzero(clipped > 1) < np.count_nonzero(body > 1) * 0.95:
+                    raise ValueError(f"{role} {i + 1} cannot see the plane")
+                sequence.append(gestures.setdefault(clipped.tobytes(), len(gestures)))
+            path = f"schoolyard-close/flyby-{i}.rgba.webp"
+            routes[-1]["flyby"] = {
+                "start": start,
+                "duration": duration,
+                "poses": sequence,
+                "art": path,
+                "frame": save_figure_sheet(gestures, out / path, CELL * scale, 4, PAINT),
+            }
         groups.append(
             {
                 "first": i,
                 "count": 1,
+                "firstFrame": first_frame,
                 "bounds": [
-                    *(np.floor(np.min(positions, axis=0)) - 12),
-                    *(np.ceil(np.max(positions, axis=0)) + 12),
+                    *(np.floor([px / 4, py / 4]) - 12),
+                    *(np.ceil([px / 4, py / 4]) + 12),
                 ],
                 "art": file,
                 "frame": picture,

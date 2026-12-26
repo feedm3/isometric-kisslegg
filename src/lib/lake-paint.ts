@@ -1,7 +1,6 @@
-// Paint in native horizontal map pixels. The camera foreshortens the
-// north-south axis of the water plane, but not the height of a droplet.
+import { crest, dart, tilt, type Wake } from "./lake-motion";
+
 const circle = 2 * Math.PI;
-export const tilt = Math.sin((38 * Math.PI) / 180);
 type Brush = CanvasRenderingContext2D;
 
 function disc(c: Brush, x: number, y: number, r: number, color: string) {
@@ -56,6 +55,39 @@ export function paintSplash(c: Brush, age: number, radius: number) {
   }
 }
 
+// Two broken sunlit lips, directed down the open-water corridor between
+// the surface contact and the school. Keep the boats and swimmers clear.
+export function paintWake(c: Brush, wake: Wake, strength: number) {
+  const { dx, dy } = wake.contact;
+  c.save();
+  c.scale(1, tilt);
+  c.translate(-dx / 2, -dy / 2);
+  c.rotate(Math.atan2(dy, dx));
+  c.lineCap = "round";
+  for (const trailing of [false, true]) {
+    const lip = crest(wake, trailing);
+    if (!lip) continue;
+    const { radius, alpha } = lip;
+    c.globalAlpha = alpha * strength * (0.5 + 0.12 * wake.reach);
+    const start = trailing ? -0.28 : -0.43;
+    const end = trailing ? 0.25 : 0.35;
+    const cut = trailing ? 0.05 : -0.12;
+    c.strokeStyle = "#316d7866";
+    c.lineWidth = 0.3;
+    c.beginPath();
+    c.arc(0, 0, radius - 0.28, start, end);
+    c.stroke();
+    c.strokeStyle = "#e9fff0";
+    c.lineWidth = 0.22;
+    c.beginPath();
+    c.arc(0, 0, radius, start, cut);
+    c.moveTo(radius * Math.cos(cut + 0.08), radius * Math.sin(cut + 0.08));
+    c.arc(0, 0, radius, cut + 0.08, end);
+    c.stroke();
+  }
+  c.restore();
+}
+
 // A school seen from above. Stagger the fish rather than putting them in
 // rows. Each has a different tail beat and speed of recovery after a splash.
 const shoal = [
@@ -69,7 +101,7 @@ const shoal = [
   [0, 0, 1.1],
 ];
 
-function fish(c: Brush, beat: number, gold: boolean, flash: number) {
+function fish(c: Brush, beat: number, gold: boolean, flash: number, shine: number) {
   const turn = 0.3 * Math.sin(beat);
   const fin = gold ? "#cd6531" : "#296779";
   c.fillStyle = "#204e614a";
@@ -95,13 +127,20 @@ function fish(c: Brush, beat: number, gold: boolean, flash: number) {
   c.fill();
   c.fillStyle = gold ? "#ffde77" : "#b7e0d9";
   c.beginPath();
-  c.ellipse(0.13, -0.13, 0.69, 0.19, 0, 0, circle);
+  c.ellipse(0.13, -0.13, 0.69 + 0.12 * shine, 0.19 + 0.06 * shine, 0, 0, circle);
   c.fill();
+  if (shine) {
+    const alpha = c.globalAlpha;
+    c.globalAlpha *= shine;
+    c.fillStyle = gold ? "#fff3b4" : "#f4fff5";
+    c.fill();
+    c.globalAlpha = alpha;
+  }
   if (flash > 0) disc(c, -0.15, -0.15, flash * 0.16, "#fcffe8");
   disc(c, 0.74, -0.16, 0.09, "#203d45");
 }
 
-export function paintShoal(c: Brush, time: number, heading: number, scare: number) {
+export function paintShoal(c: Brush, time: number, heading: number, scare: number, wake?: Wake) {
   c.save();
   c.scale(1, tilt);
   c.rotate(heading);
@@ -110,17 +149,30 @@ export function paintShoal(c: Brush, time: number, heading: number, scare: numbe
     const gold = i === shoal.length - 1;
     const beat = cycle * (2 + (i % 3) / 2) + i * 7.5;
     const sway = Math.sin(cycle / 4 + i * 1.3);
-    const dart = scare * (gold ? 1.35 : 1);
-    const direction = gold ? -1.05 : Math.atan2(y, x);
+    let swimX = x + 0.34 * sway;
+    let swimY = y + 0.43 * Math.cos(cycle / 3 + i);
+    let turn = 0.15 * sway + 0.07 * Math.cos(beat);
+    if (scare > 0) {
+      const scatter = scare * (gold ? 1.35 : 1);
+      const direction = gold ? -1.05 : Math.atan2(y, x);
+      swimX += scatter * 4.1 * Math.cos(direction);
+      swimY += scatter * 4.1 * Math.sin(direction);
+      turn += direction * scatter;
+    }
+    // A player's tap takes precedence. Blending instead of stacking also
+    // keeps every tail inside the existing canvas during an overlap.
+    const flee = wake && scare < 1 && dart(wake, x, y);
+    if (flee) {
+      swimX += flee.x * (1 - scare);
+      swimY += flee.y * (1 - scare);
+      turn += flee.turn * (1 - scare);
+    }
     c.save();
-    c.translate(
-      x + 0.34 * sway + dart * 4.1 * Math.cos(direction),
-      y + 0.43 * Math.cos(cycle / 3 + i) + dart * 4.1 * Math.sin(direction),
-    );
-    c.rotate(0.15 * sway + 0.07 * Math.cos(beat) + direction * dart);
+    c.translate(swimX, swimY);
+    c.rotate(turn);
     c.scale(scale, scale);
     c.globalAlpha = gold ? 0.96 : 0.78 + 0.15 * sway;
-    fish(c, beat, gold, Math.sin(cycle / 2 + i));
+    fish(c, beat, gold, Math.sin(cycle / 2 + i), flee ? flee.shine * (1 - scare) : 0);
     c.restore();
   }
   c.restore();

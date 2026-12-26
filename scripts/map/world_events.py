@@ -3,7 +3,7 @@
 Run .venv/bin/python scripts/map/world_events.py after atlas_residents.py or
 after any change to a timetable or route. It reads only shipped files.
 
-Every train, glider, runner and walker is a pure function of the shared map
+Every train, aircraft, runner and walker is a pure function of the shared map
 clock. Their passes by a stationary resident or animal are therefore known
 before the page loads. Each pass becomes a reaction window, and the resident
 renderer swaps in a reaction strip while the clock is inside one.
@@ -13,6 +13,7 @@ import gzip
 import hashlib
 import json
 import math
+import subprocess
 from dataclasses import dataclass
 
 import numpy as np
@@ -52,6 +53,9 @@ EVENTS = {
     ),
     "runner": Event(radius=26, wild_radius=20, rank=2, per_loop=3),
     "walker": Event(radius=16, wild_radius=12, rank=3, per_loop=2),
+    # A few gardens directly below the pilot. Keep existing greetings when
+    # the flight coincides with a neighbour on foot or a passing train.
+    "biplane": Event(radius=18, wild_radius=0, rank=4, per_loop=1),
 }
 # Seconds: the shortest reaction, how long after the moment of a pass the pose
 # may at the latest be fully raised (negative: before it), and how long past
@@ -290,6 +294,39 @@ def glider_passers():
         )
 
 
+def sightseeing_passer():
+    """Run the camera's distance-based spline once, using the project's Node."""
+    script = ROOT / "scripts/map/sightseeing-ground.mjs"
+    command = [
+        "node",
+        "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
+        script,
+        str(STEP),
+    ]
+    try:
+        samples = json.loads(subprocess.check_output(command, timeout=30))
+    except (OSError, subprocess.SubprocessError, json.JSONDecodeError) as error:
+        raise RuntimeError(
+            "Could not sample the TypeScript flight path. Check that Node.js 26 "
+            f"is on PATH and run node scripts/map/sightseeing-ground.mjs {STEP}."
+        ) from error
+    points = np.asarray(samples, float)
+    if points.shape != (len(sample_times()), 2) or not np.isfinite(points).all():
+        raise ValueError("Invalid sightseeing ground track")
+    return Passer("rundflug", "biplane", points[:, None, :])
+
+
+def flight_greetings(visits):
+    """Keep the closest onlooker when the plane passes several gardens at once."""
+    chosen = []
+    for resident, visit in sorted(visits, key=lambda pair: pair[1].distance):
+        # 1.5 seconds along the course is about 32 metres. Let one neighbour
+        # wave, then another down the street, including across the loop seam.
+        if all(separation(visit.time, other.time) >= 1.5 for _, other in chosen):
+            chosen.append((resident, visit))
+    return chosen
+
+
 def loop_track(poses, scale, route, times):
     """Ground anchors of a looping-scene route: loopPosition in the browser."""
     period = LOOP / max(1, math.floor(LOOP / route["period"] + 0.5))
@@ -353,6 +390,7 @@ def walker_passers():
 def passers():
     yield from train_passers()
     yield from glider_passers()
+    yield sightseeing_passer()
     yield from runner_passers()
     yield from walker_passers()
     yield from hiker_passers()
@@ -384,6 +422,7 @@ def cues(rows, movers, periods):
     for passer in movers:
         flat = metres(passer.points).reshape(-1, 2)
         nearby = {i for group in tree.query_ball_point(flat, reach) for i in group}
+        visits = []
         for i in sorted(nearby):
             style = rows[i][2]
             if passer.event not in REACTIONS.get(style, {}):
@@ -391,7 +430,12 @@ def cues(rows, movers, periods):
             event = EVENTS[passer.event]
             wild = REACTIONS[style][passer.event] == "startle"
             radius = event.wild_radius if wild else event.radius
-            found.setdefault(i, []).extend(passes(anchors[i], passer, radius))
+            for visit in passes(anchors[i], passer, radius):
+                visits.append((i, visit))
+        if passer.event == "biplane":
+            visits = flight_greetings(visits)
+        for i, visit in visits:
+            found.setdefault(i, []).append(visit)
     result = {}
     for i, items in sorted(found.items()):
         x, y, style, phase = rows[i][:4]

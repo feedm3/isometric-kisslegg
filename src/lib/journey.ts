@@ -58,6 +58,30 @@ export function residentJourney(drive: (typeof drives)[number]) {
   });
 }
 
+type Trip = (typeof journeys)[keyof typeof journeys];
+const cameras = new Map<Trip, number[][]>();
+
+// Only expand a route once someone asks for a point. The guide, the car
+// and its driver share the track. Accumulate frame and 0.001 px deltas as
+// integers so every stop survives the round trip through driver_journeys.py.
+function cameraTrack(trip: Trip) {
+  const cached = cameras.get(trip);
+  if (cached) return cached;
+  const { cameraDeltas, fps } = trip;
+  const points: number[][] = [];
+  let frame = 0;
+  let x = 0;
+  let y = 0;
+  for (let i = 0; i < cameraDeltas.length; i += 3) {
+    frame += cameraDeltas[i];
+    x += cameraDeltas[i + 1];
+    y += cameraDeltas[i + 2];
+    points.push([frame / fps, x / 1000, y / 1000]);
+  }
+  cameras.set(trip, points);
+  return points;
+}
+
 // These pairs share a timetable. A separate shopper or pizza recipient at the
 // same location still has an independent route and must not take over a trip.
 export function venueJourney(name: string, route?: string) {
@@ -70,7 +94,7 @@ export function venueJourney(name: string, route?: string) {
   const local = name.startsWith("shopping-");
   return story((elapsed) => {
     const time = (elapsed + trip.phase) % trip.period;
-    const point = driveCamera(trip.camera, time);
+    const point = driveCamera(cameraTrack(trip), time);
     if (time < trip.outbound)
       return {
         point,

@@ -64,7 +64,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          install_args: python@3.13
+          install_args: python@3.13 node@26
       - run: mise exec python@3.13 -- python -m venv .venv
       - run: .venv/bin/python -m pip install -r scripts/map/requirements.txt
       - run: .venv/bin/python -m unittest discover -s scripts/map

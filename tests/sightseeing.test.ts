@@ -1,4 +1,6 @@
 import { expect, test } from "vitest";
+import encounters from "../src/data/encounter-loops.json";
+import schoolyard from "../src/data/schoolyard.json";
 import { groundMetres } from "../src/lib/cast-shadow";
 import { WORLD_LOOP_SECONDS } from "../src/lib/map-clock";
 import { containsPoint, limitToLand } from "../src/lib/map-footprint";
@@ -7,8 +9,10 @@ import {
   planeApproaching,
   sightseeingAttitude,
   sightseeingBounds,
+  sightseeingLandmark,
   sightseeingPoint,
 } from "../src/lib/sightseeing";
+import { loopRoute } from "./loop-poses";
 
 test("the entire flight stays followable and both silhouettes stay in the scheduled area", () => {
   const gaps: number[] = [];
@@ -63,4 +67,61 @@ test("position, direction and roll stay continuous across midnight and the splin
     expect(Math.abs(next.heading - heading)).toBeLessThan(0.01);
     expect(Math.abs(next.bank - bank)).toBeLessThan(0.01);
   }
+});
+
+test("the moving shadow crosses the three waving children in order, then the pilot levels out", () => {
+  const children = schoolyard.routes.filter((r) => r.flyby && !r.id.startsWith("teacher"));
+  const passes = children.map((child) => {
+    const { x, y } = loopRoute(schoolyard, "schoolyard", child.id).pose(0);
+    let closest = Infinity;
+    let time = 0;
+    for (let tick = 0; tick < WORLD_LOOP_SECONDS * 60; tick++) {
+      const [u, v] = sightseeingPoint(tick / 60);
+      const metres = Math.hypot(...groundMetres(u + flightShadow.x - x, v + flightShadow.y - y));
+      if (metres < closest) {
+        closest = metres;
+        time = tick / 60;
+      }
+    }
+    expect(closest, child.id).toBeLessThan(3);
+    const cue = child.flyby;
+    if (!cue) throw Error("Missing school gesture");
+    expect(time - cue.start).toBeGreaterThan(1);
+    expect(time - cue.start).toBeLessThan(cue.duration);
+    return { time, id: child.id };
+  });
+  passes.sort((a, b) => a.time - b.time);
+  expect(passes.map(({ id }) => id)).toEqual(["hop-6", "play-8", "hop-5"]);
+  const teacher = schoolyard.routes.find((r) => r.id.startsWith("teacher") && r.flyby);
+  if (!teacher?.flyby) throw Error("Nobody points to the aircraft");
+  expect(teacher.flyby.start).toBeLessThan(Math.min(...children.map((c) => c.flyby?.start ?? 0)));
+  const { time } = passes[0];
+  expect(sightseeingLandmark(time)).toContain("Pausenhof");
+  for (const lap of [-WORLD_LOOP_SECONDS, WORLD_LOOP_SECONDS]) {
+    expect(sightseeingLandmark(time + lap)).toBe(sightseeingLandmark(time));
+    expect(sightseeingAttitude(time + lap).bank).toBeCloseTo(sightseeingAttitude(time).bank, 8);
+  }
+  // Two opposing banks are perceptible from the follow camera, without
+  // snapping into or out of the salute or rerouting the plane.
+  const roll = Array.from(
+    { length: 420 },
+    (_, tick) => (sightseeingAttitude(time - 2 + tick / 60).bank * 180) / Math.PI,
+  );
+  expect(Math.max(...roll)).toBeGreaterThan(13);
+  expect(Math.min(...roll)).toBeLessThan(-7);
+  expect(roll.at(-1)).toBeCloseTo(roll[0], 0);
+  expect(Math.max(...roll.slice(1).map((deg, i) => Math.abs(deg - roll[i]) * 60))).toBeLessThan(21);
+});
+
+test("the pilot passes in front of the castle nest while the adult is watching", () => {
+  const [{ point, flyby }] = encounters.schlossstoerche.routes;
+  const closest = Math.min(
+    ...flyby.poses.map((_, i) => {
+      const time = flyby.start + (flyby.duration * i) / (flyby.poses.length - 1);
+      const [x, y] = sightseeingPoint(time);
+      return Math.hypot(x - point[0], y - point[1]);
+    }),
+  );
+  expect(closest).toBeLessThan(1.5);
+  expect(sightseeingLandmark(flyby.start + flyby.duration / 2)).toContain("Storchennest");
 });

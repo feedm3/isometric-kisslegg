@@ -1,8 +1,91 @@
 import { expect, test } from "vitest";
+import loops from "../src/data/encounter-loops.json";
+import yard from "../src/data/schoolyard.json";
+import { shoals, wake } from "../src/lib/lake-motion";
 import { mapActivities } from "../src/lib/map-activities";
+import { WORLD_LOOP_SECONDS } from "../src/lib/map-clock";
 import { containsPoint } from "../src/lib/map-footprint";
 import { sceneBounds } from "../src/lib/scene-bounds";
 import { openingRolls, openingScenes, surprisePicker } from "../src/lib/surprise";
+import { trains } from "../src/lib/train-routes";
+
+// Force all ordinary draws to the festival so only the live priority
+// window can select the second entry. The manifests stay out of the app shell.
+function prioritySeconds(id: string, samplesPerSecond = 1) {
+  const all = mapActivities(sceneBounds);
+  const pair = ["parkfest", id].map((name) => {
+    const scene = all.find((entry) => entry.id === name);
+    if (!scene) throw Error(`Missing ${name}`);
+    return scene;
+  });
+  return Array.from(
+    { length: WORLD_LOOP_SECONDS * samplesPerSecond },
+    (_, i) => i / samplesPerSecond,
+  ).filter((t) => surprisePicker(pair, () => 0, [])(t)?.id === id);
+}
+
+for (const [id, routes] of [
+  ["grundschule", yard.routes],
+  ["schlossstoerche", loops.schlossstoerche.routes],
+] as const) {
+  test(`a timed roll for ${id} catches the whole cast in the published flight sequence`, () => {
+    const seconds = prioritySeconds(id, 4);
+    const strips = routes.flatMap((route) => route.flyby ?? []);
+    expect(seconds.length).toBeGreaterThanOrEqual(3);
+    expect(strips.length).toBeGreaterThan(0);
+    // In the middle of the offer window, the four-second lead must put
+    // every responding actor on its special strip at the same instant.
+    const arrival = (seconds[0] + seconds[seconds.length - 1]) / 2 + 4;
+    for (const { start, duration } of strips) {
+      // Even at the last offer, allow the camera and strips to arrive
+      // before the teacher points or the adult stork turns its head.
+      expect(seconds[seconds.length - 1] + 1.25).toBeLessThanOrEqual(start);
+      expect(arrival).toBeGreaterThan(start);
+      expect(arrival).toBeLessThan(start + duration);
+    }
+  });
+}
+
+for (const [id, school] of [
+  ["knapp-am-haken-vorbei", shoals[0]],
+  ["platsch-am-obersee", shoals[1]],
+  ["seegespenst", shoals[2]],
+] as const) {
+  test(`timed rolls for ${id} lead to visible fish reactions throughout the world loop`, () => {
+    const seconds = prioritySeconds(id);
+    expect(seconds.length).toBeGreaterThanOrEqual((3 * WORLD_LOOP_SECONDS) / school.period);
+    for (const t of seconds) {
+      const { period, frame } = school.splash;
+      const next = (Math.floor(t / period - frame / 48) + 1 + frame / 48) * period;
+      expect(next - t).toBeGreaterThanOrEqual(2.5);
+      expect(next - t).toBeLessThanOrEqual(5.5);
+      expect(wake(school, next + 0.5, 0)).toBeDefined();
+    }
+  });
+}
+
+test("a live roll can catch a passing aircraft without repeating a title or nudging paused visitors", () => {
+  const all = mapActivities(sceneBounds);
+  const roll = surprisePicker(all, () => 0);
+  const paused = surprisePicker(all, () => 0);
+  expect(roll(677)?.id).toBe("grundschule");
+  expect(roll(677.25)?.id).not.toBe("grundschule");
+  expect(roll(692)?.id).toBe("schlossstoerche");
+  expect(paused(677, undefined, false)?.id).not.toBe("grundschule");
+});
+
+test("the dice offer the pasture in time to see the train on both legs", () => {
+  const shuttle = trains.find((s) => s.id === "bodo");
+  if (!shuttle) throw Error("No train to the pasture");
+  const seconds = prioritySeconds("zugweide");
+  expect(seconds.length).toBeGreaterThanOrEqual(8 * 2);
+  for (const second of seconds) {
+    // The cab must actually cross the meadow on the current timetable.
+    const now = shuttle.position(second) - 1720;
+    const after = shuttle.position(second + 7) - 1720;
+    expect(now * after).toBeLessThan(0);
+  }
+});
 
 test.each([
   ["kreuzung", 45, 100],
