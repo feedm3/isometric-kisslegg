@@ -455,6 +455,15 @@ to 2D. This gives the browser a chance to process input between copies.
 The next timer starts before the copy. A cancelled tile skips its turn.
 Downloads and shared cell decoding stay in parallel.
 
+An open field can fill the screen without a single tree or building. If no
+mesh has drawn by the next frame, the painter draws a triangle to a one-pixel
+WebGL canvas and copies that pixel to a scratch texture. This lets the driver prepare the shader and
+antialiasing while the visitor looks at the field. There is no CPU readback
+or new download. The first visible mesh replaces the texture and vertices,
+resizes the canvas to the tile and clears it before drawing. A view starting
+with a visible mesh goes directly to that draw. The same rules apply after
+context recovery.
+
 Every ground path carries four inclusive indices in a 16-bit integer.
 Read left, top, right and bottom from the low nibble upwards, in 32-pixel
 steps. Include a pixel of clearance beyond half the stroke width.

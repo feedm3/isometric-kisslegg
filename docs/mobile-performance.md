@@ -311,3 +311,38 @@ and after indexing the mesh. The RGBA comparisons matched across all
 segments (110–130 and 396–416 seconds), 503 tiles needed 382 mesh copies
 instead of 503. Submitted vertices fell from 7,651,302 to 1,688,127.
 The first shader setup still took about 156 ms on a cold run.
+
+## First tree after an open field
+
+A shared view of grass can paint without submitting any 3D geometry. In
+0.45.5 the first tree entering that view exposed the cost of the first
+WebGL draw and the first copy from its antialiased buffer during a swipe.
+At `?view=-3072,7680,5.6` a Chromium trace attributed 218 ms to waiting for
+the first GPU read. Subsequent copies in the same gesture took about 7 ms.
+
+Version 0.45.6 gives visible buildings and trees the first draw. If the
+first frame contains only ground, a one-pixel draw and a GPU-to-GPU copy
+prepare the driver. This also covers a starting pack with no vertices at
+all, for example `?view=995,9469,6`. The [browser test](../tests/browser/regional-pinch.spec.ts)
+checks for a successful preparation and no transfer to a displayed canvas
+until the first tree arrives. The timings below are a separate measurement.
+
+We compared local exports in fresh Chromium phone contexts at 390 × 785
+CSS pixels, DPR 2, 4× CPU throttling and a 64 MB GPU budget. Each of three
+rounds alternated build order and used two opposing touch drags per view,
+218 pixels horizontally and 88 vertically. The two meadows, a bus stop,
+the fields at Straßburg and an industrial yard gave 30 swipes per build.
+
+| Measurement | 0.45.5 | 0.45.6 |
+| --- | ---: | ---: |
+| Frame gaps longer than 50 ms during the replay | 6 | 0 |
+| Longest frame gap during the replay | 233.3 ms | 33.4 ms |
+| Longest main-thread task over 50 ms during the replay | 229 ms | none |
+| Median time to last initial regional tile, all starts | 420 ms | 419 ms |
+| Median time to last initial regional tile at the bus stop | 601 ms | 596 ms |
+
+Cold map bytes matched at each starting view. Panning can load different
+edge tiles as frame timing changes. Across the five views and a forest,
+572 visible tile comparisons matched all 149,946,368 sampled pixels on
+Chromium and WebKit. The test measures browser callbacks on macOS. Device
+drivers, heat and battery consumption can differ on a phone.

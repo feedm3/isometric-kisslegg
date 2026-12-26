@@ -380,6 +380,7 @@ void main() {
 // flat canvas; panning and scene animation do not redraw stationary geometry.
 function createPainter() {
   const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1;
   const gl = canvas.getContext("webgl", {
     antialias: true,
     alpha: true,
@@ -427,11 +428,31 @@ function createPainter() {
     gl.texParameteri(gl.TEXTURE_2D, param, gl.LINEAR);
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
   const groundRange = gl.getUniformLocation(program, "groundRange");
+  // Give adjacent visible meshes the first draw. If the screen is all
+  // grass, let the GPU prepare the shader and antialias resolve on a single
+  // pixel. The first visible mesh replaces both scratch uploads.
+  let preparation: number | undefined;
+  const prepare = () => {
+    preparation = undefined;
+    if (previous || gl.isContextLost()) return;
+    const triangle = new Float32Array(3 * vertexStride);
+    triangle[vertexStride] = triangle[2 * vertexStride + 1] = 2;
+    gl.bufferData(gl.ARRAY_BUFFER, triangle, gl.STATIC_DRAW);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, 1, 1, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, null);
+    gl.uniform4f(view, 0, 0, 1, 1);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, 1, 1);
+    gl.flush();
+    previous = triangle;
+  };
   const draw = (cell: Cell, x: number, y: number, span: number, side: number) => {
     const { vertices, ground } = cell;
-    if (gl.isContextLost()) throw Error("Survey context lost");
     const range = cell.mesh?.(x, y, span);
-    if (!range) return;
+    if (!range) {
+      if (!previous && preparation === undefined) preparation = requestAnimationFrame(prepare);
+      return;
+    }
+    if (gl.isContextLost()) throw Error("Survey context lost");
     if (canvas.width !== side || canvas.height !== side) canvas.width = canvas.height = side;
     if (previous !== vertices) {
       gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
@@ -464,6 +485,7 @@ function createPainter() {
     draw,
     lost: () => gl.isContextLost(),
     close() {
+      if (preparation !== undefined) cancelAnimationFrame(preparation);
       if (!gl.isContextLost()) gl.getExtension("WEBGL_lose_context")?.loseContext();
       canvas.width = canvas.height = 0;
     },
@@ -568,7 +590,7 @@ export class RegionalGeometry {
       top = y - row * cellSize;
     // Resolve the GPU pass before allocating a tile backing store. Failed GPU
     // allocation can fall straight back to the existing regional image.
-    const mesh = cell.vertices.length ? this.drawMesh(cell, left, top, span, size) : undefined;
+    const mesh = this.drawMesh(cell, left, top, span, size);
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = size;
     canvas.className = "regional-detail";

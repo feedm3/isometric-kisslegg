@@ -156,6 +156,56 @@ test("visible regional tiles finish before the mobile drag margin loads", async 
   await expect.poll(outsideCount).toBeGreaterThan(0);
 });
 
+test("open grass prepares the GPU before the first pan to a tree", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 785 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    const drawn = new WeakSet();
+    const gl = WebGLRenderingContext.prototype;
+    gl.drawArrays = new Proxy(gl.drawArrays, {
+      apply(target, context, args) {
+        drawn.add(context.canvas);
+        return Reflect.apply(target, context, args);
+      },
+    });
+    gl.copyTexSubImage2D = new Proxy(gl.copyTexSubImage2D, {
+      apply(target, context, args) {
+        const result = Reflect.apply(target, context, args);
+        if (drawn.has(context.canvas)) {
+          performance.mark("prepared", { detail: [args[6], args[7], context.getError()] });
+        }
+        return result;
+      },
+    });
+    const ctx = CanvasRenderingContext2D.prototype;
+    ctx.drawImage = new Proxy(ctx.drawImage, {
+      apply(target, context, args) {
+        if (drawn.has(args[0])) performance.mark("survey-copy");
+        return Reflect.apply(target, context, args);
+      },
+    });
+  });
+  // The nearest trees are out of frame. In Langenacker they share a pack
+  // with the meadow. The second starting pack contains no 3D geometry.
+  for (const [view, direction] of [
+    ["-3072,7680,5.6", "Left"],
+    ["995,9469,6", "Right"],
+  ]) {
+    await page.goto(`/?view=${view}`);
+    await expect(page.locator("canvas.regional-detail").first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    const copies = () => page.evaluate(() => performance.getEntriesByName("survey-copy").length);
+    expect(await copies()).toBe(0);
+    expect(
+      await page.evaluate(() =>
+        performance.getEntriesByName("prepared").map((entry) => (entry as PerformanceMark).detail),
+      ),
+    ).toEqual([[1, 1, 0]]);
+    await page.keyboard.press(`Shift+Arrow${direction}`);
+    await expect.poll(copies).toBeGreaterThan(0);
+  }
+});
+
 for (const gesture of ["touch", "wheel"]) {
   test(`a rural ${gesture} leaves time for input between new tiles`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
