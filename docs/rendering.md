@@ -1909,55 +1909,49 @@ point. The dice draw their first three rolls from `openingScenes` in
 [surprise.ts](../src/lib/surprise.ts), subject to the usual presence checks.
 [first-minute.spec.ts](../tests/browser/first-minute.spec.ts) covers all three.
 
-## Achweg roofs, windows and roof-terrace scene
+## Achweg junction and closed-roof party scene
 
-On the eastern side of Fürst-Maximilian-Straße immediately north of Achweg,
-use the existing town LoD2 geometry, not an additional building mesh.
-`python3 scripts/map/achweg_roofs.py` projects roof survey plates
-(`DEBW_001000dhiE1`, `DEBW_001000dhiE2`, `DEBW_001000dhiE3`, `DEBW_001000dhiE5`) and
-clips the illustrated roof courses, chimney and roof lights, and three
-solar banks to those plates. The short annex and the two roof ridges stay
-separate. The vector overlay doesn't alter the base shadows or tile depth.
+On both sides of Fürst-Maximilian-Straße at the Achweg junction, keep the
+existing OSM street network and LoD2 houses. The Achweg party does not
+replace, lower or open a roof. Only the glass openings of the street-front
+house and the small flat connector behind it carry activity.
 
-The DOP20 RGB reference window checked on 2026-12-27 is EPSG:25832
-`566003,5292930,566063,5292990` (600 × 600 JPEG served from the 20 cm
-source, SHA-256 `6eea004cb5f46d477bb45daa7fae64e4bcd4bfa8891ed902b328bf156184840b`).
-It shows the terracotta roof, dark adjoining wing and a narrow connection;
-it does not establish a usable balcony. LoD2 puts the lower flat connector in
-`DEBW_001000dhiE1` at 649.58 m. The fictional roughly 4.1 × 2.7 m party deck
-sits on that plane, partly hidden by the foreground pitched roof. Projected
-clipping from E1/E5 puts the overlapping surveyed roof back in front of the
-railing and guests without changing the existing main tile render. The fitted
-windows, trim and balcony furnishings are illustrations, not a reconstruction
-of a real interior, actual balcony access or an event.
+The DOP20 RGB reference windows checked on 2026-12-27 are in EPSG:25832:
 
-The map itself draws the party as soon as the street comes into view near
-close-up zoom. The twelve-minute loop uses the common map clock and motion
-switch, not an independent panel or animation timer. The window openings are
-about 1.6 × 1.35 m, matched to the existing painted openings on the E5 wall planes. Standing deck guests are
-about 4.8 native pixels upright (about 1.6 m at 2.995 native pixels per vertical
-metre), allowing more head clearance below the illustrated 2.05 m light posts.
-The canvas clears its backing store when the scene leaves view.
+- Roof detail: `566003,5292930,566063,5292990` (600 × 600 JPEG served from
+  the 20 cm source, SHA-256
+  `6eea004cb5f46d477bb45daa7fae64e4bcd4bfa8891ed902b328bf156184840b`).
+- Wider setting: `565955,5292895,566075,5293025` (900 × 975 JPEG from the
+  same source, SHA-256
+  `214fca2e95cc7db85ad352570c2152a6f86deec9a74ba6c75a43020c70b1ebd9`).
 
-After building, `node scripts/scene-previews.mjs hausparty-am-achweg`
-generates three guide sizes directly from the map at a fixed moment in the
-loop. Rebuild to ship them. The dark roofs, solar-panel divisions and
-other source attributions retain the same terms as the rest of the atlas.
+`python3 scripts/map/achweg_roofs.py` projects the small terracotta roof
+and the longer, darker eastern wing with surveyed profiles, plus the
+foreground dormer-like projections and the three solar banks on the
+northern neighbour. The tile courses and fitting heights are illustrations,
+not an interior or elevation survey. `python3 scripts/map/achweg_context.py`
+projects subtle paving colours at the mouth of Achweg, the southern and western
+forecourts, the eastern court, the northern lawn and the observed hedge edges.
+It interpolates the pinned DGM1 surface and clips the overlays under the surveyed
+houses and existing tree envelopes. It leaves the roadway, markings, tree
+positions and the overall covered-garden outline intact. Neither script ships
+the source photographs.
 
-At about zoom 5 (scale 3.8) the surveyed street-front eave outline opens
-automatically to a fictional top-down cutaway. The transparent frame maps
-a 240 × 180 logical room onto the measured outline, not onto the adjoining
-pitched roof. Dancers, travelling guests and floor lighting keep moving
-throughout the twelve-minute phase, with the global motion preference
-respected. The real roof still draws below that threshold. The canvas
-lazily paints the opening, windows and terrace in a single backing store
-of at most 250,000 pixels, including at the largest zoom.
+The low flat connector is in `DEBW_001000dhiE1` at 649.58 m. The imagery
+does not establish that it is accessible. Its approximately 4.1 × 2.7 m
+party setting, low railing, lights and guests are fictional; the deck is
+partially occluded by an actual foreground gable. Standing guests are about
+4.6 native pixels tall, comparable to a 1.55 m person at 2.995 native pixels
+per vertical metre in the map projection. The illustrations in each window
+stay inside the E5 glass panes. Roof plates remain opaque at every zoom.
 
-In the 0.48.2 aerial comparison the long east wing E3 was corrected from
-cool grey to warm dark slate on the south plate and charcoal on the north.
-The east wing's southern dark rectangular roof fitting is distinct from
-the small northern skylights. The three solar-bank envelopes on the
-northern neighbour are wider and sit on warmer roof tiles; the foreground
-E1 pitched roof is warm grey-brown, with two small illustrated hoods at
-the dark projections visible in DOP20. These are illustrated colours and
-roof details on the existing LoD2 outlines, not building plans.
+The setting remains visible around overview zoom 3.25. At close zoom around
+4.5, the terrace and silhouettes begin moving automatically in the usual
+720-second shared map time, following the map's pause setting. No modal or
+additional clock is used. Pan outside the party crop or zoom out to release
+its one canvas; the wider setting needs only vector images.
+
+Build, run `node scripts/scene-previews.mjs hausparty-am-achweg` and rebuild
+to ship the regenerated guide sizes. Check both the approximately 100 m
+setting and the ordinary no-click close view against the DOP20 crop and the
+exported roof witness, including unmodified shingles at the 720-second seam.

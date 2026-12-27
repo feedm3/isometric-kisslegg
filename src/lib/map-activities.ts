@@ -1,4 +1,5 @@
 import achweg from "../data/achweg.json";
+import achwegSetting from "../data/achweg-setting.json";
 import works from "../data/concrete-works-view.json";
 import encounters from "../data/encounters.json";
 import airfield from "../data/gliders.json";
@@ -411,8 +412,8 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       highlightSpan: 45,
       view: { point: achweg.point, zoom: 5.25 },
       layer: {
-        bounds: [achweg.bounds, achweg.partyBounds],
-        minZoom: 4.75,
+        bounds: [achwegSetting.bounds, achweg.bounds, achweg.partyBounds],
+        minZoom: 3.25,
         load: async (pane, signal) => (await import("./achweg")).achwegRoofs(pane, signal),
         error: "Die Hausparty am Achweg konnte nicht geladen werden.",
       },

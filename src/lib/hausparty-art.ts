@@ -2,7 +2,7 @@ import site from "../data/achweg.json";
 import { WORLD_LOOP_SECONDS } from "./map-clock";
 
 const tau = Math.PI * 2;
-const colours = ["#ae4f66", "#547d92", "#bb7e3d", "#4a8670", "#78609d"];
+const colours = ["#895b55", "#58747a", "#a68a62", "#5d7762"];
 type Point = readonly number[];
 
 function tween(from: number, to: number, amount: number) {
@@ -66,7 +66,9 @@ function guest(
   u: number,
   v: number,
   colour: string,
-  swing: number,
+  facing: number,
+  toast: number,
+  step: number,
   skin: string,
 ) {
   const [x, y] = deck(u, v);
@@ -74,14 +76,37 @@ function guest(
   ctx.translate(x, y);
   ctx.scale(0.94, 0.94);
   ctx.lineCap = "round";
-  line(ctx, "#53414a", 0.46, [-0.48, -0.02], [-0.27, -1.65], [0.26, -1.7], [0.47, 0]);
-  polygon(ctx, colour, [-0.64, -3.55], [0.53, -3.55], [0.43, -1.65], [-0.49, -1.65]);
-  line(ctx, colour, 0.36, [-0.49, -3.12], [-0.93, -2.52], [-1.22, -2.19 - swing * 0.7]);
-  line(ctx, colour, 0.36, [0.47, -3.14], [0.97, -2.62], [1.32, -2.62 + swing * 0.8]);
-  dot(ctx, -1.22, -2.19 - swing * 0.7, 0.22, skin);
-  dot(ctx, 1.32, -2.62 + swing * 0.8, 0.22, skin);
-  dot(ctx, -0.03, -4.11, 0.58, skin);
-  line(ctx, "#46323a", 0.44, [-0.42, -4.35], [0.02, -4.55], [0.4, -4.39]);
+  ctx.beginPath();
+  ctx.ellipse(0.24, 0.04, 0.8, 0.25, 0, 0, tau);
+  ctx.fillStyle = "#45383045";
+  ctx.fill();
+  const shift = step * 0.12;
+  const shoulder = facing * 0.16;
+  line(ctx, "#473e42", 0.44, [-0.44 - shift, -0.02], [-0.24, -1.68]);
+  line(ctx, "#473e42", 0.45, [0.42 + shift, -0.01], [0.21, -1.68]);
+  polygon(
+    ctx,
+    colour,
+    [-0.59 + shoulder, -3.49],
+    [0.57 + shoulder, -3.49],
+    [0.43, -1.65],
+    [-0.46, -1.65],
+  );
+  const hand: Point = [0.83 + facing * toast * 0.4, -2.13 - toast * 1.05];
+  line(ctx, colour, 0.35, [-0.49 + shoulder, -3.09], [-0.8, -2.62], [-0.74 - shift, -2.18]);
+  line(ctx, colour, 0.37, [0.44 + shoulder, -3.12], [0.84 + facing * 0.13, -2.64], hand);
+  dot(ctx, -0.74 - shift, -2.18, 0.19, skin);
+  dot(ctx, hand[0], hand[1], 0.19, skin);
+  line(ctx, "#e1caa4", 0.15, [hand[0], hand[1] - 0.03], [hand[0] - 0.05, hand[1] - 0.33]);
+  dot(ctx, shoulder + facing * 0.1, -3.99 + Math.abs(shift) * 0.22, 0.49, skin);
+  line(
+    ctx,
+    "#48403c",
+    0.42,
+    [-0.29 + shoulder, -4.25],
+    [0.03 + shoulder, -4.43],
+    [0.32 + shoulder, -4.25],
+  );
   ctx.restore();
 }
 
@@ -103,8 +128,7 @@ function terrace(ctx: CanvasRenderingContext2D, t: number, activity: number, pea
   });
   line(ctx, "#5d4b44", 0.16, ...bulbs);
   bulbs.forEach(([x, y], i) => {
-    const shimmer = 0.5 + 0.5 * Math.sin(tau * (t / 12 + i / 10));
-    dot(ctx, x, y, 0.24 + 0.11 * shimmer, i % 3 ? "#ffdc91" : "#f7b3b0");
+    dot(ctx, x, y, 0.28, i % 3 ? "#ffdc98" : "#ebbe84");
   });
 
   // Bench, small table and two planted boxes sit on the surveyed roof plane.
@@ -131,28 +155,27 @@ function terrace(ctx: CanvasRenderingContext2D, t: number, activity: number, pea
     dot(ctx, x - 0.32, y - 0.61, 0.34, "#738260");
   }
 
-  // At the two quiet ends of the loop, two guests are seated. Others emerge
-  // near the rear wall, dance in staggered paths, then return to the same side.
-  const positions = [
-    { u: 0.26, v: 0.8, i: 0 },
-    { u: 0.51, v: 0.73, i: 1 },
-    { u: 0.7, v: 0.79, i: 2 },
-    { u: 0.38, v: 0.61, i: 3 },
-    { u: 0.6, v: 0.51, i: 4 },
-  ];
-  for (const { u, v, i } of positions) {
-    const enter = i < 2 ? 1 : timing(activity, 0.14 * i, 0.14 * i + 0.22);
-    if (!enter) continue;
-    const wave = tau * (t / 18 + i * 0.21);
-    ctx.globalAlpha = enter;
-    guest(
-      ctx,
-      tween(0.35 + i * 0.11, u, activity) + Math.sin(wave) * (0.008 + 0.022 * peak),
-      v + Math.cos(wave) * 0.035,
-      colours[i],
-      Math.sin((tau * t) / 4 + i) * (0.18 + 0.82 * peak),
-      i % 3 ? "#d3a179" : "#966853",
-    );
+  // Two regular guests stay near the railing; two step out briefly to join them.
+  // Sort on the deck's projected depth so talking pairs overlap correctly.
+  const positions = [0, 1, 2, 3].map((i) => {
+    const entry = i < 2 ? 1 : timing(activity, 0.17 * i, 0.17 * i + 0.25);
+    const pace = tau * (t / 36 + i * 0.13);
+    const approach = i >= 2 ? entry : 1;
+    const u = tween(0.35 + i * 0.09, [0.28, 0.48, 0.67, 0.57][i], approach);
+    const v = tween(0.23, [0.77, 0.71, 0.78, 0.51][i], approach);
+    const sway = i >= 2 ? 0.054 : 0.024;
+    const x = u + Math.sin(pace) * sway;
+    const y = v + Math.cos(pace) * 0.025;
+    return { i, entry, x, y, pace };
+  });
+  positions.sort((p, q) => deck(p.x, p.y)[1] - deck(q.x, q.y)[1]);
+  for (const { i, entry, x, y, pace } of positions) {
+    if (!entry) continue;
+    const turn = (i % 2 ? -1 : 1) * (0.65 + 0.28 * Math.sin(pace));
+    const together = Math.max(0, Math.cos(tau * (t / 24 + Math.floor(i / 2) * 0.3)));
+    const toast = together ** 5 * (0.44 + peak * 0.4);
+    ctx.globalAlpha = entry;
+    guest(ctx, x, y, colours[i], turn, toast, Math.sin(pace * 9), i % 3 ? "#d3a17f" : "#91634e");
   }
   ctx.globalAlpha = 1;
   railing(ctx, 0, 0, 1, 0);
@@ -170,50 +193,55 @@ function windowParty(
   energy: number,
   i: number,
 ) {
-  const [a, b, , d] = q;
+  const [d, , b, a] = q;
   ctx.save();
-  // Draw each scene in its own façade plane. Window mullions and shutters
-  // cover the dancers; their silhouettes never spill onto the plaster.
+  // The pane is already modelled on the surveyed façade. Leave its perimeter,
+  // sill and central framing untouched; paint only isolated glass openings.
   ctx.transform(b[0] - a[0], b[1] - a[1], d[0] - a[0], d[1] - a[1], a[0], a[1]);
-  ctx.fillStyle = "#ded0b4";
-  ctx.fillRect(-0.12, -0.08, 1.24, 1.16);
-  ctx.fillStyle = "#8b7962";
-  ctx.fillRect(-0.17, -0.07, 1.34, 0.1);
-  const warm = [`#dba672`, `#efb97d`, `#f2ca8b`];
-  const cool = ["#81759a", "#aa7190", "#b58aa8"];
-  const beat = Math.floor((t / 6 + i * 0.23) % 3);
-  const lit = i % 3 !== 2 || energy > 0.24;
-  ctx.fillStyle = lit ? (energy > 0.65 && i % 2 ? cool : warm)[beat] : "#635d66";
-  ctx.fillRect(0, 0, 1, 1);
-  ctx.beginPath();
-  ctx.rect(0.04, 0.06, 0.92, 0.9);
-  ctx.clip();
-  if (lit) {
-    for (let j = 0; j < (i % 3 === 0 ? 2 : 1); j++) {
-      const sway = tau * (t / (j ? 18 : 12) + (i + j) / 7);
-      const x = (j ? 0.7 : 0.33) + 0.16 * Math.sin(sway);
-      const head = 0.57 + 0.07 * Math.cos(sway);
-      dot(ctx, x, head, 0.076, "#584053");
+  for (const [x, y, width, height] of [
+    [0.11, 0.11, 0.34, 0.48],
+    [0.54, 0.11, 0.34, 0.48],
+    [0.11, 0.67, 0.34, 0.21],
+    [0.54, 0.67, 0.34, 0.21],
+  ]) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, width, height);
+    ctx.clip();
+    ctx.fillStyle = "#725b449c";
+    ctx.fillRect(x, y, width, height);
+    polygon(ctx, "#d0a26b49", [0.3, 0.53], [1, 0.22], [1, 1], [0.44, 1]);
+    polygon(ctx, "#e1bc8240", [0.57, 0.82], [1, 0.59], [1, 1], [0.64, 1]);
+    const people = i % 3 === 0 ? 2 : 1;
+    for (let j = 0; j < people; j++) {
+      const sway = tau * (t / (j ? 24 : 18) + (i + j) / 7);
+      const px = (people === 2 ? 0.26 + j * 0.42 : 0.49) + 0.19 * Math.sin(sway);
+      const head = 0.49 + 0.028 * Math.cos(sway);
+      const opacity = 0.34 + 0.14 * energy + 0.08 * Math.cos(sway);
+      ctx.globalAlpha = opacity;
+      const shadow = "#45372f";
+      dot(ctx, px, head, 0.063, shadow);
       polygon(
         ctx,
-        "#65505d",
-        [x - 0.13, 0.05],
-        [x + 0.13, 0.05],
-        [x + 0.09, head - 0.1],
-        [x - 0.1, head - 0.07],
+        shadow,
+        [px - 0.08, head + 0.08],
+        [px + 0.08, head + 0.09],
+        [px + 0.12, 0.94],
+        [px - 0.11, 0.94],
       );
       line(
         ctx,
-        "#584053",
-        0.048,
-        [x + 0.07, head - 0.2],
-        [x + 0.18, head - 0.09 + 0.12 * Math.sin(sway)],
+        shadow,
+        0.045,
+        [px + 0.07, head + 0.12],
+        [px + 0.13, head + 0.19],
+        [px + 0.16, head + 0.14 + 0.05 * Math.sin(sway * 3)],
       );
     }
+    ctx.globalAlpha = 1;
+    line(ctx, "#f7e1b624", 0.07, [-0.1, 0.44], [1.04, 0.18]);
+    ctx.restore();
   }
-  ctx.fillStyle = "#f4dbb8";
-  ctx.fillRect(0.48, 0.02, 0.048, 0.96);
-  ctx.fillRect(0.02, 0.65, 0.96, 0.04);
   ctx.restore();
 }
 

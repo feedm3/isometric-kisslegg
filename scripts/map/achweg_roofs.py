@@ -23,7 +23,7 @@ def project(point):
     return 2048 + 3.8 * (A * x - B * y), 1536 - 3.8 * (C * (B * x + A * y) + D * z)
 
 
-def survey():
+def survey(cell="566_5292"):
     if not ARCHIVE.exists():
         ARCHIVE.parent.mkdir(parents=True, exist_ok=True)
         with urllib.request.urlopen(URL, timeout=60) as response:
@@ -34,7 +34,7 @@ def survey():
     if hashlib.sha256(ARCHIVE.read_bytes()).hexdigest() != SHA256:
         raise ValueError("Unexpected LoD2 survey")
     with zipfile.ZipFile(ARCHIVE) as archive:
-        name = next(path for path in archive.namelist() if path.endswith("566_5292_1_BW.gml"))
+        name = next(path for path in archive.namelist() if path.endswith(f"{cell}_1_BW.gml"))
         root = ET.fromstring(archive.read(name))
     return root
 
@@ -64,6 +64,34 @@ def surveyed_roofs(root):
 
 
 
+def surroundings(root, west):
+    # Source-identified roofs in the opposite courtyard and across Achweg.
+    targets = {"DEBW_001000dhiHK": ("SW", -64), "DEBW_001000dhiEe": ("SE", -68),
+               "DEBW_001000oQFnL": ("PV", -38)}
+    for city in (root, west):
+        for building in city.iter():
+            key = building.get(f"{GML}id")
+            if key not in targets:
+                continue
+            name, south = targets[key]
+            for plate in building.iter():
+                if not plate.tag.endswith("}RoofSurface"):
+                    continue
+                for ring in plate.iter(f"{GML}posList"):
+                    raw = list(map(float, ring.text.split()))
+                    face = [(e-566000, n-5293000, h-640)
+                            for e,n,h in zip(raw[::3],raw[1::3],raw[2::3])][:-1]
+                    extent = max(p[0] for p in face) - min(p[0] for p in face)
+                    if name == "SW" and extent < 20:
+                        # Keep the separate light round tower and its smaller roof planes.
+                        continue
+                    if min(p[1] for p in face) <= south:
+                        yield name, face
+                    else:
+                        yield name + "n", face
+
+
+
 def elevation(poly, x, y):
     for p, q, r in combinations(poly, 3):
         ux, uy, uz = [j - i for i, j in zip(p, q)]
@@ -81,8 +109,10 @@ def points(seq):
 
 def main():
     root = survey()
-    roofs = dict(surveyed_roofs(root))
-    if set(roofs) != {"E1", "E2", "E3", "E3n", "E5"}:
+    main_roofs = dict(surveyed_roofs(root))
+    other_roofs = dict(surroundings(root, survey("565_5292")))
+    roofs = main_roofs | other_roofs
+    if set(main_roofs) != {"E1", "E2", "E3", "E3n", "E5"} or len(other_roofs) != 6:
         raise ValueError("Unexpected Achweg roof plates")
     footprints = [project(p) for roof in roofs.values() for p in roof]
     left = math.floor(min(p[0] for p in footprints)) - 1
@@ -104,19 +134,23 @@ def main():
         return polygon(roof, [(x, y), (x+w, y), (x+w, y+h), (x, y+h)],
                        f'fill="{fill}" stroke="{rim}" stroke-width="{stroke}"')
 
-    for key in ["E2", "E3n", "E3", "E5", "E1"]:
+    for key in ["E2", "E3n", "E3", "PVn", "PV", "E5", "E1", "SWn", "SW", "SEn", "SE"]:
         roof = roofs[key]
         art.append(f'<g clip-path="url(#{key})">')
         y0, y1 = min(p[1] for p in roof), max(p[1] for p in roof)
         x0, x1 = min(p[0] for p in roof), max(p[0] for p in roof)
-        tone = {"E1": "#8f7764", "E2": "#896953", "E3": "#685b59", "E3n": "#453f42", "E5": "#b87151"}[key]
-        alpha = ".79" if key != "E5" else ".72"
+        tone = {
+            "E1": "#8f7764", "E2": "#896953", "E3": "#685b59", "E3n": "#453f42",
+            "E5": "#b87151", "SW": "#ba7e60", "SWn": "#95654e", "SE": "#ac634b",
+            "SEn": "#925641", "PV": "#b67c5f", "PVn": "#9f6a54",
+        }[key]
+        alpha = ".73" if key in other_roofs else ".79" if key != "E5" else ".72"
         art.append(f'<polygon points="{points(map(project, roof))}" fill="{tone}" fill-opacity="{alpha}"/>')
         for course in range(math.ceil((y1-y0)/0.42)):
             y = y0 + course*0.42
             a, b = [project((x, y, elevation(roof, x, y))) for x in (x0-1, x1+1)]
             art.append(f'<polyline points="{points([a,b])}" fill="none" stroke="#573d33" stroke-width=".15" opacity=".37"/>')
-            if key in {"E1", "E2", "E5"}:
+            if key in {"E1", "E2", "E5", "SE", "SW"}:
                 # Stagger the short tile joints; keep them below the course contrast.
                 joints = []
                 for col in range(math.ceil((x1-x0)/0.48)):
@@ -168,6 +202,11 @@ def main():
                                  (x+.17, front, floor+.43), (x-.17, front, floor+.43))),
                 ]:
                     art.append(f'<polygon points="{points(map(project, shape))}" fill="{colour}"/>')
+        if key == "PV":
+            for col in range(10):
+                for row in range(2):
+                    art.append(panel(roof, 59.35 + .84*col, -38.55 + row, .80, .95,
+                                     "#4f5c69", "#8d9ba4", .11))
         if key == "E5":
             art.append(panel(roof, 22.35,-39.8,.66,.72,"#774537","#c89173",.27))
             art.append(panel(roof, 23.2,-42.0,.76,.83,"#907a6b","#e2b59b",.25))
@@ -226,10 +265,7 @@ def main():
                         and max(p[1] for p in shape) >= 1556 and min(p[1] for p in shape) <= 1577):
                     masks.append(shape)
 
-    # Automatic near-view exhibit, inset from the street-front eave outline.
-    overhead = projected([(18.44, -33.99, 11.46), (29.97, -33.99, 11.46),
-                          (29.97, -42.65, 11.46), (18.44, -42.65, 11.46)])
-    points2d = [p for shape in windows + [deck, overhead] for p in shape]
+    points2d = [p for shape in windows + [deck] for p in shape]
     party_bounds = [
         math.floor(min(p[0] for p in points2d)) - 2,
         math.floor(min(p[1] for p in points2d)) - 10,
@@ -240,7 +276,7 @@ def main():
         "bounds": [left, top, right, bottom],
         "partyBounds": party_bounds,
         "point": [2204, 1559],
-        "overhead": overhead,
+        "opaqueRoofWitness": projected([(22.5, -41, elevation(roofs["E5"], 22.5, -41))])[0],
         "windows": windows,
         "deck": deck,
         "deckOccluders": masks,

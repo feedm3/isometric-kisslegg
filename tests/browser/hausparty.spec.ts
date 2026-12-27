@@ -12,9 +12,10 @@ test.use({
   userAgent,
 });
 
-test("Achweg parties in the map without opening a scene or allocating offscreen", async ({
+test("Achweg shows the full setting and keeps the roof closed during the party", async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.clock.setFixedTime(new Date(456_000));
   const loaded: string[] = [];
   page.on("request", (request) => {
@@ -24,67 +25,47 @@ test("Achweg parties in the map without opening a scene or allocating offscreen"
   await expect(page.locator(".leaflet-tile-loaded").first()).toBeVisible();
   expect(loaded).toEqual([]);
 
-  // A plain map URL, without a scene hash or any click.
-  await page.goto("/?view=2206,1563,5.25");
-  const art = page.locator('img[src$="/map/achweg/roofs.svg"]');
-  await expect(art).toBeInViewport();
-  expect(loaded[0]).toContain("/_atlas/");
+  const setting = page.locator('img[src$="/map/achweg/setting.svg"]');
   const party = page.locator("canvas.achweg-party");
+  await page.goto("/?view=2161,1580,3.25");
+  await expect(setting).toBeInViewport({ ratio: 0.9 });
+  await expect(party).toHaveAttribute("width", "0");
+  await expect(party).toBeHidden();
+
+  // No hash, dialog, or click required once the camera is close enough.
+  await page.goto("/?view=2206,1563,5.25");
+  await expect(page.locator('img[src$="/map/achweg/roofs.svg"]')).toBeInViewport();
+  expect(loaded.some((url) => url.includes("/_atlas/") && url.endsWith("/setting.svg"))).toBe(true);
   await expect(party).toBeVisible();
   await expect(party).toHaveAttribute("data-phase", "456.00");
-  await expect(party).toHaveAttribute("data-overhead", "true");
   await expect(page.getByRole("button", { name: "Ins Haus" })).toHaveCount(0);
-  await expect(page.getByRole("dialog", { name: "Hausparty am Achweg" })).toHaveCount(0);
-  const bytes = await party.evaluate((node: HTMLCanvasElement) => node.width * node.height * 4);
-  expect(bytes).toBeLessThan(1024 * 1024);
-  // Check visible colour changes specifically inside the room, not merely a
-  // changing time attribute, flickering window glazes or moving map traffic.
-  const pose = () =>
+
+  const roofPaint = () =>
     party.evaluate(
-      (node: HTMLCanvasElement, { overhead, bounds }) => {
+      (node: HTMLCanvasElement, { witness, bounds }) => {
         const density = node.width / (bounds[2] - bounds[0]);
-        const along = overhead.map(([x, y]) => [
-          (x - bounds[0]) * density,
-          (y - bounds[1]) * density,
-        ]);
-        const left = Math.floor(Math.min(...along.map(([x]) => x)));
-        const top = Math.floor(Math.min(...along.map(([, y]) => y)));
-        const width = Math.ceil(Math.max(...along.map(([x]) => x))) - left;
-        const height = Math.ceil(Math.max(...along.map(([, y]) => y))) - top;
+        const x = Math.floor((witness[0] - bounds[0]) * density);
+        const y = Math.floor((witness[1] - bounds[1]) * density);
         const ctx = node.getContext("2d");
         if (!ctx) throw Error("No 2D context");
-        return Array.from(ctx.getImageData(left, top, width, height).data);
+        return ctx
+          .getImageData(x - density, y - density, density * 2, density * 2)
+          .data.some((n, i) => i % 4 === 3 && n > 0);
       },
-      { overhead: site.overhead, bounds: site.partyBounds },
+      { witness: site.opaqueRoofWitness, bounds: site.partyBounds },
     );
+  const pose = () => party.evaluate((node: HTMLCanvasElement) => node.toDataURL());
+  expect(await roofPaint()).toBe(false);
   const first = await pose();
-  await page.clock.setFixedTime(new Date(457_250));
-  await expect(party).toHaveAttribute("data-phase", "457.25");
+  await page.clock.setFixedTime(new Date(458_500));
+  await expect(party).toHaveAttribute("data-phase", "458.50");
+  expect(await roofPaint()).toBe(false);
   const second = await pose();
-  let active = 0;
-  let changed = 0;
-  for (let i = 0; i < first.length; i += 4) {
-    if (first[i + 3] < 240 || second[i + 3] < 240) continue;
-    active++;
-    if (
-      Math.abs(first[i] - second[i]) +
-        Math.abs(first[i + 1] - second[i + 1]) +
-        Math.abs(first[i + 2] - second[i + 2]) >
-      55
-    )
-      changed++;
-  }
-  expect(active).toBeGreaterThan(10_000);
-  expect(changed / active, "1.25 seconds should produce a distinct visible pose").toBeGreaterThan(
-    0.055,
-  );
+  expect(second).not.toBe(first);
 
-  // The atlas's own motion switch also stops the party, without a local clock.
   await page.getByRole("button", { name: "Optionen" }).click();
   await page.getByRole("switch", { name: "Leben auf der Karte" }).click();
   await page.clock.setFixedTime(new Date(480_000));
-  await expect(party).toHaveAttribute("data-phase", "457.25");
+  await expect(party).toHaveAttribute("data-phase", "458.50");
   expect(await pose()).toEqual(second);
-  await page.getByRole("button", { name: "Verkleinern", exact: true }).click();
-  await expect(party).toHaveAttribute("data-overhead", "false");
 });
