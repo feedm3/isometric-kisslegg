@@ -6,10 +6,16 @@ import math
 import re
 from functools import cache
 
+import band_hall
+import community_house
 import farm_bays
+import festival_hall
 import ground_surfaces
 import kinderhaus_garden
 import numpy as np
+import sports_club
+import tennis_club
+import town_hall
 from countryside import rings
 from shapely import LineString, Polygon, STRtree, box, unary_union
 from shapely.affinity import affine_transform
@@ -30,6 +36,14 @@ COLORS = {
     "sand": "#ddc8a9",
     "riding-mat": "#666473",
     "riding-edge": "#807780",
+    "rehearsal-lawn": "#b3c09a",
+    "rehearsal-pavers": "#cac4b6",
+    "council-lawn": "#b4c39b",
+    "council-path": "#d2ccbb",
+    "pitch-side": "#94ac84",
+    "club-path": "#cfc3ae",
+    "quartz-runoff": "#b6b495",
+    "quartz-court": "#c6aa8e",
     "clay-court": "#c97f60",
     "tennis": "#bd694d",
     "beach-sand": "#e1cda7",
@@ -57,6 +71,34 @@ def frame(outline):
 
 def stripe(line, width):
     return LineString(line).buffer(width / 2, cap_style="flat", join_style="mitre")
+
+
+def tennis_lines(transform):
+    """The singles alleys, service boxes and central service line."""
+    for side in (-4.115, 4.115):
+        yield (
+            "court-line",
+            affine_transform(
+                box(-11.885, side - 0.055, 11.885, side + 0.055), transform
+            ),
+        )
+    for end in (-6.4, 6.4):
+        yield (
+            "court-line",
+            affine_transform(box(end - 0.055, -4.115, end + 0.055, 4.115), transform),
+        )
+    yield "court-line", affine_transform(box(-6.4, -0.055, 6.4, 0.055), transform)
+
+
+def tennis_park():
+    for kind, geometry in tennis_club.surfaces():
+        yield kind, geometry
+        if kind in ("tennis", "quartz-court"):
+            yield from tennis_lines(frame(geometry)[0])
+            yield (
+                "court-line",
+                geometry.difference(geometry.buffer(-0.14, join_style="mitre")),
+            )
 
 
 def courts():
@@ -118,25 +160,7 @@ def courts():
                 yield "clay-court" if tennis else "beach-sand", site
                 if tennis:
                     yield "tennis", affine_transform(boundary, transform)
-                    for side in (-4.115, 4.115):
-                        yield (
-                            "court-line",
-                            affine_transform(
-                                box(-length, side - 0.055, length, side + 0.055),
-                                transform,
-                            ),
-                        )
-                    for end in (-6.4, 6.4):
-                        yield (
-                            "court-line",
-                            affine_transform(
-                                box(end - 0.055, -4.115, end + 0.055, 4.115), transform
-                            ),
-                        )
-                    yield (
-                        "court-line",
-                        affine_transform(box(-6.4, -0.055, 6.4, 0.055), transform),
-                    )
+                    yield from tennis_lines(transform)
                 line = boundary.difference(boundary.buffer(-0.14, join_style="mitre"))
                 yield (
                     "court-line" if tennis else "court-tape",
@@ -292,6 +316,12 @@ def surfaces():
         yards(),
         parking(),
         courts(),
+        tennis_park(),
+        band_hall.surfaces(),
+        community_house.surfaces(),
+        festival_hall.surfaces(),
+        sports_club.surfaces(),
+        town_hall.surfaces(),
         kinderhaus_garden.surfaces(),
         engine_bays(),
     ):

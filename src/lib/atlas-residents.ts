@@ -384,15 +384,24 @@ export async function atlasResidents(
     if (tier > 2 && people.length) cueFile.select(new Set(["cues"]));
     const cues = tier > 2 ? cueFile.entries.get("cues")?.value : undefined;
     const noticing = new Map<Row, CueWindows>();
+    // A zoom out still reports its starting density. Keep existing strips,
+    // but show newly exposed residents from the base until the view settles.
+    // If that sheet failed, detail is the only way to show them.
+    const preview = view.deferDetail && !books.entries.get("base")?.failed;
     for (const { row } of people) {
       kept.add(row);
       needed.add("base");
       if (tier === 2) continue;
-      needed.add(`${row[2]}-${tier}`);
+      const strip = `${row[2]}-${tier}`;
+      if (preview && !books.entries.has(strip)) continue;
+      needed.add(strip);
       const windows = reactionSheets[row[2]] && cues?.get(`${row[0]},${row[1]}`);
       if (!windows || !needsReaction(windows)) continue;
+      // Neighbours can share a gesture without having shared a reaction yet.
+      const reaction = `${row[2]}r-${tier}`;
+      if (preview && !books.entries.has(reaction)) continue;
       noticing.set(row, windows);
-      needed.add(`${row[2]}r-${tier}`);
+      needed.add(reaction);
     }
     selectBooks(needed);
     updateReport(failed || !!books.entries.get("base")?.failed);

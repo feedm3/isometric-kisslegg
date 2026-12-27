@@ -1,5 +1,18 @@
 import type { Locator, Page } from "@playwright/test";
 
+// All the games with a camera that should refit on selection and rotation.
+export const framedEncounters = [
+  "feuerwehr",
+  "regenbogen",
+  "karottenflitzer",
+  "amtsschimmel",
+  "loewenmaehne",
+  "tubablasen",
+  "trockenspringen",
+  "ballregen",
+  "la-ola",
+] as const;
+
 export const residents = "canvas.neighbourhood-resident";
 export const car = (id: string) => `canvas.resident-drive[data-route="${id}"]`;
 

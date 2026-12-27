@@ -8,9 +8,42 @@ from PIL import Image
 from pose_stream import read_poses
 from sources import ROOT
 from venue_models import artwork
+from venue_survey import elevation, foreground
 
 
 class VenueLifeTests(unittest.TestCase):
+    def test_netto_car_passes_behind_the_loewen_mansard_in_both_directions(self):
+        book = json.loads((ROOT / "src/data/venues/besorgung-netto.json").read_text())
+        route = next(r for r in book["routes"] if r["id"] == "besorgung-netto-car")
+        poses = read_poses(ROOT / "public/map/besorgung-netto/actors.bin")
+        start = route["offset"]
+        car = poses[start : start + route["length"]]
+        x, y = car[:, :2].T / book["positionScale"]
+        # Include both roof edges, from first contact until the car clears
+        # the eastern eave. Identify each pass independently of its timetable.
+        nearby = np.flatnonzero((2020 < x) & (x < 2115) & (1205 < y) & (y < 1275))
+        passes = np.split(nearby, np.flatnonzero(np.diff(nearby) > 1) + 1)
+        self.assertEqual(len(passes), 2)
+
+        with Image.open(ROOT / "public/map" / book["sheetPath"]) as im:
+            alpha = np.asarray(im.getchannel("A"))
+        crop = book["frame"]
+        w, h = crop["width"], crop["height"]
+        dx = (np.arange(w) + crop["left"] + 0.5 - book["anchorX"]) / book["density"]
+        dy = (np.arange(h) + crop["top"] + 0.5 - book["anchorY"]) / book["density"]
+        for crossing in passes:
+            partial = 0
+            for i in crossing:
+                row, col = divmod(int(car[i, 2]), book["columns"])
+                u, v = col * w, row * h
+                body = alpha[v : v + h, u : u + w] == 255
+                # Even the top of a car clears the road by less than 3 m.
+                roof = foreground(x[i], y[i], dx, dy) > elevation(x[i], y[i]) + 3
+                self.assertFalse((body & roof).any(), f"Car on the roof at pose {i}")
+                if body.any() and roof.any():
+                    partial += 1
+            self.assertGreater(partial, 0)
+
     def test_pizza_stack_stays_between_the_two_people_when_changing_hands(self):
         data = ROOT / "src/data"
         folder = ROOT / "public/map/pizza-express"

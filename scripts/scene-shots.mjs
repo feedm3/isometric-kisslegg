@@ -25,6 +25,36 @@ export const sceneShots = {
     offsetY: 8,
     captureTime: new Date(3125),
   },
+  amtsschimmel: {
+    selector: 'canvas[data-route="amtsschimmel"]',
+    width: 423,
+    captureTime: new Date(4000),
+  },
+  loewenmaehne: {
+    selector: 'canvas[data-route="loewenmaehne"]',
+    width: 420,
+    captureTime: new Date(2625),
+  },
+  tubablasen: {
+    selector: 'canvas[data-route="tubablasen"]',
+    width: 395,
+    captureTime: new Date(3250),
+  },
+  trockenspringen: {
+    selector: 'canvas[data-route="trockenspringen"]',
+    width: 480,
+    captureTime: new Date(1250),
+  },
+  "la-ola": {
+    selector: 'canvas[data-route="la-ola"]',
+    width: 387,
+    captureTime: new Date(1500),
+  },
+  ballregen: {
+    selector: 'canvas[data-route="ballregen"]',
+    width: 427,
+    captureTime: new Date(3625),
+  },
   rundflug: { selector: ".sightseeing-plane", width: 78, captureTime: new Date(696500) },
   ballonfahrt: { selector: ".balloon-envelope", width: 310, offsetY: 14, captureTime: new Date(30000) },
   "gans-schoen-verliebt": {

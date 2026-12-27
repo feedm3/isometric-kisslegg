@@ -7,10 +7,13 @@ import xml.etree.ElementTree as ET
 import zlib
 from dataclasses import dataclass
 
+import band_hall
 import bridges
+import community_house
 import countryside
 import facades
 import farm_bays
+import festival_hall
 import fire_station
 import garden_borders
 import garden_cover
@@ -25,6 +28,9 @@ import palace
 import road_details
 import roof_fixtures
 import site_surfaces
+import sports_club
+import tennis_club
+import town_hall
 import wetlands
 from PIL import Image, ImageDraw, ImageFilter
 from raster import HEIGHT, SCALE, WIDTH, A, B, C, D, draw_face, project
@@ -39,8 +45,15 @@ from sources import ORIGIN, archive, cemetery_paths
 from sun import BUILDING, EAST, NORTH, TREE
 
 CIVIC = {
+    band_hall.SEED: band_hall.hall,
+    community_house.SEED: community_house.community_house,
+    festival_hall.SEED: festival_hall.hall,
+    festival_hall.SHELTER: festival_hall.shelter,
     fire_station.SEED: fire_station.station,
     kinderhaus.SEED: kinderhaus.kinderhaus,
+    sports_club.SEED: sports_club.sports_club,
+    tennis_club.SEED: tennis_club.tennis_club,
+    town_hall.SEED: town_hall.town_hall,
 }
 
 PALETTE = {

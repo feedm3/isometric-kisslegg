@@ -1,4 +1,4 @@
-"""Small architectural details in local metres for the fire station and Kinderhaus."""
+"""Architectural details in local metres for the town and club buildings."""
 
 import math
 

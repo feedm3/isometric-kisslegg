@@ -33,7 +33,7 @@ import type { FollowPoint } from "./map-follow";
 import { residentDiscovery, residentMinZoom } from "./resident-discoveries";
 import { driveCamera } from "./resident-drives-camera";
 import type { DecorTile } from "./scene-decor";
-import { beaverInterview } from "./scene-guide";
+import { beaverInterview, isPublicScene } from "./scene-guide";
 import { figureZoom, objectZoom, placeZoom, storyZoom, vehicleZoom } from "./scene-visibility";
 import {
   planeApproaching,
@@ -118,9 +118,6 @@ export type RegisteredActivity = MapActivity & {
 };
 
 const encounterZoom: Record<string, number> = {
-  feuerwehr: 6.5,
-  regenbogen: 7.25,
-  karottenflitzer: 7,
   rasenmaeher: 7.25,
   skatepark: 7,
   schafweide: 6.5,
@@ -139,10 +136,16 @@ const waterFrames: Record<string, { bounds: number[]; span: number }> = {
 
 // Keep both ends of each game together, including when a tap on the
 // separately anchored LF 20 starts the drill at maximum zoom.
-const gameSpans: Record<string, number> = {
-  feuerwehr: 48,
-  regenbogen: 26,
-  karottenflitzer: 26,
+const gameViews: Record<string, { zoom: number; span: number }> = {
+  feuerwehr: { zoom: 6.5, span: 48 },
+  regenbogen: { zoom: 7.25, span: 26 },
+  karottenflitzer: { zoom: 7, span: 26 },
+  amtsschimmel: { zoom: 7.25, span: 24 },
+  loewenmaehne: { zoom: 7.5, span: 19 },
+  tubablasen: { zoom: 7.5, span: 20 },
+  trockenspringen: { zoom: 7, span: 30 },
+  ballregen: { zoom: 7.25, span: 25 },
+  "la-ola": { zoom: 7.25, span: 23 },
 };
 
 function framedView({ bounds: [l, t, r, b], span }: (typeof waterFrames)[string], zoom: number) {
@@ -157,14 +160,14 @@ function encounterCamera(
   bounds: number[],
   scenery?: number[],
 ): Pick<RegisteredActivity, "groupBounds" | "highlightSpan" | "view"> {
-  const zoom = encounterZoom[id] ?? 6;
-  const span = gameSpans[id];
-  const frame = span ? { bounds, span } : waterFrames[id];
+  const game = gameViews[id];
+  const zoom = game?.zoom ?? encounterZoom[id] ?? 6;
+  const frame = game ? { bounds, span: game.span } : waterFrames[id];
   if (frame) {
     return {
       groupBounds: frame.bounds,
       highlightSpan: frame.span,
-      view: { ...framedView(frame, zoom), reframeOnPick: !!span },
+      view: { ...framedView(frame, zoom), reframeOnPick: !!game },
     };
   }
   return {
@@ -709,29 +712,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       id,
       title,
       location,
-      ambient: ![
-        beaverInterview,
-        "rasenmaeher",
-        "skatepark",
-        "schlossstoerche",
-        "apfel-im-hut",
-        "platsch-am-obersee",
-        "baerenexpress",
-        "eisnase",
-        "endlich-da",
-        "flunkyball",
-        "feuerwehr",
-        "regenbogen",
-        "karottenflitzer",
-        "realschule",
-        "pausenaufsicht",
-        "beinschuss",
-        "sandkoepfe",
-        "strohhutdieb",
-        "knapp-am-haken-vorbei",
-        "notenflug",
-        "torflore",
-      ].includes(id),
+      ambient: !isPublicScene(id),
       minor: id === "ufo-landung",
       discovery: true,
       ...encounterCamera(id, point, bounds, dressed ? sceneryBounds : undefined),

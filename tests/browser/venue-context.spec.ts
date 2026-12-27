@@ -8,7 +8,7 @@ test.use({ ...devices["Pixel 7"], reducedMotion: "reduce" });
 // (`sun.tones` in scripts/map/sun.py).
 const venues = [
   ["bahnsteig-wartezeit", "Mit Rollkoffer und Fahrkarte am Bahnsteig", 943, -84.5, 0x618f86],
-  ["musikheim-probenpause", "Mit dem Instrumentenkoffer zur Probe", 7768.75, 3257.75, 0x495861],
+  ["musikheim-probenpause", "Mit dem Instrumentenkoffer zur Probe", 7777.25, 3254.75, 0x495861],
   [
     "seniorenzentrum-lesepause",
     "Eine Zeitungspause im Garten des Seniorenzentrums",

@@ -118,6 +118,7 @@
     {"x": 82.05, "y": 485.49, "source": "osm", "kind": "deciduous", "note": "Park tree at OSM node 2289637381. Its mature crown is visible in the August 2025 orthophoto and nDOM1."}
   ],
   "removals": [
+    {"x": -563.5, "y": 621.5, "radius": 5.85, "source": "dop20-2025", "note": "The five-metre nDOM ridge belongs to the extended west terrace roof at the tennis club."},
     {"x": 356, "y": 114, "radius": 2.1, "source": "dop20-2025", "note": "The primary school metal canopy roof is visible at this surface-model peak."},
     {"x": 355, "y": 130, "radius": 2.1, "source": "dop20-2025", "note": "The primary school metal canopy roof is visible at this surface-model peak."},
     {"x": 22.96, "y": 308.12, "radius": 1.5, "source": "dop20-2025", "note": "HeiGIT crown 15767074 is absent in August 2025. The location is exposed soil at the renovated park path."},

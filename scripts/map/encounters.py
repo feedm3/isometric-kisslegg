@@ -16,11 +16,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import beaver_interview
+import brass_scene
 import cafe_dressing
+import club_games
 import cosmic_dressing
 import cosmic_scenes
 import dinosaurs
 import farm_scenes
+import festival_scene
 import fire_drill
 import flea_market_dressing
 import flunkyball
@@ -29,6 +32,7 @@ import haymaking_dressing
 import keeper_dressing
 import kickabout_dressing
 import lakeside_scene
+import lion_scene
 import market_dressing
 import market_scene
 import meadow_scene
@@ -47,6 +51,7 @@ import station_dressing
 import stork_scene
 import sun
 import tall_tales
+import town_hall_scene
 import town_scenes
 import village_scenes
 import waterside_scenes
@@ -314,6 +319,11 @@ SCENES = [
     *town_scenes.SCENES,
     *fire_drill.SCENES,
     *rainbow_games.SCENES,
+    *town_hall_scene.SCENES,
+    *lion_scene.SCENES,
+    *brass_scene.SCENES,
+    *festival_scene.SCENES,
+    *club_games.SCENES,
     *realschule.SCENES,
     (
         "flunkyball",

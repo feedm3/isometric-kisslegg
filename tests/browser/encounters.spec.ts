@@ -15,6 +15,12 @@ const details = [
   ["feuerwehr", "Löschübung mit Badeente", [249, 214, 39]], // yellow duck
   ["regenbogen", "Ein Fuchs auf Höhenflug", [246, 122, 43]], // plush fox
   ["karottenflitzer", "Rennschnecke gegen Karottenflitzer", [215, 83, 63]], // shell
+  ["amtsschimmel", "Der Amtsschimmel stempelt ab", [208, 68, 75]], // halter
+  ["loewenmaehne", "Die Mähne macht den Abflug", [249, 199, 84]], // lion
+  ["tubablasen", "Die Tuba blubbert!", [220, 155, 61]], // tuba
+  ["trockenspringen", "Skispringen ohne Schnee", [241, 108, 59]], // helmet
+  ["la-ola", "La-Ola mit Bratwurst", [45, 125, 92]], // green team strip
+  ["ballregen", "Spiel, Satz und Regenschirm", [230, 241, 91]], // tennis ball
   ["realschule", "Landeplatz Lehrerfrisur", [255, 249, 232]], // paper
   ["pausenaufsicht", "Die Pausenaufsicht hebt ab", [174, 59, 112]], // skipping rope
   ["beinschuss", "Zweimal ausgetrickst!", [237, 95, 61]], // left player's bib

@@ -151,14 +151,14 @@
       "left": 3136.0,
       "top": 884.0,
       "width": 48.0,
-      "height": 47.333333333333336
+      "height": 48.0
     },
     {
       "path": "schoolyard-close/3184_884.webp",
       "left": 3184.0,
       "top": 884.0,
       "width": 35.333333333333336,
-      "height": 32.333333333333336
+      "height": 34.666666666666664
     },
     {
       "path": "schoolyard-close/2992_932.webp",
@@ -178,8 +178,15 @@
       "path": "schoolyard-close/3088_932.webp",
       "left": 3091.0,
       "top": 932.0,
-      "width": 42.666666666666664,
-      "height": 3.3333333333333335
+      "width": 45.0,
+      "height": 5.166666666666667
+    },
+    {
+      "path": "schoolyard-close/3136_932.webp",
+      "left": 3136.0,
+      "top": 932.0,
+      "width": 4.166666666666667,
+      "height": 1.2777777777777777
     }
   ],
   "details": [

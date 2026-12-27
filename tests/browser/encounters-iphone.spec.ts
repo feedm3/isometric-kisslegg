@@ -1,5 +1,6 @@
 import { devices, expect, test } from "@playwright/test";
 import encounters from "../../src/data/encounters.json";
+import { framedEncounters } from "./neighbourhood-helpers";
 
 const { viewport, deviceScaleFactor, isMobile, hasTouch, userAgent } = devices["iPhone 13"];
 test.use({
@@ -52,10 +53,7 @@ for (const { id, title, point } of encounters) {
     await page.touchscreen.tap(box.x + tap[0] * box.width, box.y + tap[1] * box.height);
     await expect(page.locator(".discovery-caption")).toContainText(title);
     await expect(page).toHaveURL(new RegExp(`#${id}$`));
-    if (id === "der-biber-sitzt-am-laengeren-hebel") {
-      await expect(artwork).toBeInViewport({ ratio: 0.99 });
-    }
-    if (["regenbogen", "karottenflitzer", "feuerwehr"].includes(id)) {
+    if (id === "der-biber-sitzt-am-laengeren-hebel" || framedEncounters.some((key) => key === id)) {
       await expect(artwork).toBeInViewport({ ratio: 0.99 });
       if (id === "feuerwehr") {
         await expect(page.locator('canvas[data-route="feuerwehr-lf20"]')).toBeInViewport({

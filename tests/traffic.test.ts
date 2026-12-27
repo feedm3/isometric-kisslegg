@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import index from "../public/map/road-life/index.json";
 import { WORLD_LOOP_SECONDS } from "../src/lib/map-clock";
 import { decodeRoadSchedules } from "../src/lib/road-schedules";
-import { roadCamera, roadPosition } from "../src/lib/traffic";
+import { roadCamera, roadPatchPosition, roadPosition } from "../src/lib/traffic";
 import { readRoadAssets } from "./road-assets";
 
 test("the shared road timetable preserves the exact time after a home stop", () => {
@@ -16,6 +16,68 @@ test("the shared road timetable preserves the exact time after a home stop", () 
   const schedules = decodeRoadSchedules(rows);
   expect(schedules["25102cf80eh"].pace[597]).toEqual([515.4198643586001, 3937, 10.4179640273]);
   expect(() => decodeRoadSchedules(rows.subarray(0, -1))).toThrow(/pace length/);
+});
+
+test("a parked car at a patch boundary survives clock jumps and a second lap", () => {
+  const position = roadPatchPosition(
+    {
+      purpose: "home",
+      laps: 2,
+      wideView: true,
+      step: 1,
+      phases: [[0, 25]],
+      pace: [
+        [0, 0, 1],
+        [10, 10, 1],
+        [20, 20, 0],
+        [90, 20, 0],
+        [100, 30, 1],
+        [120, 50, 0],
+        [360, 50, 0],
+      ],
+    },
+    20,
+    29,
+  );
+  expect(position(719.99, 25)).toBe(20);
+  expect(position(0.01, 25)).toBe(20);
+  expect(position(180, 25)).toBeUndefined();
+  expect(position(70 + 360, 25)).toBe(23.75);
+  expect(position(70 - 3600, 25)).toBe(23.75);
+  expect(position(0, 0)).toBeUndefined();
+});
+
+test("patch windows skip distant cars and retain every passing and occluded pose", () => {
+  const { schedules, sections } = readRoadAssets();
+  const groups = new Map<string, typeof sections>();
+  for (const lane of sections) {
+    const key = `${lane.course}/${lane.patch}`;
+    const group = groups.get(key);
+    if (group) group.push(lane);
+    else groups.set(key, [lane]);
+  }
+  let candidates = 0;
+  let total = 0;
+  let occluded = 0;
+  for (const [key, lanes] of groups) {
+    const schedule = schedules[lanes[0].course];
+    const first = Math.min(...lanes.map((lane) => lane.first));
+    const last = Math.max(...lanes.map((lane) => lane.first + lane.length - 1));
+    const position = roadPatchPosition(schedule, first, last);
+    const [, phase] = schedule.phases[0];
+    for (let t = 0; t < WORLD_LOOP_SECONDS; t += 0.25) {
+      const pose = roadPosition(schedule, t, phase);
+      const candidate = position(t, phase);
+      total++;
+      if (candidate !== undefined) candidates++;
+      if (pose < first || pose >= last) continue;
+      if (candidate !== pose) throw Error(`Lost ${key} at ${t}s (pose ${pose})`);
+      const lane = lanes.find((l) => l.first <= pose && pose < l.first + l.length - 1);
+      if (lane && !lane.sample(pose).frame) occluded++;
+    }
+  }
+  expect(occluded).toBeGreaterThan(0);
+  expect(candidates).toBeLessThan(total / 4);
 });
 
 test("the road camera waits through a home stop and tracks departure on that car's clock", () => {

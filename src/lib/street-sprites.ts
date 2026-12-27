@@ -335,7 +335,7 @@ export function streetSprite(
     canvas: node,
     widestZoom,
     hide() {
-      node.hidden = true;
+      if (!node.hidden) node.hidden = true;
       detailActive = false;
       detail?.release();
     },

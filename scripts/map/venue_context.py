@@ -24,7 +24,7 @@ SITES = (
         "musikheim-probenpause",
         "Musikheim · Zaisenhofen",
         17,
-        (1046, -1319),
+        (1048.5, -1319),
         # DEBW_001000dhiXR, paved strip on the east side of the rehearsal room.
         [(1013, -1329), (1052, -1329), (1052, -1315), (1044, -1303), (1020, -1304)],
     ),

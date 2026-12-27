@@ -178,13 +178,59 @@ test.describe("retina map detail", () => {
     expect(metrics.bytes).toBeLessThan(160_000);
     expect(packs.size).toBeLessThanOrEqual(5);
   });
+
+  test("the clubhouses retain their signature details in the phone geometry layer", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    // Sample a small patch in the rendered WebGL tiles. The native
+    // raster behind the canvases has its own, lower resolution artwork.
+    async function checkCentre(
+      x: number,
+      y: number,
+      contrast: (rgb: number[]) => number,
+      min: number,
+    ) {
+      await page.goto(`/?view=${x},${y},6`);
+      const tiles = page.locator(".leaflet-tile-loaded canvas.regional-detail");
+      const sample = () =>
+        tiles.evaluateAll((nodes: HTMLCanvasElement[]) => {
+          const map = document.querySelector(".map-canvas")?.getBoundingClientRect();
+          if (!map) return null;
+          for (const tile of nodes) {
+            const box = tile.getBoundingClientRect();
+            const u = ((map.left + map.width / 2 - box.left) * tile.width) / box.width;
+            const v = ((map.top + map.height / 2 - box.top) * tile.height) / box.height;
+            if (u < 4 || u >= tile.width - 4 || v < 4 || v >= tile.height - 4) continue;
+            const pixels = tile.getContext("2d")?.getImageData(u - 4, v - 4, 9, 9).data;
+            if (!pixels) throw Error("Missing regional pixels");
+            const rgb = [0, 0, 0];
+            for (let i = 0; i < pixels.length; i += 4) {
+              for (let k = 0; k < 3; k++) rgb[k] += pixels[i + k] / 81;
+            }
+            return rgb;
+          }
+          return null;
+        });
+      await expect
+        .poll(async () => {
+          const rgb = await sample();
+          return rgb ? contrast(rgb) : -Infinity;
+        })
+        .toBeGreaterThan(min);
+    }
+
+    // Light tennis terrace roof, blue solar field over the changing rooms,
+    // green sign above the rear doors of the rehearsal hall.
+    await checkCentre(-893, 712, (rgb) => Math.min(...rgb), 180);
+    await checkCentre(-1388, 402, ([r, , b]) => b - r, 20);
+    await checkCentre(7741, 3269, ([r, g, b]) => g - Math.max(r, b), 10);
+  });
 });
 
-test("the two castle close-ups show the stair window and turret at survey scale", async ({
-  page,
-}) => {
+test("town landmarks retain their roof and window details at survey scale", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  // Both pairs are on the same 64-pixel cell. Sample the full-resolution
+  // Each pair is on the same 64-pixel cell. Sample the full-resolution
   // image actually fetched for this camera, away from labels and actors.
   async function samples(x: number, y: number, points: number[][]) {
     await page.goto(`/?view=${x},${y},6`);
@@ -221,4 +267,21 @@ test("the two castle close-ups show the stair window and turret at survey scale"
   ]);
   expect(tile[0] - tile[2]).toBeGreaterThan(70);
   expect(Math.min(...plaster)).toBeGreaterThan(175);
+
+  const [hip, bell] = await samples(1680, 1106, [
+    [1679.6, 1106],
+    [1679.6, 1100],
+  ]);
+  expect(hip[0] - bell[0]).toBeGreaterThan(60);
+  const [opening, shutter] = await samples(2074, 1269, [
+    [2074.38, 1269.08],
+    [2077.42, 1267.99],
+  ]);
+  expect(Math.max(...opening)).toBeLessThan(110);
+  expect(shutter[1] - shutter[0]).toBeGreaterThan(19);
+  const [roof, skylight] = await samples(3056, 956, [
+    [3056.85, 956.3],
+    [3059.6, 958.65],
+  ]);
+  expect(skylight[2] - roof[2]).toBeGreaterThan(28);
 });

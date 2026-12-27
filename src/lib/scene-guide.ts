@@ -15,24 +15,30 @@ const publicLineup = [
   ["rasenmaeher", "nature"],
   ["rundflug", "travel"],
   ["eisnase", "village"],
+  ["amtsschimmel", "village"],
   ["platsch-am-obersee", "nature"],
   ["baerenexpress", "village"],
   ["gans-schoen-verliebt", "nature"],
+  ["tubablasen", "village"],
   ["endlich-da", "village"],
   ["burgermoos", "nature"],
   ["torflore", "nature"],
   ["apfel-im-hut", "village"],
+  ["loewenmaehne", "village"],
   ["strohhutdieb", "nature"],
   ["notenflug", "village"],
   ["knapp-am-haken-vorbei", "nature"],
   ["regenbogen", "village"],
   ["karottenflitzer", "village"],
   ["grundschule", "village"],
+  ["trockenspringen", "village"],
   ["realschule", "village"],
   ["pausenaufsicht", "village"],
   ["fahrradschule", "village"],
   ["bikepark-runden", "village"],
   ["beinschuss", "village"],
+  ["la-ola", "village"],
+  ["ballregen", "village"],
   ["sandkoepfe", "village"],
   ["flunkyball", "village"],
   ["hotel-yoga", "village"],
@@ -53,6 +59,10 @@ function publicIds(theme: SceneTheme) {
 }
 
 const ranks = new Map<string, number>(publicLineup.map(([id], index) => [id, index]));
+
+export function isPublicScene(id: string) {
+  return ranks.has(id);
+}
 
 export function publicScenes(activities: MapActivity[]) {
   const rank = ({ id }: MapActivity) => ranks.get(id) ?? ranks.size;

@@ -462,6 +462,30 @@ credited above, checked 14 December 2026 in EPSG:25832, easting
 use the credited regional survey (Datenquelle: LGL-BW, www.lgl-bw.de,
 dl-de/by-2-0, verändert). Original runner artwork is CC BY 4.0.
 
+## Town and club buildings
+
+The [survey windows and scale notes](docs/civic-buildings.md) record the
+LoD2 models, DGM heights, nDOM1 canopy checks and DOP20 observations of
+2026-12-27. The artwork also uses the credited OSM ways and sports grounds.
+Datenquelle: LGL-BW (2026), www.lgl-bw.de,
+[dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0) (verändert).
+© OpenStreetMap contributors, ODbL 1.0.
+
+The Rathaus uses [Andreas Praefcke's garden view](https://commons.wikimedia.org/wiki/File:J%C3%B6rg_Bach_Vielfalt_der_Kr%C3%A4fte_Ki%C3%9Flegg_01.jpg)
+as a reference. The [municipal building record](https://www.kisslegg.de/buerger/gemeindeinfo-wirtschaft/gemeindeentwicklung/aktueller-stand-buergerhaus-im-ehem-gasthaus-loewen)
+and [south elevation](https://www.tag-der-staedtebaufoerderung.de/fileadmin/veranst_fotos_2026/2423/598/mid/B%C3%BCrgerhaus%20L%C3%B6wen.jpg)
+inform the planned exterior of the Bürgerhaus Löwen.
+[Hall photographs](https://www.sport-jugend-kultur.de/projekte/steckbrief/kisslegg/mehrzweckhalle),
+the [Musikverein renovation gallery](https://www.mv-kisslegg.de/vereinsheim/)
+and [Musikball report](https://www.mv-kisslegg.de/musikball/) document the
+two music venues and the indoor ski-jumping sketch.
+[SG Kißlegg](https://sg-kisslegg-de.jimdofree.com/der-verein/sportheim-sgk/),
+[stadium photographs](https://www.europlan-online.de/krumbach-stadion/stadion-13123.html)
+and [TC Kißlegg](https://tc-kisslegg.jimdofree.com/unser-verein/) informed
+the clubhouses and playing surfaces. All six outdoor sketches and all
+illustrated details are original artwork under CC BY 4.0. No photos, plans,
+logos or portraits are included.
+
 ## Local scene additions, December 2026
 
 The Freiwillige Feuerwehr Kißlegg documents its [station on Parkstraße](https://www.feuerwehr-kisslegg.de/unser-haus/),

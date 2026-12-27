@@ -11,7 +11,7 @@ import { shadowedSprites } from "./shadowed-sprites";
 import { restoreRoadPoses } from "./sprite-poses";
 import { groundOrder, type StreetScene, type View } from "./street-sprites";
 import { streetView } from "./street-view";
-import { type RoadLookup, roadCamera, roadPosition } from "./traffic";
+import { type RoadLookup, roadCamera, roadPatchPosition, roadPosition } from "./traffic";
 
 type Patch = [string, number, number, number, number];
 type RoadIndex = {
@@ -220,6 +220,8 @@ async function roadPatch(
     const schedule = schedules[course];
     if (!schedule) throw new Error(`Missing road schedule: ${course}`);
     const sections = lanes.sort((left, right) => left.first - right.first);
+    const last = sections[sections.length - 1];
+    const position = roadPatchPosition(schedule, sections[0].first, last.first + last.length - 1);
     return schedule.phases.map(([vehicle, phase]) => {
       let sprite: ReturnType<typeof makeSprite> | undefined;
       const hide = () => {
@@ -231,7 +233,8 @@ async function roadPatch(
           hide();
           return;
         }
-        const point = sample(sections, roadPosition(schedule, time, phase));
+        const pose = position(time, phase);
+        const point = pose === undefined ? undefined : sample(sections, pose);
         if (!point) {
           hide();
           return;

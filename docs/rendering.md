@@ -711,6 +711,15 @@ with the bar 7.3 native pixels above the goal line. The 44.6 × 23.4 m
 Sonnenbühl pitch has 3 × 2 m goals with the bar 6.0 pixels above the line.
 Both heights double at zoom 4. The chalk keeps its 12 cm width.
 
+## Town and club buildings
+
+The [survey, scale comparisons and regeneration notes](civic-buildings.md)
+cover the Rathaus, Bürgerhaus Löwen, Turn- und Festhalle, Musikverein
+clubhouse, SG Kißlegg Sportheim and Tennisclub. They share the original
+LoD2 seeds across the town images, road masks and regional geometry.
+Each activity has a camera, a guide image and an independent six-second
+loop on the shared clock.
+
 ## Fire station and Kinderhaus Regenbogen
 
 [Visual references and licence](../ATTRIBUTION.md#local-scene-additions-december-2026).
@@ -1508,6 +1517,10 @@ the screen. The scene uses the existing models without enlargement.
 The hotel trip to Feneberg and the local trip to EDEKA repeat every four minutes.
 The longer ALDI tour and the two-stop tour to Netto and EDEKA use the full
 world loop. Each driver shares a clock with the car and follow camera. Their times leave clearance for each store's forecourt customer. The 43 venue cars retain their existing IDs and one pose each. The generator checks their footprints against other parked cars in each scene, nearby through roads and the scheduled resident and venue drives.
+
+[Traffic and resident rendering](traffic-performance.md) records how the
+renderer skips distant vehicles, hides offstage coaches and defers resident
+detail during a pinch, including the comparison procedure.
 
 The ordinary road generator reads the committed world-time reservations in
 `data/road-reservations`. Each pack contains local survey coordinates,

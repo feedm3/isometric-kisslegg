@@ -23,10 +23,34 @@ export function roadCamera(
   };
 }
 
-export function roadPosition(schedule: RoadSchedule, elapsed: number, phase: number) {
+function lapTime(schedule: RoadSchedule, elapsed: number, phase: number) {
   const lapSeconds = WORLD_LOOP_SECONDS / schedule.laps;
-  const withinLap = (((elapsed + phase) % lapSeconds) + lapSeconds) % lapSeconds;
+  return (((elapsed + phase) % lapSeconds) + lapSeconds) % lapSeconds;
+}
+
+export function roadPosition(schedule: RoadSchedule, elapsed: number, phase: number) {
+  return interpolate(schedule.pace, lapTime(schedule, elapsed, phase));
+}
+
+// Each patch covers only part of a journey. The baker checks that the curve
+// never reverses. Keep the knots strictly outside the patch so we include
+// the whole entry and exit curves, even when a car parks on a boundary.
+export function roadPatchPosition(schedule: RoadSchedule, firstPose: number, lastPose: number) {
   const { pace } = schedule;
+  let before = 0;
+  let after = pace.length - 1;
+  while (before + 1 < after && pace[before + 1][1] < firstPose) before++;
+  while (after - 1 > before && pace[after - 1][1] > lastPose) after--;
+  const enter = pace[before][0];
+  const leave = pace[after][0];
+  return (elapsed: number, phase: number) => {
+    const time = lapTime(schedule, elapsed, phase);
+    if (time < enter || time > leave) return;
+    return interpolate(pace, time);
+  };
+}
+
+function interpolate(pace: RoadSchedule["pace"], withinLap: number) {
   let left = 0;
   let right = pace.length - 1;
   while (left + 1 < right) {
