@@ -55,7 +55,7 @@ for (const { id, title, point } of encounters) {
     if (id === "der-biber-sitzt-am-laengeren-hebel") {
       await expect(artwork).toBeInViewport({ ratio: 0.99 });
     }
-    if (["regenbogen", "minifeuerwehr", "feuerwehr"].includes(id)) {
+    if (["regenbogen", "karottenflitzer", "feuerwehr"].includes(id)) {
       await expect(artwork).toBeInViewport({ ratio: 0.99 });
       if (id === "feuerwehr") {
         await expect(page.locator('canvas[data-route="feuerwehr-lf20"]')).toBeInViewport({

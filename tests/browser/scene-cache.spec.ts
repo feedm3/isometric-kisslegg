@@ -44,7 +44,7 @@ for (const id of [
   "burgermoos",
   "feuerwehr",
   "regenbogen",
-  "minifeuerwehr",
+  "karottenflitzer",
 ] as const) {
   test(`${id} rebuilds its artwork after leaving the scene behind`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });

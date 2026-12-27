@@ -7,7 +7,9 @@ import cv2
 import numpy as np
 from cosmic_scenes import SHELL
 from fire_drill import HELMET, HOSE
+from neighbourhood_art import Paint
 from PIL import Image
+from rainbow_games import carrot_kart, lane
 from raster import AZIMUTH
 from scipy.spatial import cKDTree
 from sources import ROOT
@@ -150,14 +152,31 @@ class Garden(unittest.TestCase):
         self.assertTrue(1.95 < np.ptp(positions[0][0]) < 2.5)
         self.assertLess(positions[24][1].max(), -10.5)
 
-    def test_snail_passes_the_car_on_the_home_straight_and_driver_stays_visible(self):
-        key = "minifeuerwehr"
+    def test_carrot_and_leaves_fit_a_childs_pedal_car(self):
+        # Side view with the track tangent horizontal. The 1.27 m chassis
+        # and the leaves span about 1.5 m, a third of a street car.
+        theta = np.arctan2(lane(np.pi / 2)[1], lane(0)[1])
+        for density in (2, 12):
+            p = Paint(density)
+            carrot_kart(p, 0, 0, theta)
+            _, x = np.where(np.asarray(p.image)[..., 3] > 150)
+            self.assertAlmostEqual((np.ptp(x) + 1) / density, 5.7, delta=0.4)
+
+    def test_snail_passes_the_kart_and_the_bunny_ears_stay_above_the_seat(self):
+        key = "karottenflitzer"
         gaps = []
         for image in frames(key):
-            hat, _ = pixels(key, image, HELMET)
-            self.assertGreater(len(hat), 50)
-            shell, _ = pixels(key, image, SHELL)
-            red, _ = pixels(key, image, "#ef2a1f")
-            gaps.append(shell.mean() - red.mean())
+            top, ears = np.where(painted(image, "#f27fa3"))
+            self.assertGreater(len(ears), 40)
+            _, shell = np.where(painted(image, SHELL))
+            # The curved orange panels are shaded according to the heading.
+            r, g, b = image.astype(int).transpose(2, 0, 1)
+            rows, cols = np.where((r > 155) & (r > g + 57) & (g > b + 49) & (g < 160))
+            self.assertGreater(len(cols), 400)
+            # At 12 samples per pixel the headdress stays within one pixel
+            # of the kart centre and at least 2.5 pixels above its panels.
+            self.assertLess(abs(ears.mean() - cols.mean()) / 12, 1)
+            self.assertGreater((rows.mean() - top.mean()) / 12, 2.5)
+            gaps.append((shell.mean() - cols.mean()) / 12)
         self.assertLess(gaps[18], -1.6)
         self.assertGreater(gaps[25], 3.1)

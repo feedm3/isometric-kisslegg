@@ -26,7 +26,7 @@ const publicLineup = [
   ["notenflug", "village"],
   ["knapp-am-haken-vorbei", "nature"],
   ["regenbogen", "village"],
-  ["minifeuerwehr", "village"],
+  ["karottenflitzer", "village"],
   ["grundschule", "village"],
   ["realschule", "village"],
   ["pausenaufsicht", "village"],

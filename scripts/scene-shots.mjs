@@ -19,8 +19,8 @@ export const sceneShots = {
     offsetY: 41,
     captureTime: new Date(1375),
   },
-  minifeuerwehr: {
-    selector: 'canvas[data-route="minifeuerwehr"]',
+  karottenflitzer: {
+    selector: 'canvas[data-route="karottenflitzer"]',
     width: 368,
     offsetY: 8,
     captureTime: new Date(3125),

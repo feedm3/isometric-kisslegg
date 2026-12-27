@@ -1,11 +1,9 @@
-"""A plush fox on a play parachute and a very small fire brigade at the Kinderhaus."""
+"""A plush fox on a play parachute and a garden race at the Kinderhaus."""
 
 import math
 
 from cosmic_scenes import racing_snail
 from dressing_models import Mesh, heading, wheels
-from fire_drill import hardhat
-from fire_engine import BLUE, RED, TRIM
 from keeper_dressing import window
 from neighbourhood_art import INK, LINEN, person
 from raster import A, B, C
@@ -177,27 +175,29 @@ def lane(angle):
     return A * east - B * north, -C * (B * east + A * north)
 
 
-def pedal_engine(p, x, y, theta):
-    """A red pedal car with running boards, a tiny ladder and a volunteer driver."""
+def carrot_kart(p, x, y, theta):
+    """A tapered orange pedal kart with a fan of green leaves at the back."""
     dx, dy = lane(theta + math.pi / 2)
     m = Mesh(p, x, y, heading(dx, dy))
-    m.box(-0.57, 0.64, -0.275, 0.275, 0.12, 0.33, RED)
-    m.box(-0.58, -0.24, -0.25, 0.25, 0.29, 0.55, RED)
-    m.box(0.23, 0.63, -0.27, 0.27, 0.29, 0.52, RED)
-    m.box(0.62, 0.69, -0.29, 0.29, 0.17, 0.25, TRIM)
-    m.box(0.62, 0.65, -0.16, 0.16, 0.27, 0.45, (35, 52, 55))
-    for sign in (-1, 1):
-        m.box(-0.56, 0.54, sign * 0.28 - 0.01, sign * 0.28 + 0.01, 0.3, 0.35, TRIM)
-        m.rod(
-            (0.64, sign * 0.21, 0.39), (0.67, sign * 0.21, 0.39), 0.059, (251, 203, 62)
-        )
-    for z in (0.56, 0.69):
-        m.rod((-0.57, -0.28, z), (-0.57, 0.28, z), 0.029, TRIM)
-    for i in range(-2, 3):
-        m.rod((-0.57, i * 0.12, 0.56), (-0.57, i * 0.12, 0.69), 0.022, TRIM)
-    m.box(0.37, 0.52, -0.09, 0.09, 0.52, 0.73, BLUE)
-    m.box(0.39, 0.51, -0.08, 0.08, 0.73, 0.76, (128, 224, 255))
-    wheels(m, [(-0.37, 0.33), (0.4, 0.33)], 0.151, 0.09, sides=10, hub=TRIM)
+    carrot, gold = (255, 126, 16), (255, 215, 72)
+    m.box(-0.48, 0.46, -0.24, 0.24, 0.12, 0.32, carrot)
+    m.lathe([(-0.58, 0.15), (-0.46, 0.27), (-0.24, 0.27)], 0.36, carrot, sides=10)
+    m.lathe(
+        [(0.16, 0.23), (0.31, 0.20), (0.38, 0.18), (0.65, 0.08), (0.69, 0.03)],
+        0.32,
+        carrot,
+        sides=10,
+        bands={1: gold},
+    )
+    for sign in (-1, 0, 1):
+        # A folded blade of foliage, with two differently lit halves.
+        root = (-0.51, 0, 0.47)
+        tip = (-0.82, 0.3 * sign, 0.90 - 0.17 * abs(sign))
+        for side, green in ((-1, (52, 155, 73)), (1, (143, 213, 53))):
+            m.face([root, (-0.76, 0.18 * sign + side * 0.12, 0.66), tip], green)
+    wheels(m, [(-0.37, 0.33), (0.4, 0.33)], 0.151, 0.09, sides=10, hub=gold)
+    # Share near-identical sunlit face colours across all 48 headings.
+    m.rgb[:] = ((m.rgb + 4) // 8) * 8
     m.paint()
     facing = 1 if dx >= 0 else -1
     # Keep the wheels and footwell in front of the driver's legs, even when
@@ -209,14 +209,23 @@ def pedal_engine(p, x, y, theta):
         p,
         x - 0.22 * dx,
         y - 0.37,
-        0,
+        1,
         seated=True,
         size=0.64,
         airborne=0.37,
         facing=facing,
         hands=((-0.56 + dx * facing, -3.78), (0.73 + dx * facing, -3.62)),
     )
-    hardhat(p, at, 0.64)
+    # The driver's headband has floppy ears that stream back on the bends.
+    p.line([at(-0.57, -5.70), at(0.58, -5.90)], "#fff9ec", 0.19, 1.15)
+    flutter = 0.19 * math.sin(6 * theta)
+    for side in (-1, 1):
+        base = at(0.32 * side, -5.77)
+        middle = at(0.58 * side - 0.21, -6.73)
+        tip = at(0.81 * side - 0.57 + flutter, -7.52 - side * flutter)
+        p.line([base, middle, tip], "#fff9ec", 0.35, 1.31)
+        p.oval(*tip, 0.16, 0.17, "#fff9ec", 1.35)
+        p.line([base, middle, tip], "#f27fa3", 0.14, 1.32)
     for image, lower in zip(layers, below, strict=True):
         image.paste(lower, footwell)
     p.ground(y)
@@ -288,7 +297,7 @@ def race(p, t):
     for _, paint in sorted(
         [
             (shell_y, snail),
-            (car_y, lambda: pedal_engine(p, car_x, car_y, theta)),
+            (car_y, lambda: carrot_kart(p, car_x, car_y, theta)),
             (0.0, marshal),
         ],
         key=lambda item: item[0],
@@ -306,8 +315,8 @@ SCENES = [
         parachute,
     ),
     (
-        "minifeuerwehr",
-        "Die Schnecke überholt die Feuerwehr",
+        "karottenflitzer",
+        "Rennschnecke gegen Karottenflitzer",
         "Kinderhaus Regenbogen",
         (295.85, 361.92),
         6,

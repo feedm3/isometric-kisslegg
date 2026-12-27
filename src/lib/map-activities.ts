@@ -120,7 +120,7 @@ export type RegisteredActivity = MapActivity & {
 const encounterZoom: Record<string, number> = {
   feuerwehr: 6.5,
   regenbogen: 7.25,
-  minifeuerwehr: 7,
+  karottenflitzer: 7,
   rasenmaeher: 7.25,
   skatepark: 7,
   schafweide: 6.5,
@@ -142,7 +142,7 @@ const waterFrames: Record<string, { bounds: number[]; span: number }> = {
 const gameSpans: Record<string, number> = {
   feuerwehr: 48,
   regenbogen: 26,
-  minifeuerwehr: 26,
+  karottenflitzer: 26,
 };
 
 function framedView({ bounds: [l, t, r, b], span }: (typeof waterFrames)[string], zoom: number) {
@@ -722,7 +722,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
         "flunkyball",
         "feuerwehr",
         "regenbogen",
-        "minifeuerwehr",
+        "karottenflitzer",
         "realschule",
         "pausenaufsicht",
         "beinschuss",

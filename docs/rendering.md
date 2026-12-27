@@ -753,7 +753,9 @@ the duck and at 3 s it lands on a helmet. The LF 20 has its own 16-pose
 light cycle on the same six-second clock. The selection includes the
 vehicle and crew. The hose follows a wider ground layer. One four-second
 parachute throw turns the fox upside down. In six seconds the racing snail
-from Wuhrmühle completes a lap and beats the pedal car over the chalk line.
+from Wuhrmühle completes a lap and beats a carrot-shaped pedal kart over
+the chalk line. The driver's bunny ears flutter on the bends. The old
+`#minifeuerwehr` link opens `#karottenflitzer`.
 The oval is 6.21 × 3.76 m at the outer chalk line. The front wheels
 follow the inner lane with at least 3 cm clearance to the divider.
 The camera keeps the players clear of the caption and zoom controls
@@ -764,7 +766,7 @@ viewer pans or zooms manually.
 | --- | --- | --- |
 | Road car side-on | 16.5 / 16.6 | 4.4 m, excluding shadow |
 | [LF 20](../scripts/map/fire_engine.py) | 29.0 / 29.1 wide | Approx. 7.5 × 2.5 × 3.4 m including reels and ladder, at an angle to the reference car. Exact vehicle dimensions were unavailable. |
-| Pedal car | 5.5 / 5.25 wide | 1.27 m from rear to bumper, with a large blue lamp |
+| Carrot kart | 5.5 / 5.67 wide | 1.27 m from rear to nose, 1.51 m with the leafy tail. The 0.38 m costume ears are oversized for legibility. |
 | Adult and child | 6.5 / 6.25 and 4.5 / 4.08 high | Shared miniature proportions against a projected 1.80 m upright of 5.39 pixels. Helmets add about half a pixel. |
 | Play parachute | 11.6 across the rim | About 3 m in diameter. The group including the chair spans 16.5 / 16.0 pixels. |
 
@@ -782,9 +784,9 @@ After the geometry run `footprint.py`, then rebuild the three scenes and
 their guide images.
 
 ```sh
-.venv/bin/python scripts/map/encounters.py feuerwehr regenbogen minifeuerwehr
+.venv/bin/python scripts/map/encounters.py feuerwehr regenbogen karottenflitzer
 pnpm build
-pnpm review:run node scripts/scene-previews.mjs feuerwehr regenbogen minifeuerwehr
+pnpm review:run node scripts/scene-previews.mjs feuerwehr regenbogen karottenflitzer
 pnpm build
 ```
 

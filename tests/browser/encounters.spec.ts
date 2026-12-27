@@ -14,7 +14,7 @@ const details = [
   ["flunkyball", "Flunkyball – drei gegen drei", [245, 110, 49]], // ball
   ["feuerwehr", "Löschübung mit Badeente", [249, 214, 39]], // yellow duck
   ["regenbogen", "Ein Fuchs auf Höhenflug", [246, 122, 43]], // plush fox
-  ["minifeuerwehr", "Die Schnecke überholt die Feuerwehr", [215, 83, 63]], // shell
+  ["karottenflitzer", "Rennschnecke gegen Karottenflitzer", [215, 83, 63]], // shell
   ["realschule", "Landeplatz Lehrerfrisur", [255, 249, 232]], // paper
   ["pausenaufsicht", "Die Pausenaufsicht hebt ab", [174, 59, 112]], // skipping rope
   ["beinschuss", "Zweimal ausgetrickst!", [237, 95, 61]], // left player's bib
@@ -151,7 +151,7 @@ for (const [id, title, colour] of details) {
     } else if (id === "flunkyball") {
       // Two throws, 96 poses of six players with their shadows.
       expect(bytes).toBeLessThan(95_000);
-    } else if (id === "minifeuerwehr") {
+    } else if (id === "karottenflitzer") {
       // The turning pedal car has 48 different views of its mesh and shadow.
       expect(bytes).toBeLessThan(78_000);
     } else {

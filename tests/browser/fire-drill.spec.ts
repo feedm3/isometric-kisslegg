@@ -8,7 +8,17 @@ const lf20 = dressing.feuerwehr.lf20;
 const landscape = { width: 844, height: 390 };
 const portrait = { width: 390, height: 844 };
 
-for (const id of ["feuerwehr", "regenbogen", "minifeuerwehr"]) {
+test("the old garden race link still opens the race and updates the shared link", async ({
+  page,
+}) => {
+  await page.goto("/#minifeuerwehr");
+  await expect(page.locator(".discovery-caption")).toContainText(
+    "Rennschnecke gegen Karottenflitzer",
+  );
+  await expect(page).toHaveURL(/#karottenflitzer$/);
+});
+
+for (const id of ["feuerwehr", "regenbogen", "karottenflitzer"]) {
   test(`${id} fits between the caption and zoom controls in landscape`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize(landscape);
@@ -56,7 +66,7 @@ test("rotating after zooming into the fire engine keeps the chosen scale", async
   expect((await renderedView(page)).scale).toBeCloseTo(scale, 2);
 });
 
-for (const loop of [lf20, loops.feuerwehr, loops.regenbogen, loops.minifeuerwehr]) {
+for (const loop of [lf20, loops.feuerwehr, loops.regenbogen, loops.karottenflitzer]) {
   const { id, point } = loop.routes[0];
   test(`${id} retains its detail and wraps to the opening pose at maximum zoom`, async ({
     page,

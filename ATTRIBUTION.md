@@ -484,7 +484,7 @@ informed the terraces, timber cladding, sun sails and play equipment.
 Both illustrations use the credited LoD2, DGM, nDOM1 and DOP20 surveys.
 Datenquelle: LGL-BW (2026), www.lgl-bw.de, [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0)
 (verändert). [Reference windows, interpretation and scale](docs/rendering.md#fire-station-and-kinderhaus-regenbogen).
-The bath duck, flying fox toy and pedal car race are fictional. All figures
+The bath duck, flying fox toy and carrot kart race are fictional. All figures
 and scenery are original illustrations under CC BY 4.0. No photographs,
 portraits or vehicle registration numbers are included.
 

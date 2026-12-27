@@ -37,6 +37,7 @@ function inBounds(x: number, y: number, [west, north, east, south]: number[]) {
 
 export function readMapLink(url: URL): { target: string; view: MapView | null } {
   const target = url.hash.slice(1);
+  if (target === "minifeuerwehr") return { target: "karottenflitzer", view: null };
   if (target === "papierflieger") return { target: "hofrennen", view: null };
   if (target === "bahnhof") return { target: "ice", view: null };
   if (target === "immenried-verkehr") return { target: "region", view: null };
