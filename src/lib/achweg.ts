@@ -1,4 +1,5 @@
 import site from "../data/achweg.json";
+import { paintAchwegParty } from "./hausparty-art";
 import { mapAsset, mapImage } from "./map-asset";
 import type { StreetScene } from "./street-sprites";
 
@@ -12,48 +13,46 @@ export async function achwegRoofs(pane: HTMLElement, signal: AbortSignal): Promi
   await image.decode();
   signal.throwIfAborted();
 
-  // A small illustrated porch light marks the story at the selected roof.
-  // The larger physical details are vector art, not more retained canvases.
-  const light = document.createElement("canvas");
-  light.className = "achweg-story-light";
-  light.dataset.mapActivity = "hausparty-am-achweg";
-  light.setAttribute("role", "button");
-  light.setAttribute("aria-label", "Hausparty am Achweg entdecken");
-  light.tabIndex = -1;
-  const [x, y] = site.point;
-  light.style.cssText = `position:absolute;left:${x - 3}px;top:${y - 3}px;width:6px;height:6px`;
-  const context = light.getContext("2d");
+  const [x, y, east, south] = site.partyBounds;
+  const width = east - x;
+  const height = south - y;
+  const canvas = document.createElement("canvas");
+  canvas.className = "achweg-party";
+  canvas.setAttribute("aria-label", "Fiktive Hausparty an Fenstern und Dachterrasse");
+  canvas.setAttribute("role", "img");
+  canvas.style.cssText = `pointer-events:none;position:absolute;left:${x}px;top:${y}px;width:${width}px;height:${height}px`;
+  const context = canvas.getContext("2d");
   if (!context) throw Error("Canvas unavailable");
-  pane.append(image, light);
+  pane.append(image, canvas);
 
-  const paint: StreetScene = () => {
-    if (light.width !== 48) {
-      light.width = light.height = 48;
-      context.fillStyle = "#492b37";
-      context.beginPath();
-      context.arc(24, 24, 19, 0, Math.PI * 2);
-      context.fill();
-      context.strokeStyle = "#fff1c8";
-      context.lineWidth = 2.5;
-      context.stroke();
-      context.fillStyle = "#ffd687";
-      context.fillRect(22, 14, 4, 20);
-      context.fillRect(14, 22, 20, 4);
+  let lastTime = -1;
+  const paint: StreetScene = (seconds, view) => {
+    const density = Math.min(8, Math.max(2, Math.ceil(view.density ?? 2)));
+    if (canvas.width !== width * density) {
+      canvas.width = width * density;
+      canvas.height = height * density;
+      lastTime = -1;
     }
-    image.hidden = light.hidden = false;
+    image.hidden = canvas.hidden = false;
+    if (seconds === lastTime) return;
+    lastTime = seconds;
+    context.setTransform(density, 0, 0, density, -x * density, -y * density);
+    context.clearRect(x, y, width, height);
+    paintAchwegParty(context, seconds);
+    canvas.dataset.phase = seconds.toFixed(2);
   };
-  paint.active = () => false;
+  paint.active = () => !canvas.hidden;
   paint.unloadable = true;
   paint.hide = () => {
-    image.hidden = light.hidden = true;
-    light.width = light.height = 0;
+    image.hidden = canvas.hidden = true;
+    canvas.width = canvas.height = 0;
   };
   signal.addEventListener(
     "abort",
     () => {
       paint.hide?.();
       image.remove();
-      light.remove();
+      canvas.remove();
     },
     { once: true },
   );

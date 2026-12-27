@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { drawHausparty, hauspartyChapters } from "../src/lib/hausparty-art";
+import site from "../src/data/achweg.json";
+import { paintAchwegParty } from "../src/lib/hausparty-art";
 
 function drawing(seconds: number) {
   const commands: (string | number)[][] = [];
@@ -15,22 +16,21 @@ function drawing(seconds: number) {
       },
     },
   ) as CanvasRenderingContext2D;
-  drawHausparty(ctx, seconds);
+  paintAchwegParty(ctx, seconds);
   return commands;
 }
 
-describe("house-party cutaway", () => {
-  it("uses the same scene on both sides of each 720-second clock wrap", () => {
+describe("house party on the map", () => {
+  it("uses the same pose across each 720-second clock wrap", () => {
     expect(drawing(0)).toEqual(drawing(720));
     expect(drawing(719.75)).toEqual(drawing(-0.25));
     expect(drawing(0.25)).toEqual(drawing(720.25));
   });
 
-  it("has sorted chapters and visibly distinct opening and finale", () => {
-    const starts = hauspartyChapters.map(({ start }) => start);
-    expect(starts).toEqual([...starts].sort((a, b) => a - b));
-    expect(starts[0]).toBe(0);
-    expect(starts.at(-1)).toBeLessThan(720);
-    expect(drawing(508).length).toBeGreaterThan(drawing(0).length);
+  it("stages a busier party and clips the terrace separately from the windows", () => {
+    expect(site.deckOccluders.length).toBeGreaterThan(0);
+    expect(drawing(458).length).toBeGreaterThan(drawing(0).length);
+    expect(drawing(458)).toContainEqual(["globalCompositeOperation", "destination-out"]);
+    expect(drawing(458).filter(([name]) => name === "clip")).toHaveLength(site.windows.length);
   });
 });

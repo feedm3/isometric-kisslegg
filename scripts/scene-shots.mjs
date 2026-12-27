@@ -8,7 +8,7 @@ import airfield from "../src/data/gliders.json" with { type: "json" };
 /** @type {Record<string, {selector: string, width: number, offsetX?: number, offsetY?: number, view?: string, captureTime?: Date}>} */
 export const sceneShots = {
   "hausparty-am-achweg": {
-    selector: 'canvas[data-map-activity="hausparty-am-achweg"]',
+    selector: 'canvas.achweg-party',
     width: 430,
     captureTime: new Date(456000),
   },

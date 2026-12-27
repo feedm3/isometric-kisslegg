@@ -38,7 +38,9 @@ test("the guide opens with local stories and switches themes in place without sp
   const travel = themes.getByRole("button", { name: "Unterwegs" });
   const nature = themes.getByRole("button", { name: "Natur" });
   const party = guide.getByText("Parkfest mit Livemusik");
+  const houseParty = guide.getByText("Hausparty am Achweg", { exact: true });
   await expect(party).toBeAttached();
+  await expect(houseParty).toBeAttached();
   await expect(guide.getByRole("searchbox")).toHaveCount(0);
   await expect(themes.getByRole("button")).toHaveText(["Alle", "Dorfleben", "Natur", "Unterwegs"]);
   const titles = guide.locator(".scene-list .scene-row strong");
@@ -64,10 +66,12 @@ test("the guide opens with local stories and switches themes in place without sp
   await expect(party).not.toBeAttached();
   await nature.click();
   await expect(rail).not.toBeAttached();
+  await expect(houseParty).not.toBeAttached();
   await expect(guide.getByText("Klappern auf dem Schlossdach")).toBeVisible();
   await expect(guide.getByText("Saurier im Wald")).not.toBeAttached();
   await themes.getByRole("button", { name: "Dorfleben" }).click();
   await expect(guide.getByText("Eine Nase voll Erdbeereis")).toBeVisible();
+  await expect(houseParty).toBeVisible();
   await expect(nature).toHaveAttribute("aria-pressed", "false");
   await expect(guide.getByText("Alle mal lächeln!")).not.toBeAttached();
   await nature.click();

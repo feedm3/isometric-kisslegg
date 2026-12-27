@@ -1,286 +1,228 @@
-export const HAUSPARTY_WIDTH = 480;
-export const HAUSPARTY_HEIGHT = 320;
+import site from "../data/achweg.json";
+import { WORLD_LOOP_SECONDS } from "./map-clock";
 
-type Point = readonly [number, number, number?];
-type Palette = readonly [string, string, string];
 const tau = Math.PI * 2;
+const colours = ["#ae4f66", "#547d92", "#bb7e3d", "#4a8670", "#78609d"];
+type Point = readonly number[];
 
-export const hauspartyChapters = [
-  { start: 0, label: "Die ersten Gäste" },
-  { start: 120, label: "Die Tanzfläche füllt sich" },
-  { start: 300, label: "Alle auf die Tanzfläche" },
-  { start: 454, label: "Konfettifinale" },
-  { start: 598, label: "Ausklang am Buffet" },
-] as const;
-
-function transition(t: number, from: number, to: number) {
-  const u = Math.max(0, Math.min(1, (t - from) / (to - from)));
-  return u * u * (3 - 2 * u);
+function tween(from: number, to: number, amount: number) {
+  return from + (to - from) * amount;
 }
-const guests = [
-  ["#f87169", "#f0bb83", "#553027"],
-  ["#4ed2bd", "#af7252", "#2d2327"],
-  ["#ffcf68", "#e7a573", "#45302e"],
-  ["#bd8be9", "#6f443b", "#251c20"],
-  ["#f99cb4", "#efbd96", "#75432c"],
-  ["#7daaf6", "#9d5a3f", "#261e28"],
-] as const;
 
-export function drawHausparty(ctx: CanvasRenderingContext2D, seconds: number) {
-  const t = ((seconds % 720) + 720) % 720;
-  const phase = t / 720;
-  const energy = 0.48 - 0.42 * Math.cos(tau * phase);
-  const confetti = Math.max(0, Math.sin((Math.PI * (t - 454)) / 144)) * Number(t > 454 && t < 598);
+function timing(t: number, a: number, b: number) {
+  const x = Math.max(0, Math.min(1, (t - a) / (b - a)));
+  return x * x * (3 - 2 * x);
+}
 
-  function project([x, y, z = 0]: Point) {
-    return [117 + x - y * 0.54, 95 + x * 0.264 + y * 0.54 - z] as const;
-  }
-  function poly(color: string, ...points: Point[]) {
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    points.forEach((point, index) => {
-      const [x, y] = project(point);
-      if (index) ctx.lineTo(x, y);
-      else ctx.moveTo(x, y);
-    });
-    ctx.closePath();
-    ctx.fill();
-  }
-  function box(x: number, y: number, w: number, d: number, h: number, colors: Palette, z = 0) {
-    const right = x + w;
-    const front = y + d;
-    const top = z + h;
-    poly(colors[1], [x, front, z], [right, front, z], [right, front, top], [x, front, top]);
-    poly(colors[2], [right, y, z], [right, front, z], [right, front, top], [right, y, top]);
-    poly(colors[0], [x, y, top], [right, y, top], [right, front, top], [x, front, top]);
-  }
-  function oval(color: string, x: number, y: number, z: number, w: number, h: number) {
-    const [px, py] = project([x, y, z]);
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.ellipse(px, py, w, h, 0.2, 0, tau);
-    ctx.fill();
-  }
-  function line(color: string, width: number, ...points: Point[]) {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width;
-    ctx.beginPath();
-    points.forEach((point, index) => {
-      const [x, y] = project(point);
-      if (index) ctx.lineTo(x, y);
-      else ctx.moveTo(x, y);
-    });
-    ctx.stroke();
-  }
+function path(ctx: CanvasRenderingContext2D, points: readonly Point[]) {
+  ctx.beginPath();
+  points.forEach(([x, y], i) => {
+    if (i) ctx.lineTo(x, y);
+    else ctx.moveTo(x, y);
+  });
+}
 
+function polygon(ctx: CanvasRenderingContext2D, fill: string, ...points: Point[]) {
+  path(ctx, points);
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+}
+
+function line(ctx: CanvasRenderingContext2D, colour: string, width: number, ...points: Point[]) {
+  path(ctx, points);
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = width;
+  ctx.stroke();
+}
+
+function dot(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, fill: string) {
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, tau);
+  ctx.fillStyle = fill;
+  ctx.fill();
+}
+
+function deck(u: number, v: number, z = 0): Point {
+  const [a, b, c, d] = site.deck;
+  return [
+    tween(tween(a[0], b[0], u), tween(d[0], c[0], u), v),
+    tween(tween(a[1], b[1], u), tween(d[1], c[1], u), v) - z * 2.995,
+  ];
+}
+
+function railing(ctx: CanvasRenderingContext2D, u0: number, v0: number, u1: number, v1: number) {
+  line(ctx, "#5a4a40", 0.32, deck(u0, v0, 0.92), deck(u1, v1, 0.92));
+  line(ctx, "#756354", 0.24, deck(u0, v0, 0.37), deck(u1, v1, 0.37));
+  for (let i = 0; i <= 8; i++) {
+    const u = tween(u0, u1, i / 8);
+    const v = tween(v0, v1, i / 8);
+    line(ctx, "#6a594b", 0.21, deck(u, v), deck(u, v, 0.93));
+  }
+}
+
+function guest(
+  ctx: CanvasRenderingContext2D,
+  u: number,
+  v: number,
+  colour: string,
+  swing: number,
+  skin: string,
+) {
+  const [x, y] = deck(u, v);
   ctx.save();
-  ctx.clearRect(0, 0, HAUSPARTY_WIDTH, HAUSPARTY_HEIGHT);
-  ctx.lineJoin = "round";
+  ctx.translate(x, y);
+  ctx.scale(0.94, 0.94);
   ctx.lineCap = "round";
-  poly("#15121c44", [0, 8, -23], [337, 8, -23], [337, 183, -23], [0, 183, -23]);
-  box(0, 0, 320, 178, 15, ["#af7c55", "#74483d", "#513444"], -15);
-  for (let y = 0; y < 178; y += 9) {
-    poly(
-      y % 18 === 0 ? "#ab7555" : "#b8825c",
-      [0, y],
-      [320, y],
-      [320, Math.min(178, y + 8.5)],
-      [0, Math.min(178, y + 8.5)],
+  line(ctx, "#53414a", 0.46, [-0.48, -0.02], [-0.27, -1.65], [0.26, -1.7], [0.47, 0]);
+  polygon(ctx, colour, [-0.64, -3.55], [0.53, -3.55], [0.43, -1.65], [-0.49, -1.65]);
+  line(ctx, colour, 0.36, [-0.49, -3.12], [-0.93, -2.52], [-1.22, -2.19 - swing * 0.7]);
+  line(ctx, colour, 0.36, [0.47, -3.14], [0.97, -2.62], [1.32, -2.62 + swing * 0.8]);
+  dot(ctx, -1.22, -2.19 - swing * 0.7, 0.22, skin);
+  dot(ctx, 1.32, -2.62 + swing * 0.8, 0.22, skin);
+  dot(ctx, -0.03, -4.11, 0.58, skin);
+  line(ctx, "#46323a", 0.44, [-0.42, -4.35], [0.02, -4.55], [0.4, -4.39]);
+  ctx.restore();
+}
+
+function terrace(ctx: CanvasRenderingContext2D, t: number, activity: number, peak: number) {
+  polygon(ctx, "#a58b73", ...site.deck);
+  for (let i = 1; i < 9; i++) {
+    line(ctx, "#745c4d", 0.14, deck(0, i / 9), deck(1, i / 9));
+  }
+
+  railing(ctx, 0, 1, 1, 1);
+  railing(ctx, 0, 0, 0, 1);
+  const a = deck(0.08, 0.88, 2.05);
+  const b = deck(0.94, 0.85, 2.04);
+  line(ctx, "#5d4b44", 0.27, deck(0.08, 0.88), a);
+  line(ctx, "#5d4b44", 0.27, deck(0.94, 0.85), b);
+  const bulbs = Array.from({ length: 10 }, (_, i) => {
+    const f = i / 9;
+    return [tween(a[0], b[0], f), tween(a[1], b[1], f) + Math.sin(Math.PI * f) * 1.03];
+  });
+  line(ctx, "#5d4b44", 0.16, ...bulbs);
+  bulbs.forEach(([x, y], i) => {
+    const shimmer = 0.5 + 0.5 * Math.sin(tau * (t / 12 + i / 10));
+    dot(ctx, x, y, 0.24 + 0.11 * shimmer, i % 3 ? "#ffdc91" : "#f7b3b0");
+  });
+
+  // Bench, small table and two planted boxes sit on the surveyed roof plane.
+  polygon(
+    ctx,
+    "#82725b",
+    deck(0.06, 0.22, 0.36),
+    deck(0.21, 0.22, 0.36),
+    deck(0.21, 0.65, 0.36),
+    deck(0.06, 0.65, 0.36),
+  );
+  const [tableX, tableY] = deck(0.8, 0.46, 0.66);
+  dot(ctx, tableX, tableY, 1.04, "#f5cf9f");
+  dot(ctx, tableX - 0.29, tableY - 0.19, 0.21, "#b15e52");
+  dot(ctx, tableX + 0.28, tableY + 0.15, 0.18, "#556962");
+  for (const [u, v] of [
+    [0.08, 0.13],
+    [0.9, 0.63],
+  ]) {
+    const [x, y] = deck(u, v);
+    ctx.fillStyle = "#926c58";
+    ctx.fillRect(x - 0.6, y - 0.6, 1.2, 0.7);
+    dot(ctx, x, y - 0.82, 0.54, "#526b55");
+    dot(ctx, x - 0.32, y - 0.61, 0.34, "#738260");
+  }
+
+  // At the two quiet ends of the loop, two guests are seated. Others emerge
+  // near the rear wall, dance in staggered paths, then return to the same side.
+  const positions = [
+    { u: 0.26, v: 0.8, i: 0 },
+    { u: 0.51, v: 0.73, i: 1 },
+    { u: 0.7, v: 0.79, i: 2 },
+    { u: 0.38, v: 0.61, i: 3 },
+    { u: 0.6, v: 0.51, i: 4 },
+  ];
+  for (const { u, v, i } of positions) {
+    const enter = i < 2 ? 1 : timing(activity, 0.14 * i, 0.14 * i + 0.22);
+    if (!enter) continue;
+    const wave = tau * (t / 18 + i * 0.21);
+    ctx.globalAlpha = enter;
+    guest(
+      ctx,
+      tween(0.35 + i * 0.11, u, activity) + Math.sin(wave) * (0.008 + 0.022 * peak),
+      v + Math.cos(wave) * 0.035,
+      colours[i],
+      Math.sin((tau * t) / 4 + i) * (0.18 + 0.82 * peak),
+      i % 3 ? "#d3a179" : "#966853",
     );
-    for (let x = (y * 17) % 43; x < 320; x += 43) {
-      line("#825741", 0.5, [x, y], [x, Math.min(178, y + 8.5)]);
-    }
   }
+  ctx.globalAlpha = 1;
+  railing(ctx, 0, 0, 1, 0);
+  railing(ctx, 1, 0, 1, 1);
 
-  // The cut side sits behind the figures; open edges show the thickness of the floor.
-  box(0, 0, 320, 5, 65, ["#eac898", "#705169", "#4d3650"]);
-  box(0, 0, 6, 178, 65, ["#eac898", "#3b324e", "#865872"]);
-  for (const x of [19, 108, 198, 281]) {
-    poly("#392c48", [x, 5, 20], [x + 25, 5, 20], [x + 25, 5, 56], [x, 5, 56]);
-    poly("#7496b4", [x + 3, 5, 23], [x + 22, 5, 23], [x + 22, 5, 53], [x + 3, 5, 53]);
-    line("#b4dbd3", 1.4, [x + 6, 5, 44], [x + 19, 5, 50]);
-    line("#392c48", 1.1, [x + 12, 5, 23], [x + 12, 5, 53]);
-    line("#392c48", 1.1, [x + 3, 5, 38], [x + 22, 5, 38]);
-  }
-  for (const y of [29, 86, 141]) {
-    poly("#47344d", [6, y, 24], [6, y + 20, 24], [6, y + 20, 49], [6, y, 49]);
-    poly("#d3a56a", [6, y + 3, 28], [6, y + 17, 28], [6, y + 17, 45], [6, y + 3, 45]);
-    line("#985664", 2, [6, y + 5, 32], [6, y + 9, 41], [6, y + 14, 33]);
-  }
-  for (let i = 0; i < 29; i++) {
-    const x = 14 + i * 10.3;
-    const z = 59 - 7 * Math.sin(((i % 7) * Math.PI) / 7);
-    if (i) {
-      const previous = 59 - 7 * Math.sin((((i - 1) % 7) * Math.PI) / 7);
-      line("#433248", 0.8, [x - 10.3, 6, previous], [x, 6, z]);
-    }
-    const color = ["#ffd183", "#f48eb4", "#82e4d4"][i % 3];
-    oval(color, x, 6, z - 2, 2.2, 2.8);
-  }
+  ctx.globalCompositeOperation = "destination-out";
+  for (const cover of site.deckOccluders) polygon(ctx, "#000", ...cover);
+  ctx.globalCompositeOperation = "source-over";
+}
 
-  // Emerald lounge, violet dance floor and ochre buffet form three distinct rooms.
-  poly("#396260", [13, 61], [97, 61], [97, 163], [13, 163]);
-  poly("#5f8980", [19, 67], [91, 67], [91, 157], [19, 157]);
-  for (let y = 73; y < 152; y += 13) line("#77a095", 1.3, [20, y], [90, y]);
-  for (let x = 105; x < 232; x += 15) {
-    for (let y = 60; y < 150; y += 15) {
-      const light = (x + y) % 30 === 0;
-      const flash = Math.sin(tau * (t / 8 + (x + y) / 175)) > 1 - energy;
-      poly(
-        flash ? (light ? "#d983b5" : "#716ece") : light ? "#674d84" : "#503e70",
-        [x, y],
-        [x + 14.5, y],
-        [x + 14.5, y + 14.5],
-        [x, y + 14.5],
+function windowParty(
+  ctx: CanvasRenderingContext2D,
+  q: Point[],
+  t: number,
+  energy: number,
+  i: number,
+) {
+  const [a, b, , d] = q;
+  ctx.save();
+  // Draw each scene in its own façade plane. Window mullions and shutters
+  // cover the dancers; their silhouettes never spill onto the plaster.
+  ctx.transform(b[0] - a[0], b[1] - a[1], d[0] - a[0], d[1] - a[1], a[0], a[1]);
+  ctx.fillStyle = "#ded0b4";
+  ctx.fillRect(-0.12, -0.08, 1.24, 1.16);
+  ctx.fillStyle = "#8b7962";
+  ctx.fillRect(-0.17, -0.07, 1.34, 0.1);
+  const warm = [`#dba672`, `#efb97d`, `#f2ca8b`];
+  const cool = ["#81759a", "#aa7190", "#b58aa8"];
+  const beat = Math.floor((t / 6 + i * 0.23) % 3);
+  const lit = i % 3 !== 2 || energy > 0.24;
+  ctx.fillStyle = lit ? (energy > 0.65 && i % 2 ? cool : warm)[beat] : "#635d66";
+  ctx.fillRect(0, 0, 1, 1);
+  ctx.beginPath();
+  ctx.rect(0.04, 0.06, 0.92, 0.9);
+  ctx.clip();
+  if (lit) {
+    for (let j = 0; j < (i % 3 === 0 ? 2 : 1); j++) {
+      const sway = tau * (t / (j ? 18 : 12) + (i + j) / 7);
+      const x = (j ? 0.7 : 0.33) + 0.16 * Math.sin(sway);
+      const head = 0.57 + 0.07 * Math.cos(sway);
+      dot(ctx, x, head, 0.076, "#584053");
+      polygon(
+        ctx,
+        "#65505d",
+        [x - 0.13, 0.05],
+        [x + 0.13, 0.05],
+        [x + 0.09, head - 0.1],
+        [x - 0.1, head - 0.07],
+      );
+      line(
+        ctx,
+        "#584053",
+        0.048,
+        [x + 0.07, head - 0.2],
+        [x + 0.18, head - 0.09 + 0.12 * Math.sin(sway)],
       );
     }
   }
-  poly("#d89d55", [249, 62], [313, 62], [313, 165], [249, 165]);
-  poly("#c08751", [254, 67], [308, 67], [308, 160], [254, 160]);
-  for (let y = 73; y < 155; y += 10) line("#dea669", 1, [256, y], [306, y]);
-
-  const teal = ["#68a89c", "#326969", "#275858"] as const;
-  const rose = ["#da8d92", "#9f5768", "#704758"] as const;
-  const wood = ["#d9aa76", "#885b4f", "#65444b"] as const;
-  const ink = ["#5d4c73", "#3f324f", "#2a273c"] as const;
-
-  box(13, 76, 14, 63, 13, teal);
-  box(10, 74, 6, 67, 25, teal);
-  box(12, 74, 21, 8, 18, teal);
-  box(12, 134, 21, 7, 18, teal);
-  for (let y = 84; y <= 128; y += 11) box(17, y, 10, 8, 4, y % 2 ? rose : teal, 13);
-  box(35, 29, 43, 16, 11, rose);
-  box(33, 25, 47, 7, 22, rose);
-  box(22, 56, 9, 9, 7, wood);
-  oval("#f8eab9", 26, 60, 19, 7, 4);
-  line("#eac18a", 1.5, [26, 60, 7], [26, 60, 17]);
-  box(62, 99, 22, 24, 9, wood);
-  for (let i = 0; i < 4; i++)
-    oval(["#efe0ab", "#e7848a"][i % 2], 67 + i * 4, 105 + i * 3, 10, 2.5, 1.7);
-
-  box(140, 21, 70, 19, 6, ink);
-  box(155, 25, 39, 11, 12, ink, 6);
-  for (const x of [159, 181]) {
-    oval("#211e31", x + 5, 30, 18.2, 4.5, 2.7);
-    oval("#a985e8", x + 5, 30, 18.4, 1, 0.7);
-  }
-  for (const x of [138, 202]) {
-    box(x, 21, 8, 11, 30, ink);
-    oval("#262036", x + 5, 33, 20, 2.7, 3.8);
-    oval("#997cb9", x + 5, 33, 25, 1.5, 1.6);
-  }
-  box(249, 17, 60, 14, 16, wood);
-  box(297, 35, 15, 59, 15, wood);
-  for (let i = 0; i < 12; i++) {
-    const color = ["#f3d996", "#d47071", "#75a787", "#f5ae6a"][i % 4];
-    oval("#f7dcb2", 252 + i * 4.6, 23 + (i % 2) * 4, 16.3, 2.6, 1.7);
-    oval(color, 252 + i * 4.6, 23 + (i % 2) * 4, 17, 1.5, 0.9);
-  }
-  for (let i = 0; i < 6; i++) {
-    box(
-      303,
-      40 + i * 7.5,
-      3.8,
-      3.8,
-      4.3 + (i % 2) * 2,
-      [i % 2 ? "#f5c168" : "#8cccbc", "#995c54", "#704151"],
-      15,
-    );
-  }
-  for (const [x, y] of [
-    [11, 155],
-    [305, 143],
-    [232, 21],
-    [89, 15],
-  ]) {
-    box(x, y, 8, 8, 8, wood);
-    oval("#416c59", x + 2, y + 5, 13, 5, 4);
-    oval("#598c6d", x + 5, y + 3, 17, 5, 4);
-    oval("#83ab69", x + 7, y + 5, 20, 3, 3);
-  }
-
-  // Loose floor choreography grows from arrivals to an ensemble, then disperses.
-  const orbit = [
-    [123, 80],
-    [145, 110],
-    [167, 95],
-    [191, 77],
-    [214, 110],
-    [178, 139],
-    [129, 130],
-    [208, 142],
-    [226, 85],
-    [155, 146],
-    [182, 63],
-    [117, 102],
-  ];
-  const people = orbit.map(([x, y], i) => {
-    const a = i * 1.97 + (tau * t) / (i % 2 ? 40 : 60);
-    const dance = Math.max(0, Math.min(1, energy * 1.8 + (i % 4) * 0.13));
-    const arrival = transition(t, 12 + i * 11, 97 + i * 11);
-    const departure = transition(t, 591 + i * 6, 647 + i * 6);
-    const floor = arrival * (1 - departure);
-    const loungeX = i < 6 ? 42 + (i % 3) * 13 : 263 + (i % 3) * 10;
-    const loungeY = 58 + (i % 6) * 16;
-    return {
-      x: loungeX + (x - loungeX) * floor + Math.sin(a) * (4 + 8 * dance * floor),
-      y: loungeY + (y - loungeY) * floor + Math.cos(a) * (3 + 5 * dance * floor),
-      i,
-      dance: dance * floor,
-    };
-  });
-  for (let i = 0; i < 10; i++) {
-    const a = i * 1.7 + (tau * t) / 120;
-    people.push({
-      x: (i < 5 ? 43 + i * 9 : 264 + (i % 3) * 9) + Math.sin(a) * 6,
-      y: (i < 5 ? 54 + (i % 2) * 85 : 48 + (i % 5) * 23) + Math.cos(a) * 7,
-      i: i + 12,
-      dance: 0.18,
-    });
-  }
-  people.push({ x: 174, y: 17, i: 23, dance: 0.8 });
-  people.sort((a, b) => a.x * 0.264 + a.y * 0.54 - b.x * 0.264 - b.y * 0.54);
-  for (const { x, y, i, dance } of people) {
-    const [shirt, skin, hair] = guests[i % guests.length];
-    const beat = (t * tau) / (i % 2 ? 4 : 5) + i * 0.9;
-    const step = Math.sin(beat) * dance;
-    const bounce = (1 + Math.cos(beat * 2)) * dance;
-    oval("#30233562", x, y, 0.4, 5, 2.3);
-    line("#302a42", 2.3, [x - 3 - step, y + 1], [x - 1.8, y, 6 + bounce]);
-    line("#3f3550", 2.3, [x + 2 + step, y - 1], [x + 1.5, y, 6 + bounce]);
-    line(shirt, 5, [x, y, 6 + bounce], [x + step, y, 12 + bounce]);
-    line(skin, 1.8, [x - 1, y, 10 + bounce], [x - 4.5, y + 1, 8 + bounce + step * 4]);
-    line(skin, 1.8, [x + 1, y, 10 + bounce], [x + 4.5, y - 1, 8 + bounce - step * 4]);
-    oval(skin, x + step, y, 14 + bounce, 2.45, 2.7);
-    oval(hair, x + step - 0.4, y - 0.6, 16 + bounce, 2.45, 1.6);
-  }
-
-  // A mirrored ball picks up the floor colours. All motion has an exact seam.
-  line("#e9bfeb", 0.7, [174, 76, 69], [174, 76, 59]);
-  oval("#bba0d6", 174, 76, 54, 7, 7);
-  for (let i = 0; i < 8; i++) {
-    const a = tau * (i / 8 + t / 30);
-    oval(
-      i % 2 ? "#f6d2f0" : "#8279a8",
-      174 + Math.cos(a) * 4.7,
-      76,
-      54 + Math.sin(a) * 4.7,
-      1.25,
-      1.05,
-    );
-  }
-  for (let i = 0; i < 30; i++) {
-    const a = i * 2.399 + (tau * t) / 24;
-    if (confetti <= 0) break;
-    ctx.globalAlpha = confetti * 0.9;
-    oval(
-      guests[i % 6][0],
-      174 + Math.cos(a) * (10 + i * 2.35),
-      94 + Math.sin(a) * (8 + i * 1.45),
-      10 + ((i * 11 + t * 7) % 40),
-      1.45,
-      0.85,
-    );
-  }
+  ctx.fillStyle = "#f4dbb8";
+  ctx.fillRect(0.48, 0.02, 0.048, 0.96);
+  ctx.fillRect(0.02, 0.65, 0.96, 0.04);
   ctx.restore();
+}
+
+export function paintAchwegParty(ctx: CanvasRenderingContext2D, seconds: number) {
+  const t = ((seconds % WORLD_LOOP_SECONDS) + WORLD_LOOP_SECONDS) % WORLD_LOOP_SECONDS;
+  const activity = timing(t, 38, 232) * (1 - timing(t, 525, 699));
+  const peak = timing(t, 275, 458) * (1 - timing(t, 538, 650));
+  terrace(ctx, t, activity, peak);
+  site.windows.forEach((shape, i) => {
+    windowParty(ctx, shape, t, peak, i);
+  });
 }

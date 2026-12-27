@@ -408,13 +408,13 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       title: "Hausparty am Achweg",
       location: "Fürst-Maximilian-Straße · Achweg",
       discovery: true,
-      highlightSpan: 18,
-      view: { point: achweg.point, zoom: 6.25, reframeOnPick: true },
+      highlightSpan: 45,
+      view: { point: achweg.point, zoom: 5.25 },
       layer: {
-        bounds: [achweg.bounds],
+        bounds: [achweg.bounds, achweg.partyBounds],
         minZoom: 4.75,
         load: async (pane, signal) => (await import("./achweg")).achwegRoofs(pane, signal),
-        error: "Die Dachdetails am Achweg konnten nicht geladen werden.",
+        error: "Die Hausparty am Achweg konnte nicht geladen werden.",
       },
     },
     ...places.map(([id, title, location, directory, scene]) => ({
