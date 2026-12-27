@@ -1913,8 +1913,8 @@ point. The dice draw their first three rolls from `openingScenes` in
 
 On the eastern side of Fürst-Maximilian-Straße immediately north of Achweg,
 use the existing town LoD2 geometry, not an additional building mesh.
-`python3 scripts/map/achweg_roofs.py` projects three south-facing survey
-plates (`DEBW_001000dhiE2`, `DEBW_001000dhiE3`, `DEBW_001000dhiE5`) and
+`python3 scripts/map/achweg_roofs.py` projects roof survey plates
+(`DEBW_001000dhiE1`, `DEBW_001000dhiE2`, `DEBW_001000dhiE3`, `DEBW_001000dhiE5`) and
 clips the illustrated roof courses, chimney and roof lights, and three
 solar banks to those plates. The short annex and the two roof ridges stay
 separate. The vector overlay doesn't alter the base shadows or tile depth.
@@ -1937,10 +1937,27 @@ switch, not an independent panel or animation timer. The window openings are
 about 1.6 × 1.35 m, matched to the existing painted openings on the E5 wall planes. Standing deck guests are
 about 4.8 native pixels upright (about 1.6 m at 2.995 native pixels per vertical
 metre), allowing more head clearance below the illustrated 2.05 m light posts.
-The canvas backs just the active façade-to-deck crop, caps at eight samples per
-native pixel and clears its backing store when the scene leaves view.
+The canvas clears its backing store when the scene leaves view.
 
 After building, `node scripts/scene-previews.mjs hausparty-am-achweg`
 generates three guide sizes directly from the map at a fixed moment in the
 loop. Rebuild to ship them. The dark roofs, solar-panel divisions and
 other source attributions retain the same terms as the rest of the atlas.
+
+At about zoom 5 (scale 3.8) the surveyed street-front eave outline opens
+automatically to a fictional top-down cutaway. The transparent frame maps
+a 240 × 180 logical room onto the measured outline, not onto the adjoining
+pitched roof. Dancers, travelling guests and floor lighting keep moving
+throughout the twelve-minute phase, with the global motion preference
+respected. The real roof still draws below that threshold. The canvas
+lazily paints the opening, windows and terrace in a single backing store
+of at most 250,000 pixels, including at the largest zoom.
+
+In the 0.48.2 aerial comparison the long east wing E3 was corrected from
+cool grey to warm dark slate on the south plate and charcoal on the north.
+The east wing's southern dark rectangular roof fitting is distinct from
+the small northern skylights. The three solar-bank envelopes on the
+northern neighbour are wider and sit on warmer roof tiles; the foreground
+E1 pitched roof is warm grey-brown, with two small illustrated hoods at
+the dark projections visible in DOP20. These are illustrated colours and
+roof details on the existing LoD2 outlines, not building plans.

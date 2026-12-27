@@ -42,21 +42,26 @@ def survey():
 def surveyed_roofs(root):
     for building in root.iter():
         key = building.get(f"{GML}id", "")
-        if key not in {"DEBW_001000dhiE2", "DEBW_001000dhiE3", "DEBW_001000dhiE5"}:
+        if key not in {f"DEBW_001000dhi{name}" for name in ("E1", "E2", "E3", "E5")}:
             continue
+        name = key[-2:]
         for plate in building.iter():
             if not plate.tag.endswith("}RoofSurface"):
                 continue
             for ring in plate.iter(f"{GML}posList"):
                 raw = list(map(float, ring.text.split()))
-                points = [
+                face = [
                     (e - 566000, n - 5293000, h - 640)
                     for e, n, h in zip(raw[::3], raw[1::3], raw[2::3])
                 ][:-1]
-                # The southern planes are visible in the atlas camera.
-                if min(p[1] for p in points) < {"E2": -29, "E3": -42, "E5": -43}[key[-2:]]:
-                    if max(p[2] for p in points) > 13:
-                        yield key[-2:], points
+                south_limit = {"E1": -56.0, "E2": -29, "E3": -42, "E5": -43}[name]
+                if max(p[2] for p in face) <= 13:
+                    continue
+                if min(p[1] for p in face) < south_limit:
+                    yield name, face
+                elif name == "E3":
+                    yield "E3n", face
+
 
 
 def elevation(poly, x, y):
@@ -77,8 +82,8 @@ def points(seq):
 def main():
     root = survey()
     roofs = dict(surveyed_roofs(root))
-    if set(roofs) != {"E2", "E3", "E5"}:
-        raise ValueError("Expected three south-facing survey planes")
+    if set(roofs) != {"E1", "E2", "E3", "E3n", "E5"}:
+        raise ValueError("Unexpected Achweg roof plates")
     footprints = [project(p) for roof in roofs.values() for p in roof]
     left = math.floor(min(p[0] for p in footprints)) - 1
     right = math.ceil(max(p[0] for p in footprints)) + 1
@@ -99,17 +104,19 @@ def main():
         return polygon(roof, [(x, y), (x+w, y), (x+w, y+h), (x, y+h)],
                        f'fill="{fill}" stroke="{rim}" stroke-width="{stroke}"')
 
-    for key, roof in roofs.items():
+    for key in ["E2", "E3n", "E3", "E5", "E1"]:
+        roof = roofs[key]
         art.append(f'<g clip-path="url(#{key})">')
         y0, y1 = min(p[1] for p in roof), max(p[1] for p in roof)
         x0, x1 = min(p[0] for p in roof), max(p[0] for p in roof)
-        if key == "E5":
-            art.append(f'<polygon points="{points(map(project, roof))}" fill="#b87151" fill-opacity=".72"/>')
+        tone = {"E1": "#8f7764", "E2": "#896953", "E3": "#685b59", "E3n": "#453f42", "E5": "#b87151"}[key]
+        alpha = ".79" if key != "E5" else ".72"
+        art.append(f'<polygon points="{points(map(project, roof))}" fill="{tone}" fill-opacity="{alpha}"/>')
         for course in range(math.ceil((y1-y0)/0.42)):
             y = y0 + course*0.42
             a, b = [project((x, y, elevation(roof, x, y))) for x in (x0-1, x1+1)]
             art.append(f'<polyline points="{points([a,b])}" fill="none" stroke="#573d33" stroke-width=".15" opacity=".37"/>')
-            if key == "E5":
+            if key in {"E1", "E2", "E5"}:
                 # Stagger the short tile joints; keep them below the course contrast.
                 joints = []
                 for col in range(math.ceil((x1-x0)/0.48)):
@@ -118,15 +125,49 @@ def main():
                     joints.append(f"M{points([a])}L{points([b])}")
                 art.append(f'<path d="{''.join(joints)}" fill="none" stroke="#674638" stroke-width=".12" opacity=".35"/>')
         if key == "E2":
-            # DOP20 shows three banks, with breaks for the roof projections.
-            for x, y, columns, rows in [(18.2,-28.3,3,4),(22.5,-29.9,6,3),(30.0,-27.9,4,4)]:
+            # Use the measured bank envelopes, including the breaks around the projections.
+            for x, y, w, h, columns, rows in [
+                (17.4, -29.0, 4.3, 4.6, 4, 5),
+                (22.6, -30.7, 7.9, 4.6, 8, 5),
+                (31.2, -28.1, 4.7, 4.3, 5, 5),
+            ]:
+                dx, dy = w / columns, h / rows
                 for col in range(columns):
                     for row in range(rows):
-                        art.append(panel(roof, x+.85*col, y+.9*row, .81, .86,
-                                         "#536575", "#99a6aa", .12))
+                        art.append(panel(roof, x + dx * col, y + dy * row, dx - .045,
+                                         dy - .045, "#49596a", "#9aa7ad", .10))
         if key == "E3":
-            for x, y in [(33.0,-40.2),(39.0,-40.1),(43.0,-40.0)]:
-                art.append(panel(roof, x, y, .72, .87, "#566377", "#a79d91", .19))
+            art.append(panel(roof, 42.6, -40.9, 2.8, 1.6, "#514849", "#806d63", .18))
+            art.append(panel(roof, 37.25, -39.35, .63, .73, "#443a3a", "#a2897a", .12))
+            art.append(panel(roof, 37.85, -39.18, .34, .55, "#b8a496", "#988879", .11))
+        if key == "E3n":
+            for x, y in [(34.7, -36.1), (38.0, -36.05), (41.9, -35.95)]:
+                art.append(panel(roof, x, y, .69, .65, "#5e656f", "#867974", .14))
+        if key == "E1":
+            for x, y in [(22.0, -54.4), (25.0, -53.8)]:
+                # The two small hoods are an illustration of the dark DOP20
+                # projections. Only their plan positions come from the image.
+                front = y - .52
+                floor = elevation(roof, x, front)
+                end = y + .69
+                ridge = (x, front, floor + .91)
+                tip = (x, end, elevation(roof, x, end) + .21)
+                west = (x - .62, front, floor + .15)
+                east = (x + .62, front, floor + .15)
+                back_w = (x - .56, end, elevation(roof, x - .56, end))
+                back_e = (x + .56, end, elevation(roof, x + .56, end))
+                front_shape = (
+                    (x - .57, front, floor), (x + .57, front, floor),
+                    east, ridge, west,
+                )
+                for colour, shape in [
+                    ("#604b42", (ridge, tip, back_e, east)),
+                    ("#84695a", (west, back_w, tip, ridge)),
+                    ("#be9a78", front_shape),
+                    ("#423943", ((x-.17, front, floor+.12), (x+.17, front, floor+.12),
+                                 (x+.17, front, floor+.43), (x-.17, front, floor+.43))),
+                ]:
+                    art.append(f'<polygon points="{points(map(project, shape))}" fill="{colour}"/>')
         if key == "E5":
             art.append(panel(roof, 22.35,-39.8,.66,.72,"#774537","#c89173",.27))
             art.append(panel(roof, 23.2,-42.0,.76,.83,"#907a6b","#e2b59b",.25))
@@ -185,7 +226,10 @@ def main():
                         and max(p[1] for p in shape) >= 1556 and min(p[1] for p in shape) <= 1577):
                     masks.append(shape)
 
-    points2d = [p for shape in windows + [deck] for p in shape]
+    # Automatic near-view exhibit, inset from the street-front eave outline.
+    overhead = projected([(18.44, -33.99, 11.46), (29.97, -33.99, 11.46),
+                          (29.97, -42.65, 11.46), (18.44, -42.65, 11.46)])
+    points2d = [p for shape in windows + [deck, overhead] for p in shape]
     party_bounds = [
         math.floor(min(p[0] for p in points2d)) - 2,
         math.floor(min(p[1] for p in points2d)) - 10,
@@ -195,7 +239,8 @@ def main():
     record = {
         "bounds": [left, top, right, bottom],
         "partyBounds": party_bounds,
-        "point": [2206, 1563],
+        "point": [2204, 1559],
+        "overhead": overhead,
         "windows": windows,
         "deck": deck,
         "deckOccluders": masks,
