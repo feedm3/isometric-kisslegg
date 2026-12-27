@@ -17,6 +17,23 @@ export class CloudDetail extends BufferedGridLayer {
     super({ pane: "clouds", minZoom: 1.5, noWrap: true, keepBuffer: 1, updateWhenIdle: false });
   }
 
+  override onAdd(map: L.Map) {
+    this.on("tileunload", this.releaseCanvas, this);
+    return super.onAdd(map);
+  }
+
+  override onRemove(map: L.Map) {
+    const result = super.onRemove(map); // Leaflet emits tileunload for the whole grid.
+    this.off("tileunload", this.releaseCanvas, this);
+    return result;
+  }
+
+  private releaseCanvas({ tile }: L.TileEvent) {
+    // At 2× density a cloud tile can hold 1 MiB of RGBA pixels. Give the
+    // backing store back immediately instead of waiting for WebKit to collect it.
+    if (tile instanceof HTMLCanvasElement) tile.width = tile.height = 0;
+  }
+
   protected _isValidTile({ x, y, z }: L.Coords) {
     const span = 256 * 2 ** (atlas.nativeZoom - z);
     const l = x * span,
