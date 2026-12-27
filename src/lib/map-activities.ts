@@ -118,6 +118,9 @@ export type RegisteredActivity = MapActivity & {
 };
 
 const encounterZoom: Record<string, number> = {
+  feuerwehr: 6.5,
+  regenbogen: 7.25,
+  minifeuerwehr: 7,
   rasenmaeher: 7.25,
   skatepark: 7,
   schafweide: 6.5,
@@ -134,10 +137,50 @@ const waterFrames: Record<string, { bounds: number[]; span: number }> = {
   seegespenst: { bounds: [882, 5796, 920, 5836], span: 43 },
 };
 
-function waterView({ bounds: [l, t, r, b], span }: (typeof waterFrames)[string], zoom: number) {
+// Keep both ends of each game together, including when a tap on the
+// separately anchored LF 20 starts the drill at maximum zoom.
+const gameSpans: Record<string, number> = {
+  feuerwehr: 48,
+  regenbogen: 26,
+  minifeuerwehr: 26,
+};
+
+function framedView({ bounds: [l, t, r, b], span }: (typeof waterFrames)[string], zoom: number) {
   const x = (l + r) / 2;
   const radius = span / 2 + 1;
   return { point: [x, (t + b) / 2], zoom, around: [x - radius, t, x + radius, b] };
+}
+
+function encounterCamera(
+  id: string,
+  point: number[],
+  bounds: number[],
+  scenery?: number[],
+): Pick<RegisteredActivity, "groupBounds" | "highlightSpan" | "view"> {
+  const zoom = encounterZoom[id] ?? 6;
+  const span = gameSpans[id];
+  const frame = span ? { bounds, span } : waterFrames[id];
+  if (frame) {
+    return {
+      groupBounds: frame.bounds,
+      highlightSpan: frame.span,
+      view: { ...framedView(frame, zoom), reframeOnPick: !!span },
+    };
+  }
+  return {
+    groupBounds: bounds,
+    view:
+      id === "wald-dinos"
+        ? { bounds }
+        : id === beaverInterview
+          ? { point: [point[0] - 0.5, point[1] - 4.5], zoom: 7, around: bounds }
+          : {
+              point: id === "eisnase" ? [point[0] - 8, point[1] + 14] : point,
+              zoom,
+              // The terrier crosses the entire rail, including on narrow phones.
+              around: id === "skatepark" ? bounds : scenery,
+            },
+  };
 }
 
 // The cropped detail tiles bound the painted parts of the base image too.
@@ -677,6 +720,9 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
         "eisnase",
         "endlich-da",
         "flunkyball",
+        "feuerwehr",
+        "regenbogen",
+        "minifeuerwehr",
         "realschule",
         "pausenaufsicht",
         "beinschuss",
@@ -688,21 +734,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       ].includes(id),
       minor: id === "ufo-landung",
       discovery: true,
-      groupBounds: waterFrames[id]?.bounds ?? bounds,
-      highlightSpan: waterFrames[id]?.span,
-      // Leave space for the highlight ring on a narrow phone.
-      view: waterFrames[id]
-        ? waterView(waterFrames[id], encounterZoom[id] ?? 6)
-        : id === "wald-dinos"
-          ? { bounds }
-          : id === beaverInterview
-            ? { point: [point[0] - 0.5, point[1] - 4.5], zoom: 7, around: bounds }
-            : {
-                point: id === "eisnase" ? [point[0] - 8, point[1] + 14] : point,
-                zoom: encounterZoom[id] ?? 6,
-                // The terrier crosses the entire rail, including on narrow phones.
-                around: id === "skatepark" ? bounds : dressed ? sceneryBounds : undefined,
-              },
+      ...encounterCamera(id, point, bounds, dressed ? sceneryBounds : undefined),
       layer: {
         bounds: [sceneryBounds ?? bounds],
         // Without scenery the box holds just the figures, so it counts as one object.

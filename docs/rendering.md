@@ -711,6 +711,83 @@ with the bar 7.3 native pixels above the goal line. The 44.6 × 23.4 m
 Sonnenbühl pitch has 3 × 2 m goals with the bar 6.0 pixels above the line.
 Both heights double at zoom 4. The chalk keeps its 12 cm width.
 
+## Fire station and Kinderhaus Regenbogen
+
+[Visual references and licence](../ATTRIBUTION.md#local-scene-additions-december-2026).
+The two DOP20 checks used the RGB JPEG layer in `orthophotos.py` at five
+samples per metre on 2026-12-27. Coordinates are EPSG:25832.
+
+| Site and LoD2 seed | Image bounds | Pixels | SHA-256 |
+| --- | --- | --- | --- |
+| Parkstraße 6 · 2479130554 | 566180,5293212,566310,5293322 | 650 × 550 | `fb1b3d2c03b6c5bd4cecf49849428c0902774662b80b8b9a38c9918a8208fe9a` |
+| Eugen-Bolz-Straße 7 · 2591214481 | 566255,5293320,566395,5293440 | 700 × 600 | `819818787c4315680e0859760db38131f7f33938c36eb9d4fbb5d007deb792eb` |
+
+[The station](../scripts/map/fire_station.py) has a tall southern hall with
+four folding doors, a lower extension with three sectional doors and a radio
+room overlooking the apron. DOP20 and nDOM1 put the change in ridge height
+near that room, farther north than the LoD2 split. The low roof on the
+east still extends south of the tower to the survey split, with an eave
+about 3.1 m above the yard. The high ridge is at 19.48 m above the atlas
+datum. The southern gable windows, aerial, trim and interior divisions
+could not be established from the brigade's west views.
+The two door heights of 3.54 and 3.96 m span 10.6 and 11.9 native pixels.
+Compare `?view=2489,667,3` and `?view=2489,667,5.25`.
+
+[The Kinderhaus](../scripts/map/kinderhaus.py) uses a local grid rotated
+3.2 degrees from east. The four classroom roofs each have a light well.
+The photovoltaic array wraps four more on the retained wing. Each 16.9 m
+group façade spans about 60 native pixels along its projected ground edge.
+The entrance faces away from the viewer. The southeast roof projects
+1.3 m in the survey. Its supporting wall is unclear in the photographs,
+so the model keeps the timber wall straight under the lip. The two paper
+rainbows in the south windows are invented. The [garden](../scripts/map/kinderhaus_garden.py)
+follows the paved circuit and sandpit in the orthophoto. The photos show a
+blue nest swing and a chute under the sails. Equipment positions under trees,
+terrace steps, window and module divisions, heights and colours are estimates.
+The A frame is 3.5 m wide, the seat 1.6 m across and the little tippers
+0.82 m long. Compare `?view=2560,383,3` and `?view=2560,383,4.5`.
+
+The [water drill](../scripts/map/fire_drill.py) and [garden games](../scripts/map/rainbow_games.py)
+share the atlas clock. Each story has 48 poses. At 1.5 s the jet launches
+the duck and at 3 s it lands on a helmet. The LF 20 has its own 16-pose
+light cycle on the same six-second clock. The selection includes the
+vehicle and crew. The hose follows a wider ground layer. One four-second
+parachute throw turns the fox upside down. In six seconds the racing snail
+from Wuhrmühle completes a lap and beats the pedal car over the chalk line.
+The oval is 6.21 × 3.76 m at the outer chalk line. The front wheels
+follow the inner lane with at least 3 cm clearance to the divider.
+The camera keeps the players clear of the caption and zoom controls
+on short screens. Rotating the device refits a selected story until the
+viewer pans or zooms manually.
+
+| Painted reference | Native pixels at base / close density | Scale and interpretation |
+| --- | --- | --- |
+| Road car side-on | 16.5 / 16.6 | 4.4 m, excluding shadow |
+| [LF 20](../scripts/map/fire_engine.py) | 29.0 / 29.1 wide | Approx. 7.5 × 2.5 × 3.4 m including reels and ladder, at an angle to the reference car. Exact vehicle dimensions were unavailable. |
+| Pedal car | 5.5 / 5.25 wide | 1.27 m from rear to bumper, with a large blue lamp |
+| Adult and child | 6.5 / 6.25 and 4.5 / 4.08 high | Shared miniature proportions against a projected 1.80 m upright of 5.39 pixels. Helmets add about half a pixel. |
+| Play parachute | 11.6 across the rim | About 3 m in diameter. The group including the chair spans 16.5 / 16.0 pixels. |
+
+The 1.25 m paddling pool, 0.6 m cones and 0.55 m wheelchair wheel use
+the same projection. The duck is a large pool toy about 0.65 m from bill
+to tail. The fox has a 0.57 m wide head. The 0.36 m snail shell, fox ears,
+water drops and hose width are exaggerated to read at town zoom.
+[Published art tests](../scripts/map/test_fire_drill.py) check the apertures,
+vehicle size, hose and helmet contacts, toy flight and finish order.
+
+Regenerate the town and regional scenery in the order at the top of this
+guide. Both sites lie inside the town inspection grid. For the illustrated
+changes the road masks were checked separately with `regional_traffic.py`.
+After the geometry run `footprint.py`, then rebuild the three scenes and
+their guide images.
+
+```sh
+.venv/bin/python scripts/map/encounters.py feuerwehr regenbogen minifeuerwehr
+pnpm build
+pnpm review:run node scripts/scene-previews.mjs feuerwehr regenbogen minifeuerwehr
+pnpm build
+```
+
 ## Albert-Schweitzer-Schule
 
 [Credits](../ATTRIBUTION.md). The RGB DOP20 reference uses the same WMS

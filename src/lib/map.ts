@@ -440,6 +440,15 @@ export function createMap(node: HTMLElement, options: Options) {
     overviewActive = false;
     window.clearTimeout(urlTimer);
   });
+  function activityZoom(view: Extract<MapActivity["view"], { point: number[] }>, size: L.Point) {
+    return zoomAround(
+      view.point,
+      view.zoom,
+      view.around,
+      size.x,
+      view.reframeOnPick ? size.y : undefined,
+    );
+  }
   function watch(activity: MapActivity) {
     // When switching vehicles, inspect the instant the user picked on the map.
     const pickedTime = route && activity.picked ? clock.seconds() : undefined;
@@ -462,7 +471,7 @@ export function createMap(node: HTMLElement, options: Options) {
         scene?.groupBounds,
       );
       if ("point" in view) {
-        const framed = zoomAround(view.point, view.zoom, view.around, map.getSize().x);
+        const framed = activityZoom(view, map.getSize());
         const zoom =
           activity.picked && (sameRide || !view.reframeOnPick)
             ? Math.max(map.getZoom(), framed)
@@ -781,6 +790,17 @@ export function createMap(node: HTMLElement, options: Options) {
     fitPanBounds(map.getZoom());
     options.zoomChanged(map.getZoom() < map.getMaxZoom(), map.getZoom() > map.getMinZoom());
   }
+  function resizeStory(before: L.Point, after: L.Point) {
+    // Rotation should preserve the whole cast, but never undo a manual zoom.
+    const id = window.location.hash.slice(1);
+    if (!selection.matches(id) || map.zoomInProgress()) return;
+    const view = activities.find((activity) => activity.id === id)?.view;
+    if (!view || !("point" in view) || !view.around || !view.reframeOnPick) return;
+    const zoom = activityZoom(view, after);
+    if (zoom !== map.getZoom() && map.getZoom() === activityZoom(view, before)) {
+      map.setView(coord(view.point), zoom, { animate: false });
+    }
+  }
   function resize() {
     panStart = undefined;
     const wasOverview = overviewActive;
@@ -788,9 +808,14 @@ export function createMap(node: HTMLElement, options: Options) {
     map.allowSharedFrame(map.getZoom(), L.point(node.clientWidth, node.clientHeight));
     map.invalidateSize();
     limits();
-    if (!previousSize.equals(map.getSize()) && window.location.hash) window.clearTimeout(urlTimer);
+    const size = map.getSize();
+    const changed = !previousSize.equals(size);
+    if (changed && window.location.hash) {
+      resizeStory(previousSize, size);
+      window.clearTimeout(urlTimer);
+    }
     if (wasOverview && !destination) showRegion();
-    else if (!previousSize.equals(map.getSize())) route?.resize();
+    else if (changed) route?.resize();
   }
   const observer = new ResizeObserver(resize);
   observer.observe(node);

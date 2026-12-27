@@ -10,18 +10,25 @@ export { maximumZoom, minimumZoom };
 
 export type MapView = { x: number; y: number; zoom: number };
 
-// Step back from a close view on a narrow screen until the surroundings of a
-// story fit beside it, in quarter steps and never past half the size.
+// Step back in quarter steps on a narrow screen. Surrounding scenery
+// can be cropped once the figures have reached half their usual size.
 export function zoomAround(
-  [x]: number[],
+  [x, y]: number[],
   zoom: number,
   around: number[] | undefined,
   screen: number,
+  height?: number,
 ) {
   if (!around) return zoom;
   const reach = 2 * Math.max(x - around[0], around[2] - x);
   const fit = atlas.nativeZoom + Math.log2(screen / reach);
-  return Math.min(zoom, Math.max(zoom - 1, Math.floor(fit * 4) / 4));
+  const horizontal = Math.min(zoom, Math.max(zoom - 1, Math.floor(fit * 4) / 4));
+  if (height === undefined) return horizontal;
+  // For a whole story, leave 80 px on each side of the centre for the
+  // caption above and zoom controls below, even on a short landscape phone.
+  const vertical = 2 * Math.max(y - around[1], around[3] - y);
+  const scale = Math.max(1, (height - 160) / vertical);
+  return Math.min(horizontal, atlas.nativeZoom + Math.floor(Math.log2(scale) * 4) / 4);
 }
 
 function inBounds(x: number, y: number, [west, north, east, south]: number[]) {

@@ -7,6 +7,24 @@ import airfield from "../src/data/gliders.json" with { type: "json" };
 // uses the optional custom view. Browser tests always open the public hash.
 /** @type {Record<string, {selector: string, width: number, offsetX?: number, offsetY?: number, view?: string, captureTime?: Date}>} */
 export const sceneShots = {
+  feuerwehr: {
+    selector: 'canvas[data-route="feuerwehr-lf20"]',
+    width: 710,
+    offsetY: 110,
+    captureTime: new Date(1500),
+  },
+  regenbogen: {
+    selector: 'canvas[data-route="regenbogen"]',
+    width: 458,
+    offsetY: 41,
+    captureTime: new Date(1375),
+  },
+  minifeuerwehr: {
+    selector: 'canvas[data-route="minifeuerwehr"]',
+    width: 368,
+    offsetY: 8,
+    captureTime: new Date(3125),
+  },
   rundflug: { selector: ".sightseeing-plane", width: 78, captureTime: new Date(696500) },
   ballonfahrt: { selector: ".balloon-envelope", width: 310, offsetY: 14, captureTime: new Date(30000) },
   "gans-schoen-verliebt": {

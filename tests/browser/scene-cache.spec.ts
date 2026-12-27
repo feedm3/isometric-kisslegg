@@ -38,7 +38,14 @@ test("the cycling school survives a quick return, releases a long absence, then 
   await expect(page.locator(".scene-errors")).toBeEmpty();
 });
 
-for (const id of ["wald-dinos", "apfel-im-hut", "burgermoos"] as const) {
+for (const id of [
+  "wald-dinos",
+  "apfel-im-hut",
+  "burgermoos",
+  "feuerwehr",
+  "regenbogen",
+  "minifeuerwehr",
+] as const) {
   test(`${id} rebuilds its artwork after leaving the scene behind`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.clock.install({ time: new Date("2026-01-01T10:00:01.500Z") });

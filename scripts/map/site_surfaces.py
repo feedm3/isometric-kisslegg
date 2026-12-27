@@ -8,6 +8,7 @@ from functools import cache
 
 import farm_bays
 import ground_surfaces
+import kinderhaus_garden
 import numpy as np
 from countryside import rings
 from shapely import LineString, Polygon, STRtree, box, unary_union
@@ -36,6 +37,12 @@ COLORS = {
     "court-tape": "#658091",
     "net-shade": "#796552",
     "net-edge": "#f7f3e7",
+    "play-path": "#d3c8b3",
+    "play-gravel": "#bbac96",
+    "sand-edging": "#a57851",
+    "play-sand": "#e7cda5",
+    "hall-apron": "#c7c3b7",
+    "apron-joint": "#a9a59b",
 }
 
 
@@ -257,10 +264,37 @@ def yards():
                 yield tone, slab.intersection(yard)
 
 
+def engine_bays():
+    # Carry the concrete from the existing forecourt to all seven thresholds.
+    yield (
+        "hall-apron",
+        Polygon(
+            [
+                (239.8, 262.1),
+                (251.8, 251.3),
+                (254.2, 251.3),
+                (257.2, 292.8),
+                (250.2, 292.8),
+                (247.4, 288.1),
+                (238.1, 287.8),
+            ]
+        ),
+    )
+    for i, y in enumerate((259.0, 263.9, 268.8, 273.7, 277.35, 282.47, 287.61)):
+        x = 253.49 + 0.061 * (y - 251) + (0.95 if i >= 4 else 0)
+        yield "apron-joint", stripe([(x - 7.9, y + 0.48), (x, y)], 0.08)
+
+
 @cache
 def surfaces():
     marks = []
-    for layers in (yards(), parking(), courts()):
+    for layers in (
+        yards(),
+        parking(),
+        courts(),
+        kinderhaus_garden.surfaces(),
+        engine_bays(),
+    ):
         for kind, shape in layers:
             marks.extend(rings(kind, shape, 0.08))
     order = {k: i for i, k in enumerate(COLORS)}

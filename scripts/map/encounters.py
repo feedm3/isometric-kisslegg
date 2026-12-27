@@ -21,6 +21,7 @@ import cosmic_dressing
 import cosmic_scenes
 import dinosaurs
 import farm_scenes
+import fire_drill
 import flea_market_dressing
 import flunkyball
 import forest_scenes
@@ -37,6 +38,7 @@ import paddock_dressing
 import pasture_dressing
 import pasture_scene
 import peat_workings
+import rainbow_games
 import realschule
 import scene_dressing
 import sheep_scenes
@@ -310,6 +312,8 @@ def coffee(p, phase):
 # Camera target, projected from the reviewed lawn, pitch and lakeshore sites.
 SCENES = [
     *town_scenes.SCENES,
+    *fire_drill.SCENES,
+    *rainbow_games.SCENES,
     *realschule.SCENES,
     (
         "flunkyball",
@@ -368,7 +372,7 @@ FRAMES = 48
 # What stands and lives around a story scene: see scene_dressing.py.
 DRESSINGS = {**cosmic_dressing.DRESSING, **market_dressing.DRESSING}
 DRESSINGS |= paddock_dressing.DRESSING | pasture_dressing.DRESSING
-DRESSINGS |= realschule.DRESSING
+DRESSINGS |= realschule.DRESSING | fire_drill.DRESSING
 DRESSINGS |= haymaking_dressing.DRESSING
 DRESSINGS |= keeper_dressing.DRESSING | kickabout_dressing.DRESSING
 DRESSINGS |= wedding_dressing.DRESSING | cafe_dressing.DRESSING
@@ -502,6 +506,11 @@ def bake(destination, only=()):
                 destination, key, DRESSINGS[key], point, site, seconds, terrain, depth
             )
             loops[key].update(decor)
+            if draw is fire_drill.drill:
+                # The engine is part of the drill. Include it in the selection,
+                # leaving the apron and cones in the wider loading bounds.
+                truck = cells[key]["lf20"]["details"][-1]["groups"][0]["bounds"]
+                views[-1]["bounds"] = scene_dressing.union([bounds, truck])
             views[-1]["sceneryBounds"] = scene_dressing.union([bounds, around])
             views[-1]["dressed"] = True
     write_json(destination / "encounters.json", views)

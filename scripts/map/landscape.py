@@ -11,10 +11,12 @@ import bridges
 import countryside
 import facades
 import farm_bays
+import fire_station
 import garden_borders
 import garden_cover
 import gartenstrasse
 import ground_surfaces
+import kinderhaus
 import mapbox_earcut
 import numpy as np
 import nurseries
@@ -35,6 +37,11 @@ from roof_materials import PATCH_COLOR, assignments
 from roof_observations import observed_meshes
 from sources import ORIGIN, archive, cemetery_paths
 from sun import BUILDING, EAST, NORTH, TREE
+
+CIVIC = {
+    fire_station.SEED: fire_station.station,
+    kinderhaus.SEED: kinderhaus.kinderhaus,
+}
 
 PALETTE = {
     "water": "#70b5bf",
@@ -221,6 +228,8 @@ def triangulate(rings):
 
 
 def shadow_faces(model):
+    if model[0] in CIVIC:
+        return CIVIC[model[0]]().roofs
     if model[0] in gartenstrasse.BUILDINGS:
         return [
             (2, [p])
@@ -236,6 +245,8 @@ def shadow_faces(model):
 
 def model_points(model):
     """Include roof ornaments in bounds while preserving the original ground footprint."""
+    if model[0] in CIVIC:
+        return np.vstack([face[0] for face in CIVIC[model[0]]().faces])
     if model[0] in gartenstrasse.BUILDINGS:
         return np.vstack([p for p, *_ in gartenstrasse.faces(model[0], model[2])])
     if model[0] == old_castle.SEED:
@@ -354,6 +365,10 @@ def draw_buildings(rgb, depth, models, offset=(0, 0), density=1, emit=draw_face)
             continue
         if seed == old_castle.SEED:
             old_castle.draw_castle(emit, rgb, depth, offset, density)
+            continue
+        if seed in CIVIC:
+            for face in CIVIC[seed]().faces:
+                emit(rgb, depth, *face, offset=offset, density=density)
             continue
         if seed in gartenstrasse.BUILDINGS:
             for p, colour, kind, origin, width in gartenstrasse.faces(seed, base):

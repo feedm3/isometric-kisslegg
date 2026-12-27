@@ -82,8 +82,10 @@ function hitDistance(canvas: HTMLCanvasElement, x: number, y: number, radius: nu
   for (let i = 3; i < data.length; i += 4) {
     if (data[i] < 48) continue;
     const pixel = i >> 2;
-    const u = (left + (pixel % width) + 0.5) * dx - cx;
-    const v = (top + Math.floor(pixel / width) + 0.5) * dy - cy;
+    // At maximum zoom one fallback pixel can be 16 CSS pixels wide.
+    // Measure to its painted area so even a press in the corner counts.
+    const u = Math.max(0, Math.abs((left + (pixel % width) + 0.5) * dx - cx) - dx / 2);
+    const v = Math.max(0, Math.abs((top + Math.floor(pixel / width) + 0.5) * dy - cy) - dy / 2);
     best = Math.min(best, u * u + v * v);
   }
   return Math.sqrt(best);
@@ -177,11 +179,14 @@ export function actorPicker(
     };
     // A gesture must never reuse the previous trip's lap guard.
     const pointAt = actor?.createTrack?.() ?? actor?.pointAt;
-    // Keep authored drive stops and discovery views intact.
-    if (canvas.dataset.mapActivity || (!pointAt && !actor?.point && scene)) {
-      if (canvas.dataset.mapActivity && scene?.discovery && "point" in scene.view) {
-        picked.anchor = scene.view.point;
-      }
+    // A fixed companion such as the fire engine can share the story camera.
+    // Moving actors and ordinary companion cells keep their own targets.
+    const discovery = scene?.discovery && "point" in scene.view ? scene.view : undefined;
+    if (
+      canvas.dataset.mapActivity ||
+      (!pointAt && scene && (!actor?.point || discovery?.reframeOnPick))
+    ) {
+      if (discovery) picked.anchor = discovery.point;
       return scene && { ...scene, picked };
     }
     const title = scene?.title ?? actor?.title;

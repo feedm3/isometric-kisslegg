@@ -464,6 +464,30 @@ dl-de/by-2-0, verändert). Original runner artwork is CC BY 4.0.
 
 ## Local scene additions, December 2026
 
+The Freiwillige Feuerwehr Kißlegg documents its [station on Parkstraße](https://www.feuerwehr-kisslegg.de/unser-haus/),
+[LF 20](https://www.feuerwehr-kisslegg.de/fahrzeuge-2/loeschgruppenfahrzeug-lf20/)
+and visits from the Kinderhaus Füchse in
+[2022](https://www.feuerwehr-kisslegg.de/2022/08/01/die-fuechse-des-kinderhaus-regenbogen-erkunden-das-feuerwehrhaus/)
+and [2024](https://www.feuerwehr-kisslegg.de/2024/04/10/die-fuechse-des-kinderhaus-regenbogen-erleben-spannende-abenteuer-bei-der-feuerwehr/).
+The photographs informed the two door styles, three dormers, projecting radio
+room and equipment on the fire engine. The red and white livery is illustrated.
+The entrance uses an invented shield in place of the mural.
+
+The [municipality](https://www.kisslegg.de/buerger/leben-wohnen/kinderbetreuung/katholisches-kinderhaus-regenbogen)
+identifies Kinderhaus Regenbogen on Eugen-Bolz-Straße.
+[Roterpunkt Architekten](https://www.roterpunkt-architekten.de/de/projekte/inklusionskindergarten-kisslegg/)
+and the [Chamber of Architects](https://www.akbw.de/baukultur/beispielhaftes-bauen/datenbank-beispielhaftes-bauen/beispielhaftes-bauen/objekt/inklusionskindergarten-regenbogen-8088)
+document the retained wing and four staggered additions. The
+[Kinderhaus gallery](https://kinderhaus-regenbogen-kisslegg.de/raeume/)
+informed the terraces, timber cladding, sun sails and play equipment.
+
+Both illustrations use the credited LoD2, DGM, nDOM1 and DOP20 surveys.
+Datenquelle: LGL-BW (2026), www.lgl-bw.de, [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0)
+(verändert). [Reference windows, interpretation and scale](docs/rendering.md#fire-station-and-kinderhaus-regenbogen).
+The bath duck, flying fox toy and pedal car race are fictional. All figures
+and scenery are original illustrations under CC BY 4.0. No photographs,
+portraits or vehicle registration numbers are included.
+
 The courtyard race and the six adults playing Flunkyball at the Jugendhaus
 are fictional illustrations at user-supplied locations. No portraits or
 photographs are included.
