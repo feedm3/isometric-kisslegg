@@ -25,6 +25,8 @@ documentation and identifiers. A fresh checkout builds without geodata downloads
 - Use the existing checkout and shared Playwright installation for reviews.
   Run captures, traces and comparison exports with `pnpm review:run` and
   [keep review files disposable](CONTRIBUTING.md#review-files).
+- Keep [live browser checks out of visitor counts](docs/hosting.md#visitor-counts).
+  Use WebDriver automation or block the analytics beacon before navigation.
 
 ## Map changes
 

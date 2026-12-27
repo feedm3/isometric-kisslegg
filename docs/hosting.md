@@ -34,6 +34,11 @@ Use the [manual installation](https://developers.cloudflare.com/web-analytics/ge
 and set `ATLAS_WEB_ANALYTICS_TOKEN` to the public site token in the Pages
 production environment only. Leave automatic injection off to avoid duplicates.
 The export loads the beacon only on the canonical map outside the idea editor.
+It skips the beacon when `navigator.webdriver` is true, including Playwright
+checks with mobile device profiles. For tools that do not signal automation,
+use the Pages preview or block `static.cloudflareinsights.com` and
+`cloudflareinsights.com` before the first live navigation. Test requests
+still appear in HTTP traffic statistics.
 [SPA measurement](https://developers.cloudflare.com/web-analytics/get-started/web-analytics-spa/)
 is off so moving the map or switching scenes does not add page views.
 Local and preview builds need no token. To disable analytics, unset the variable

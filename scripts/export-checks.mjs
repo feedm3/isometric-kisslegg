@@ -39,10 +39,13 @@ export function checkExport(totals, limits = exportLimits) {
   return totals;
 }
 
-// Pages also serves production builds on alternate hosts. Only count the
-// public map, and treat scene and viewport URL changes as part of one view.
+// Live browser checks use the same public links and phone profiles as visitors.
 function loadAnalytics({ origin, src, token }) {
-  if (location.origin !== origin || new URLSearchParams(location.search).get("editMode") === "true")
+  if (
+    location.origin !== origin ||
+    navigator.webdriver ||
+    new URLSearchParams(location.search).get("editMode") === "true"
+  )
     return;
   const script = document.createElement("script");
   script.type = "module";

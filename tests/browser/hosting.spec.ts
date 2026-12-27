@@ -1,9 +1,9 @@
-import { expect, test } from "@playwright/test";
+import { devices, expect, type Page, test } from "@playwright/test";
 import { protectDocument } from "../../scripts/export-checks.mjs";
 import { securityHeaders } from "../../scripts/hosting.mjs";
 import { siteUrl } from "../../src/lib/site";
 
-test("only the public map can load the beacon and report a page view", async ({ page }) => {
+async function recordAnalytics(page: Page) {
   const token = "0".repeat(32);
   const html = protectDocument(
     '<!doctype html><html><head><meta charset="utf-8"/></head><body></body></html>',
@@ -31,17 +31,42 @@ test("only the public map can load the beacon and report a page view", async ({ 
     }
     return route.fulfill({ headers, status: 204 });
   });
-  await page.goto("https://preview.example.org/");
-  await page.goto(`${siteUrl}/?editMode=true`);
-  expect(requests).toEqual([]);
-  await page.goto(`${siteUrl}/#ice`);
-  await expect
-    .poll(() => requests)
-    .toEqual([
-      "https://static.cloudflareinsights.com/beacon.min.js",
-      "https://cloudflareinsights.com/cdn-cgi/rum",
-    ]);
-});
+  return requests;
+}
+
+for (const name of ["Pixel 7", "iPhone SE"]) {
+  test(`Web Analytics skips live checks but counts regular visits on ${name}`, async ({
+    playwright,
+    channel,
+  }) => {
+    const profile = devices[name];
+    const engine = profile.defaultBrowserType;
+    await using browser = await playwright[engine].launch(engine === "chromium" ? { channel } : {});
+    const page = await browser.newPage(profile);
+    const requests = await recordAnalytics(page);
+    const sharedView = `${siteUrl}/?view=1895,1128,4.6#ice`;
+
+    await page.goto(sharedView);
+    await page.reload();
+    expect(requests).toEqual([]);
+    await expect(page.locator("script[data-cf-beacon]")).toHaveCount(0);
+
+    // Simulate a regular visit only in these fully intercepted documents.
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "webdriver", { value: false });
+    });
+    await page.goto("https://preview.example.org/");
+    await page.goto(`${siteUrl}/?editMode=true`);
+    expect(requests).toEqual([]);
+    await page.goto(sharedView);
+    await expect
+      .poll(() => requests)
+      .toEqual([
+        "https://static.cloudflareinsights.com/beacon.min.js",
+        "https://cloudflareinsights.com/cdn-cgi/rum",
+      ]);
+  });
+}
 
 test("documents, artwork and missing assets all carry the security headers", async ({
   page,
