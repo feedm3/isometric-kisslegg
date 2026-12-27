@@ -28,10 +28,23 @@ try {
     const frame = await page.waitForFunction(paintedFrame, shot);
     const clip = await frame.jsonValue();
     await page.waitForLoadState("networkidle");
-    const png = await page.screenshot({
-      clip,
-      style: ".leaflet-marker-pane, .leaflet-tooltip-pane { visibility: hidden }",
-    });
+    let png;
+    if (id === "hausparty-am-achweg") {
+      await page.getByRole("button", { name: "Ins Haus" }).click();
+      const cutaway = page.locator(".hausparty-canvas[data-phase]");
+      await cutaway.waitFor();
+      const box = await cutaway.boundingBox();
+      if (!box) throw Error("Missing Achweg cutaway");
+      const width = (box.height * 68) / 48;
+      png = await page.screenshot({
+        clip: { x: box.x + (box.width - width) / 2, y: box.y, width, height: box.height },
+      });
+    } else {
+      png = await page.screenshot({
+        clip,
+        style: ".leaflet-marker-pane, .leaflet-tooltip-pane { visibility: hidden }",
+      });
+    }
     const images = await page.evaluate(async (base64) => {
       const image = new Image();
       image.src = `data:image/png;base64,${base64}`;

@@ -8,6 +8,7 @@ const publicLineup = [
   [beaverInterview, "nature"],
   ["ballonfahrt", "travel"],
   ["parkfest", "village"],
+  ["hausparty-am-achweg", "village"],
   ["schlossstoerche", "nature"],
   ["feuerwehr", "village"],
   ["skatepark", "village"],

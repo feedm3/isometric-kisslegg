@@ -1,3 +1,4 @@
+import achweg from "../data/achweg.json";
 import works from "../data/concrete-works-view.json";
 import encounters from "../data/encounters.json";
 import airfield from "../data/gliders.json";
@@ -402,6 +403,20 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
   ] as const;
   return [
     ...discoveries.map((site) => ({ ...residentDiscovery(site), layer: residentLayer })),
+    {
+      id: "hausparty-am-achweg",
+      title: "Hausparty am Achweg",
+      location: "Fürst-Maximilian-Straße · Achweg",
+      discovery: true,
+      highlightSpan: 18,
+      view: { point: achweg.point, zoom: 6.25, reframeOnPick: true },
+      layer: {
+        bounds: [achweg.bounds],
+        minZoom: 4.75,
+        load: async (pane, signal) => (await import("./achweg")).achwegRoofs(pane, signal),
+        error: "Die Dachdetails am Achweg konnten nicht geladen werden.",
+      },
+    },
     ...places.map(([id, title, location, directory, scene]) => ({
       id,
       title,

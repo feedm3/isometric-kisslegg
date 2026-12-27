@@ -1,6 +1,7 @@
 import {
   Bird,
   CarFront,
+  DoorOpen,
   HotAirBalloon,
   LocateFixed,
   MapPin,
@@ -16,6 +17,7 @@ export function ActivityCaption({
   detail,
   tracking,
   enterFullscreen,
+  openInterior,
   switchCamera,
   dismiss,
 }: {
@@ -23,6 +25,7 @@ export function ActivityCaption({
   detail?: string;
   tracking: Tracking;
   enterFullscreen?: () => void;
+  openInterior?: () => void;
   switchCamera: (target: string) => void;
   dismiss: () => void;
 }) {
@@ -63,6 +66,12 @@ export function ActivityCaption({
         >
           <Camera size={17} aria-hidden="true" />
           {ride ? "Gans" : "Ballon"}
+        </button>
+      )}
+      {openInterior && (
+        <button type="button" className="camera-switch" onClick={openInterior}>
+          <DoorOpen size={17} aria-hidden="true" />
+          Ins Haus
         </button>
       )}
       {activity.landmarkAt && enterFullscreen && (

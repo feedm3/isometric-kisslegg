@@ -1908,3 +1908,37 @@ reports the seconds until the camera can pick it up again through
 point. The dice draw their first three rolls from `openingScenes` in
 [surprise.ts](../src/lib/surprise.ts), subject to the usual presence checks.
 [first-minute.spec.ts](../tests/browser/first-minute.spec.ts) covers all three.
+
+## Achweg roof details and house-party cutaway
+
+On the eastern side of Fürst-Maximilian-Straße immediately north of Achweg,
+use the existing town LoD2 geometry, not an additional building mesh.
+`python3 scripts/map/achweg_roofs.py` projects three south-facing survey
+plates (`DEBW_001000dhiE2`, `DEBW_001000dhiE3`, `DEBW_001000dhiE5`) and
+clips the illustrated roof courses, chimney and roof lights, and three
+solar banks to those plates. The short annex and the two roof ridges stay
+separate. The vector overlay doesn't alter the base shadows or tile depth.
+Its map anchor sits on the small street-front roof, not the longer east wing.
+
+The DOP20 RGB reference window checked on 2026-12-27 is EPSG:25832
+`566003,5292930,566063,5292990` (600 × 600 JPEG served from the 20 cm
+source, SHA-256 `6eea004cb5f46d477bb45daa7fae64e4bcd4bfa8891ed902b328bf156184840b`).
+Roof fittings and module divisions are illustrated, not additional cadastral
+measurements. The ~9.6 m depth of the street-front LoD2 roof bounds matches
+the small gabled section, and the panel cells are about 0.81 × 0.86 m in
+plan (roughly 3 × 2 pixels before pitch at the standard atlas scale);
+they remain on the surveyed roof as the camera zooms.
+
+The house-party cutaway opened from the story caption is fiction; it is
+not an interior survey and does not represent a real event or its residents.
+Its proportions are independent of the map coordinates: standing figures
+are about 16 logical pixels (~1.7 m), while furniture and cut walls are
+intentionally exaggerated so they read on a phone. The scene uses the
+usual 720-second clock and reduced-motion setting. The optional replay
+starts at 0 locally, without changing global map time. A single canvas
+is capped at 960 × 640 and released when the cutaway closes; its renderer
+is only loaded on opening the dialog.
+
+After building, `node scripts/scene-previews.mjs hausparty-am-achweg`
+generates the three guide thumbnails from the cutaway, with the atlas
+camera and time reproducible from the public hash. Rebuild to ship them.

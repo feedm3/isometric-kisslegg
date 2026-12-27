@@ -1,6 +1,6 @@
 "use client";
 import { BookOpen, Dices, Footprints, Info, Map as MapIcon, Minus, Plus, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { Visit } from "../lib/discovery-trails";
 import type { AtlasMap } from "../lib/map";
@@ -16,6 +16,8 @@ import { AtlasInfo } from "./atlas-info";
 import { PlaceGuide } from "./place-guide";
 import { useLocation } from "./use-location";
 import { ViewOptions } from "./view-options";
+
+const HauspartyDialog = lazy(() => import("./hausparty-dialog"));
 
 type Editor = NonNullable<AtlasMap["editor"]> & typeof import("./atlas-editor");
 
@@ -69,6 +71,9 @@ export default function Atlas({
   const [fullscreen, setFullscreen] = useState<Fullscreen>(null);
   const [watchedActivity, setWatchedActivity] = useState<Watched | null>(null);
   const visit = watchedActivity?.visit;
+  const [partyOpen, setPartyOpen] = useState(false);
+  const closeParty = useCallback(() => setPartyOpen(false), []);
+  const partySeconds = useCallback(() => api.current?.seconds() ?? 0, []);
   const trailPicker = useRef<HTMLDialogElement>(null);
   const [trailUI, setTrailUI] = useState<typeof import("./atlas-trails")>();
   const [trailError, setTrailError] = useState(false);
@@ -468,6 +473,11 @@ export default function Atlas({
           ) : (
             <ActivityCaption
               enterFullscreen={editor ? undefined : enterFullscreen}
+              openInterior={
+                !editor && watchedActivity?.id === "hausparty-am-achweg"
+                  ? () => setPartyOpen(true)
+                  : undefined
+              }
               detail={landmarkAt ? landmark : playing ? watchedActivity?.tapHint : undefined}
               activity={watchedActivity}
               tracking={tracking}
@@ -620,6 +630,17 @@ export default function Atlas({
           </p>
         )}
       </dialog>
+      {partyOpen && watchedActivity?.id === "hausparty-am-achweg" && (
+        <Suspense
+          fallback={
+            <span className="hausparty-loading" role="status">
+              Die Hausparty wird geladen …
+            </span>
+          }
+        >
+          <HauspartyDialog seconds={partySeconds} playing={playing} dismiss={closeParty} />
+        </Suspense>
+      )}
     </main>
   );
 }
