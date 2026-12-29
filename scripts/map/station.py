@@ -269,7 +269,8 @@ def pack_formations(poses, variants, template_count):
     remap = np.empty(len(variants), dtype="<u2")
     records = bytearray()
     clear_id = 0
-    for group in groups:
+    owners = {}
+    for base, group in enumerate(groups):
         masks = []
         for old_id, mask in group:
             if mask:
@@ -278,8 +279,11 @@ def pack_formations(poses, variants, template_count):
             if new_id > 65535:
                 raise ValueError("Too many train visibility variants")
             remap[old_id] = new_id
-        records.extend(struct.pack("<H", len(masks)))
-        if masks:
+        # Opposite cabs can have identical cuts. Share the whole matrix
+        # only when every column agrees, retaining each heading's own IDs.
+        owner = owners.setdefault(tuple(masks), base) if masks else base
+        records.extend(struct.pack("<HH", len(masks), owner))
+        if masks and owner == base:
             matrix = np.frombuffer(b"".join(masks), np.uint8).reshape(len(masks), -1)
             records.extend(matrix.T.tobytes())
         clear_id += 1 + len(masks)
@@ -395,11 +399,13 @@ def bake_formations(fine_depth, ways, stops, project_xy, foreground, decor, out)
         sheet.paste(Image.fromarray(frame), ((idx % columns) * w, (idx // columns) * h))
     save_lossless_webp(sheet, out / "trains.webp")
     (out / "trains.pack").write_bytes(pack_formations(poses, variants, len(frames)))
+    platform_models, platform_ground = save_platform_models(fine_depth, platform, out)
     manifest = {
         "step": STEP,
         "cell": CELL,
         "columns": columns,
-        "platformModels": save_platform_models(fine_depth, platform, out),
+        "platformModels": platform_models,
+        "platformGround": platform_ground,
         "models": [f"{kind}-{int(cab)}-{heading}" for kind, cab, heading in frames],
         "maskBytes": [math.ceil(len(x) / 8) for x, _ in coords],
         "density": DENSITY,

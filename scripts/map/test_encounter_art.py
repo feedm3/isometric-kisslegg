@@ -34,7 +34,8 @@ def sheet_frames(key, detail=None):
     w, h = frame["width"], frame["height"]
     with Image.open(ROOT / "public/map" / path) as sheet:
         for i in range(LOOPS[key]["routes"][0]["length"]):
-            row, col = divmod(i, columns)
+            sample = frame["order"][i] if "order" in frame else i
+            row, col = divmod(sample, columns)
             if "motion" in frame:
                 x, y, dw, dh = frame["motion"]
                 a, b = col * dw, h + row * dh
@@ -46,6 +47,23 @@ def sheet_frames(key, detail=None):
 
 
 class IllustratedScenes(unittest.TestCase):
+    def test_wave_preserves_all_48_poses_within_four_mib_at_close_zoom(self):
+        # The unshared close sheet needed 5.46 MiB before decoding to a canvas.
+        # The two throws and both rests still take six seconds in all.
+        key = "la-ola"
+        close = LOOPS[key]["details"][-1]
+        with Image.open(ROOT / "public/map" / close["groups"][0]["art"]) as sheet:
+            self.assertLess(sheet.width * sheet.height * 4, 4 * 1024**2)
+        poses = list(sheet_frames(key, close))
+        self.assertEqual(len(poses), 48)
+        np.testing.assert_array_equal(poses[-1], poses[0])
+        # The sausage reaches the same apex as the spectators wave different arms.
+        np.testing.assert_array_equal(
+            painted(poses[12], "#be4d2d"), painted(poses[36], "#be4d2d")
+        )
+        self.assertFalse(np.array_equal(poses[12], poses[36]))
+        self.assertFalse(np.array_equal(poses[0], poses[24]))
+
     def test_painted_wrap_is_no_larger_than_an_ordinary_animation_step(self):
         for key in LOOPS:
             with self.subTest(scene=key):

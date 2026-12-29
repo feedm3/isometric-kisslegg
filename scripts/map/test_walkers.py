@@ -74,11 +74,28 @@ class WalkingTests(unittest.TestCase):
         data = read_poses(ROOT / "public/map/walkers.bin", "<u2")
         with Image.open(ROOT / "public/map/walkers.webp") as book:
             sheet = np.asarray(book.convert("RGBA"))
-        cell = manifest["cell"]
+        width, height = manifest["frame"]["width"], manifest["frame"]["height"]
         frames = (
-            sheet.reshape(-1, cell, manifest["columns"], cell, 4)
+            sheet.reshape(-1, height, manifest["columns"], width, 4)
             .transpose(0, 2, 1, 3, 4)
-            .reshape(-1, cell, cell, 4)
+            .reshape(-1, height, width, 4)
+        )
+        first = manifest["firstCut"]
+        cuts = np.asarray(manifest["cuts"])
+        models = np.fromfile(ROOT / "public/map/walker-models.bin", "<i2")
+        self.assertEqual(len(models), first)
+        self.assertTrue(np.all(cuts < first))
+        self.assertLess(data[:, 2].max(), first + len(cuts))
+        # A mask hides actual pixels of a stride, including part of its shadow.
+        original = frames[cuts]
+        mask = frames[first : first + len(cuts), :, :, 3]
+        self.assertTrue(np.all((mask == 0) | (mask == 255)))
+        hidden = original[mask == 255, 3]
+        self.assertTrue(np.all(hidden > 0))
+        self.assertTrue(np.any(hidden < 255))
+        self.assertTrue(np.any(hidden == 255))
+        frames = np.concatenate(
+            [frames[:first], np.where(mask[:, :, :, None], 0, original)]
         )
         body_pixels = np.count_nonzero(frames[:, :, :, 3] == 255, axis=(1, 2))
         for route in manifest["routes"]:

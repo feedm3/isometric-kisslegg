@@ -1,3 +1,27 @@
+type Trip = { cameraDeltas: number[]; fps: number; positionScale?: number };
+const cameras = new WeakMap<Trip, number[][]>();
+
+// Expand only on first use and share between the guide and the visible car.
+// Resident drives use the sprite grid. Venue visits use thousandths of a
+// pixel for the transitions between the car and the driver on foot.
+export function cameraTrack(trip: Trip) {
+  const cached = cameras.get(trip);
+  if (cached) return cached;
+  const { cameraDeltas, fps, positionScale = 1000 } = trip;
+  const points: number[][] = [];
+  let frame = 0;
+  let x = 0;
+  let y = 0;
+  for (let i = 0; i < cameraDeltas.length; i += 3) {
+    frame += cameraDeltas[i];
+    x += cameraDeltas[i + 1];
+    y += cameraDeltas[i + 2];
+    points.push([frame / fps, x / positionScale, y / positionScale]);
+  }
+  cameras.set(trip, points);
+  return points;
+}
+
 // Timed samples include the closing pose so the camera stays on the parked car
 // across the loop boundary and during a driver's walk.
 export function driveCamera(track: number[][], elapsed: number) {

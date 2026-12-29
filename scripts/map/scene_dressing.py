@@ -244,7 +244,13 @@ def tiers(folder, prefix, key, point, high, art, seconds):
             ]
         )
         path = folder / f"{suffix}.rgba.webp"
-        rect = sheet(frames, path, compact=count > 1, palette=density == BASE)
+        rect = sheet(
+            frames,
+            path,
+            compact=count > 1,
+            palette=density == BASE,
+            share_frames=count > 1,
+        )
         if density != BASE:
             details.append(
                 {

@@ -45,23 +45,74 @@ async function sampleTile(
   );
 }
 
-test("the upper window on the Burgermoos house has two panes, a mullion and a sill", async ({
+test("the upper window at Straßburg has two panes, a mullion and a sill", async ({ page }) => {
+  // LoD2 building 1643410975 uses the fitted window shader.
+  const detail = await sampleTile(page, 2473, 4090, {
+    plaster: [2477.53125, 4087.03125],
+    left: [2472.15625, 4090.78125],
+    mullion: [2473.28125, 4090.15625],
+    right: [2474.40625, 4090.09375],
+    sill: [2471.71875, 4092.78125],
+  });
+  await detail.toEqual({
+    plaster: rgb(217, 197, 176),
+    left: rgb(91, 100, 104),
+    mullion: rgb(206, 187, 167),
+    right: rgb(98, 108, 112),
+    sill: rgb(245, 223, 199),
+  });
+});
+
+test("Burgermoos has shutters, flowers and attic glazing beside the horseshoe", async ({
   page,
 }) => {
-  // Upper middle window of LoD2 building 984863059.
-  const window = await sampleTile(page, -4907, 4732, {
-    plaster: [-4912.49, 4731.82],
-    left: [-4908.5, 4731.77],
-    mullion: [-4906.98, 4731.74],
-    right: [-4905.46, 4731.71],
-    sill: [-4908.5, 4734.14],
+  // The inn has individually modelled windows on LoD2 building 984863059.
+  const detail = await sampleTile(page, -4907, 4732, {
+    plaster: [-4912.84375, 4730.46875],
+    shutter: [-4921.90625, 4729.65625],
+    left: [-4919.09375, 4729.96875],
+    mullion: [-4917.96875, 4729.96875],
+    right: [-4917.15625, 4729.96875],
+    sill: [-4920.78125, 4732.53125],
+    flower: [-4918.96875, 4732.28125],
+    attic: [-4917.15625, 4721.71875],
+    divider: [-4916.03125, 4721.90625],
+    ledge: [-4916.21875, 4723.53125],
+    timber: [-4911.78125, 4717.78125],
+    horseshoe: [-4906.65625, 4722.40625],
   });
-  await window.toEqual({
-    plaster: rgb(219, 218, 202),
-    left: rgb(91, 111, 119),
-    mullion: rgb(208, 207, 192),
-    right: rgb(98, 120, 129),
-    sill: rgb(247, 246, 229),
+  await detail.toEqual({
+    plaster: rgb(236, 224, 188),
+    shutter: rgb(56, 104, 90),
+    left: rgb(105, 134, 138),
+    mullion: rgb(255, 244, 218),
+    right: rgb(55, 82, 99),
+    sill: rgb(154, 137, 116),
+    flower: rgb(251, 195, 91),
+    attic: rgb(105, 134, 138),
+    divider: rgb(255, 244, 218),
+    ledge: rgb(154, 137, 116),
+    timber: rgb(137, 80, 55),
+    horseshoe: rgb(244, 188, 81),
+  });
+});
+
+test("St. Anna retains both panes and the small round window below the roof", async ({ page }) => {
+  const south = await sampleTile(page, -114, 1236, {
+    plaster: [-117.5, 1237.74],
+    left: [-112.85, 1236.47],
+    right: [-109.3, 1235.51],
+    mullion: [-110.99, 1236.34],
+    oculus: [-122.71, 1232.4],
+    stone: [-121.51, 1231.5],
+  });
+  await south.toEqual({
+    plaster: rgb(241, 239, 223),
+    left: rgb(119, 139, 143),
+    right: rgb(119, 139, 143),
+    mullion: rgb(65, 75, 80),
+    oculus: rgb(119, 139, 143),
+    stone: rgb(201, 196, 184),
   });
 });
 
@@ -138,18 +189,18 @@ test("Straßburg dormers have glazed fronts, flashing and a raised cover", async
   });
 });
 
-test("the attic glazing and sill sit below the Burgermoos gable", async ({ page }) => {
-  const detail = await sampleTile(page, -4907, 4719, {
-    attic: [-4902.3438, 4717.0938],
-    divider: [-4903.1562, 4716.3438],
-    sill: [-4902.4062, 4718.7188],
-    trim: [-4907.0938, 4706.5312],
+test("the attic glazing and sill sit below the Straßburg gable", async ({ page }) => {
+  const detail = await sampleTile(page, 2468, 4083, {
+    attic: [2467.78125, 4082.90625],
+    divider: [2468.40625, 4082.90625],
+    sill: [2468.90625, 4084.15625],
+    trim: [2470.96875, 4078.40625],
   });
   await detail.toEqual({
-    attic: rgb(78, 106, 119),
-    divider: rgb(199, 198, 184),
-    sill: rgb(153, 152, 141),
-    trim: rgb(120, 120, 111),
+    attic: rgb(78, 96, 104),
+    divider: rgb(198, 179, 160),
+    sill: rgb(152, 138, 123),
+    trim: rgb(187, 169, 152),
   });
 });
 
@@ -268,12 +319,11 @@ async function expectMobileUploadBudget(page: Page) {
     () => (window as typeof window & { surveyUploads: number[] }).surveyUploads,
   );
   expect(uploads.some((bytes) => bytes > 1024)).toBe(true);
-  expect(Math.max(...uploads)).toBeLessThan(1.5 * 1024 * 1024);
+  expect(Math.max(...uploads)).toBeLessThan(384 * 1024);
+  expect(uploads.reduce((sum, bytes) => sum + bytes, 0)).toBeLessThan(1.5 * 1024 * 1024);
 }
 
-test("dense woodland stays below 1.5 MiB per geometry upload and keeps its colours", async ({
-  page,
-}) => {
+test("dense woodland stays below 384 KiB per upload and keeps its colours", async ({ page }) => {
   // 438 measured crowns share the forest cell west of town.
   await recordSurveyUploads(page);
   const forest = await sampleTile(page, -4407, 2348, {

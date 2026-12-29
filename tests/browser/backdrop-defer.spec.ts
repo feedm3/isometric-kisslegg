@@ -20,7 +20,7 @@ async function holdStreetLife(page: Page) {
   return { release: held.resolve, requested };
 }
 
-test("the covered overview paintings wait for the first actors and never become the largest paint", async ({
+test("the town painting waits for actors and the outer painting for the first movement", async ({
   page,
 }) => {
   const life = await holdStreetLife(page);
@@ -32,8 +32,8 @@ test("the covered overview paintings wait for the first actors and never become 
   await expect(page.locator(paintings)).toHaveCount(0);
 
   life.release();
-  await expect(page.locator(paintings)).toHaveCount(2);
-  expect(life.requested.toSorted()).toEqual(["overview.webp", "region-overview.webp"]);
+  await expect(page.locator(paintings)).toHaveCount(1);
+  await expect.poll(() => life.requested).toEqual(["overview.webp"]);
   for (const image of await page.locator(paintings).all()) {
     await expect
       .poll(() => image.evaluate((node: HTMLImageElement) => node.complete && node.naturalWidth))
@@ -55,7 +55,54 @@ test("the covered overview paintings wait for the first actors and never become 
   // The first camera change puts both paintings back under the tiles.
   await page.locator(".map-canvas").focus();
   await page.keyboard.press("ArrowRight");
+  await expect(page.locator(paintings)).toHaveCount(2);
+  await expect(page.locator(paintings).first()).toHaveAttribute("src", /\/region-overview.webp$/);
   for (const image of await page.locator(paintings).all()) await expect(image).toBeVisible();
+});
+
+test("a broken town painting still brings the region underneath a shared close view", async ({
+  page,
+}) => {
+  await page.route("**/map/overview.webp", (route) => route.abort());
+  await page.goto("/?view=1822,1452,6");
+  const region = page.locator('.leaflet-overview-pane img[src$="/map/region-overview.webp"]');
+  await expect(region).toBeVisible();
+  await expect
+    .poll(() => region.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
+});
+
+test("the sightseeing flight warms the outer painting without a gesture", async ({ page }) => {
+  const first = Date.UTC(2026, 0, 1, 10);
+  await page.clock.setFixedTime(new Date(first));
+  await page.goto("/#rundflug");
+  await expect(page.locator('.leaflet-overview-pane img[src$="/map/overview.webp"]')).toBeVisible();
+  // Follow pans can move Leaflet's own pane without a movestart event.
+  await page.clock.setFixedTime(new Date(first + 1_000));
+  const region = page.locator('.leaflet-overview-pane img[src$="/map/region-overview.webp"]');
+  await expect(region).toBeVisible();
+  await expect
+    .poll(() => region.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
+});
+
+test("a failed outer painting recovers after the first offline zoom", async ({ page }) => {
+  let attempts = 0;
+  await page.route("**/map/region-overview.webp", (route) => {
+    if (++attempts === 1) return route.abort();
+    return route.continue();
+  });
+  await page.goto("/", { waitUntil: "networkidle" });
+  expect(attempts).toBe(0);
+  await page.getByRole("button", { name: "Verkleinern", exact: true }).click();
+  const region = page.locator('.leaflet-overview-pane img[src$="/map/region-overview.webp"]');
+  await expect(region).toHaveJSProperty("complete", true);
+  await expect(region).toHaveJSProperty("naturalWidth", 0);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect
+    .poll(() => region.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
+  expect(attempts).toBe(2);
 });
 
 test("zooming out at once fetches and shows the paintings without waiting", async ({ page }) => {

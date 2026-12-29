@@ -22,6 +22,12 @@ MAP = ROOT / "public/map"
 STEP = 32
 CELL = 512
 BACKGROUND = (237, 238, 229)
+# Projected extent of the bottling hall, storage tanks and returns yard.
+# The site sits in the existing terrain apron. The eastern tanks meet the
+# fog over the L 330 traffic handoff.
+KRUMBACH = Polygon(
+    [(-8144, 2771), (-8541, 2812), (-8674, 3211), (-8072, 3225), (-7899, 2875)]
+)
 
 
 def distance(mask):
@@ -149,9 +155,24 @@ def landscape(outline, x, y):
     rank = -int(inside.sum())
     depth -= np.partition(depth.ravel(), rank)[rank]
     crossings = np.zeros_like(inside)
+    protected = np.zeros_like(inside)
     for p in exits(outline):
         mark(crossings, Point(p))
-    return depth, roofs, gaussian_filter(terrain, 2), shore, distance(crossings)
+        # A vehicle disappears in this texel. Keep two more fully opaque
+        # on each side, even where an exit lies directly beside a building.
+        col = int((p[0] - x[0, 0]) // STEP)
+        row = int((p[1] - y[0, 0]) // STEP)
+        protected[row - 2 : row + 3, col - 2 : col + 3] = True
+    return (
+        depth,
+        roofs,
+        gaussian_filter(terrain, 2),
+        shore,
+        distance(crossings),
+        # Feather along the road three times as far as across the narrow
+        # gap between the traffic cut and the tanks.
+        distance_transform_edt(~protected, sampling=(STEP, STEP / 3)),
+    )
 
 
 def noise(u, v):
@@ -175,7 +196,10 @@ def noise(u, v):
 def mist(outline, terrain, bounds):
     left, top, right, bottom = bounds
     x, y = np.meshgrid(np.arange(left, right, STEP), np.arange(top, bottom, STEP))
-    depth, roofs, height, shore, traffic = landscape(outline, x, y)
+    depth, roofs, height, shore, traffic, handoff = landscape(outline, x, y)
+    yard = distance(contains_xy(KRUMBACH, x, y))
+    depth = np.maximum(depth, 780 - yard)
+    roofs = np.minimum(roofs, yard)
     u, v = x / STEP, y / STEP
     broad = noise(u / 34, v / 23)
     detail = noise(u / 16 + 1.35 * broad, v / 10 - 1.2 * broad)
@@ -199,6 +223,11 @@ def mist(outline, terrain, bounds):
     fade = smooth((clearance - 96) / 430) * smooth(
         (traffic + np.minimum(shore, 0) - 144) / 430
     )
+    # Just two samples separate the opaque cut from the tank lids. Widen
+    # that transition towards the fields so the guard has no square edges.
+    feather = 64 + 128 * smooth((yard - 64) / 128)
+    approach = smooth((clearance - 96) / 105) * smooth(handoff / feather)
+    fade = np.maximum(fade, approach * smooth((430 - yard) / 320))
     alpha = 1 - (1 - alpha) * fade
     # Use a simplified inland contour for camera constraints. This follows
     # concave bays and remains independent of the horizon's fine texture.

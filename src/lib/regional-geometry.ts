@@ -5,6 +5,7 @@ import { surveyGutter } from "./map-tile-source";
 // Geometry cells are in native map pixels. The camera always sees the same
 // orthographic projection; only the last rasterization depends on zoom/DPR.
 const cellSize = geometry.span;
+const treeless = new Set(geometry.treeless);
 type Surface = [string, number, string | Path2D, number?];
 type Face = [number[], number[], number[], number, number, number];
 type Crown = [number, number, number, number, number, number, number];
@@ -13,15 +14,15 @@ type Elevations = [number, number, string];
 type Pack = [Surface[], string, string, Face[], Crown[], Elevations, number?];
 type TreeFace = [number[], number[], number[]];
 type MeshRange = { first: number; count: number };
-type TileMesh = { faces?: MeshRange; trees?: MeshRange };
+type TileMesh = { vertices: Float32Array; faces?: MeshRange; trees?: MeshRange };
+type TileLookup = (left: number, top: number, span: number) => TileMesh | undefined;
 type Cell = {
   paths: Surface[];
   pathUnits: number;
   shadows: Path2D;
   light: HTMLCanvasElement;
   dark: HTMLCanvasElement;
-  vertices: Float32Array;
-  mesh: (left: number, top: number, span: number) => TileMesh | undefined;
+  mesh: TileLookup;
   ground: { offset: number; range: number; values: Uint8Array<ArrayBuffer> };
 };
 
@@ -58,24 +59,34 @@ export function touchesTile(bounds: number, x: number, y: number, span: number) 
 }
 
 // A 512px cell covers 16 × 16 finest tiles. Keep just the first and last
-// relevant triangle per tile (2 KiB per populated stream). A contiguous draw
+// relevant triangle per tile (eight bytes per populated stream). A contiguous draw
 // preserves the source order for overlapping faces at equal depth.
-export function meshIndex(vertices: Float32Array, vertexStride = faceStride, firstVertex = 0) {
-  const columns = 16;
-  const step = cellSize / columns;
+export function meshIndex(
+  vertices: Float32Array,
+  vertexStride = faceStride,
+  firstVertex = 0,
+  originX = 0,
+  originY = 0,
+  size = cellSize,
+) {
+  const step = cellSize / 16;
+  const columns = size / step;
   const ranges = new Uint32Array(columns * columns * 2);
   // Cover the whole projected triangle with a pixel of slack at seams.
-  const low = (a: number, b: number, c: number) =>
-    Math.max(0, Math.floor((Math.min(vertices[a], vertices[b], vertices[c]) - 1) / step));
-  const high = (a: number, b: number, c: number) =>
-    Math.min(columns - 1, Math.floor((Math.max(vertices[a], vertices[b], vertices[c]) + 1) / step));
+  const low = (a: number, b: number, c: number, offset: number) =>
+    Math.max(0, Math.floor((Math.min(vertices[a], vertices[b], vertices[c]) - offset - 1) / step));
+  const high = (a: number, b: number, c: number, offset: number) =>
+    Math.min(
+      columns - 1,
+      Math.floor((Math.max(vertices[a], vertices[b], vertices[c]) - offset + 1) / step),
+    );
   for (let a = 0; a < vertices.length; a += vertexStride * 3) {
     const b = a + vertexStride;
     const c = b + vertexStride;
-    const left = low(a, b, c);
-    const top = low(a + 1, b + 1, c + 1);
-    const right = high(a, b, c);
-    const bottom = high(a + 1, b + 1, c + 1);
+    const left = low(a, b, c, originX);
+    const top = low(a + 1, b + 1, c + 1, originY);
+    const right = high(a, b, c, originX);
+    const bottom = high(a + 1, b + 1, c + 1, originY);
     for (let y = top; y <= bottom; y++) {
       for (let x = left; x <= right; x++) {
         const i = (y * columns + x) * 2;
@@ -88,8 +99,8 @@ export function meshIndex(vertices: Float32Array, vertexStride = faceStride, fir
   return (left: number, top: number, span: number) => {
     let first = Infinity;
     let end = 0;
-    for (let y = top / step; y < (top + span) / step; y++) {
-      for (let x = left / step; x < (left + span) / step; x++) {
+    for (let y = (top - originY) / step; y < (top - originY + span) / step; y++) {
+      for (let x = (left - originX) / step; x < (left - originX + span) / step; x++) {
         const i = (y * columns + x) * 2;
         if (!ranges[i + 1]) continue;
         first = Math.min(first, ranges[i]);
@@ -131,13 +142,15 @@ export function decodeSurveyGrid(data: string, differenced: boolean) {
   return grid;
 }
 
-function decodeCell(
-  [paths, shadows, light, faces, trees, [offset, range, values], pathUnits = 1]: Pack,
+function buildMesh(
+  faces: Face[],
+  trees: Crown[],
   models: TreeFace[][],
-): Cell {
-  const treeSizes = models.map((model) =>
-    model.reduce((total, [, indices]) => total + indices.length, 0),
-  );
+  treeSizes: number[],
+  x: number,
+  y: number,
+  size: number,
+): TileLookup {
   const faceVertices = faces.reduce((total, [, indices]) => total + indices.length, 0);
   const crownVertices = trees.reduce((total, tree) => total + treeSizes[tree[6]], 0);
   const split = faceVertices * faceStride;
@@ -164,8 +177,93 @@ function decodeCell(
   // A tree draw starts after the face records, in units of tree vertices.
   // Culling the two ranges separately skips the rest of the buildings
   // when the same tile also contains a tree.
-  const buildings = split ? meshIndex(vertices.subarray(0, split)) : undefined;
-  const canopy = crowns.length ? meshIndex(crowns, treeStride, split / treeStride) : undefined;
+  const buildings = split
+    ? meshIndex(vertices.subarray(0, split), faceStride, 0, x, y, size)
+    : undefined;
+  const canopy = crowns.length
+    ? meshIndex(crowns, treeStride, split / treeStride, x, y, size)
+    : undefined;
+  return (left, top, span) => {
+    const faces = buildings?.(left, top, span);
+    const trees = canopy?.(left, top, span);
+    return faces || trees ? { vertices, faces, trees } : undefined;
+  };
+}
+
+// At close zoom a phone may only see a few of the cell's 256 tiles.
+// Expand vertices on first use, in blocks aligned to the largest mesh tile.
+// Keep the original survey order within each block, including shared edges.
+export function cellMesh(faces: Face[], trees: Crown[], models: TreeFace[][]): TileLookup {
+  const treeSizes = models.map((model) =>
+    model.reduce((total, [, indices]) => total + indices.length, 0),
+  );
+  const words =
+    faces.reduce((n, face) => n + face[1].length * faceStride, 0) +
+    trees.reduce((n, tree) => n + treeSizes[tree[6]] * treeStride, 0);
+  if (words * wordSize < 64 * 1024)
+    return buildMesh(faces, trees, models, treeSizes, 0, 0, cellSize);
+  const columns = 4;
+  const size = cellSize / columns;
+  type Block = { faces: Face[]; trees: Crown[] };
+  const pending: (Block | undefined)[] = [];
+  const ready: TileLookup[] = [];
+  function cover(
+    left: number,
+    top: number,
+    right: number,
+    bottom: number,
+    add: (block: Block) => void,
+  ) {
+    const first = (value: number) => Math.max(0, Math.floor((Math.fround(value) - 1) / size));
+    const last = (value: number) =>
+      Math.min(columns - 1, Math.floor((Math.fround(value) + 1) / size));
+    for (let y = first(top); y <= last(bottom); y++) {
+      for (let x = first(left); x <= last(right); x++) {
+        const index = y * columns + x;
+        pending[index] ??= { faces: [], trees: [] };
+        add(pending[index]);
+      }
+    }
+  }
+  for (const face of faces) {
+    const [points] = face;
+    let left = Infinity,
+      top = Infinity,
+      right = -Infinity,
+      bottom = -Infinity;
+    for (let i = 0; i < points.length; i += 4) {
+      left = Math.min(left, points[i]);
+      top = Math.min(top, points[i + 1]);
+      right = Math.max(right, points[i]);
+      bottom = Math.max(bottom, points[i + 1]);
+    }
+    cover(left, top, right, bottom, (block) => block.faces.push(face));
+  }
+  const [a, b, c, d, scale] = geometry.camera;
+  for (const tree of trees) {
+    // Every template fits [-1, 1] on both horizontal axes and [0, 1] in height.
+    const [x, y, , height, rx, ry] = tree;
+    const dx = scale * (a * rx + b * ry);
+    const dy = scale * c * (b * rx + a * ry);
+    cover(x - dx, y - dy - scale * d * height, x + dx, y + dy, (block) => block.trees.push(tree));
+  }
+  return (left, top, span) => {
+    const x = Math.floor(left / size);
+    const y = Math.floor(top / size);
+    const i = y * columns + x;
+    const block = pending[i];
+    if (block) {
+      ready[i] = buildMesh(block.faces, block.trees, models, treeSizes, x * size, y * size, size);
+      pending[i] = undefined;
+    }
+    return ready[i]?.(left, top, span);
+  };
+}
+
+function decodeCell(
+  [paths, shadows, light, faces, trees, [offset, range, values], pathUnits = 1]: Pack,
+  models: TreeFace[][],
+): Cell {
   // The regional rasterizer adds a signed terrain illumination value per RGB
   // channel. Two tiny interpolated grayscale images reproduce that operation.
   const differenced = pathUnits !== 1;
@@ -191,12 +289,7 @@ function decodeCell(
     shadows: new Path2D(shadows),
     light: lighting(1),
     dark: lighting(-1),
-    vertices,
-    mesh(left, top, span) {
-      const faces = buildings?.(left, top, span);
-      const trees = canopy?.(left, top, span);
-      return faces || trees ? { faces, trees } : undefined;
-    },
+    mesh: cellMesh(faces, trees, models),
     ground: { offset, range, values: decodeSurveyGrid(values, differenced) },
   };
 }
@@ -491,14 +584,11 @@ function configurePainter(
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error("Survey shader unavailable");
   // biome-ignore lint/correctness/useHookAtTopLevel: WebGL program binding.
   gl.useProgram(program);
-  const buffer = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   const point = gl.getAttribLocation(program, "point");
   const material = gl.getAttribLocation(program, "material");
   const color = gl.getAttribLocation(program, "color");
   gl.enableVertexAttribArray(point);
   gl.enableVertexAttribArray(color);
-  gl.vertexAttribPointer(material, 3, gl.FLOAT, false, faceStride * wordSize, 4 * wordSize);
   let activeStride = 0;
   function layout(stride: number) {
     if (activeStride === stride) return;
@@ -507,7 +597,10 @@ function configurePainter(
     // The disabled material attribute defaults to (0,0,0), the untextured
     // surface. Its unused fourth point coordinate has no effect on a tree.
     if (tree) gl.disableVertexAttribArray(material);
-    else gl.enableVertexAttribArray(material);
+    else {
+      gl.enableVertexAttribArray(material);
+      gl.vertexAttribPointer(material, 3, gl.FLOAT, false, bytes, 4 * wordSize);
+    }
     gl.vertexAttribPointer(point, tree ? 3 : 4, gl.FLOAT, false, bytes, 0);
     // Read a full aligned word. The shader consumes only its RGB bytes.
     gl.vertexAttribPointer(color, 4, gl.UNSIGNED_BYTE, false, bytes, bytes - wordSize);
@@ -516,7 +609,33 @@ function configurePainter(
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
   const view = gl.getUniformLocation(program, "view");
+  // Nearest-first tile delivery can alternate between four blocks at a
+  // junction. Rebind the existing buffers instead of uploading on every turn.
+  const buffers = new Map<Float32Array, WebGLBuffer>();
   let previous: Float32Array | undefined;
+  function bind(vertices: Float32Array) {
+    if (vertices === previous) return;
+    let buffer = buffers.get(vertices);
+    if (buffer) {
+      buffers.delete(vertices);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    } else {
+      if (buffers.size === 4) {
+        const oldest = buffers.keys().next().value as Float32Array;
+        buffer = buffers.get(oldest);
+        buffers.delete(oldest);
+      }
+      buffer ??= gl.createBuffer() ?? undefined;
+      if (!buffer) throw Error("Missing geometry buffer");
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+    }
+    buffers.set(vertices, buffer);
+    previous = vertices;
+    // Attribute pointers capture the array buffer bound at setup time.
+    activeStride = 0;
+  }
+  let previousGround: Cell["ground"] | undefined;
   const texture = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, texture);
   for (const param of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
@@ -526,13 +645,13 @@ function configurePainter(
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
   const groundRange = gl.getUniformLocation(program, "groundRange");
   // Prepare both vertex layouts and resolve one pixel while the first
-  // survey cell is in flight. Both uploads are replaced by the first mesh.
-  layout(faceStride);
+  // survey cell is in flight. The tiny scratch upload is evicted first.
   const split = 3 * faceStride;
   const triangles = new Float32Array(split + 3 * treeStride);
   triangles[faceStride] = triangles[2 * faceStride + 1] = 2;
   triangles[split + treeStride] = triangles[split + 2 * treeStride + 1] = 2;
-  gl.bufferData(gl.ARRAY_BUFFER, triangles, gl.STATIC_DRAW);
+  bind(triangles);
+  layout(faceStride);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, 1, 1, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, null);
   gl.uniform4f(view, 0, 0, 1, 1);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -566,11 +685,12 @@ function configurePainter(
     });
   }
   const draw = (cell: Cell, range: TileMesh, x: number, y: number, span: number, side: number) => {
-    const { vertices, ground } = cell;
+    const { vertices } = range;
+    const { ground } = cell;
     if (gl.isContextLost()) throw Error("Survey context lost");
     if (canvas.width !== side || canvas.height !== side) canvas.width = canvas.height = side;
-    if (previous !== vertices) {
-      gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+    bind(vertices);
+    if (previousGround !== ground) {
       gl.texImage2D(
         gl.TEXTURE_2D,
         0,
@@ -583,7 +703,7 @@ function configurePainter(
         ground.values,
       );
       gl.uniform2f(groundRange, ground.offset, ground.range);
-      previous = vertices;
+      previousGround = ground;
     }
     gl.viewport(0, 0, side, side);
     // Approximate the projected pitch of a 1.15 × 1.65 m division in
@@ -644,16 +764,19 @@ export class RegionalGeometry {
   private trees?: Promise<TreeFace[][]>;
 
   private async read(key: string, signal: AbortSignal) {
-    const pack = await unpack<Pack>(key, signal);
-    if (pack[4].length) {
+    const data = unpack<Pack>(key, signal);
+    const needsTrees = !treeless.has(key);
+    if (needsTrees) {
       this.trees ??= unpack<TreeFace[][]>("trees", this.abort.signal).catch((error) => {
         this.trees = undefined;
         throw error;
       });
     }
-    const templates = this.trees ? await this.trees : [];
+    // Let open ground paint independently, even if a neighbour is still
+    // waiting for its crowns or that shared download failed.
+    const [pack, templates] = await Promise.all([data, needsTrees ? this.trees : undefined]);
     signal.throwIfAborted();
-    const cell = decodeCell(pack, templates);
+    const cell = decodeCell(pack, templates ?? []);
     this.cells.set(key, cell);
     if (this.cells.size > 6) this.cells.delete(this.cells.keys().next().value as string);
     return cell;

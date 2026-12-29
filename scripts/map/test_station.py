@@ -7,12 +7,14 @@ import unittest
 from itertools import combinations
 from math import ceil
 
+import cv2
 import numpy as np
 from PIL import Image
+from platform_models import platform_ground
 from regional_traffic import OUT
 from scipy.spatial import cKDTree
 from sources import OSM, ROOT
-from station import TRACKS, track_line
+from station import TRACKS, pack_formations, track_line
 from test_regional_traffic import shipped_poses
 from vehicle_art import DENSITY
 
@@ -43,6 +45,63 @@ def all_sprite_bounds(sheet, cell, frame, density, models):
     bounds = np.asarray(bounds)
     # Allow for pixels introduced by final canvas resampling.
     return bounds[:, 0].min(axis=0) - 1, bounds[:, 1].max(axis=0) + 1
+
+
+class StationMasks(unittest.TestCase):
+    def test_platform_shadow_keeps_clear_ground_and_a_roof_opening(self):
+        cx, cy = 905, 511
+        depth = np.full((1000, 1820), -100, np.float32)
+        depth[
+            cy - 4 * DENSITY : cy + 6 * DENSITY, cx - 7 * DENSITY : cx + 3 * DENSITY
+        ] = 12
+        depth[cy - DENSITY : cy + DENSITY, cx - DENSITY : cx + DENSITY] = 7
+        path = platform_ground(depth, ("ice", False, 254), cx, cy, 7)
+        contours = [
+            np.fromstring(ring[:-1], dtype=np.float32, sep=" ").reshape(-1, 2)
+            for ring in path.split("M")[1:]
+        ]
+
+        def clear(x, y):
+            return sum(cv2.pointPolygonTest(c, (x, y), False) > 0 for c in contours) % 2
+
+        self.assertTrue(clear(0, 0))
+        self.assertTrue(clear(5, 0))
+        self.assertFalse(clear(-5, 0))
+        self.assertFalse(clear(0, 5))
+        self.assertTrue(clear(0, -5))
+
+    def test_only_identical_columns_in_the_same_order_share_storage(self):
+        # Two cuts per heading. The second heading faces the other way but
+        # passes the same platform. The third reverses the order of the cuts.
+        a, b = bytes([1, 2]), bytes([3, 4])
+        variants = [
+            (1, a),
+            (0, b""),
+            (0, a),
+            (1, b),
+            (0, b),
+            (2, b),
+            (2, a),
+            # Same transposed bytes as heading 0, but only one long column.
+            (3, bytes([1, 3, 2, 4])),
+            (4, b""),
+        ]
+        poses = np.zeros((len(variants), 3), dtype="<u2")
+        poses[:, 2] = np.arange(len(variants))
+        raw = gzip.decompress(pack_formations(poses.tobytes(), variants, 5))
+        length = struct.unpack_from("<I", raw)[0]
+        deltas = np.frombuffer(raw, np.uint8, count=length, offset=4).reshape(-1, 6)
+        frames = deltas.cumsum(axis=0, dtype=np.uint8).view("<u2")[:, 2]
+        # Each heading retains its own clear variant followed by its cuts.
+        self.assertEqual(frames.tolist(), [4, 0, 1, 5, 2, 7, 8, 10, 11])
+        self.assertEqual(
+            raw[4 + length :],
+            struct.pack("<HH4B", 2, 0, 1, 3, 2, 4)
+            + struct.pack("<HH", 2, 0)
+            + struct.pack("<HH4B", 2, 2, 3, 1, 4, 2)
+            + struct.pack("<HH4B", 1, 3, 1, 3, 2, 4)
+            + struct.pack("<HH", 0, 4),
+        )
 
 
 class TrackArtwork(unittest.TestCase):

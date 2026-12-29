@@ -2,7 +2,17 @@ import walks from "../data/walks.json";
 import { bindActor } from "./map-actor";
 import { fitWorldPeriod } from "./map-clock";
 import { detailCodes } from "./model-art";
-import { loadSprites, type StreetScene, spritePoint, streetSprite } from "./street-sprites";
+import {
+  copySheetFrame,
+  loadSprites,
+  type StreetScene,
+  spritePoint,
+  streetSprite,
+} from "./street-sprites";
+
+function stride(frame: number) {
+  return frame < walks.firstCut ? frame : walks.cuts[frame - walks.firstCut];
+}
 
 export function walkerTrack(route: (typeof walks.routes)[number], index: number) {
   const preferredPace = [1.12, 1.36, 1.23, 1.42, 1.05][index % 5] / walks.step;
@@ -36,17 +46,26 @@ export async function walkers(
   const modelCode = detailCodes("walker-models.bin", signal, refresh);
   const book = {
     ...base,
+    // Both the preview and the close-up foreground test need the clipped
+    // silhouette, including any visible part of the translucent shadow.
+    paintFrame(ctx: CanvasRenderingContext2D, frame: number) {
+      copySheetFrame(ctx, base, stride(frame));
+      if (frame < walks.firstCut) return;
+      ctx.globalCompositeOperation = "destination-out";
+      copySheetFrame(ctx, base, frame);
+      ctx.globalCompositeOperation = "source-over";
+    },
     model(frame: number) {
-      const code = modelCode(frame);
+      const code = modelCode(stride(frame));
       if (!code) return;
-      const id = Math.abs(code) - 1;
+      const id = code - 1;
       const gait = Math.floor(id / 11);
       return {
         path: `walker-art/${Math.floor(gait / 16)}-${gait % 16}.rgba.webp`,
         column: id % 11,
         columns: 11,
         density: 24,
-        clipped: code < 0,
+        clipped: frame >= walks.firstCut,
       };
     },
   };
@@ -69,6 +88,7 @@ export async function walkers(
     }
   };
   paint.hide = () => {
+    modelCode.hide();
     for (const person of people) person.paint.hide();
   };
   return paint;

@@ -1,4 +1,4 @@
-import { cellSize } from "../data/atlas-residents.json";
+import { cellSize, occupancy } from "../data/atlas-residents.json";
 import {
   baseFrames,
   crops,
@@ -32,6 +32,19 @@ type Cell = { key: string; col: number; row: number; rows: Row[] };
 const folder = "atlas-residents";
 const maxCells = 96;
 const maxActors = 160;
+
+// Only run this conservative test until we have the exact household rows.
+// The same eight-pixel bleed as the actor selection protects figures at the edge.
+function inhabited(left: number, top: number, right: number, bottom: number) {
+  const { span } = occupancy;
+  const rows: Record<number, number[]> = occupancy.rows;
+  const west = Math.floor(left / span);
+  const east = Math.floor(right / span);
+  const south = Math.floor(bottom / span);
+  for (let y = Math.floor(top / span); y <= south; y++)
+    if (rows[y]?.some((x) => west <= x && x <= east)) return true;
+  return false;
+}
 
 // Who notices which train, aircraft, runner or walker, and when on the loop.
 async function residentCues(_name: string, signal: AbortSignal) {
@@ -325,6 +338,11 @@ export async function atlasResidents(
       right = view.right - inset;
     const top = view.top + inset,
       bottom = view.bottom - inset;
+    if (!atlas.entries.get("cells")?.value && !inhabited(left, top, right, bottom)) {
+      if (atlas.entries.size) atlas.select(new Set());
+      updateReport(false);
+      return;
+    }
     const cx = (left + right) / 2,
       cy = (top + bottom) / 2;
     const west = Math.floor(left / cellSize),

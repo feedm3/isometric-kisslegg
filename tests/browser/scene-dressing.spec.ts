@@ -144,6 +144,68 @@ for (const [id, around] of Object.entries(cells)) {
   });
 }
 
+test("the hikers never appear at the map origin while the station story loads", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(new Date(0));
+  const held = Promise.withResolvers<void>();
+  const story = "**/map/encounters/endlich-da/actors.rgba.webp";
+  await page.route(story, async (route) => {
+    await held.promise;
+    await route.continue();
+  });
+  const hikers = page.locator('canvas[data-actor^="scene-dressing/endlich-da/wanderer/"]');
+  const requested = page.waitForRequest(story);
+  try {
+    // Both the unpositioned origin and the actual hikers fit in this view.
+    await page.goto("/?view=600,0,2.5", { waitUntil: "domcontentloaded" });
+    await requested;
+    await expect(hikers).toHaveCount(1);
+    expect(await painted(hikers)).toBe(false);
+    await expect(hikers).toBeHidden();
+  } finally {
+    held.resolve();
+  }
+  await expect.poll(() => painted(hikers)).toBe(true);
+  const box = await hikers.boundingBox();
+  const map = await page.locator(".map-canvas").boundingBox();
+  if (!box || !map) throw Error("Missing hikers or map");
+  expect(box.x).toBeGreaterThan(map.x + map.width / 2 + 350);
+});
+
+test("the paused ice cream scene paints before its stalled companions join", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(new Date(719_990));
+  const held = Promise.withResolvers<void>();
+  const requested = Promise.withResolvers<void>();
+  await page.route(`**${folder}eisnase/actors.pack`, async (route) => {
+    requested.resolve();
+    await held.promise;
+    await route.continue();
+  });
+  const story = page.locator('canvas[data-map-activity="eisnase"]');
+  const companions = page.locator('canvas[data-actor^="scene-dressing/eisnase/"]');
+  try {
+    await page.goto("/#eisnase", { waitUntil: "domcontentloaded" });
+    await requested.promise;
+    await expect.poll(() => painted(story)).toBe(true);
+    await expect(
+      page.locator(`img.scene-decor-tile[src*="${folder}eisnase/ground-close"]`),
+    ).toBeVisible();
+    await expect(companions).toHaveCount(0);
+  } finally {
+    held.resolve();
+  }
+  // No camera move or animation tick should be needed to paint the delayed pack.
+  await expect(companions).toHaveCount(2);
+  for (const name of ["tisch", "tauben"]) {
+    const canvas = page.locator(`canvas[data-actor^="scene-dressing/eisnase/${name}/"]`);
+    await expect.poll(() => painted(canvas)).toBe(true);
+  }
+  await expect(story).toHaveCount(1);
+});
+
 test("a story that fails while its companions load is rebuilt once", async ({ page }) => {
   const site = encounters.find((entry) => entry.id === "ufo-landung");
   if (!site) throw Error("Missing saucer");

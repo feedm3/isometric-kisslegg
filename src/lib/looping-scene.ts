@@ -204,9 +204,13 @@ function actors(
     }
     previousView = view;
   }
+  function invalidate() {
+    previousView = undefined;
+  }
   return Object.assign(draw, {
+    invalidate,
     hide() {
-      previousView = undefined;
+      invalidate();
       for (const actor of troupe) actor.draw.hide();
     },
   });
@@ -369,7 +373,10 @@ function detailGroup(
     loading = controller;
     const group = detail.groups[index];
     // Both scene teardown and a tier change call select() and cancel this request.
-    loadMapTexture(group.art, controller.signal)
+    // A visible base pose is already in place. Let first poses in the
+    // rest of the camera precede the intermediate, high-DPI replacement.
+    const priority = detail === details.at(-1) ? "auto" : "low";
+    loadMapTexture(group.art, controller.signal, priority)
       .then((target) => {
         if (controller.signal.aborted || signal.aborted) return;
         const container = document.createElement("div");
@@ -439,7 +446,7 @@ export function loopingScene<M extends LoopManifest>(
     const baseDecor = decorPath ? mapAsset(decorPath) : "";
     const [base, decor] = await Promise.all([
       loadSprites(manifest, `/map/${name}.bin`, manifest.sheetPath ?? `${name}.rgba.webp`, signal),
-      decorPath ? loadMapTexture(decorPath, signal) : undefined,
+      decorPath ? loadMapTexture(decorPath, signal, "high") : undefined,
     ]);
     signal.throwIfAborted();
     if (decor && decorName && manifest.decor) {
@@ -451,7 +458,14 @@ export function loopingScene<M extends LoopManifest>(
       pane.append(decor);
     }
     const models = manifest.models;
-    const codes = models && detailCodes(`${models.folder}/frames.bin`, signal, refresh);
+    const codes =
+      models &&
+      detailCodes(`${models.folder}/frames.bin`, signal, () => {
+        // The camera can stay still while the model index loads. Give parked
+        // cars and other single poses one chance to replace their base art.
+        plain?.invalidate();
+        refresh();
+      });
     const casts = models && manifest.casts && vehicleCasts(base, manifest.density, manifest.casts);
     const book = {
       ...base,
@@ -495,6 +509,7 @@ export function loopingScene<M extends LoopManifest>(
     function setDecor(src: string) {
       if (!(decor instanceof HTMLImageElement) || decorSource === src) return;
       decorSource = src;
+      decor.fetchPriority = "auto";
       decor.src = src;
     }
     if (decor) decor.onerror = () => setDecor(baseDecor);
@@ -524,6 +539,7 @@ export function loopingScene<M extends LoopManifest>(
     }
     function hide() {
       sheets.cancel();
+      codes?.hide();
       previous = undefined;
       scenery?.hide();
       plain?.hide();

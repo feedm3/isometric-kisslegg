@@ -19,7 +19,8 @@ export function paintTouchBackdrop(
   const sky = getComputedStyle(container).backgroundColor;
   container.prepend(canvas);
   const paintings = [layers.region, layers.town, layers.clouds];
-  const sources = new WeakMap<HTMLImageElement, HTMLImageElement | ImageBitmap | null>();
+  type Artwork = { source: HTMLImageElement | ImageBitmap; decoded: boolean };
+  const sources = new WeakMap<HTMLImageElement, Artwork | null>();
   // A deferred opening still starts in town and needs no extra bitmap.
   const townVisibleAtStart = townPending || map.hasLayer(layers.town);
   let townBitmap: ImageBitmap | undefined;
@@ -50,16 +51,40 @@ export function paintTouchBackdrop(
       }
     }
     if (signal.aborted) return;
+    let decoded = true;
     if (source === image) {
       try {
         await image.decode();
       } catch {
         // A loaded image can still be drawable. Trying decode on every move stalls the map.
+        decoded = false;
       }
     }
     if (signal.aborted) return;
-    sources.set(image, source);
+    sources.set(image, { source, decoded });
     if (map.hasLayer(layer)) paint();
+  }
+
+  function artwork(layer: MapBackdrop) {
+    if (!map.hasLayer(layer)) return;
+    const image = layer.getElement();
+    if (!image?.complete || !image.naturalWidth) return;
+    if (!sources.has(image)) {
+      sources.set(image, null);
+      void prepare(layer, image);
+    }
+    return sources.get(image);
+  }
+
+  function frame(layer: MapBackdrop) {
+    const bounds = layer.getBounds();
+    const nw = map.latLngToContainerPoint(bounds.getNorthWest());
+    const se = map.latLngToContainerPoint(bounds.getSouthEast());
+    return { nw, se };
+  }
+
+  function draw({ source }: Artwork, { nw, se }: ReturnType<typeof frame>) {
+    ctx?.drawImage(source, nw.x, nw.y, se.x - nw.x, se.y - nw.y);
   }
 
   function paint() {
@@ -69,23 +94,27 @@ export function paintTouchBackdrop(
     // keeps its graphics allocation independent of the phone's pixel density.
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, width, height);
-    for (const layer of paintings) {
-      if (!map.hasLayer(layer)) continue;
-      const image = layer.getElement();
-      if (!image?.complete || !image.naturalWidth) continue;
-      if (!sources.has(image)) {
-        sources.set(image, null);
-        void prepare(layer, image);
-      }
-      const source = sources.get(image);
-      if (!source) continue;
-      const bounds = layer.getBounds();
-      const nw = map.latLngToContainerPoint(bounds.getNorthWest());
-      const se = map.latLngToContainerPoint(bounds.getSouthEast());
-      ctx.drawImage(source, nw.x, nw.y, se.x - nw.x, se.y - nw.y);
+    // Keep decoding the region ahead of a pinch. A decoded town overview is
+    // opaque, so skip both layers beneath it when even a one-pixel border is
+    // covered. Follow cameras can put its edges at fractional CSS pixels.
+    const region = artwork(layers.region);
+    const town = artwork(layers.town);
+    const box = town && frame(layers.town);
+    const covered =
+      town?.decoded &&
+      box &&
+      box.nw.x <= -1 &&
+      box.nw.y <= -1 &&
+      box.se.x >= width + 1 &&
+      box.se.y >= height + 1;
+    if (!covered) {
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, width, height);
+      if (region) draw(region, frame(layers.region));
     }
+    if (town && box) draw(town, box);
+    const clouds = artwork(layers.clouds);
+    if (clouds) draw(clouds, frame(layers.clouds));
   }
   map.on("move resize", paint);
   for (const layer of paintings) layer.on("load add remove", paint);

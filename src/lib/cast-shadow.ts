@@ -131,6 +131,8 @@ export type CastShadow = {
   outline: number[][];
   // Whether a roof or crown hides part of this pose.
   clipped?: boolean;
+  // For pre-cut models, the visible ground relative to the same anchor.
+  groundClip?: Path2D;
 };
 
 // Ground footprint joined with its sun-displaced silhouette.
@@ -337,6 +339,10 @@ export function paintShadow(
   y: number,
 ) {
   ctx.save();
+  if (shadow.groundClip) {
+    ctx.setTransform(density, 0, 0, density, x, y);
+    ctx.clip(shadow.groundClip, "evenodd");
+  }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = "destination-over";
   if (density <= shadowRasterDensity && Number.isInteger(x) && Number.isInteger(y)) {

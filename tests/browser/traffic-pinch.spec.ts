@@ -13,6 +13,50 @@ test.use({
 });
 
 const roads = readRoadAssets();
+
+test("a local car leaves and rejoins a retained patch within the same second", async ({ page }) => {
+  const car = witness(
+    roads,
+    (lane) => lane.ref === "L 265" && lane.kind === "car" && !roads.schedules[lane.course].wideView,
+    11419,
+    6644,
+  );
+  const instant = Date.UTC(2026, 0, 1) + Math.round(car.phase * 1000);
+  await page.clock.setFixedTime(new Date(instant));
+  await page.goto(`/?view=${car.x},${car.y},2`);
+  const sprite = page.locator(`[data-vehicle="${car.id}"]`);
+  await expect(sprite).toBeInViewport();
+  const transform = () => sprite.evaluate((node: HTMLElement) => node.style.transform);
+  const initial = await transform();
+  // This patch also carries through traffic. Dropping it would mask a stale
+  // local car in the per-second selection, so check the very same node.
+  const patch = await sprite.evaluateHandle((node) => node.parentElement);
+  const zoom = async (target: number, inward: boolean) => {
+    const name = inward ? "Vergrößern" : "Verkleinern";
+    await page.getByRole("button", { name, exact: true }).tap();
+    await expect(page).toHaveURL(
+      (url) => url.searchParams.get("view")?.endsWith(`,${target}`) === true,
+    );
+  };
+  await zoom(1.5, false);
+  await expect(sprite).toBeInViewport();
+  await zoom(1, false);
+  await expect(sprite).toHaveCount(0);
+  expect(await patch.evaluate((node) => node?.isConnected)).toBe(true);
+  await zoom(1.5, true);
+  await zoom(2, true);
+  await expect(sprite).toBeInViewport();
+  expect(await transform()).toBe(initial);
+
+  // Jump across the loop boundary. The car is now over 3,000 native
+  // pixels west of here. Jumping straight back must restore it too.
+  await page.clock.setFixedTime(new Date(instant + 75_000));
+  await expect(sprite).toHaveCount(0);
+  await page.clock.setFixedTime(new Date(instant));
+  await expect(sprite).toBeInViewport();
+  expect(await transform()).toBe(initial);
+});
+
 for (const [wideView, x, y, from, to, endRadius] of [
   [true, 3292, 1104, 5.5, 3.25, 30],
   [true, 3292, 1104, 3, 0, 18],

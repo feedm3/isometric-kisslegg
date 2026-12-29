@@ -19,11 +19,12 @@ function previewClip([x, y, right, bottom]: number[], tiles: DecorTile[]) {
 }
 
 export function sceneDecor(
-  base: HTMLElement,
+  initialBase: HTMLElement,
   tiles: DecorTile[],
   baseDensity: number,
   translucent = false,
 ) {
+  let base = initialBase;
   const active = new Map<string, HTMLImageElement>();
   const decoded = new WeakSet<HTMLImageElement>();
   const failed = new Set<string>();
@@ -45,6 +46,7 @@ export function sceneDecor(
     img.remove();
   }
   function hide() {
+    if (!active.size && !clip) return;
     for (const img of active.values()) remove(img);
     active.clear();
     clip = "";
@@ -56,7 +58,6 @@ export function sceneDecor(
       hide();
       return;
     }
-    const wanted = new Set<string>();
     const padding = view.padding ?? 0;
     const visible = tiles.filter(
       ({ left, top, width, height }) =>
@@ -65,13 +66,17 @@ export function sceneDecor(
         top <= view.bottom - padding &&
         top + height >= view.top + padding,
     );
-    if (visible.some(({ path }) => failed.has(path))) {
+    const missing = visible.some(({ path }) => !active.has(path));
+    // Panning within the same tile set doesn't change the visibility of
+    // any image. Pending load and decode callbacks still call ready().
+    if (!clip && !missing && active.size === visible.length) return;
+    if (failed.size && visible.some(({ path }) => failed.has(path))) {
       hide();
       return;
     }
     // Keep existing tiles sharp and fill only newly exposed areas from the
     // base. Pending decodes also use this clip when they finish.
-    if (previewBounds && view.deferDetail && visible.some(({ path }) => !active.has(path))) {
+    if (previewBounds && view.deferDetail && missing) {
       if (!clip) {
         clip = previewClip(
           previewBounds,
@@ -82,6 +87,7 @@ export function sceneDecor(
       return;
     }
     clip = "";
+    const wanted = new Set<string>();
     for (const { path, left, top, width, height } of visible) {
       wanted.add(path);
       if (active.has(path)) continue;
@@ -118,6 +124,13 @@ export function sceneDecor(
   }
   return {
     select,
+    replaceBase(image: HTMLElement) {
+      // Tiles can finish decoding before an upgrade of the overview.
+      // Keep those nodes, including any holes in a translucent preview.
+      base.replaceWith(image);
+      base = image;
+      ready();
+    },
     hide() {
       // Retry transient failures only when the scene leaves and re-enters view.
       failed.clear();

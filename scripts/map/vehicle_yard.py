@@ -1,6 +1,5 @@
 """Parked vehicles along Wangener Straße at the Zaisenhofen roundabout."""
 
-import json
 import math
 from functools import cache
 
@@ -10,7 +9,7 @@ from PIL import Image
 from raster import draw_face, stamp_surface
 from regional_scenery import DENSITY, TILE, foot
 from roof_arrays import TRIANGLES
-from scene_tiles import save_tile
+from scene_tiles import save_tile, write_scenery
 from shop_buildings import pv_field
 from sources import ROOT
 from traffic import car
@@ -153,11 +152,9 @@ def build():
     base = base.quantize(224, method=Image.Quantize.FASTOCTREE).convert("RGBA")
     base.putalpha(base.getchannel("A").point(lambda a: 0 if a < 4 else a))
     base.save(out / "base.webp", lossless=True)
-    data = {"bounds": [left, top, right, bottom], "tiles": tiles}
-    (ROOT / "src/data/vehicle-yard.json").write_text(
-        json.dumps(data, separators=(",", ":")) + "\n"
-    )
-    print(len(cars), "cars in", len(tiles), "tiles", data["bounds"])
+    bounds = [left, top, right, bottom]
+    write_scenery(out, bounds, tiles)
+    print(len(cars), "cars in", len(tiles), "tiles", bounds)
 
 
 if __name__ == "__main__":

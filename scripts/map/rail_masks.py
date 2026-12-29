@@ -145,7 +145,7 @@ def section(tile, town, kind, section_id, rail, path, start, station_length):
     raw = bytearray(mapping.tobytes())
     for record in list(records)[2:]:
         raw.extend(record)
-    return gzip.compress(raw, compresslevel=6, mtime=0)
+    return gzip.compress(raw, compresslevel=9, mtime=0)
 
 
 def bake(terrain, objects):

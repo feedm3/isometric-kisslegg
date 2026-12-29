@@ -6,18 +6,19 @@ import { WORLD_LOOP_SECONDS } from "./map-clock";
 import { containsPoint, tileCoverage } from "./map-footprint";
 import { maskedSprites } from "./masked-sprites";
 import { modelPainter } from "./model-art";
+import { restoreRoadPatch } from "./road-patch";
 import { decodeRoadSchedules, type RoadSchedules } from "./road-schedules";
 import { shadowedSprites } from "./shadowed-sprites";
-import { restoreRoadPoses } from "./sprite-poses";
 import { groundOrder, type StreetScene, type View } from "./street-sprites";
 import { streetView } from "./street-view";
 import { type RoadLookup, roadCamera, roadPatchPosition, roadPosition } from "./traffic";
 
-type Patch = [string, number, number, number, number];
+type Patch = [string, number, number, number, number, timetables?: number[]];
 type RoadIndex = {
-  poseColumns?: boolean;
+  packedMasks?: boolean;
   period: number;
   schedule: string;
+  extraSchedules?: string[];
   cell: number;
   headings: number;
   kinds: string[];
@@ -61,12 +62,11 @@ async function unpack(name: string, signal: AbortSignal) {
 }
 
 function decodePatch(buffer: ArrayBuffer, index: RoadIndex) {
-  const data = new DataView(buffer);
-  const bytes = new Uint8Array(buffer);
-  const headerSize = data.getUint32(0, true);
-  const header: Header = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + headerSize)));
-  const start = 4 + headerSize;
-  if (index.poseColumns) restoreRoadPoses(bytes, start, header.poses);
+  const raw = new Uint8Array(buffer);
+  const start = 4 + new DataView(buffer).getUint32(0, true);
+  const header: Header = JSON.parse(new TextDecoder().decode(raw.subarray(4, start)));
+  const bytes = index.packedMasks ? restoreRoadPatch(raw, start, header.poses) : raw;
+  const data = new DataView(bytes.buffer);
   const byCourse = new Map<string, Lane[]>();
   for (const lane of header.routes) {
     const group = byCourse.get(lane.course);
@@ -109,7 +109,7 @@ async function roadPatch(
   name: string,
   atEdge: boolean,
   index: RoadIndex,
-  schedules: RoadSchedules,
+  timetable: Promise<RoadSchedules>,
   lookup: RoadLookup,
   loadCourse: (course: string, signal: AbortSignal) => Promise<RoadLookup>,
   templates: ReturnType<typeof maskedSprites>,
@@ -117,7 +117,10 @@ async function roadPatch(
   signal: AbortSignal,
   early?: Promise<ArrayBuffer>,
 ) {
-  const buffer = await (early ?? unpack(`${name}.pack`, signal));
+  const [buffer, schedules] = await Promise.all([
+    early ?? unpack(`${name}.pack`, signal),
+    timetable,
+  ]);
   signal.throwIfAborted();
   const { header, bytes, start, byCourse, sample, pointAt } = decodePatch(buffer, index);
   const variants: { base: number; mask: number }[] = [];
@@ -174,9 +177,11 @@ async function roadPatch(
         return true;
       },
       (frame) => {
-        const clipped = frame > templates.count;
-        const base = clipped ? variants[frame - 1 - templates.count].base : frame - 1;
-        return { path: `vehicle-art/road-${base}.webp`, clipped };
+        const variant = frame > templates.count ? variants[frame - 1 - templates.count] : undefined;
+        return {
+          path: `vehicle-art/road-${variant?.base ?? frame - 1}.webp`,
+          clipped: variant && { bytes, column: variant.mask, stride: 1 },
+        };
       },
       glaze,
       (ctx, frame) => templates.draw(ctx, variants[frame - 1 - templates.count].base, 0, 0),
@@ -228,11 +233,10 @@ async function roadPatch(
         sprite?.hide();
         sprite = undefined;
       };
-      return (time: number, view: View) => {
-        if (!schedule.wideView && (view.scale ?? 1) < regionalTrafficScale) {
-          hide();
-          return;
-        }
+      function visits(second: number, regional: boolean) {
+        return (regional || schedule.wideView) && position.visits(second, phase);
+      }
+      function draw(time: number, view: View) {
         const pose = position(time, phase);
         const point = pose === undefined ? undefined : sample(sections, pose);
         if (!point) {
@@ -253,15 +257,121 @@ async function roadPatch(
         }
         sprite ??= makeSprite(lane, vehicle, phase);
         sprite.draw(lane, frame, x, y, view);
-      };
+      }
+      return { visits, draw, hide };
     });
   });
+  // Only dispatch cars that could reach this patch during the current world
+  // second. Rebuild directly on a clock jump, or a zoom across the wide-view
+  // boundary, and retire any cars left over from the previous view.
+  const selected: typeof actors = [];
+  let previousSecond: number | undefined;
+  let previousRegional: boolean | undefined;
   return {
     draw(time: number, view: View) {
-      for (const draw of actors) draw(time, view);
+      const second = Math.floor(time);
+      const regional = (view.scale ?? 1) >= regionalTrafficScale;
+      if (previousSecond !== second || previousRegional !== regional) {
+        previousSecond = second;
+        previousRegional = regional;
+        selected.length = 0;
+        for (const actor of actors) {
+          if (actor.visits(second, regional)) selected.push(actor);
+          else actor.hide();
+        }
+      }
+      for (const actor of selected) actor.draw(time, view);
+    },
+    release() {
+      // Only selected vehicles can still own canvases or model retries.
+      for (const actor of selected) actor.hide();
     },
     pointAt,
   };
+}
+
+// A transient failure in one local timetable also holds up through cars
+// sharing the patch. Keep the patch and its follow camera pending for one
+// retry. An online event can bring it forward.
+async function downloadTable(name: string, signal: AbortSignal) {
+  const load = () => unpack(name, signal);
+  const buffer = await load().catch(async () => {
+    signal.throwIfAborted();
+    await new Promise<void>((resolve) => {
+      function resume() {
+        window.clearTimeout(timer);
+        window.removeEventListener("online", resume);
+        signal.removeEventListener("abort", resume);
+        resolve();
+      }
+      const timer = window.setTimeout(resume, 1500);
+      signal.addEventListener("abort", resume);
+      window.addEventListener("online", resume);
+    });
+    signal.throwIfAborted();
+    return load();
+  });
+  return decodeRoadSchedules(new Uint8Array(buffer));
+}
+
+// Timetables outlive individual patches. Nearby stretches share a promise
+// and the follow camera keeps the complete curve across patch boundaries.
+async function roadDownloads(signal: AbortSignal) {
+  const index: RoadIndex = await (await file("index.json", signal)).json();
+  const names = [index.schedule, ...(index.extraSchedules ?? [])];
+  if (
+    index.period !== WORLD_LOOP_SECONDS ||
+    names.some((n) => !/^schedules-[0-9a-f]{12}\.pack$/.test(n))
+  )
+    throw new Error("Road schedules use an invalid asset or clock");
+  const tables = new Map<number, Promise<RoadSchedules>>();
+  function loadTable(id: number) {
+    const cached = tables.get(id);
+    if (cached) return cached;
+    const name = names[id];
+    if (!name) return Promise.reject(new Error("Missing traffic timetable"));
+    const request = downloadTable(name, signal).catch((error) => {
+      tables.delete(id);
+      throw error;
+    });
+    tables.set(id, request);
+    return request;
+  }
+  // The unbundled development survey has one timetable covering the map.
+  const membership = new Map(index.patches.map(([name, , , , , ids]) => [name, ids ?? [0]]));
+  async function timetable(name: string): Promise<RoadSchedules> {
+    const ids = membership.get(name);
+    if (!ids?.length) throw Error("Missing traffic timetable");
+    if (ids.length === 1) return loadTable(ids[0]);
+    return Object.assign({}, ...(await Promise.all(ids.map(loadTable))));
+  }
+
+  // Request the opening patches alongside their timetables. Wait for the
+  // latter as before so the covered backdrop doesn't compete with traffic.
+  const early = new Map<string, Promise<ArrayBuffer>>();
+  const camera = streetView();
+  if (camera) {
+    const regional = (camera.scale ?? 1) >= regionalTrafficScale;
+    const opening = [];
+    for (const [name, l, t, r, b] of index.patches) {
+      if (
+        l > camera.right ||
+        r < camera.left ||
+        t > camera.bottom ||
+        b < camera.top ||
+        !(regional || index.wideViewPatches.includes(name)) ||
+        tileCoverage(l, t, r, b) === "outside"
+      )
+        continue;
+      opening.push(timetable(name));
+      const request = unpack(`${name}.pack`, signal);
+      // The patch that adopts this download reports its failure.
+      request.catch(() => {});
+      early.set(name, request);
+    }
+    await Promise.all(opening);
+  }
+  return { index, early, timetable };
 }
 
 export async function regionalTraffic(
@@ -272,46 +382,7 @@ export async function regionalTraffic(
 ): Promise<StreetScene> {
   const sheet = mapImage();
   sheet.src = mapAsset(`${directory}/vehicles.webp`);
-  const indexRequest = file("index.json", signal).then(
-    (response) => response.json() as Promise<RoadIndex>,
-  );
-  const scheduleRequest = indexRequest.then(async (index) => {
-    if (
-      index.period !== WORLD_LOOP_SECONDS ||
-      !/^schedules-[0-9a-f]{12}\.pack$/.test(index.schedule)
-    ) {
-      throw new Error("Road schedules use an invalid asset or clock");
-    }
-    const buffer = await unpack(index.schedule, signal);
-    return decodeRoadSchedules(new Uint8Array(buffer));
-  });
-  // The index names both the timetable and the road patches. Request the
-  // patches under the opening camera alongside the timetable instead of after it.
-  const early = new Map<string, Promise<ArrayBuffer>>();
-  void indexRequest.then(
-    (index) => {
-      const camera = streetView();
-      if (!camera) return;
-      const regional = (camera.scale ?? 1) >= regionalTrafficScale;
-      for (const [name, l, t, r, b] of index.patches) {
-        if (
-          l > camera.right ||
-          r < camera.left ||
-          t > camera.bottom ||
-          b < camera.top ||
-          !(regional || index.wideViewPatches.includes(name)) ||
-          tileCoverage(l, t, r, b) === "outside"
-        )
-          continue;
-        const request = unpack(`${name}.pack`, signal);
-        // The patch that adopts this download reports its failure.
-        request.catch(() => {});
-        early.set(name, request);
-      }
-    },
-    () => {},
-  );
-  const [index, schedules] = await Promise.all([indexRequest, scheduleRequest, sheet.decode()]);
+  const [{ index, early, timetable }] = await Promise.all([roadDownloads(signal), sheet.decode()]);
   signal.throwIfAborted();
   const count = index.headings * index.kinds.length;
   if (
@@ -326,29 +397,48 @@ export async function regionalTraffic(
     return coverage === "outside" ? [] : [{ name, l, t, r, b, atEdge: coverage === "edge" }];
   });
   const wideViewPatches = new Set(index.wideViewPatches);
-  const loaded = new Map<
-    string,
-    { pointAt?: RoadLookup; node: HTMLDivElement; abort: AbortController; draw?: StreetScene }
-  >();
+  type LoadedPatch = {
+    pointAt?: RoadLookup;
+    node: HTMLDivElement;
+    abort: AbortController;
+    draw?: StreetScene;
+    release?: () => void;
+  };
+  const loaded = new Map<string, LoadedPatch>();
   const failed = new Set<string>();
-  let reportedFailure = false;
+  let retryFailed = false;
   let previous: View | undefined;
+  function dismissFailure(name: string) {
+    if (failed.delete(name) && failed.size === 0) reportFailure(false);
+  }
+  function discard(patch: LoadedPatch) {
+    patch.release?.();
+    patch.abort.abort();
+    patch.node.remove();
+  }
   function clear() {
-    for (const patch of loaded.values()) {
-      patch.abort.abort();
-      patch.node.remove();
-    }
+    for (const patch of loaded.values()) discard(patch);
     loaded.clear();
-    failed.clear();
+    for (const name of failed) dismissFailure(name);
+    retryFailed = false;
     previous = undefined;
   }
   signal.addEventListener("abort", clear, { once: true });
+  window.addEventListener(
+    "online",
+    () => {
+      if (!failed.size) return;
+      retryFailed = true;
+      previous = undefined;
+      refresh();
+    },
+    { signal },
+  );
   function loadPatch(name: string, atEdge: boolean) {
-    if (loaded.has(name) || failed.has(name)) return;
-    const patch = {
+    if (loaded.has(name) || (failed.has(name) && !retryFailed)) return;
+    const patch: LoadedPatch = {
       node: document.createElement("div"),
       abort: new AbortController(),
-      draw: undefined as StreetScene | undefined,
     };
     loaded.set(name, patch);
     pane.append(patch.node);
@@ -357,7 +447,7 @@ export async function regionalTraffic(
       name,
       atEdge,
       index,
-      schedules,
+      timetable(name),
       lookup,
       loadCourse,
       templates,
@@ -368,21 +458,15 @@ export async function regionalTraffic(
       .then((renderer) => {
         if (patch.abort.signal.aborted) return;
         Object.assign(patch, renderer);
-        if (reportedFailure && failed.size === 0) {
-          reportedFailure = false;
-          reportFailure(false);
-        }
+        dismissFailure(name);
         refresh();
       })
       .catch(() => {
         if (patch.abort.signal.aborted) return;
+        if (!failed.size) reportFailure(true);
         failed.add(name);
-        patch.node.remove();
+        discard(patch);
         loaded.delete(name);
-        if (!reportedFailure) {
-          reportedFailure = true;
-          reportFailure(true);
-        }
       });
   }
   // Keep the selected course independent of viewport eviction and the live
@@ -431,16 +515,16 @@ export async function regionalTraffic(
           )
           .map(({ name, atEdge }) => [name, atEdge]),
       );
-      for (const name of failed) if (!wanted.has(name)) failed.delete(name);
+      for (const name of failed) if (!wanted.has(name)) dismissFailure(name);
       for (const [name, patch] of loaded) {
         if (wanted.has(name)) continue;
-        patch.abort.abort();
-        patch.node.remove();
+        discard(patch);
         loaded.delete(name);
       }
       for (const [name, atEdge] of wanted) {
         loadPatch(name, atEdge);
       }
+      retryFailed = false;
       // A patch that returns later reads the HTTP cache like any other.
       early.clear();
     }

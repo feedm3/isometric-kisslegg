@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import drives from "../src/data/resident-drives.json";
-import { residentJourney, venueJourney } from "../src/lib/journey";
+import { errandApproach, residentJourney, venueJourney } from "../src/lib/journey";
 import type { LoopManifest } from "../src/lib/looping-scene";
 import { WORLD_LOOP_SECONDS } from "../src/lib/map-clock";
 import { spritePoses } from "../src/lib/sprite-poses";
@@ -33,6 +33,10 @@ for (const name of [
     const selected = venueJourney(name, car.id);
     const onFoot = venueJourney(name, driver.id);
     if (!selected || !onFoot) throw new Error("Unselectable trip");
+    const approaching = errandApproach(name);
+    // Independent actors, parked vehicles and forecourts need their own
+    // visibility even when the followed car is on the other side of town.
+    expect(!!approaching).toBe(manifest.routes.length === 2 && !manifest.decor);
     for (const other of manifest.routes.filter(
       (r) => r.id.endsWith("-shopper") || r.id.endsWith("-recipient"),
     )) {
@@ -55,6 +59,23 @@ for (const name of [
       last = point;
       const t = (elapsed + driver.phase * driver.period) % driver.period;
       const pose = Math.min(driver.length - 1, Math.round(t * 8));
+      if (approaching) {
+        // Check real sprite coordinates, including the car while the camera
+        // follows the driver on foot. Leave room for an entire shadow cell
+        // at either edge, both now and four seconds before arrival.
+        const pad = manifest.cell / manifest.density;
+        for (const index of [car.offset + pose, driver.offset + pose]) {
+          if (index === driver.offset + pose && frame(index) === blank) continue;
+          for (const edge of [-pad, pad]) {
+            const x = poses.getInt16(index * 6, true) / manifest.positionScale + edge;
+            const y = poses.getInt16(index * 6 + 2, true) / manifest.positionScale + edge;
+            const view = { left: x, right: x + 1, top: y, bottom: y + 1 };
+            const early = (elapsed + WORLD_LOOP_SECONDS - 4) % WORLD_LOOP_SECONDS;
+            if (!approaching(early, view) || !approaching(elapsed, view))
+              throw new Error(`${name} missed pose ${index} at ${elapsed}s`);
+          }
+        }
+      }
       const error = (index: number) =>
         Math.hypot(
           point[0] - poses.getInt16(index * 6, true) / manifest.positionScale,
@@ -84,6 +105,20 @@ for (const name of [
     expect(onFoot.storyAt(lastDrive).actor).toBe(`${name}/actors:${car.id}`);
   });
 }
+
+test("the return trip through the centre follows seeks, pauses and the loop seam", () => {
+  const approach = errandApproach("besorgung-netto");
+  if (!approach) throw Error("Missing errand prefetch");
+  const town = { left: 1800, top: 1000, right: 1950, bottom: 1200 };
+  expect([0, 525, 525, 719.99, 0.01, 525].map((time) => approach(time, town))).toEqual([
+    false,
+    true,
+    true,
+    false,
+    false,
+    true,
+  ]);
+});
 
 test("all nine shopping cameras keep moving between short stops, including across the clock seam", () => {
   const local = drives.find((drive) => drive.id === "einkauf-im-viertel");

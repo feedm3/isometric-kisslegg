@@ -1,7 +1,9 @@
 import { statSync } from "node:fs";
 import { expect, test } from "vitest";
+import { unusedGuidePreviews } from "../scripts/legacy-map-assets.mjs";
 import { sceneShots } from "../scripts/scene-shots.mjs";
 import venues from "../src/data/venues/venue-views.json";
+import { trails } from "../src/lib/discovery-trails";
 import { mapActivities } from "../src/lib/map-activities";
 import { readMapLink } from "../src/lib/map-url";
 import { places } from "../src/lib/places";
@@ -54,10 +56,12 @@ test("all scenes in the complete guide have a capture and three published thumbn
   // Former guide entries keep their capture settings for shared-link checks.
   const captures = [...listed, ...Object.keys(formerGuideEntries)];
   expect(Object.keys(sceneShots).sort()).toEqual(captures.sort());
-  for (const id of listed) {
+  const omitted = unusedGuidePreviews();
+  for (const id of [...listed, ...trails.map((trail) => trail.preview)]) {
     for (const density of [1, 2, 3]) {
       const path = `public/map/guide/${id}-${density}.webp`;
       expect(statSync(path).size, path).toBeGreaterThan(0);
+      expect(omitted.has(`guide/${id}-${density}.webp`), path).toBe(false);
     }
   }
 });

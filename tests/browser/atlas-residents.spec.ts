@@ -75,6 +75,39 @@ test("actual household artwork loads locally across the town, outer village and 
   expect(resources.filter((url) => url.includes("/map/atlas-residents/"))).toEqual([]);
 });
 
+test("the phone's opening view leaves offscreen households unloaded", async ({ page }) => {
+  const rows: string[] = [];
+  page.on("request", (req) => {
+    if (bundle.test(req.url())) rows.push(req.url());
+  });
+  await page.goto("/", { waitUntil: "networkidle" });
+  await expect(page.locator(".leaflet-tile-loaded").first()).toBeVisible();
+  await expect(page.locator(actors)).toHaveCount(0);
+  expect(rows).toEqual([]);
+});
+
+test("the open meadow skips household data until the first visit to a garden", async ({ page }) => {
+  const garden = witness("Kißlegg").point;
+  const meadow = view([995, 9469], 6);
+  const requests: string[] = [];
+  page.on("request", (req) => {
+    if (req.url().includes("/map/atlas-residents/")) requests.push(req.url());
+  });
+  await page.goto(meadow, { waitUntil: "networkidle" });
+  await expect(page.locator("canvas.regional-detail").first()).toBeVisible();
+  expect(requests).toEqual([]);
+  await page.evaluate(
+    ([near, far]) => {
+      history.pushState(history.state, "", near);
+      history.pushState(history.state, "", far);
+    },
+    [view(garden), meadow],
+  );
+  await page.goBack();
+  await visibleArt(page, garden);
+  expect(requests.filter((url) => bundle.test(url))).toHaveLength(1);
+});
+
 test("returning through browser history unloads distant houses in the same map", async ({
   page,
 }) => {

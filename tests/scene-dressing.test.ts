@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import loops from "../src/data/encounter-loops.json";
 import encounters from "../src/data/encounters.json";
 import dressing from "../src/data/scene-dressing.json";
@@ -16,6 +16,10 @@ const activities = mapActivities(sceneBounds);
 const cells: Record<string, Record<string, LoopManifest>> = dressing;
 const stories: Record<string, LoopManifest> = loops;
 const dressed = Object.keys(cells);
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 test("companion cells never become scenes of their own in the dice or the guide", () => {
   const names = new Set(
@@ -111,6 +115,110 @@ test("a companion cell that fails to load leaves the story and the other cells r
   expect(result.active?.()).toBe(others.length > 0);
   result.hide?.();
   expect(hidden).toEqual(painted);
+});
+
+function delayedMarket() {
+  const frames = new Map<number, () => void>();
+  let serial = 0;
+  vi.stubGlobal("requestAnimationFrame", (paint: () => void) => {
+    const id = ++serial;
+    frames.set(id, () => {
+      frames.delete(id);
+      paint();
+    });
+    return id;
+  });
+  vi.stubGlobal("cancelAnimationFrame", (id: number) => frames.delete(id));
+  const controller = new AbortController();
+  const refresh = vi.fn();
+  const log: string[] = [];
+  const actor = (name: string, active = false): StreetScene =>
+    Object.assign((seconds: number) => void log.push(`${name}@${seconds}`), {
+      active: () => active,
+      hide: () => void log.push(`hide ${name}`),
+    });
+  const pending = Object.fromEntries(
+    Object.keys(cells["apfel-im-hut"]).map((name) => [name, Promise.withResolvers<StreetScene>()]),
+  );
+  const load = (story = Promise.resolve(actor("story"))) =>
+    dressedScene(
+      "apfel-im-hut",
+      story,
+      (_manifest, path) => () => pending[path.split("/")[2]].promise,
+      {} as HTMLElement,
+      controller.signal,
+      refresh,
+    );
+  async function arrive(name: string) {
+    pending[name].resolve(actor(name, name === "musik"));
+    await pending[name].promise;
+  }
+  return { load, arrive, controller, frames, refresh, log };
+}
+
+const view = { left: 0, top: 0, right: 4096, bottom: 3072 };
+
+test("the market paints without its stalls and adds a late batch in scene order", async () => {
+  const { load, arrive, frames, refresh, log } = delayedMarket();
+  const market = await load();
+  expect(market.unloadable).toBe(true);
+  market(719.99, view);
+  expect(log).toEqual(["story@719.99"]);
+  expect(market.active?.()).toBe(false);
+  await arrive("musik");
+  await arrive("baecker");
+  expect(frames.size).toBe(1);
+  expect(market.active?.()).toBe(true);
+  expect(refresh).not.toHaveBeenCalled();
+  for (const paint of frames.values()) paint();
+  expect(refresh).toHaveBeenCalledTimes(1);
+  // The map owns the clock. Never replay the time at which the request started.
+  market(0.01, view);
+  expect(log.slice(1)).toEqual(["story@0.01", "baecker@0.01", "musik@0.01"]);
+});
+
+test("a tick or hide consumes the pending frame and a hidden arrival joins on return", async () => {
+  const { load, arrive, controller, frames, log } = delayedMarket();
+  const market = await load();
+  market(12, view);
+  await arrive("wurst");
+  market(12, view);
+  expect(frames.size).toBe(0);
+  await arrive("hutstand");
+  expect(frames.size).toBe(1);
+  market.hide?.();
+  expect(frames.size).toBe(0);
+  expect(log.slice(-3)).toEqual(["hide story", "hide hutstand", "hide wurst"]);
+  await arrive("gemuese");
+  expect(frames.size).toBe(0);
+  market(12, view);
+  expect(log.slice(-4)).toEqual(["story@12", "hutstand@12", "gemuese@12", "wurst@12"]);
+  await arrive("baecker");
+  expect(frames.size).toBe(1);
+  controller.abort();
+  await arrive("musik");
+  expect(frames.size).toBe(0);
+  expect(market.active?.()).toBe(false);
+});
+
+test("a failed story rejects without waiting for its companions", async () => {
+  const { load, arrive, frames, refresh } = delayedMarket();
+  await expect(load(Promise.reject(Error("missing story")))).rejects.toThrow("missing story");
+  await arrive("musik");
+  expect(frames.size).toBe(0);
+  expect(refresh).not.toHaveBeenCalled();
+});
+
+test("cells that decode before the story cannot revive an aborted visit", async () => {
+  const { load, arrive, controller, frames, refresh } = delayedMarket();
+  const story = Promise.withResolvers<StreetScene>();
+  const market = load(story.promise);
+  await arrive("musik");
+  expect(frames.size).toBe(0);
+  controller.abort();
+  story.resolve(() => {});
+  await expect(market).rejects.toMatchObject({ name: "AbortError" });
+  expect(refresh).not.toHaveBeenCalled();
 });
 
 test("a phone steps back until the dressing fits, a wide screen keeps the close view", () => {

@@ -38,7 +38,18 @@ loops of the cells.
 In the browser, [scene-dressing.ts](../src/lib/scene-dressing.ts) paints
 the cells into the story's pane. Only the story appears in the guide or
 dice results and has its own link. Picking a moving cell shows the story's
-title. The story keeps running if a cell fails to load.
+title. The map imports the story and companion manifests in parallel.
+It still needs both modules to register a dressed scene. First paint
+waits for the story sheet and any ground layer. The optional companion
+images load independently. A sheet that arrives early stays hidden until
+the renderer places the cell at its ground anchor.
+Each ready cell joins in manifest order at the
+map's current time, even while the clock is paused. Several sheets decoded
+in the same frame share a redraw. A normal tick or hiding the scene
+cancels that redraw. A missing companion leaves the other actors visible.
+If the story fails, the map cancels the entire attempt before retrying.
+The [browser check](../tests/browser/scene-dressing.spec.ts) holds back
+the ice-cream terrace's actor pack until the story and ground are visible.
 
 ## Budgets
 
@@ -452,7 +463,8 @@ in the review set.
 [station_dressing.py](../scripts/map/station_dressing.py) keeps the family
 reunion by the station. Travellers at (26, −15) wave when the child is
 lifted. A dog looks up. Two walkers at (43, −24) consult a folding map.
-The old beer garden polygon is used only to check the forecourt extent.
+The [Gleis Neun](inn-details.md#fitting-the-buildings) beer garden polygon
+also serves as a check on the forecourt extent.
 The luggage measures 1.92 by 3.42 px including wheels and handle, about
 0.5 m wide and a little over half a standing figure high.
 

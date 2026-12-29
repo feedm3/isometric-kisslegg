@@ -14,6 +14,7 @@ type Index = {
   maskBytes: number[];
   models: string[];
   platformModels?: Record<string, string>;
+  platformGround?: Record<string, string>;
   frame: { left: number; top: number; width: number; height: number };
   routes: { offset: number; length: number }[];
   decor: {
@@ -49,6 +50,38 @@ export type StationHandoff = {
   preview?: (ctx: CanvasRenderingContext2D, route: number, distance: number) => void;
   refreshRailway?: () => void;
 };
+
+// A heading stores its number of cuts and the heading that owns the matrix.
+// Only the owner writes the bytes, one row across all cuts at a time.
+export function stationVariants(bytes: Uint8Array, sizes: number[]) {
+  const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const matrices: Uint8Array[] = [];
+  const variants: { base: number; mask?: Uint8Array; column: number; stride: number }[] = [];
+  let cursor = 0;
+  for (const [base, size] of sizes.entries()) {
+    if (cursor + 4 > bytes.length) throw new Error("Missing train mask header");
+    const count = header.getUint16(cursor, true);
+    const owner = header.getUint16(cursor + 2, true);
+    cursor += 4;
+    if (!Number.isSafeInteger(size) || size <= 0 || variants.length + count > 65535)
+      throw new Error("Invalid train mask dimensions");
+    const length = count * size;
+    if (owner === base) {
+      if (cursor + length > bytes.length) throw new Error("Incomplete train masks");
+      matrices[base] = bytes.subarray(cursor, cursor + length);
+      cursor += length;
+    }
+    const mask = matrices[owner];
+    if (!mask || sizes[owner] !== size || mask.length !== length)
+      throw new Error("Invalid train mask reference");
+    // Sharing cuts never changes which carriage or shadow is painted.
+    variants.push({ base, column: 0, stride: 1 });
+    for (let column = 0; column < count; column++)
+      variants.push({ base, mask, column, stride: count });
+  }
+  if (cursor !== bytes.length) throw new Error("Unexpected train mask data");
+  return variants;
+}
 
 export async function stationTrains(
   pane: HTMLElement,
@@ -95,20 +128,7 @@ export async function stationTrains(
     frame.height,
     index.maskBytes.length,
   );
-  const variants: { base: number; mask?: Uint8Array; column: number; stride: number }[] = [];
-  let cursor = 4 + poses;
-  for (const [base, size] of index.maskBytes.entries()) {
-    const count = header.getUint16(cursor, true);
-    cursor += 2;
-    variants.push({ base, column: 0, stride: 1 });
-    const length = count * size;
-    if (cursor + length > raw.byteLength) throw new Error("Incomplete train masks");
-    const mask = bytes.subarray(cursor, cursor + length);
-    for (let column = 0; column < count; column++)
-      variants.push({ base, mask, column, stride: count });
-    cursor += length;
-  }
-  if (cursor !== raw.byteLength) throw new Error("Unexpected train mask data");
+  const variants = stationVariants(bytes.subarray(4 + poses), index.maskBytes);
   // Model names read "ice-1-126": formation, cab car or coach, heading.
   const shadows = index.models.map((name): [CastShadow, CastShadow] | undefined => {
     const [kind, cab, heading] = name.split("-");
@@ -118,6 +138,7 @@ export async function stationTrains(
     const cast = coachShadow(length, Number(heading), true, cab !== "1");
     return [cast, { ...cast, clipped: true }];
   });
+  const platformShadows = new Map<number, CastShadow>();
   // The cast includes the footprint of this heading. Allow for the nose,
   // antialiasing and the full height of the roof above the ground anchor.
   const bounds = shadows.map((pair) => pair && shadowBounds(pair[0]));
@@ -132,9 +153,19 @@ export async function stationTrains(
         !box || nearScreen(view, x + box.left - 2, y - roof, x + box.right + 2, y + box.bottom + 2)
       );
     },
-    shadow(i: number) {
+    shadow(i: number, pose: number) {
       const { base, mask } = variants[i];
-      return shadows[base]?.[mask ? 1 : 0];
+      const cast = shadows[base]?.[mask ? 1 : 0];
+      // Dwell models already have the fine roof cut in their artwork.
+      // Clip only their shadow, leaving the shared moving heading intact.
+      const ground = index.platformGround?.[pose];
+      if (!cast || ground === undefined) return cast;
+      let stopped = platformShadows.get(pose);
+      if (!stopped) {
+        stopped = { ...cast, groundClip: new Path2D(ground) };
+        platformShadows.set(pose, stopped);
+      }
+      return stopped;
     },
     cleanFrame(ctx: CanvasRenderingContext2D, i: number) {
       templates.draw(ctx, variants[i].base, frame.left, frame.top);
@@ -142,10 +173,10 @@ export async function stationTrains(
     model(i: number, pose: number) {
       const stopped = index.platformModels?.[pose];
       if (stopped) return { path: `station/${stopped}`, trimBelowShadow: true };
-      const { base, mask } = variants[i];
+      const { base, mask, column, stride } = variants[i];
       return {
         path: `vehicle-art/${index.models[base]}.webp`,
-        clipped: !!mask,
+        clipped: mask && { bytes: mask, column, stride },
         trimBelowShadow: true,
       };
     },

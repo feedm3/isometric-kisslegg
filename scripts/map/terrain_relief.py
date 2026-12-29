@@ -47,6 +47,11 @@ def relief_material(rgb):
         (ROADS["track-grass"], 8),
         (ROADS["dry-grass"], 8),
         (ROADS["island-grass"], 3),
+        # Keep small planted marks level with their adjoining paving.
+        (SITES["court-planting"], 3),
+        (SITES["anna-hedge"], 3),
+        (SITES["anna-foliage"], 3),
+        (SITES["anna-flower"], 3),
         (SITES["bay-divider"], 3),
     ):
         diff = np.subtract(rgb, ImageColor.getrgb(colour), dtype=np.int16)

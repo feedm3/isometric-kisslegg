@@ -1,7 +1,32 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { bundleMember, bundlePart, deliveryGroup } from "../src/lib/map-bundle.ts";
+import { bundleMember, bundlePart, deliveryGroup, surveyPair } from "../src/lib/map-bundle.ts";
+
+// Each baker keeps self-contained output. Share a whole family of model
+// images only if every heading has a byte-identical counterpart. A new
+// outfit or a change to just one cab automatically restores separate files.
+export function sharedModels() {
+  const aliases = [];
+  const omitted = new Set();
+  for (const [from, to] of [
+    ["zellersee-runde/models/", "burgermoos/models/"],
+    ["wiesengaenger/models/", "burgermoos/models/"],
+    ["vehicle-art/bodo-0-", "vehicle-art/bodo-1-"],
+  ]) {
+    const folder = from.slice(0, from.lastIndexOf("/") + 1);
+    const images = readdirSync(join("public/map", folder))
+      .map((file) => folder + file)
+      .filter((path) => path.startsWith(from) && path.endsWith(".webp"));
+    if (!images.length || !images.every((path) => {
+      const target = join("public/map", to + path.slice(from.length));
+      return existsSync(target) && readFileSync(target).equals(readFileSync(join("public/map", path)));
+    })) continue;
+    aliases.push([from, to]);
+    for (const path of images) omitted.add(path);
+  }
+  return { aliases, omitted };
+}
 
 export function packMembers(parts) {
   const header = Buffer.alloc(16);
@@ -13,11 +38,29 @@ export function packMembers(parts) {
   return Buffer.concat([header, ...parts.filter(Boolean)]);
 }
 
+// A zoom-six bitmap fills four grid squares. A phone is less likely to need
+// both halves of a pair there. Keep its extra download below six KiB.
+export function selectPairs(tiles, size) {
+  const masks = {};
+  for (const tile of tiles) {
+    const pair = surveyPair(tile);
+    if (!pair || pair.slot !== 0) continue;
+    const next = tile.replace(/-?\d+\.webp$/, (y) => `${Number.parseInt(y, 10) + 1}.webp`);
+    const limit = /^(region\/3|inspection-region\/5)\//.test(tile) ? 10240 : 6144;
+    if (tiles.has(next) && size(tile) <= limit && size(next) <= limit) {
+      const columns = (masks[pair.key] ??= {});
+      columns[pair.column] = (columns[pair.column] ?? 0) | pair.bit;
+    }
+  }
+  return masks;
+}
+
 export function prepareBundles(tiles, opening) {
   const members = new Set();
   const bundles = new Map();
+  const pairs = selectPairs(tiles, (path) => statSync(join("public/map", path)).size);
   function add(path) {
-    const member = bundleMember(path);
+    const member = bundleMember(path, pairs);
     if (!member) return;
     if (path.startsWith(`${opening}/`)) throw Error("The opening map needs individual tiles");
     members.add(path);
@@ -48,10 +91,10 @@ export function prepareBundles(tiles, opening) {
     fingerprint(path, bytes);
     files.set(path, bytes);
   }
-  // A rural viewport often needs only one cell. Give those files smaller
-  // cache groups without making visitors download neighbouring cells.
-  const geometry = [...tiles].filter((path) => path.startsWith("regional-geometry/")).sort();
-  for (const path of geometry) {
+  // Fingerprint only the reachable, individually served members of each
+  // strip. The raw survey in public/ also contains hidden and off-map tiles.
+  const singles = [...tiles].filter((path) => !members.has(path) && deliveryGroup(path)).sort();
+  for (const path of singles) {
     fingerprint(path, readFileSync(join("public/map", path)));
   }
   const versions = Object.fromEntries(
@@ -64,9 +107,10 @@ export function prepareBundles(tiles, opening) {
   }
   return {
     members,
+    pairs,
     versions,
     publish() {
-      for (const path of geometry) {
+      for (const path of singles) {
         renameSync(join("out/map", path), destination(path));
       }
       for (const [path, bytes] of files) {

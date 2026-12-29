@@ -6,11 +6,14 @@ import math
 import re
 from functools import cache
 
+import anna_grounds
 import band_hall
+import churchyard
 import community_house
 import farm_bays
 import festival_hall
 import ground_surfaces
+import inn_details
 import kinderhaus_garden
 import numpy as np
 import sports_club
@@ -57,6 +60,8 @@ COLORS = {
     "play-sand": "#e7cda5",
     "hall-apron": "#c7c3b7",
     "apron-joint": "#a9a59b",
+    "court-planting": "#a7b882",
+    **anna_grounds.COLORS,
 }
 
 
@@ -318,8 +323,11 @@ def surfaces():
         courts(),
         tennis_park(),
         band_hall.surfaces(),
+        anna_grounds.surfaces(),
+        churchyard.surfaces(),
         community_house.surfaces(),
         festival_hall.surfaces(),
+        inn_details.surfaces(),
         sports_club.surfaces(),
         town_hall.surfaces(),
         kinderhaus_garden.surfaces(),

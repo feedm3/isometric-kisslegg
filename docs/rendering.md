@@ -15,6 +15,9 @@ python3.13 -m venv .venv
 .venv/bin/python scripts/map/vector_region.py
 ```
 
+After rebuilding the affected actors and discoveries described below, refresh
+the mist and camera contour with `.venv/bin/python scripts/map/footprint.py`.
+
 On first use the town generator downloads three LGL ZIP files into
 `.cache/sources/`. The regional generator covers 41 survey tiles (123 archives,
 about 1 GB including the central tile) and verifies each against
@@ -58,6 +61,15 @@ over open land and adjusts the enclosed area to match the survey. Low ground
 takes denser mist. The tile cut and road and rail exits stay opaque. The
 simplified inland contour limits the camera while the mist texture stays
 anchored to the map. Only close views load the small repeating detail layer.
+
+The Krumbach bottling hall uses the existing terrain apron. The projected
+yard extends the navigable contour westwards. Keep the two-texel fade to
+the tanks narrow and feather the mist three times as far along the road.
+Widen the fade towards the fields so the opaque five-by-five texel area
+around each L 330 exit blends into the bank of mist.
+Keep the survey outline, journey handoffs and terrain polygon in place.
+The [yard checks](../scripts/map/test_industry_details.py) and
+[edge checks](../scripts/map/test_footprint.py) cover both sides of the fade.
 
 After changing the curve, run `.venv/bin/python scripts/map/vector_region.py --publish`
 to select the covered geometry cells, then `.venv/bin/python scripts/map/railway.py`
@@ -240,8 +252,12 @@ detail and cloud edge in the exported atlas.
    metre along the screen's horizontal axis.
 2. **Landscape.** Build the ground from mapped polygons and ways, sample the
    1 m terrain, and rasterize LoD2 roof and wall polygons. Place the same
-   reconciled tree crowns in the town and regional survey. The steeple cap
-   and façade patterns are illustrated.
+   reconciled tree crowns in the town and regional survey. The
+   [church](parish-church.md), [inns](inn-details.md) and
+   [workplaces](industry-details.md) share their fitted details across the
+   depth raster, inspection tiles and regional mesh. Register additions in
+   `landscape.ADDITIONS` and complete replacements in `landscape.CIVIC`.
+   Include projections in the bounds and shadow surfaces in the model.
 3. **Visibility.** For each triangle sample, interpolate world height. At a
    fixed screen pixel, greater height lies closer along the orthographic
    viewing ray. Keep the highest sample as well as its colour. Project cars
@@ -296,6 +312,32 @@ geometry pack use these models. Colours, silhouettes and trunk positions
 under canopy centres are illustrated. Named genera require individual
 evidence. Crown detection and foliage change with survey date, canopy
 overlap and image quality.
+
+Three large crowns overhang a stream. The blue strip follows an ATKIS
+centreline and width class. LGL DOP20 colour and infrared imagery and
+the 2025 nDOM1 heights show foliage above the channel. The foliage hides
+the actual roots. For these three trees, [BANK_ROOTS](../scripts/map/tree_scene.py)
+places the trunk on rising ground within the crown footprint. DGM1 and
+the finer DGM025 both show a bank there. The positions are illustrative.
+Other narrow detections over water can be overhanging branches with no
+clear grounding point inside the estimated crown.
+
+| Map centre | Crown evidence | Illustrated foot in local metres (east, north) | DGM1 / DGM025 height above 640 m | Projected foot width at zoom 3 / 6 |
+| --- | --- | --- | --- | --- |
+| `2328,1500` | HeiGIT 15766356 | 73.13, −17.20 | 2.51 / 2.60 m | 3.6 / 28.6 px |
+| `1033,1533` | HeiGIT 15692637 | −247.00, 111.60 | 2.34 / 2.42 m | 7.2 / 57.8 px |
+| `1091,1581` | nDOM1 peak | −240.23, 85.26 | 2.31 / 2.36 m | 2.7 / 21.3 px |
+
+These widths span the four projected bottom corners before the bank
+hides them. The trunks keep the atlas's exaggerated thickness for
+legibility. A 1.8 m upright walker spans 5.4 / 43.1 px at the same zooms.
+The three canopies retain their original height and spread. Only the
+bottom corners move, extending 0.5 m below the DGM1 height at the trunk
+centre to meet the slope. The regional geometry packs store these trees
+as individual faces so the other trees can share their usual templates.
+[Tree tests](../scripts/map/test_tree_scene.py) check the published faces
+against the original crowns and local bank slopes, then sample trunk and
+water separately in the base and close views.
 
 The committed `data/tree-inventory.json.gz` and
 `data/tree-vegetation.json.gz` are sufficient to rebuild the tree survey
@@ -354,7 +396,19 @@ The exported home page preloads the single tile under the camera centre before
 the stylesheet arrives. Once layout is known, the static HTML paints the visible
 patch in its usual order. Leaflet reuses the same versioned WebPs. The export
 gives the scripts needed for interaction high priority while leaving scene
-imports on demand. Shared links skip both the preload and the opening patch. From
+imports on demand. It reorders only matching async Next.js script tags in
+the head. Chunks up to 16 KiB go first, smallest first, so the centre tile
+and stylesheet initially share bandwidth with short transfers. The remaining
+chunks are requested largest first to overlap transfers on connection-limited clients.
+Keep the bootstrap preload, styles and inline configuration in their slots.
+
+A scene gives the sheet for its first pose and its base decor high priority,
+including when they come from a pack. Once a figure is visible, intermediate
+resolution upgrades have low priority. The final density selected by a close
+view has normal priority. A shared download keeps the priority of its first
+consumer.
+
+Shared links skip both the centre tile preload and the opening patch. From
 zoom 3, the half-tile drag margin starts on map contact or keyboard interaction.
 Regional overviews warm their margin once visible tiles have loaded.
 
@@ -418,6 +472,21 @@ placement. Relief tapers out before the town-to-region blend. The
 regional inspection tiles, geometry packs and ordinary town zooms
 use DGM1.
 
+All town scales use [the same ground projection](../scripts/map/town_ground.py).
+Four height estimates normally locate each ray on DGM1. At the Kirchweg
+they can alternate between the upper terrace and the foot of the slope.
+On the opposite grade they can converge too slowly. If projecting the
+result back to the screen misses by more than an eighth of a native
+pixel, refine that ray by bisection. Blend in the correction up to a
+quarter pixel of error.
+
+A bank steeper than the camera ray can hide a road even when the four
+estimates agree on the road's elevation. Mark the projected bounds of
+those DGM1 cells and always select the nearest crossing there. A ray can
+cut the same bilinear patch twice, so test its interior peak as well as
+the edges. The painter uses that intersection for both the paving and the
+depth that clips the steps and passing actors.
+
 Run `.venv/bin/python scripts/map/inspection_tiles.py` to rebuild the
 town imagery. It checks the LGL archive against
 `data/dgm025-sources.json` and mosaics its heights in the ignored source
@@ -465,7 +534,8 @@ While the first survey cell downloads, the painter draws one triangle per
 vertex layout to a one-pixel WebGL canvas and copies that pixel to a
 scratch texture. This prepares the shader and antialiasing even when
 the map opens on grass.
-The first visible mesh replaces both uploads and clears the resized canvas.
+The first visible mesh replaces the scratch texture and clears the resized
+canvas. The small vertex buffer is the first evicted when the cache fills.
 Draw and copy must happen in the same turn because WebGL can discard the
 scratch buffer between frames.
 
@@ -490,15 +560,30 @@ The painter constructs a `Path2D` on first use in an overlapping tile.
 Packs without indices still paint the entire layer. No per-frame path
 checks or extra requests are needed.
 
-Each populated 512-pixel cell uses one vertex buffer. Faces come first,
+Small cells share one vertex array. At 64 KiB of expanded geometry,
+divide the 512-pixel cell into 4 × 4 blocks of 128 native pixels. This is
+the largest mesh tile, so every view from level 4 up uses a single block
+per tile. Keep a face in every block touched by its projected bounds plus
+one pixel. Project a box containing the whole measured crown, including
+the height above the trunk. The shared templates stay inside ±1 on the
+two horizontal axes and 0 to 1 in height. Preserve the survey order
+throughout. Expand each block only on first use, then release its source
+lists. A full traversal can duplicate geometry at block boundaries. Most
+close views use a fraction of a cell. Four reusable WebGL buffers cover
+the common case where tiles arrive in alternating order at a junction.
+Keep the ground texture across block changes within a cell. Rebind the
+vertex attributes whenever the buffer changes.
+
+Each populated block has a single vertex array. Faces come first,
 with seven floats for position, surface coordinate and material, then
 three RGB bytes and a padding byte (32 bytes total). Trees need only
 three position floats and the same colour word (16 bytes total). Both
 layouts read the bytes directly without normalisation. On tree draws the
 disabled material attribute supplies the default zero surface code.
 
-Index the two ranges separately for the 16 × 16 finest tiles. Each index
-uses 2 KiB, so cells with both buildings and trees need 4 KiB. Include
+Index the two ranges separately at the finest tile size of 32 native
+pixels. Each index takes eight bytes per tile, or 128 bytes per 128-pixel
+block and 2 KiB for a whole unpartitioned cell. Include
 every tile touched by a triangle's projected bounding box plus one native
 pixel of clearance. Coarser tiles take the union within each range. Draw
 faces before trees, preserving source order for equal-depth triangles.
@@ -603,7 +688,8 @@ preference. [Municipal bike park](https://www.kisslegg.de/buerger/freizeit-kultu
 · [LGL orthophotos](https://www.lgl-bw.de/Produkte/Geodatendienste/Luftbildprodukte/)
 
 The Friedhof St. Anna guide entry is anchored inside the mapped cemetery
-boundary. The main visible paths are traced from DOP20 (EPSG:25832, 565435, 5293310 to 565635, 5293520), with no individual grave locations recorded. [Cemetery boundary](https://www.openstreetmap.org/way/41708539)
+boundary. The [chapel and grounds](parish-church.md#st-anna) share the
+survey layers, including the masonry wall and ornamental planting. The main visible paths are traced from DOP20 (EPSG:25832, 565435, 5293310 to 565635, 5293520), with no individual grave locations recorded. [Cemetery boundary](https://www.openstreetmap.org/way/41708539)
 · [Municipal cemetery information](https://www.kisslegg.de/buerger/leben-wohnen/friedhof)
 
 ## Cycling school
@@ -640,10 +726,15 @@ tile pyramid and fresh masks for every pose.
 The committed road packs and the development server keep the baker's
 six-byte poses. During export, `scripts/road-packs.mjs` groups the same
 byte of every pose into a column and stores the changes modulo 256 within
-that column. The header and all following occlusion masks stay intact.
-The exporter gzips each patch, decodes it through the runtime reader and
-compares the entire result byte for byte with the original. Only the
-exported index declares `poseColumns: true`. The immutable `road-life`
+that column. The patch header stays intact. The columns are followed by a
+little-endian uint32 original patch size and the mask table's run lengths.
+Read all bits from low to high within each byte, including heading numbers
+and padding. A count of 255 continues the current run. Shorter counts
+alternate between zeros and ones, starting with zeros. The reader writes
+the poses and masks directly into one buffer. The exporter gzips each patch,
+decodes it through the runtime reader and compares the entire result byte
+for byte with the original. Only the exported index declares
+`packedMasks: true`. The immutable `road-life`
 URL fingerprints the bytes actually served, including that index.
 
 The same export keeps one copy of each identical road speed curve.
@@ -701,10 +792,21 @@ town height/depth cache, run `.venv/bin/python scripts/map/schoolyard.py`.
 
 The regional raster and close-up geometry use the same fields, lines and
 goals from `ground_marks.PITCHES`. The raster bake includes every 512-pixel
-block touched by the grounds or goal frames in `region.detailBounds`. This
-keeps the Rötenbacher Straße field at one resolution across the western
-edge of the town detail grid. Rebuild with `vector_region.py --publish`
-followed by `region.py --scenery-only` as below.
+block touched by the grounds or goal frames in `region.detail.rows`.
+Each signed row lists the covered column runs, inclusive on the left and
+exclusive on the right, with a span of 512 native pixels. The inspection
+layers use the same [row index](../scripts/map/tile_manifest.py) at their
+respective spans. Use floor division on both axes to address a tile west
+or north of town.
+
+This keeps the Rötenbacher Straße field at one resolution across the western
+edge of the town detail grid. The [regional bake](../scripts/map/region.py)
+also completes projected building silhouettes where a village, farm or
+workshop meets a coarser tile. If the new block intersects another building,
+follow the row to its last gable. Only buildings within the terrain apron
+can extend the detail area. Trees keep their usual tier to avoid following a
+woodland across the region. Rebuild with `vector_region.py --publish` followed
+by `region.py --scenery-only` as below.
 
 At zoom 3 the 105 × 68 m Rötenbacher Straße pitch has 7.32 × 2.44 m goals
 with the bar 7.3 native pixels above the goal line. The 44.6 × 23.4 m
@@ -967,6 +1069,14 @@ The train renderers and follow camera sample the same phase of the 720-second UT
 After rebuilding the through tracks with `.venv/bin/python scripts/map/railway.py`, run `.venv/bin/python scripts/map/rail_masks.py` against the same survey. The region generator can reuse its loaded terrain and object index. Each exterior cab and carriage is compared with the height of surveyed roofs and crowns at quarter-metre intervals along the projected track. From zoom 0, the compositor uses the original station poses within the platform section.
 
 A 128 m page holds three arrays of visibility indices followed by cropped, bit-packed cutouts. Clear and fully hidden poses take an index only. Completely clear pages need no file. The signed page number uses the station route's first pose as the distance origin. Each renderer calls `railMasks(signal, refresh).at(kind, part, distance)` on its visible coaches and repaints on a changed mask. Apply the returned function after drawing the centred coach, passing the context and both dimensions in native map pixels. The loader reuses one scratch canvas and up to eight recent pages. Call its `hide()` when leaving the scene. The source depth samples roofs and crowns at two samples per native pixel, so close-ups have finer vehicle edges than the underlying occlusion boundary. [Train mask generator](../scripts/map/rail_masks.py) · [Client lookup](../src/lib/rail-masks.ts)
+
+Keep every surveyed page in `public/map/rail-masks`. The static export uses
+[the timetable and coach offsets](../scripts/rail-mask-delivery.mjs) to omit
+pages beyond both turnbacks, leaving a quarter-metre sample of slack at each
+end. Unknown services keep their pages. Only published pages contribute to
+the release URL. After changing how trains move, run
+`pnpm exec vitest run tests/rail-mask-delivery.test.ts` to replay the coach
+positions through the actual mask loader, including the loop boundary.
 
 ## Close-up vehicle and figure artwork
 
@@ -1408,7 +1518,31 @@ After the regional survey bake, run these from the checkout.
 ```
 
 The ramps and vehicle rows use the solar park’s viewport loading and
-2× base images. At close zoom the browser replaces them with 8× tiles.
+2× base images. The solar park, Spitalmauer and vehicle rows also have
+0.5× overviews, with a second 0.25× overview for the larger solar park.
+Run `.venv/bin/python scripts/map/scene_tiles.py` to refresh these four
+WebPs from the committed bases without rebuilding terrain or detail.
+The images retain the same native bounds, rounding sample counts up on
+each axis. Five bits per channel keep the thin translucent shadows.
+
+On entry the [loader](../src/lib/static-scenery.ts) picks the smallest
+image covering the display density, including the device pixel ratio.
+At 1× DPR, zoom 1 uses the first row below and zoom 2 the second. The
+figures sum one cold visit to each of the three sites. RGBA storage
+counts four bytes per decoded pixel and excludes browser overhead.
+
+| Required samples per native pixel | WebP bytes | RGBA bytes |
+| --- | ---: | ---: |
+| Up to 0.25 | 39,068 | 978,984 |
+| Above 0.25 through 0.5 | 82,488 | 1,744,984 |
+| Above 0.5 through 2, formerly all three ranges | 347,052 | 27,892,480 |
+
+Zooming in replaces the active image only after decoding the sharper
+one. Zooming out keeps that image until the scene expires offscreen.
+A site entering the view during a zoom out uses the destination density.
+A failed upgrade leaves the current picture in place and gets one retry
+after 30 seconds or when the connection returns, even on a paused map.
+At close zoom the browser replaces it with 8× tiles.
 These sites and the Spitalmauer use the cropped tile bounds for loading,
 including the normal pan margin. The full bounds still frame the camera.
 During zoom-out, retain the sharp tiles and clip the base image to fill
@@ -1499,6 +1633,18 @@ Accumulate all three as integers before converting by the route's frame
 rate and position scale. The browser expands a track on first use and
 shares it between the guide and the actors.
 
+On the four trips with just a car and driver, the browser checks this
+same track before fetching their artwork. It checks on camera updates,
+when seeking and four times per second while playing. The 256 native
+pixel margin includes a parked car up to 88 pixels from its driver,
+four seconds of travel at 34 pixels per second and a full 32 pixel cell
+for body and shadow. [Journey tests](../tests/journey.test.ts) check the
+margin against both actors throughout the loop. Scenes with extra shoppers,
+the pizza recipient or static props keep their own loading bounds.
+For example, at second zero the trip through Erlenweg is still outside
+a 390 × 728 view at `?view=1871.71,1100.26,3.5`. This defers 52,545 bytes
+of artwork and poses, including a 272 × 4,536 sprite sheet.
+
 Run `.venv/bin/python scripts/map/venue_life.py` from the checkout. The generator uses the committed projected survey cells for ground height and building/tree depth, and the OSM street extract for directed driving routes. Ground anchors are fitted to the visible atlas edition. Each of the five driving tours shares a 720-second timetable between car and driver. The follow camera comes from the same baked poses as the actors. It follows the driver from each parked bay to the door and back.
 
 The pizza round starts at Da Salvatore in Zaisenhofen. The Punto covers
@@ -1557,7 +1703,7 @@ The household generator counts residential, mixed residential and agricultural r
 
 To add a gesture, draw its phases in the household, public venue or countryside art generator, keep all poses inside the surveyed sprite rectangle, and give the style a period and a German title. Reuse an existing style's textures across many locations. A signed map cell key identifies a 256 × 256 native-pixel area. Each row stores the x and y ground anchor, style and animation phase. A repeated household gesture also has a fifth value giving its spacing in native pixels. A few sites in every inhabited area and the wildlife sites also have stable hidden discovery links. The sidebar draws only non-ambient activities.
 
-The rows of every resident ship in one file, `public/map/atlas-residents/cells.json`, grouped by cell. The resident renderer fetches it once, attaches only the cells that intersect the camera and reuses the same detail strip for every visible instance of a style. At wider zoom the base sheet supplies small stationary figures. A bake-time spacing pass compares identical gestures across cell boundaries and both household layers. Each repeated figure stores its distance to a higher-priority instance. Zooming out hides close repeats without moving actors when the camera pans. When the camera leaves an area the renderer drops its canvases and cancels outstanding requests for that area. The existing motion control pauses all household and wildlife gestures. The [mobile measurements](neighbourhood-performance.md) cover town and village cameras as well as the original neighbourhood.
+The rows of every resident ship in one file, `public/map/atlas-residents/cells.json`, grouped by cell. The small manifest lists inhabited columns per row on a finer 32-pixel grid. It allows a phone to open at the palace without fetching the household file for residents outside the frame. Check this index with the same eight-pixel margin as the actors before requesting the shared file. The resident renderer fetches it once, attaches only the cells that intersect the camera and reuses the same detail strip for every visible instance of a style. At wider zoom the base sheet supplies small stationary figures. A bake-time spacing pass compares identical gestures across cell boundaries and both household layers. Each repeated figure stores its distance to a higher-priority instance. Zooming out hides close repeats without moving actors when the camera pans. When the camera leaves an area the renderer drops its canvases and cancels outstanding requests for that area. The existing motion control pauses all household and wildlife gestures. The [mobile measurements](neighbourhood-performance.md) cover town and village cameras as well as the original neighbourhood.
 
 ### Residents that notice a pass
 
@@ -1623,6 +1769,13 @@ patches. The optional `frame.motion` tuple records patch x, y, width and height
 within that crop, in sheet pixels. The sprite canvas draws the static region
 once and replaces the whole moving region at each pose, including transparent
 pixels. Base and detail sheets can make this choice independently.
+
+A fixed encounter or companion can repeat a pose. After palette and crop
+selection, store byte-identical samples once if this saves at least 64 KiB
+of decoded RGBA and does not increase the WebP size. The optional
+`frame.order` maps each clock sample to a slot in that tier's sheet. The
+route length and period still describe the entire animation. Use the
+logical sample directly on sheets without this table.
 
 A story can be [dressed](scene-dressing.md) with a painted ground layer and
 companion cells around its cell: a crop circle and a staring herd, stalls
@@ -1708,8 +1861,28 @@ geometry and its raster fallbacks, and every track tile listed in the track
 manifest. A missing required file fails the build. Only unused build copies
 move outside the published directory. The footprint manifest records transparent
 spans in the decoded mist alpha with a two-texel safety margin. At zooms 4
-and 5 town tiles use WebP quality 87, method 6. Regional geometry packs keep
+and 5 the town tiles share WebP quality 80 and method 6 with both inspection
+layers. Regional overview tiles use quality 87. Regional geometry packs keep
 complete triangles for each face intersecting the cell's padded viewport.
+The exported map omits the former restaurant directory's individual image
+crops, addresses and descriptions. Old venue hashes still use the published
+positions. Revisit `retiredCrops` and `NEXT_PUBLIC_MAP_CATALOG` in the
+exporter before adding a guide that displays them.
+
+The [offline selection](../scripts/legacy-map-assets.mjs) keeps the old
+junction survey and thumbnails of unlisted scenes and places in the checkout.
+The published guide uses the union of scene themes and trail previews. Place
+dialogs use their own larger WebP files. Both the junction and the surrounding
+lanes use the road-life fleet. The release fingerprint covers only published
+headings, including when a folder also shares or omits railway models.
+
+Where the opaque town backdrop covers the viewport and a full viewport of
+margin, the outer painting waits for a pointer, camera movement, resize or
+failed foreground image. The regional geometry loader shares one capability
+probe. It starts the tree library alongside the first wooded cell. Treeless
+cells can paint independently. If a cell transfer fails, keep its raster
+visible during a retry and on reconnect. A browser without WebGL keeps
+the native raster for the whole visit to that area.
 
 The [export packer](../scripts/map-bundles.mjs) combines adjacent pairs
 of town level-5 tiles in a column, sparse 2 × 2 patches of level-5 railway
@@ -1720,28 +1893,53 @@ previous offset. The export verifies each stream byte for byte. It keeps
 the individual files in the checkout for development and offline bakers.
 The opening level needs direct URLs and cannot be bundled.
 
+For level 3 in the countryside and level 5 in the regional inspection
+layer, two vertical neighbours can also share a request when both are
+reachable and each is at most 10 KiB. At inspection level 6 a single
+image already covers four cells. Use 6 KiB per member in both town and
+region there. The compiled manifest groups 64-row bands by level. A
+32-bit mask for each signed column records the paired rows within its
+band. Use floor division on both sides of zero.
+
 The [browser loader](../src/lib/map-bundle-loader.ts) shares pending requests
 and decodes only the requested members. Magnified subtiles share one image
 URL until the last consumer leaves. The same straight-alpha decoder still
 handles transparent artwork. A cold request can transfer adjacent bytes.
 Keep the groups small and compare phone loads before extending them.
 
-Town level-5 bundles and regional geometry each use four-column cache groups.
+Town level-5 bundles, town inspection tiles and regional geometry each use
+four-column cache groups. The countryside and regional inspection rasters
+use eight-column groups per level. Levels through 1 share one overview
+version. Fingerprint just the published streams in each group.
 The common tree library has its own version. Keep geometry cells individually
 addressable. At high zoom a single cell can fill the screen and neighbouring
-cells would compete with the visible mesh. Track bundles and each model
-family also have separate versions from their base artwork.
+cells would compete with the visible mesh. Each track level has its own
+version based on the reachable tiles at that zoom. Offline-only track
+tiles and the unused level-zero town raster stay outside those digests.
+Each model family has a separate version from its base artwork.
+The Zellersee and Wiesengänger hikes share their close-up strips with
+Burgermoos. Both halves of the bodo share cab art. The exporter checks
+every WebP byte before combining a family. A missing or changed counterpart
+keeps that family's original files and URLs. The detail cache shares the
+download and texture, while poses, clipping and frame tables stay local.
 Each story directory under `encounters/` and `scene-dressing/` has its own
 content version. Changing a companion cell leaves both the main story and
 neighbouring stories cached. Keep each scene's assets under its ID.
 
 Traffic still streams by patch. At export time a 384-native-pixel grid bounds
 the actual consecutive vehicle samples, including sprite padding. Those
-smaller bounds govern whether the simulator needs to start. After gzip
-decompression the hashed schedule pack starts with a little-endian uint32
-JSON header length and ordered course metadata with row counts. The remaining
-bytes are 24 columns of unrounded little-endian Float64 elapsed time, pose
-and rate triples. Both readers restore the rows once.
+smaller bounds govern whether the simulator needs to start. The offline
+timetable begins with a little-endian uint32 JSON header length and ordered
+course metadata with row counts, followed by 24 columns of bytes from
+Float64 elapsed time, pose and rate triples. All timetable packs use gzip.
+
+The [exporter](../scripts/road-packs.mjs) groups complete courses crossing
+the opening patch into one timetable. It separates the remaining courses
+by purpose and wide-view eligibility. The patch index points to all the
+required tables so that poses and curves can load in parallel. Each table
+stores identical curves once, with 14 byte columns and a precision table
+for elapsed times. Departures remain independent. Check the decoded curves
+against the source and verify each patch against its actual lane headers.
 
 ## Running scenes
 

@@ -5,12 +5,28 @@ import unittest
 import numpy as np
 from facades import SurveyFaces
 from ground_marks import path_tiles
+from region import complete_buildings
 from region_scene import SpatialIndex
 from regional_pack import PATH_UNITS, commands, shadow_rings
 from vector_region import index_building
 
 
 class RegionalHouses(unittest.TestCase):
+    def test_detail_reaches_the_last_gable_but_stops_at_the_field(self):
+        # The second building spans a previously soft block. An isolated
+        # barn and a wall ending exactly at the boundary need no new tiles.
+        detail = {(-2, 1)}
+        complete_buildings(
+            detail,
+            [
+                (-12, 600, 32, 673),
+                (-520, 610, -490, 670),
+                (428, 620, 512, 650),
+                (1010, 620, 1060, 635),
+            ],
+        )
+        self.assertEqual(detail, {(-2, 1), (-1, 1), (0, 1)})
+
     def test_shadow_holes_and_signed_steps_start_at_their_own_origins(self):
         # A clipped ring from the neighbour crosses the west gutter and
         # turns back in both axes. Restore the hole independently.

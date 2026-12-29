@@ -17,7 +17,7 @@ from concrete_plant import (
     retained_faces,
 )
 from figures import SHADES, figure
-from landscape import draw_buildings
+from landscape import draw_buildings, model_points
 from lorry import truck
 from lossless_webp import save_lossless_webp
 from PIL import Image
@@ -96,7 +96,7 @@ def local_survey():
         )
 
     def building(model):
-        xyz = np.vstack([rings[0] for _, rings in model[1]])
+        xyz = model_points(model)
         if nearby(*project(*xyz.T)):
             models.append(model)
 

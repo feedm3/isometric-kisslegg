@@ -24,7 +24,8 @@ TANGENT /= np.linalg.norm(TANGENT)
 INTO_PARK = np.array([-TANGENT[1], TANGENT[0]])
 BAND = ("accordion", "horn", "guitar", "drum")
 DECK_HALF_WIDTH, DECK_HALF_DEPTH = 7.5, 2.45
-CELL, DENSITY, COLUMNS = 60, 6, 24
+# The 770 distinct gestures fill 35 columns by 22 rows with no padded cells.
+CELL, DENSITY, COLUMNS = 60, 6, 35
 AX, AY, POSITION_SCALE = 28, 47, 4
 FRAMES = 16
 GOLD, CREAM, BERRY, CORNFLOWER = "daa450", "f2dbab", "c25566", "647d9f"

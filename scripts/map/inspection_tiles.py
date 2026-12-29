@@ -15,6 +15,7 @@ from PIL import Image, ImageChops
 from raster import HEIGHT, WIDTH, draw_face
 from sources import CACHE, OSM, ROOT, rasters
 from terrain_relief import relief_material
+from tile_manifest import tile_manifest
 from tree_scene import town_trees
 
 SPAN = 64  # one physical file spans four Leaflet cells at zoom 6
@@ -129,17 +130,9 @@ def town():
 
 
 def write_manifest(cells, manifest=MANIFEST, span=SPAN):
-    # Contiguous column runs per row keep the source lookup compact.
-    rows = {}
-    for x, y in sorted(cells, key=lambda cell: (cell[1], cell[0])):
-        runs = rows.setdefault(y, [])
-        if runs and runs[-1][1] == x:
-            runs[-1][1] += 1
-        else:
-            runs.append([x, x + 1])
     temporary = manifest.with_suffix(".tmp")
     temporary.write_text(
-        json.dumps({"span": span, "rows": rows}, separators=(",", ":")) + "\n"
+        json.dumps(tile_manifest(cells, span), separators=(",", ":")) + "\n"
     )
     temporary.replace(manifest)
 

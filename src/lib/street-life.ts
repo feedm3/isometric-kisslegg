@@ -7,7 +7,7 @@ import type { MapClock } from "./map-clock";
 import { checkMapRelease } from "./map-release";
 import type { AtlasTiles } from "./map-tiles";
 import { visibility } from "./scene-visibility";
-import type { StreetScene, View } from "./street-sprites";
+import { type StreetScene, spriteViewport, type View } from "./street-sprites";
 import { shareStreetView } from "./street-view";
 import { wheelGestureGap } from "./wheel-zoom";
 
@@ -192,26 +192,10 @@ export function streetLife(
     }
     trafficFrame = requestAnimationFrame(tickTraffic);
   }
-  function viewport(center: L.LatLng, zoom: number): View {
-    const scale = 2 ** (zoom - atlas.nativeZoom);
-    const density = scale * window.devicePixelRatio;
-    const at = map.project(center, atlas.nativeZoom);
-    const half = map.getSize().divideBy(2 * scale);
-    const margin = 32 / scale + 16;
-    return {
-      density: Math.max(startingDensity, density),
-      deferDetail: density < startingDensity,
-      padding: margin,
-      left: at.x - half.x - margin,
-      top: at.y - half.y - margin,
-      right: at.x + half.x + margin,
-      bottom: at.y + half.y + margin,
-    };
-  }
   function zooming(event: L.ZoomAnimEvent) {
     // Leaflet animates the pane in CSS. Prepare both edges before it starts moving.
-    const from = viewport(map.getCenter(), map.getZoom());
-    const to = viewport(event.center, event.zoom);
+    const from = spriteViewport(map, map.getCenter(), map.getZoom(), startingDensity);
+    const to = spriteViewport(map, event.center, event.zoom, startingDensity);
     transition = {
       zoom: Math.max(map.getZoom(), event.zoom),
       target: event.zoom,
@@ -266,7 +250,7 @@ export function streetLife(
     }
     const zoom = map.getZoom();
     const wasZooming = view?.zooming;
-    view = transition?.view ?? viewport(map.getCenter(), zoom);
+    view = transition?.view ?? spriteViewport(map, map.getCenter(), zoom, startingDensity);
     // A pinch can dip below a scene boundary and snap straight back to it.
     // Cull layers and their individual actors at the same settled zoom so
     // that a small overshoot doesn't tear down and reload visible artwork.
@@ -393,6 +377,25 @@ export function streetLife(
     .on("zoomend", zoomed);
   document.addEventListener("visibilitychange", sync, { signal });
   window.addEventListener("pageshow", sync, { signal });
+  // A failed initial download has no renderer yet to hear the reconnect.
+  // Retry just the visible failures, with one timed attempt on the new link.
+  window.addEventListener(
+    "online",
+    () => {
+      let retry = false;
+      for (const scene of scenes) {
+        if (!scene.visible || !scene.failedLoad) continue;
+        scene.failedLoad = false;
+        // A retry still on the old connection may fail after this event.
+        // Give it the same recovery window without starting a second load.
+        if (scene.loading) continue;
+        scene.requested = false;
+        retry = true;
+      }
+      if (retry) sync();
+    },
+    { signal },
+  );
   signal.addEventListener(
     "abort",
     () => {
@@ -404,6 +407,8 @@ export function streetLife(
       for (const scene of scenes) {
         clearTimeout(scene.retry);
         window.clearTimeout(scene.expiry);
+        // A visible scene can still be waiting for a model after a failed load.
+        if (scene.visible) scene.paint?.hide?.();
         scene.lifetime?.abort();
       }
       shareStreetView(undefined);

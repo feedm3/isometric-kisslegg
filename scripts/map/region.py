@@ -4,6 +4,7 @@ import argparse
 import json
 import math
 from collections import defaultdict
+from itertools import chain
 
 import countryside
 import garden_borders
@@ -17,16 +18,19 @@ import wetlands
 from bikepark import park_geometry
 from build import export_tiles
 from build import main as build_town
-from footprint import export_footprint
+from footprint import export_footprint, terrain_outline
 from geolocation import export_location
-from landscape import PALETTE
+from landscape import ADDITIONS, CIVIC, PALETTE
 from PIL import Image, ImageColor, ImageDraw, ImageFilter
 from previews import guide_previews, preview_box
 from raster import HEIGHT, SCALE, TOWN_MARGIN, WIDTH, project, stamp_surface, triangle
 from region_scene import SpatialIndex, Terrain, add_survey, read_ground, survey_sprites
 from region_sources import BOUNDS, cells, inverse, prepare
 from roads import COLORS, ORDER
+from shapely import Polygon, box
 from sources import CACHE, ORIGIN, ROOT, TRANSFORM
+from tile_manifest import tile_manifest
+from tree_mesh import Tree
 
 OUT = ROOT / "public/map/region"
 BACKGROUND = "#bdca94"
@@ -93,6 +97,23 @@ def blocks(rect, size):
     )
 
 
+def complete_buildings(detail, bounds):
+    """Keep connected buildings at one sample density across survey cuts."""
+    terrain = Polygon(terrain_outline())
+    neighbours = defaultdict(set)
+    for rect in bounds:
+        cells = set(blocks(rect, 512))
+        if len(cells) > 1 and terrain.intersects(box(*rect)):
+            for cell in cells:
+                neighbours[cell].update(cells)
+    # A new block can reveal another half-covered building further along a row.
+    pending = list(detail.intersection(neighbours))
+    while pending:
+        for cell in neighbours[pending.pop()] - detail:
+            detail.add(cell)
+            pending.append(cell)
+
+
 class Scene:
     def __init__(self, terrain, ground, objects, shadows):
         self.terrain, self.ground, self.objects, self.shadows = (
@@ -118,7 +139,12 @@ class Scene:
             self.faces.add((*xy.min(0), *xy.max(0)), (quad, np.asarray(colour)))
 
     def detail_blocks(self):
-        """Keep both ends of a pitch sharp where the village detail grid ends."""
+        """Keep complete works and pitches sharp across the village grid edge."""
+        for build in chain(CIVIC.values(), ADDITIONS.values()):
+            points = np.vstack([face[0] for face in build().faces])
+            x, y = project(*points.T)
+            bounds = (math.floor(x.min()), math.floor(y.min()), x.max(), y.max())
+            yield from blocks(bounds, 512)
         for index in (self.marks, self.faces):
             for (l, t, r, b), _ in index.items:
                 yield from blocks((math.floor(l), math.floor(t), r, b), 512)
@@ -367,9 +393,10 @@ def main(*, scenery_only=False):
             ]
         )
     detail = {block for rect in detail_bounds for block in blocks(rect, 512)}
-    for x, y in sorted(set(scene.detail_blocks()) - detail):
-        detail_bounds.append([x * 512, y * 512, (x + 1) * 512, (y + 1) * 512])
-        detail.add((x, y))
+    detail.update(scene.detail_blocks())
+    complete_buildings(
+        detail, (rect for rect, item in objects.items if not isinstance(item, Tree))
+    )
     for i, (x, y) in enumerate(blocks(BOUNDS, 1024)):
         l, t = x * 1024, y * 1024
         core = 0 <= l < WIDTH and 0 <= t < HEIGHT
@@ -439,7 +466,7 @@ def main(*, scenery_only=False):
         "bounds": BOUNDS,
         "points": points,
         "villages": villages,
-        "detailBounds": detail_bounds,
+        "detail": tile_manifest(detail, 512),
         "buildings": buildings,
         "trees": crowns,
     }

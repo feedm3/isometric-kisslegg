@@ -37,11 +37,14 @@ Keep the shader's `facadeTint` in sync with
 [cell seam test](../scripts/map/test_regional_houses.py) and regenerate
 the [scenery tiers](rendering.md) before the static export. The
 [phone test](../tests/browser/regional-houses.spec.ts) visits
-`?view=-4907,4732,6` near Burgermoos-Stüble. It compares five points on the
-upper central window of building 984863059 with an independent Python
-render at 16 samples per native pixel, offset (−4928, 4704). Samples
-avoid triangle edges, where coordinate rounding and multisampling can
-change coverage. A second comparison at `?view=7132,3442,6` checks the
+`?view=2473,4090,6` at Straßburg. It compares five points on an upper
+window and four on the gable of building 1643410975 with an independent
+Python render at 16 samples per native pixel, offset (2464, 4064).
+The former shader witness at `?view=-4907,4732,6`, Burgermoos-Stüble
+(984863059), now has a timber gable and modelled windows. Its samples
+use the same density with offset (−4928, 4704). Samples avoid triangle
+edges, where rounding and multisampling can change coverage.
+The comparison at `?view=7132,3442,6` checks the
 divider, glass, highlight, roof seam and exposed roof of building
 2153405118 at offset (7104, 3424). The
 [cartography tests](../tests/browser/cartography.spec.ts)

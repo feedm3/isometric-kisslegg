@@ -123,9 +123,9 @@ def building_sprite(model):
 
 
 @lru_cache(maxsize=512)
-def tree_sprite(height, radius_x, radius_y, variant, fraction_x, fraction_y):
+def tree_sprite(height, radius_x, radius_y, variant, fraction_x, fraction_y, root_offset):
     """Reuse cropped depth and colour for crowns on the regional half-pixel grid."""
-    model = Tree(0, 0, 0, height, radius_x, radius_y, variant)
+    model = Tree(0, 0, 0, height, radius_x, radius_y, variant, root_offset)
     x, y = project(0, 0, 0)
     l, t, r, b = screen_bounds(model)
     left = math.floor(l - x + fraction_x)
@@ -149,7 +149,8 @@ def survey_sprites(items):
         sx, sy = round(sx * 2) / 2, round(sy * 2) / 2
         col, row = math.floor(sx), math.floor(sy)
         x, y, rgb, depth = tree_sprite(
-            item.height, item.radius_x, item.radius_y, item.variant, sx - col, sy - row
+            item.height, item.radius_x, item.radius_y, item.variant,
+            sx - col, sy - row, item.root_offset,
         )
         yield col + x, row + y, item.z, rgb, depth
 

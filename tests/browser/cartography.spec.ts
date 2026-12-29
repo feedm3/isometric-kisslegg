@@ -1,16 +1,56 @@
 import { expect, test } from "@playwright/test";
 
+// An individual stream and a member of a small survey pair have the same
+// logical tile name. The latter is decoded from a temporary blob URL.
+function raster(path: string) {
+  return `img:is([src$="/map/${path}"],[data-tile="${path}"])`;
+}
+
+test("adjacent survey tiles share a transfer and keep their own pixels", async ({ page }) => {
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    if (/\/map\/inspection\/44\/(14\.bundle|2[89]\.webp)$/.test(request.url()))
+      requests.push(request.url());
+  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?view=2848,1856,6");
+  // The field in the upper cell is lighter than the trees in the lower one.
+  async function red(row: number) {
+    const tile = page.locator(`img[data-tile="inspection/44/${row}.webp"]`).first();
+    await expect(tile).toBeVisible();
+    return tile.evaluate(async (image: HTMLImageElement) => {
+      await image.decode();
+      if (image.naturalWidth !== 1024) throw Error("Missing inspection artwork");
+      const context = document.createElement("canvas").getContext("2d");
+      if (!context) throw Error("Missing tile pixels");
+      context.drawImage(image, 300, 850, 40, 20, 0, 0, 1, 1);
+      return context.getImageData(0, 0, 1, 1).data[0];
+    });
+  }
+  expect((await red(28)) - (await red(29))).toBeGreaterThan(30);
+  expect(requests).toEqual([
+    expect.stringMatching(/\/_atlas\/[a-f0-9]+\/map\/inspection\/44\/14\.bundle$/),
+  ]);
+});
+
 test("an outer village retains its native raster when WebGL is unavailable", async ({ page }) => {
   await page.addInitScript(() => {
     const proto = HTMLCanvasElement.prototype;
     proto.getContext = new Proxy(proto.getContext, {
       apply(target, canvas, args) {
-        if (args[0] === "webgl" || args[0] === "webgl2") return null;
+        if (args[0] === "webgl" || args[0] === "webgl2") {
+          performance.mark("unavailable-context");
+          return null;
+        }
         return Reflect.apply(target, canvas, args);
       },
     });
   });
   const failures: string[] = [];
+  const releaseChecks: string[] = [];
+  page.on("request", (req) => {
+    if (req.url().endsWith("/atlas-release.json")) releaseChecks.push(req.url());
+  });
   page.on("response", (response) => {
     if (response.status() >= 400 && response.url().includes("/map/")) failures.push(response.url());
   });
@@ -21,7 +61,7 @@ test("an outer village retains its native raster when WebGL is unavailable", asy
   for (let i = 0; i < 10; i++) await inward.click();
   await expect(inward).toBeDisabled();
   // The mapped venue occupies zoom-3 cell (−20, 18).
-  const tiles = page.locator('img[src$="/map/region/3/-20/18.webp"]');
+  const tiles = page.locator(raster("region/3/-20/18.webp"));
   await expect
     .poll(() =>
       tiles.evaluateAll((images) => {
@@ -43,6 +83,11 @@ test("an outer village retains its native raster when WebGL is unavailable", asy
     )
     .toBe(true);
   expect(failures).toEqual([]);
+  expect(releaseChecks).toEqual([]);
+  // One WebGL2 and one legacy probe cover all tiles through the zoom.
+  expect(
+    await page.evaluate(() => performance.getEntriesByName("unavailable-context").length),
+  ).toBe(2);
 });
 
 test("the closest view magnifies the town grid and keeps regional tracks on reload", async ({
@@ -55,7 +100,7 @@ test("the closest view magnifies the town grid and keeps regional tracks on relo
   });
   const zoomIn = page.getByRole("button", { name: "Vergrößern", exact: true });
   await page.goto("/?view=662,1035,6");
-  const bank = page.locator('.leaflet-tile-loaded img[src$="/map/inspection/10/16.webp"]').first();
+  const bank = page.locator(`.leaflet-tile-loaded ${raster("inspection/10/16.webp")}`).first();
   await expect(bank).toBeInViewport();
   const width = () => bank.evaluate((image) => image.getBoundingClientRect().width);
   const initial = await width();
@@ -91,7 +136,7 @@ test.describe("retina map detail", () => {
     page,
   }) => {
     await page.goto("/?view=662,1035,6");
-    const bank = page.locator('img[src$="/map/inspection/10/16.webp"]').first();
+    const bank = page.locator(raster("inspection/10/16.webp")).first();
     await expect
       .poll(() => bank.evaluate((image: HTMLImageElement) => image.naturalWidth))
       .toBe(1024);
@@ -236,7 +281,7 @@ test("town landmarks retain their roof and window details at survey scale", asyn
     await page.goto(`/?view=${x},${y},6`);
     const col = Math.floor(x / 64);
     const row = Math.floor(y / 64);
-    const tile = page.locator(`img[src$="/map/inspection/${col}/${row}.webp"]`).first();
+    const tile = page.locator(raster(`inspection/${col}/${row}.webp`)).first();
     await expect(tile).toBeVisible();
     return tile.evaluate(async (node: HTMLImageElement, points) => {
       await node.decode();
@@ -267,6 +312,14 @@ test("town landmarks retain their roof and window details at survey scale", asyn
   ]);
   expect(tile[0] - tile[2]).toBeGreaterThan(70);
   expect(Math.min(...plaster)).toBeGreaterThan(175);
+
+  // The golden pivot and blue dial on the south face of St Gallus and Ulrich.
+  const [pivot, dial] = await samples(1758, 1395, [
+    [1758.65, 1395.03],
+    [1758.67, 1396.08],
+  ]);
+  expect(pivot[0] - pivot[2]).toBeGreaterThan(60);
+  expect(dial[2] - dial[0]).toBeGreaterThan(65);
 
   const [hip, bell] = await samples(1680, 1106, [
     [1679.6, 1106],

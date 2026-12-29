@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, vi } from "vitest";
+import { occupancy } from "../src/data/atlas-residents.json";
 import ducks from "../src/data/ducks.json";
 import encounters from "../src/data/encounter-loops.json";
 import gardens from "../src/data/neighbourhood-loops.json";
@@ -184,7 +185,9 @@ test("the Kirchplatz visitor and shopper share the footpath at different times",
     const sample = loopPosition(driver, time);
     const first = Math.floor(sample);
     const next = (first + 1) % driver.length;
-    if (!walkerFrames.readInt16LE(walking.frame(mix < 0.5 ? from : to) * 2)) continue;
+    const frame = walking.frame(mix < 0.5 ? from : to);
+    const stride = frame < walks.firstCut ? frame : walks.cuts[frame - walks.firstCut];
+    if (!walkerFrames.readInt16LE(stride * 2)) continue;
     if (!shoppingFrames.readInt16LE(shopping.frame(driver.offset + Math.round(sample)) * 2))
       continue;
     const [x, y] = walking(from, to, mix);
@@ -377,6 +380,20 @@ test("malformed cue windows are rejected before they reach the renderer", () => 
   ])
     expect(() => parseCues({ actors: { "1,2": windows } }, 3)).toThrow();
   expect(() => parseCues({}, 3)).toThrow();
+});
+
+test("no resident is left outside the pre-load map of inhabited ground", () => {
+  const data = readFileSync(
+    new URL("../public/map/atlas-residents/cells.json", import.meta.url),
+    "utf8",
+  );
+  const households: Record<string, number[][]> = JSON.parse(data);
+  const rows: Record<number, number[]> = occupancy.rows;
+  for (const [x, y] of Object.values(households).flat()) {
+    expect(rows[Math.floor(y / occupancy.span)], `resident at ${x},${y}`).toContain(
+      Math.floor(x / occupancy.span),
+    );
+  }
 });
 
 test("every published reaction opens and closes on the first pose of its resident's gesture", () => {

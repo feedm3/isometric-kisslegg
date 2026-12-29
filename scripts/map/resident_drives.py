@@ -479,6 +479,12 @@ def bake(schedule, samples, shift):
         }
     camera = camera_track(np.array(positions))
     camera.append([t.period, *positions[0]])
+    # Keep every selected frame and the closing pose. Walking samples have
+    # their own fractional times, so only encode the car on its sprite grid.
+    ticks = np.asarray(camera) * [FPS, scene.position_scale, scene.position_scale]
+    if not np.array_equal(ticks, np.rint(ticks)):
+        raise ValueError(f"{t.id}: camera sample falls outside the sprite grid")
+    deltas = np.diff(ticks.astype(np.int64), axis=0, prepend=0)
     return dict(
         walking=walking,
         id=t.id,
@@ -486,7 +492,9 @@ def bake(schedule, samples, shift):
         location=t.location,
         phase=shift,
         period=t.period,
-        camera=camera,
+        fps=FPS,
+        positionScale=scene.position_scale,
+        cameraDeltas=deltas.ravel().tolist(),
         stops=stops,
         **view,
     )

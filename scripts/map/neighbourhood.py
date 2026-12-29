@@ -7,6 +7,7 @@ import hashlib
 import json
 import math
 from functools import partial
+from io import BytesIO
 from tempfile import TemporaryDirectory
 
 import courtyard
@@ -227,7 +228,41 @@ def pack_motion(image, rect, count):
     return packed
 
 
-def sheet(frames, path, *, compact=False, palette=False):
+def unique_frames(image, rect, count):
+    """Retain the fixed background and one copy of each distinct moving crop."""
+    width, height = rect["width"], rect["height"]
+    offset = 0
+    if "motion" in rect:
+        _, _, width, height = rect["motion"]
+        offset = rect["height"]
+    samples = {}
+    order = []
+    for i in range(count):
+        row, col = divmod(i, COLS)
+        x, y = col * width, offset + row * height
+        raw = image.crop((x, y, x + width, y + height)).tobytes()
+        order.append(samples.setdefault(raw, len(samples)))
+    bottom = offset + math.ceil(len(samples) / COLS) * height
+    # Retain the simple linear grid for small gains or a partial last row.
+    if image.width * (image.height - bottom) * 4 < 64 * 1024:
+        return None
+    packed = Image.new("RGBA", (image.width, bottom))
+    if offset:
+        packed.paste(image.crop((0, 0, image.width, offset)))
+    for raw, index in samples.items():
+        row, col = divmod(index, COLS)
+        patch = Image.frombytes("RGBA", (width, height), raw)
+        packed.paste(patch, (col * width, offset + row * height))
+    return packed, order
+
+
+def encoded_sheet(image):
+    result = BytesIO()
+    image.save(result, format="WEBP", lossless=True, exact=True, method=4)
+    return result.getvalue()
+
+
+def sheet(frames, path, *, compact=False, palette=False, share_frames=False):
     boxes = [im.getbbox() for im in frames]
     l = min(b[0] for b in boxes)
     t = min(b[1] for b in boxes)
@@ -250,7 +285,16 @@ def sheet(frames, path, *, compact=False, palette=False):
     rect = {"left": l, "top": t, "width": width, "height": height}
     if compact:
         image = pack_motion(image, rect, len(frames))
-    image.save(path, format="WEBP", lossless=True, exact=True, method=4)
+    data = encoded_sheet(image)
+    # Select after palette conversion. This preserves even the translucent
+    # edge colours of every original pose, and each tier can share different holds.
+    if share_frames and (result := unique_frames(image, rect, len(frames))):
+        packed, order = result
+        alternative = encoded_sheet(packed)
+        if len(alternative) <= len(data):
+            rect["order"] = order
+            data = alternative
+    path.write_bytes(data)
     return rect
 
 

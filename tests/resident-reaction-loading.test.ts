@@ -7,6 +7,10 @@ const { load } = vi.hoisted(() => ({
   load: vi.fn<(path: string, signal: AbortSignal) => Promise<MapTexture>>(),
 }));
 vi.mock("../src/lib/map-texture", () => ({ loadMapTexture: load }));
+vi.mock("../src/data/atlas-residents.json", () => ({
+  cellSize: 256,
+  occupancy: { span: 64, rows: { 0: [0, 1], 30: [-1], 35: [1] } },
+}));
 vi.mock("../src/lib/map-asset", () => ({
   fetchMapAsset: async (path: string) =>
     Response.json(

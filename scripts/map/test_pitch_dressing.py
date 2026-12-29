@@ -29,7 +29,7 @@ def facing_right(act):
 
 class Pitches(unittest.TestCase):
     def test_overview_tiles_show_both_crossbars_and_the_halfway_line(self):
-        bounds = json.loads((ROOT / "src/data/region.json").read_text())["detailBounds"]
+        detail = json.loads((ROOT / "src/data/region.json").read_text())["detail"]
 
         def patch(zoom, point):
             # Sample pale paint against the grass, allowing for antialiasing and
@@ -49,7 +49,10 @@ class Pitches(unittest.TestCase):
                 line = pixel(centre + end * across * field["size"][1] * 0.26)
                 with self.subTest(pitch=key, end=end):
                     # The tile selector falls back to zoom 1 outside these bounds.
-                    self.assertTrue(any(l <= x < r and t <= y < b for l, t, r, b in bounds))
+                    columns = detail["rows"][str(int(y // detail["span"]))]
+                    self.assertTrue(
+                        any(l <= x / detail["span"] < r for l, r in columns)
+                    )
                     for zoom in (1, 2, 3):
                         self.assertGreater(patch(zoom, bar).max(), 135 + 15 * zoom)
                         chalk = patch(zoom, line)

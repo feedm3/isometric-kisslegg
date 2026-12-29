@@ -1,6 +1,7 @@
 import journeys from "../data/driver-journeys.json";
 import type drives from "../data/resident-drives.json";
-import { driveCamera, driverPosition } from "./resident-drives-camera";
+import { cameraTrack, driveCamera, driverPosition } from "./resident-drives-camera";
+import type { View } from "./street-sprites";
 
 export type StoryAt = (elapsed: number) => { point: number[]; status: string; actor?: string };
 
@@ -13,7 +14,7 @@ function story(storyAt: StoryAt) {
 export function residentJourney(drive: (typeof drives)[number]) {
   const walk = drive.walking;
   if (!walk)
-    return { pointAt: (elapsed: number) => driveCamera(drive.camera, elapsed + drive.phase) };
+    return { pointAt: (elapsed: number) => driveCamera(cameraTrack(drive), elapsed + drive.phase) };
   const door = walk.track[walk.track.length - 1];
   const arrival = walk.start + door[0];
   const leave = arrival + walk.dwell;
@@ -42,7 +43,7 @@ export function residentJourney(drive: (typeof drives)[number]) {
               ? "Zu Fuß zum Gartenfest"
               : "Zu Fuß zum Laden",
       };
-    const point = driveCamera(drive.camera, time);
+    const point = driveCamera(cameraTrack(drive), time);
     // The parking spot and the footpath start at opposite sides of the car.
     // Ease across the short gap during the second reserved for getting out/in.
     const gap = Math.min(Math.abs(time - walk.start), Math.abs(time - finish));
@@ -58,28 +59,29 @@ export function residentJourney(drive: (typeof drives)[number]) {
   });
 }
 
-type Trip = (typeof journeys)[keyof typeof journeys];
-const cameras = new Map<Trip, number[][]>();
-
-// Only expand a route once someone asks for a point. The guide, the car
-// and its driver share the track. Accumulate frame and 0.001 px deltas as
-// integers so every stop survives the round trip through driver_journeys.py.
-function cameraTrack(trip: Trip) {
-  const cached = cameras.get(trip);
-  if (cached) return cached;
-  const { cameraDeltas, fps } = trip;
-  const points: number[][] = [];
-  let frame = 0;
-  let x = 0;
-  let y = 0;
-  for (let i = 0; i < cameraDeltas.length; i += 3) {
-    frame += cameraDeltas[i];
-    x += cameraDeltas[i + 1];
-    y += cameraDeltas[i + 2];
-    points.push([frame / fps, x / 1000, y / 1000]);
-  }
-  cameras.set(trip, points);
-  return points;
+// Only these four scenes consist entirely of a car and its own driver.
+// The pizza recipient and other shoppers can remain at their own sites.
+export function errandApproach(name: string) {
+  if (
+    name !== "einkaufsfahrt" &&
+    name !== "besorgung-aldi" &&
+    name !== "besorgung-netto" &&
+    name !== "besorgung-edeka"
+  )
+    return;
+  const trip = journeys[name];
+  return (elapsed: number, view: View) => {
+    const [x, y] = driveCamera(cameraTrack(trip), elapsed + trip.phase);
+    // At most 88 native pixels from driver to parked car, four seconds
+    // at 34 px/s, plus one full 32 px cell for the body and its shadow.
+    const margin = 256;
+    return (
+      x >= view.left - margin &&
+      x <= view.right + margin &&
+      y >= view.top - margin &&
+      y <= view.bottom + margin
+    );
+  };
 }
 
 // These pairs share a timetable. A separate shopper or pizza recipient at the

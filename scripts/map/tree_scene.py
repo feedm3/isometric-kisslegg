@@ -24,6 +24,15 @@ SIDE = 2000
 REGION_OSM = ROOT / "data/osm/region.json.gz"
 ANCHORS = ROOT / "data/tree-anchors.json"
 
+# On these overhanging crowns the centre lies in the mapped stream.
+# Illustrate the hidden roots on nearby high ground within the canopy.
+# DGM025 and DGM1 checks and uncertainty are recorded in docs/rendering.md.
+BANK_ROOTS = {
+    (72.5, -19.1): (73.13, -17.20),  # HeiGIT 15766356
+    (-242.6, 111.5): (-247.00, 111.60),  # HeiGIT 15692637
+    (-237.5, 86.5): (-240.23, 85.26),  # nDOM1 peak
+}
+
 
 @cache
 def land_cover():
@@ -223,7 +232,13 @@ def survey_trees(tile, canopy, elevation, models, *, clearings=()):
         return math.floor(y - south), math.floor(x - west)
 
     def tree(x, y, height, width, length, kind, seed):
-        return render_tree(x, y, float(elevation(x, y)), height, width, length, kind, seed)
+        crown = render_tree(x, y, float(elevation(x, y)), height, width, length, kind, seed)
+        bank = BANK_ROOTS.get((x, y))
+        if bank is None:
+            return crown
+        # Seat the far corner of the trunk on the sloping bank too.
+        foot = float(elevation(*bank)) - 0.5
+        return crown._replace(root_offset=(bank[0] - x, bank[1] - y, foot - crown.z))
 
     accepted = []
     anchored = set()

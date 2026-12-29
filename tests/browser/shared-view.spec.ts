@@ -5,6 +5,24 @@ import { expectSameView, renderedView } from "./map-view";
 
 const homeView = { x: 1871.71, y: 1100.26, scale: 2 ** (3.5 - atlas.nativeZoom) };
 
+test("former restaurant links still frame the venue without opening a listing", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const errors: string[] = [];
+  page.on("response", (response) => {
+    if (response.status() >= 400) errors.push(response.url());
+  });
+  await page.goto("/#ochsen");
+  await expectSameView(page, { x: 2237, y: 1216, scale: 1 });
+  await page.evaluate(() => {
+    window.location.hash = "salvatore";
+  });
+  await expectSameView(page, { x: 7788, y: 3926, scale: 1 });
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test("arrows and zoom keys move the map without a first click or a second zoom step", async ({
   page,
 }) => {

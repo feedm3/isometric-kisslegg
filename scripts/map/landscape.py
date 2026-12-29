@@ -1,12 +1,12 @@
 """Cartographic ground and survey meshes."""
 
 import io
-import itertools
-import math
 import xml.etree.ElementTree as ET
 import zlib
 from dataclasses import dataclass
 
+import anna_chapel
+import anna_grounds
 import band_hall
 import bridges
 import community_house
@@ -19,12 +19,15 @@ import garden_borders
 import garden_cover
 import gartenstrasse
 import ground_surfaces
+import industry_details
+import inn_details
 import kinderhaus
 import mapbox_earcut
 import numpy as np
 import nurseries
 import old_castle
 import palace
+import parish_church
 import road_details
 import roof_fixtures
 import site_surfaces
@@ -32,8 +35,10 @@ import sports_club
 import tennis_club
 import town_hall
 import wetlands
+import works_east
+import works_north
 from PIL import Image, ImageDraw, ImageFilter
-from raster import HEIGHT, SCALE, WIDTH, A, B, C, D, draw_face, project
+from raster import HEIGHT, WIDTH, draw_face, project
 from roads import COLORS, ORDER, ROAD, surfaces
 from roof_arrays import array_meshes
 from roof_inlays import quads as roof_inlays
@@ -43,8 +48,13 @@ from roof_materials import PATCH_COLOR, assignments
 from roof_observations import observed_meshes
 from sources import ORIGIN, archive, cemetery_paths
 from sun import BUILDING, EAST, NORTH, TREE
+from town_ground import TownProjection
 
 CIVIC = {
+    **industry_details.REPLACEMENTS,
+    **inn_details.REPLACEMENTS,
+    anna_chapel.SEED: anna_chapel.chapel,
+    anna_grounds.EAST_HALL: anna_grounds.east_hall,
     band_hall.SEED: band_hall.hall,
     community_house.SEED: community_house.community_house,
     festival_hall.SEED: festival_hall.hall,
@@ -54,6 +64,15 @@ CIVIC = {
     sports_club.SEED: sports_club.sports_club,
     tennis_club.SEED: tennis_club.tennis_club,
     town_hall.SEED: town_hall.town_hall,
+}
+
+# These leave the survey, roof observations and fitted roof hardware intact.
+ADDITIONS = {
+    **inn_details.BUILDINGS,
+    **industry_details.BUILDINGS,
+    **works_east.BUILDINGS,
+    **works_north.BUILDINGS,
+    parish_church.SEED: parish_church.details,
 }
 
 PALETTE = {
@@ -251,8 +270,15 @@ def shadow_faces(model):
         ]
     if model[0] == old_castle.SEED:
         return old_castle.shadow_roofs()
-    if model[0] in roof_fixtures.register():
-        return [*model[1], *roof_fixtures.shadow_faces(model)]
+    if model[0] in roof_fixtures.register() or model[0] in ADDITIONS:
+        roofs = list(model[1])
+        if model[0] == parish_church.SEED:
+            roofs = [(k, r) for k, r in roofs if not parish_church.replaced(k, r[0])]
+        if model[0] in roof_fixtures.register():
+            roofs.extend(roof_fixtures.shadow_faces(model))
+        if model[0] in ADDITIONS:
+            roofs.extend(ADDITIONS[model[0]]().roofs)
+        return roofs
     return model[1]
 
 
@@ -266,6 +292,8 @@ def model_points(model):
         return np.vstack([face[0] for face in old_castle.castle_faces()])
     points = [rings[0] for _, rings in model[1]]
     points.extend(fixture.top for fixture in roof_fixtures.structures(model))
+    if model[0] in ADDITIONS:
+        points.extend(face[0] for face in ADDITIONS[model[0]]().faces)
     if model[0] == palace.SEED:
         palace.fittings(lambda _color, vertices: points.append(vertices))
     return np.vstack(points)
@@ -318,22 +346,12 @@ def shade_ground(
     tex = np.asarray(im)
     rgb = np.empty((rows, width, 3), np.uint8)
     depth = np.empty((rows, width), np.float32)
-    sx = (left + (np.arange(width) + 0.5) / density - WIDTH / 2) / SCALE
+    sx = left + (np.arange(width) + 0.5) / density
     rng = np.random.default_rng(42)
+    ground = TownProjection(height)
     for row in range(rows):
-        sy = (HEIGHT / 2 - top - (row + 0.5) / density) / SCALE
-        z = 8.0
-        for _ in range(4):
-            far = (sy - D * z) / C
-            e = A * sx + B * far
-            n = -B * sx + A * far
-            fi = np.clip(e + 999.5, 0, 1998.999)
-            fj = np.clip(n + 999.5, 0, 1998.999)
-            i, j = fi.astype(int), fj.astype(int)
-            dx, dy = fi - i, fj - j
-            z = (height[j, i] * (1 - dx) + height[j, i + 1] * dx) * (1 - dy) + (
-                height[j + 1, i] * (1 - dx) + height[j + 1, i + 1] * dx
-            ) * dy
+        sy = top + (row + 0.5) / density
+        e, n, z, slope = ground.project(sx, sy)
         fu = np.clip((e - window.west) * g, 0, tex.shape[1] - 1.001)
         fv = np.clip((window.north - n) * g, 0, tex.shape[0] - 1.001)
         u, v = fu.astype(int), fv.astype(int)
@@ -341,9 +359,7 @@ def shade_ground(
         base = (tex[v, u] * (1 - du) + tex[v, u + 1] * du) * (1 - dv) + (
             tex[v + 1, u] * (1 - du) + tex[v + 1, u + 1] * du
         ) * dv
-        light = (1 - shadow[v, u] / 255.0) * (
-            1 + np.clip((height[j, np.minimum(i + 3, 1999)] - z) * 0.04, -0.055, 0.055)
-        )
+        light = (1 - shadow[v, u] / 255.0) * slope
         grain = rng.normal(0, 1.1, width)
         water = base[:, 2] > base[:, 0] + 20
         grain += water * (
@@ -400,8 +416,7 @@ def draw_buildings(rgb, depth, models, offset=(0, 0), density=1, emit=draw_face)
                 roof_index += 1
             observed = next(observations, None) if kind == 2 else None
             p, indices, normal = triangulate(rings)
-            # Replace only the four modelled pyramid faces of the parish steeple.
-            if seed == 3516320319 and kind == 2 and p[:, 2].max() > 46:
+            if seed == parish_church.SEED and parish_church.replaced(kind, p):
                 continue
             if not len(indices):
                 continue
@@ -418,14 +433,18 @@ def draw_buildings(rgb, depth, models, offset=(0, 0), density=1, emit=draw_face)
                 kind = 0
                 col = np.array(palace.PLASTER)
                 light = light * 0.60 + 0.40
-            if seed == 3516320319 and kind == 1:
-                kind = 4 if p[:, 2].max() > 35 else 3
-                col = np.array([246, 232, 203])
+            if seed == parish_church.SEED:
+                if kind == 1:
+                    kind = 0
+                    col = np.array(parish_church.PLASTER)
+                    light = light * 0.69 + 0.31
+                elif kind == 2:
+                    col = np.array([116, 121, 111] if np.ptp(p[:, 2]) < 0.1 else [193, 103, 65])
             paint, origin = kind, base
             if kind > 21 and kind % 16 in (3, 4):
                 origin = float(p[:, 2].min())
             lid = None
-            if kind == 2 and seed not in (palace.SEED, 3516320319):
+            if kind == 2 and seed != palace.SEED:
                 use = getattr(faces, "function", "")
                 if use in facades.STORAGE and len(rings) == 1:
                     lid = round_lid(p)
@@ -490,41 +509,10 @@ def draw_buildings(rgb, depth, models, offset=(0, 0), density=1, emit=draw_face)
                         offset=offset, density=density,
                     )
 
+        if seed in ADDITIONS:
+            for face in ADDITIONS[seed]().faces:
+                emit(rgb, depth, *face, offset=offset, density=density)
+
         if seed == palace.SEED:
             palace_walls = [rings[0] for kind, rings in faces if kind == 1]
             palace.draw_details(emit, rgb, depth, offset, density, palace_walls)
-
-    if not any(model[0] == 3516320319 for model in models):
-        return
-
-    # The survey gives the eaves and ridge of the steeple. Shape the baroque cap
-    # inside that envelope, using the measured centre of the four roof faces.
-    x, y = -66.66, 42.1
-    rings = []
-    for z, r in [
-        (43.1, 3.8),
-        (43.6, 3.1),
-        (44.5, 3.3),
-        (45.55, 3.85),
-        (46.55, 3.0),
-        (47.55, 1.35),
-        (48.15, 0.42),
-        (49.25, 0.18),
-    ]:
-        a = np.arange(12) * math.pi / 6
-        rings.append(
-            np.column_stack([x + r * np.cos(a), y + r * np.sin(a), np.full(12, z)])
-        )
-    for lo, hi in itertools.pairwise(rings):
-        for i in range(12):
-            j = (i + 1) % 12
-            emit(
-                rgb,
-                depth,
-                np.array([lo[i], lo[j], hi[j], hi[i]]),
-                [[0, 1, 2], [0, 2, 3]],
-                np.array([93, 103, 90])
-                * (0.9 + 0.2 * math.cos(i * math.pi / 6 + 2.35)),
-                offset=offset,
-                density=density,
-            )

@@ -10,6 +10,10 @@ import settlements from "../../src/data/settlements.json" with { type: "json" };
 
 const profile = process.argv[2] || "desktop";
 const dir = process.env.ATLAS_REVIEW_DIR;
+// Fix only wall time. Motion, loading timers and performance.now still run.
+const phase = process.env.ATLAS_PHASE === undefined ? undefined : Number(process.env.ATLAS_PHASE);
+if (phase !== undefined && !(phase >= 0 && phase < 720))
+  throw Error("ATLAS_PHASE must be a loop second in [0, 720)");
 if (!dir || !["desktop", "webkit", "chromium"].includes(profile))
   throw Error("Run in review:run and choose desktop, webkit or chromium");
 const cameras = [
@@ -52,6 +56,12 @@ try {
   )) {
     const page = await browser.newPage({ ...options, reducedMotion: "reduce" });
     try {
+      if (phase !== undefined) {
+        const time = Date.UTC(2026, 0, 1, 10) + Math.round(phase * 1000);
+        await page.addInitScript((instant) => {
+          Date.now = () => instant;
+        }, time);
+      }
       const issues = [],
         assets = new Map();
       page.on("pageerror", (error) => issues.push(error.message));
@@ -64,6 +74,10 @@ try {
       await page.goto(url + "/" + path);
       await page.locator(".leaflet-tile-loaded").first().waitFor({ state: "attached" });
       await page.waitForLoadState("networkidle");
+      // A quiet network can still leave regional tiles waiting for the GPU.
+      await page.waitForFunction(
+        () => !document.querySelector(".leaflet-tile:not(.leaflet-tile-loaded)"),
+      );
       const stats = await page.evaluate(() => {
         const entries = performance
           .getEntriesByType("resource")
@@ -76,11 +90,19 @@ try {
         };
       });
       const bytes = [...assets.values()].reduce((a, b) => a + b, 0);
-      if (!stats.tiles || !stats.version || !bytes || issues.length)
+      if (
+        !stats.tiles ||
+        !stats.version ||
+        !Number.isFinite(stats.lastMapResponse) ||
+        !bytes ||
+        issues.length
+      ) {
         throw Error(JSON.stringify({ name, stats, issues }));
+      }
       results.push({
         name,
         path,
+        phase,
         ...stats,
         bytes,
         files: assets.size,

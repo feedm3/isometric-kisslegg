@@ -1,11 +1,14 @@
 """Station dwell artwork clipped against the same fine survey surfaces as the platform map."""
 
+import math
+
+import cv2
 import numpy as np
-from landscape import draw_buildings
+from landscape import draw_buildings, model_points
 from PIL import Image
-from raster import project
+from raster import AZIMUTH, SCALE, C, project
 from region_scene import SpatialIndex, visit_survey
-from train_models import CELL, render_carriage
+from train_models import CELL, LENGTHS, render_carriage
 from tree_mesh import draw_trees, screen_bounds
 from vehicle_art import DENSITY, save_heading
 
@@ -15,7 +18,7 @@ def station_geometry(terrain):
     houses, crowns = SpatialIndex(), SpatialIndex()
 
     def building(model):
-        points = np.vstack([ring[0] for _, ring in model[1]])
+        points = model_points(model)
         x, y = project(*points.T)
         houses.add((x.min(), y.min(), x.max(), y.max()), model)
 
@@ -39,6 +42,28 @@ def station_geometry(terrain):
     return depth
 
 
+def platform_ground(depth, model, cx, cy, elevation):
+    """Visible ground for the shadow, in native pixels around the coach anchor."""
+    kind, cab, heading = model
+    # Avoid tracing distant trees. Beyond the projected half-length, 5 m
+    # covers the 1.4 m half-width, 2.55 m roof displacement and the soft rim.
+    along = abs(math.sin(AZIMUTH + heading * math.tau / 256))
+    span = along * LENGTHS[kind][0 if cab else 1] / 2 + 5
+    rx = CELL * DENSITY // 4
+    ry = min(rx, math.ceil(span * SCALE * C * DENSITY))
+    clear = np.uint8(depth[cy - ry : cy + ry, cx - rx : cx + rx] <= elevation + 0.07)
+    # Keep openings inside the foreground with an even-odd canvas clip.
+    contours, _ = cv2.findContours(clear, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+    rings = []
+    for contour in contours:
+        points = cv2.approxPolyDP(contour, 1.25, True).reshape(-1, 2)
+        if len(points) < 3:
+            continue
+        native = (points + 0.5 - [rx, ry]) / DENSITY
+        rings.append("M" + " ".join(f"{p:.2f}" for p in native.flat) + "Z")
+    return "".join(rings)
+
+
 def save_platform_models(depth, coaches, out):
     """Render a bounded depth crop covering the parked ground anchors."""
     half = CELL // 4
@@ -48,13 +73,17 @@ def save_platform_models(depth, coaches, out):
     z = depth((left, top, right, bottom))
     cell = CELL * DENSITY // 2
     results = {}
+    ground = {}
     for pose, model, (sx, sy), elevation, name in coaches:
         px, py, roof, colours = render_carriage(*model, density=DENSITY)
-        col = np.floor((sx - left) * DENSITY + px + 0.5 - cell / 2).astype(int)
-        row = np.floor((sy - top) * DENSITY + py + 0.5 - cell / 2).astype(int)
+        cx = math.floor((sx - left) * DENSITY + 0.5)
+        cy = math.floor((sy - top) * DENSITY + 0.5)
+        col = cx + px - cell // 2
+        row = cy + py - cell // 2
         visible = elevation + roof + 0.07 >= z[row, col]
         if visible.all():
             continue
+        ground[pose] = platform_ground(z, model, cx, cy, elevation)
         key = f"platform-{name}"
         if not visible.any():
             Image.new("RGBA", (2, 2)).save(out / (key + ".webp"), lossless=True)
@@ -62,4 +91,4 @@ def save_platform_models(depth, coaches, out):
             continue
         save_heading(key, cell, px[visible], py[visible], colours[visible], out)
         results[pose] = key + ".webp"
-    return results
+    return results, ground

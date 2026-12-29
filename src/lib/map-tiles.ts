@@ -28,9 +28,11 @@ export class AtlasTiles extends BufferedGridLayer {
   private pruneTimer?: number;
   private pruning = false;
 
-  private renderer?: Promise<RegionalGeometry>;
+  private renderer?: Promise<RegionalGeometry | undefined>;
   private regionTiles = new Map<HTMLElement, AbortController>();
   private releaseTimer?: number;
+  private degraded = new Map<HTMLElement, { retry: () => void; tried: boolean }>();
+  private recoveryTimer?: number;
 
   // Sample only the terrain already under the pointer. The child can be a
   // cropped parent image, a Retina tile or the regional geometry canvas.
@@ -157,20 +159,116 @@ export class AtlasTiles extends BufferedGridLayer {
     const node = map.getContainer();
     node.addEventListener("pointerdown", this.preparePan);
     node.addEventListener("keydown", this.preparePan);
+    window.addEventListener("online", this.recoverDetail);
     this.on("load", this.fillFringe, this).on("tileunload", this.unload, this);
     return super.onAdd(map);
   }
+  private geometry() {
+    if (this.renderer) return this.renderer;
+    const loading = import("./regional-geometry").then(
+      ({ RegionalGeometry }) => {
+        try {
+          return new RegionalGeometry();
+        } catch {
+          // A disabled GPU is not a stale deployment. Share the raster path
+          // until we leave regional detail instead of probing every new row.
+          return undefined;
+        }
+      },
+      (error: unknown) => {
+        if (this.renderer === loading) this.renderer = undefined;
+        checkMapRelease();
+        throw error;
+      },
+    );
+    this.renderer = loading;
+    return loading;
+  }
   private releaseRenderer() {
     this.renderer?.then(
-      (layer) => layer.close(),
+      (layer) => layer?.close(),
       () => {},
     );
     this.renderer = undefined;
+  }
+
+  // Restart neighbours in one turn, so only one request per cell can start.
+  private recoverDetail = (online?: Event) => {
+    window.clearTimeout(this.recoveryTimer);
+    this.recoveryTimer = undefined;
+    for (const entry of this.degraded.values()) {
+      if (!online && entry.tried) continue;
+      entry.tried = true;
+      entry.retry();
+    }
+  };
+
+  // The raster fallback already counts as a successful Leaflet tile. Keep it
+  // painted while a transient pack failure gets one retry and another on
+  // reconnect. All tiles in the same cell share the renderer's pending read.
+  private regionalTile(
+    tile: HTMLElement,
+    left: number,
+    top: number,
+    size: number,
+    done: L.DoneCallback,
+    fallback: (loaded?: () => void) => void,
+  ) {
+    window.clearTimeout(this.releaseTimer);
+    const controller = new AbortController();
+    const { signal } = controller;
+    this.regionTiles.set(tile, controller);
+    let loading = false;
+    function retry() {
+      if (!loading && !signal.aborted) void draw(true);
+    }
+    const schedule = () => {
+      if (signal.aborted) return;
+      this.degraded.set(tile, { retry, tried: false });
+      this.recoveryTimer ??= window.setTimeout(this.recoverDetail, 1500);
+    };
+    const draw = async (replacing: boolean) => {
+      loading = true;
+      let canvas: HTMLCanvasElement;
+      try {
+        const renderer = await this.geometry();
+        if (signal.aborted) return;
+        if (!renderer) {
+          this.degraded.delete(tile);
+          if (!replacing) fallback();
+          return;
+        }
+        canvas = await renderer.paint(left, top, size, signal);
+      } catch {
+        if (!signal.aborted && !replacing) fallback(schedule);
+        return;
+      } finally {
+        loading = false;
+      }
+      if (signal.aborted) {
+        canvas.width = canvas.height = 0;
+        return;
+      }
+      if (replacing) {
+        this.degraded.delete(tile);
+        const image = tile.querySelector("img");
+        if (image) unloadTile(image);
+        tile.style.padding = tile.style.boxSizing = "";
+      }
+      // Only a cropped fallback image needs the tile's overflow clip.
+      tile.style.overflow = "visible";
+      tile.replaceChildren(canvas);
+      if (!replacing) done(undefined, tile);
+    };
+    void draw(false);
   }
   override onRemove(map: L.Map) {
     const node = map.getContainer();
     node.removeEventListener("pointerdown", this.preparePan);
     node.removeEventListener("keydown", this.preparePan);
+    window.removeEventListener("online", this.recoverDetail);
+    window.clearTimeout(this.recoveryTimer);
+    this.recoveryTimer = undefined;
     this.panStarted = false;
     window.clearTimeout(this.pruneTimer);
     this.previousView = undefined;
@@ -189,6 +287,7 @@ export class AtlasTiles extends BufferedGridLayer {
     const controller = this.regionTiles.get(tile);
     if (!controller) return;
     controller.abort();
+    this.degraded.delete(tile);
     const canvas = tile.querySelector("canvas");
     if (canvas) canvas.width = canvas.height = 0;
     this.regionTiles.delete(tile);
@@ -233,9 +332,13 @@ export class AtlasTiles extends BufferedGridLayer {
     image.alt = "";
     image.draggable = false;
     image.style.cssText = `display:block;max-width:none;max-height:none;width:${src.scale * 256 + bleed}px;height:${src.scale * 256 + bleed}px;transform:translate(${-src.x * 256}px,${-src.y * 256}px)`;
-    image.onload = () => done(undefined, tile);
     image.onerror = () => done(new Error("Missing atlas tile"), tile);
-    const fallback = () => {
+    const fallback = (loaded?: () => void) => {
+      const ready = () => {
+        done(undefined, tile);
+        loaded?.();
+      };
+      image.onload = ready;
       loadTile(image, src.path);
       if (!bleed && !tile.style.clipPath) {
         // A cropped parent already has pixels beyond its internal seams.
@@ -255,37 +358,14 @@ export class AtlasTiles extends BufferedGridLayer {
         else {
           image.onload = () => {
             extend();
-            done(undefined, tile);
+            ready();
           };
         }
       }
       tile.append(image);
     };
-    if (src.geometry) {
-      window.clearTimeout(this.releaseTimer);
-      const controller = new AbortController();
-      this.regionTiles.set(tile, controller);
-      this.renderer ??= import("./regional-geometry")
-        .then(({ RegionalGeometry }) => new RegionalGeometry())
-        .catch((error) => {
-          checkMapRelease();
-          this.renderer = undefined;
-          throw error;
-        });
-      this.renderer
-        .then((renderer) => renderer.paint(left, top, size, controller.signal))
-        .then((canvas) => {
-          if (!controller.signal.aborted) {
-            // Only a cropped fallback image needs the tile's overflow clip.
-            tile.style.overflow = "visible";
-            tile.append(canvas);
-            done(undefined, tile);
-          } else canvas.width = canvas.height = 0;
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) fallback();
-        });
-    } else fallback();
+    if (src.geometry) this.regionalTile(tile, left, top, size, done, fallback);
+    else fallback();
     return tile;
   }
 }

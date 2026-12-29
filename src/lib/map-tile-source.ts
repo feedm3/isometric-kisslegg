@@ -46,15 +46,8 @@ export function tileSource({ x, y, z }: Pick<Coords, "x" | "y" | "z">): Tile {
     }
   }
   const baseZoom = Math.min(z, atlas.nativeZoom);
-  const parentSpan = 256 * 2 ** (atlas.nativeZoom - baseZoom);
-  const parentLeft = Math.floor(left / parentSpan) * parentSpan,
-    parentTop = Math.floor(top / parentSpan) * parentSpan;
-  const detailed =
-    core ||
-    baseZoom <= 1 ||
-    region.detailBounds.some(
-      ([l, t, r, b]) => parentLeft >= l && parentTop >= t && parentLeft < r && parentTop < b,
-    );
+  // Level two and its descendants share a 512-pixel coverage grid.
+  const detailed = core || baseZoom <= 1 || covered(region.detail, left, top);
   const level = detailed ? baseZoom : 1;
   return tile(`${core ? "" : "region/"}${level}`, 2 ** (z - level), z >= 4 && !core);
 }

@@ -1,3 +1,4 @@
+import type * as L from "leaflet";
 import atlas from "../data/atlas.json";
 import region from "../data/region.json";
 import type { CastShadow } from "./cast-shadow";
@@ -38,9 +39,41 @@ type Book = {
   cell: number;
   columns: number;
   fixed?: boolean;
-  frame?: { left: number; top: number; width: number; height: number; motion?: number[] };
+  frame?: {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+    motion?: number[];
+    order?: number[];
+  };
   routes: { offset: number; length: number; returnOffset?: number }[];
 };
+
+// Project the shared view before dispatching individual scenes. Keeping this
+// entry point on the common sprite module also lets the static build ship
+// one painter instead of embedding it in each lazy scene bundle.
+export function spriteViewport(
+  map: L.Map,
+  center: L.LatLng,
+  zoom: number,
+  startingDensity: number,
+): View {
+  const scale = 2 ** (zoom - atlas.nativeZoom);
+  const density = scale * window.devicePixelRatio;
+  const at = map.project(center, atlas.nativeZoom);
+  const half = map.getSize().divideBy(2 * scale);
+  const margin = 32 / scale + 16;
+  return {
+    density: Math.max(startingDensity, density),
+    deferDetail: density < startingDensity,
+    padding: margin,
+    left: at.x - half.x - margin,
+    top: at.y - half.y - margin,
+    right: at.x + half.x + margin,
+    bottom: at.y + half.y + margin,
+  };
+}
 
 // Keep every ground anchor above flat scenery, also north of the town's origin.
 export function groundOrder(y: number) {
@@ -104,7 +137,9 @@ export async function loadSprites(
   );
   const [buffer, sheet] = await Promise.all([
     manifest.fixed ? new ArrayBuffer(0) : fetchMapAsset(positions, { signal }).then(spritePoses),
-    loadMapTexture(artwork, signal),
+    // A base sheet blocks the first pose. Give it the same priority as
+    // the positions, even on browsers that decode it with a detached image.
+    loadMapTexture(artwork, signal, "high"),
   ]);
   signal.throwIfAborted();
   if (!manifest.fixed && buffer.byteLength !== lastEntry * 6)
@@ -220,6 +255,9 @@ export function streetSprite(
   const context = node.getContext("2d");
   if (!context) throw new Error("Canvas unavailable");
   const ctx = context;
+  // A motion sheet can already contain visible scenery while the rest
+  // of the scene loads. Keep it off the map until the first placement.
+  node.hidden = true;
   pane.append(node);
   // Fixed miniatures may share a background above the moving crop grid.
   const motion = book.fixed && book.frame?.motion;
@@ -258,7 +296,11 @@ export function streetSprite(
     lastY = Number.NaN,
     lastAlpha = Number.NaN;
   const anchor = [0, 0];
-  const frameAt = (pose: number) => (fixedPoint ? pose : data.getUint16(pose * 6 + 4, true));
+  // A fixed scene can hold the same pose for several samples. Its clock
+  // still addresses the full cycle, including holds across the loop seam.
+  const order = book.frame?.order;
+  const frameAt = (pose: number) =>
+    fixedPoint ? (order?.[pose] ?? pose) : data.getUint16(pose * 6 + 4, true);
   let limit: number | undefined;
   function widestZoom() {
     if (limit !== undefined || !poses) return limit ?? -Infinity;
@@ -298,8 +340,8 @@ export function streetSprite(
       x > view.right + viewPadding ||
       y < view.top - viewPadding ||
       y > view.bottom + viewPadding;
-    if (node.hidden !== hidden) node.hidden = hidden;
     if (hidden) {
+      if (!node.hidden) node.hidden = true;
       detailActive = false;
       detail?.release();
       return;
@@ -314,6 +356,7 @@ export function streetSprite(
       node.style.opacity = String(alpha);
       lastAlpha = alpha;
     }
+    if (node.hidden) node.hidden = false;
     const sampled = mix < 0.5 ? pose : next;
     const frame = frameAt(sampled);
     if (detail) {

@@ -40,11 +40,11 @@ function straightAlphaNeeded(path: string) {
 // "folder/mid.pack#1200,3400.rgba.webp" names 3400 bytes from byte 1200.
 const packs = new Map<string, Promise<Blob>>();
 
-function packBlob(path: string) {
+function packBlob(path: string, priority: RequestPriority) {
   let pack = packs.get(path);
   if (!pack) {
     // Parts are requested together. Later tiers and visits use the HTTP cache.
-    pack = fetchMapAsset(path)
+    pack = fetchMapAsset(path, { priority })
       .then((response) => {
         if (!response.ok) throw Error(`Missing map textures: ${path}`);
         return response.blob();
@@ -55,24 +55,31 @@ function packBlob(path: string) {
   return pack;
 }
 
-async function packedPart(path: string, signal?: AbortSignal) {
-  const bytes = bundledBytes(path, signal);
+async function packedPart(path: string, priority: RequestPriority, signal?: AbortSignal) {
+  const bytes = bundledBytes(path, signal, priority);
   if (bytes) return new Blob([await bytes], { type: "image/webp" });
   const [pack, part] = path.split("#");
   if (!part) return;
   const [start, length] = part.split(",").map((value) => Number.parseInt(value, 10));
-  const blob = await packBlob(pack);
+  const blob = await packBlob(pack, priority);
   if (blob.size < start + length) throw Error(`Incomplete map textures: ${pack}`);
   return blob.slice(start, start + length, "image/webp");
 }
 
-export async function loadMapTexture(path: string, signal?: AbortSignal): Promise<MapTexture> {
-  const [straight, part] = await Promise.all([straightAlphaNeeded(path), packedPart(path, signal)]);
+export async function loadMapTexture(
+  path: string,
+  signal?: AbortSignal,
+  priority: RequestPriority = "auto",
+): Promise<MapTexture> {
+  const [straight, part] = await Promise.all([
+    straightAlphaNeeded(path),
+    packedPart(path, priority, signal),
+  ]);
   signal?.throwIfAborted();
   if (straight) {
     let source = part;
     if (!source) {
-      const response = await fetchMapAsset(path, { signal });
+      const response = await fetchMapAsset(path, { signal, priority });
       if (!response.ok) throw Error(`Missing map texture: ${path}`);
       source = await response.blob();
     }
@@ -100,6 +107,7 @@ export async function loadMapTexture(path: string, signal?: AbortSignal): Promis
   }
   const image = mapImage();
   const local = part && URL.createObjectURL(part);
+  if (!local) image.fetchPriority = priority;
   image.src = local ?? mapAsset(path);
   const cancel = () => image.removeAttribute("src");
   signal?.addEventListener("abort", cancel, { once: true });

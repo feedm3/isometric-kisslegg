@@ -8,11 +8,62 @@ from ground_surfaces import COLORS as PAVING
 from inspection_ground import TownGround
 from landscape import PALETTE
 from PIL import ImageColor
+from raster import project
 from roads import COLORS
 from terrain_relief import relief_material, terrain_relief
+from town_ground import TownProjection
 
 
 class TerrainRelief(unittest.TestCase):
+    def test_steep_bank_projects_onto_its_slope_instead_of_the_upper_terrace(self):
+        # On this 120% grade a guess at 8 m alternates between the flats
+        # on either side of the bank. Visible points are on the slope.
+        levels = np.clip(7 + 1.2 * (np.arange(2000) - 999.5), 5, 9)
+        height = np.broadcast_to(levels[:, None], (2000, 2000))
+        east, north = np.meshgrid([-4, 0, 4], [-0.2, 0, 0.2])
+        z = 7 + 1.2 * north
+        u, v = project(east, north, z)
+        projection = TownProjection(height)
+        e, n, depth, _ = projection.project(u, v)
+        np.testing.assert_allclose(e, east, atol=0.001)
+        np.testing.assert_allclose(n, north, atol=0.001)
+        np.testing.assert_allclose(depth, z, atol=0.001)
+        # Ordinary zooms process a scan line with a scalar screen y.
+        _, _, line, _ = projection.project(u[1, 1:2], v[1, 1])
+        self.assertAlmostEqual(line[0], 7, places=3)
+
+    def test_receding_bank_converges_even_when_estimates_do_not_alternate(self):
+        # The camera ray crosses this 68% downslope exactly once.
+        levels = np.clip(11 - 0.68 * (np.arange(2000) - 999.5), 4, 14)
+        projection = TownProjection(np.broadcast_to(levels[:, None], (2000, 2000)))
+        north = np.array([-2.0, 0, 2])
+        z = 11 - 0.68 * north
+        east, n, depth, _ = projection.project(*project(0, north, z))
+        np.testing.assert_allclose(east, 0, atol=0.001)
+        np.testing.assert_allclose(n, north, atol=0.001)
+        np.testing.assert_allclose(depth, z, atol=0.001)
+
+    def test_foreground_bank_hides_a_level_road_on_the_far_side(self):
+        levels = np.clip(10 - 2 * (np.arange(2000) - 999.5), 8, 12)
+        projection = TownProjection(np.broadcast_to(levels[:, None], (2000, 2000)))
+        # A ray to the 8 m road also intersects the top of a 12 m bank
+        # towards the camera. The two flats are separated by a 200% grade.
+        u, v = project(np.array([0.0]), np.array([2.0]), 8)
+        _, north, depth, _ = projection.project(u, v)
+        self.assertLess(north[0], -2.0)
+        self.assertAlmostEqual(depth[0], 12, places=3)
+
+    def test_a_ridge_between_grid_edges_blocks_the_road_behind_it(self):
+        # A saddle over the centre metre. The ray from the viewer clears
+        # both edges but crosses the raised diagonal twice near 12 m.
+        height = np.full((2000, 2000), 8.0)
+        height[999:1001, 999:1001] = [[11.2, 13.7], [12.84, 10.34]]
+        u, v = project(np.array([0.0]), np.array([0.0]), 12.0)
+        east, north, depth, _ = TownProjection(height).project(u, v)
+        self.assertTrue(12.07 < depth[0] < 12.09)
+        self.assertTrue(-0.5 < north[0] < 0)
+        np.testing.assert_allclose(project(east, north, depth), (u, v), atol=0.001)
+
     def test_a_common_grade_and_height_offset_produce_no_detail(self):
         axes = -8 + (np.arange(64) + 0.5) * 0.25
         east, north = np.meshgrid(axes, axes)

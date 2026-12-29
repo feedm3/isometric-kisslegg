@@ -101,7 +101,7 @@ test("dragging away from Parkfest keeps the map free of place pins at the same z
   await page.goto("/#parkfest");
   const scene = page.getByRole("button", { name: /Parkfest mit Livemusik.*Zum Ort/ });
   await expect(scene).toHaveAttribute("aria-current", "location");
-  const overview = page.locator('img[src$="/map/region-overview.webp"]');
+  const overview = page.locator('img[src$="/map/overview.webp"]');
   const scale = (await overview.boundingBox())?.width;
   await page.mouse.move(260, 360);
   await page.mouse.down();

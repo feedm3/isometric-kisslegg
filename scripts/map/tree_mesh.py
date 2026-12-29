@@ -17,6 +17,7 @@ class Tree(NamedTuple):
     radius_x: float
     radius_y: float
     variant: int
+    root_offset: tuple[float, float, float] | None = None
 
     @property
     def woodland(self):
@@ -210,10 +211,15 @@ def draw_trees(rgb, depth, trees, *, offset=(0, 0), density=1, emit=draw_face):
         origin = np.array((tree.x, tree.y, tree.z))
         scale = np.array((tree.radius_x, tree.radius_y, tree.height))
         for points, indices, color in tree_faces(tree.variant):
+            vertices = points * scale + origin
+            if tree.root_offset:
+                # The four trunk faces alone reach ground level. Preserve
+                # every crown vertex and the trunk's upper attachment.
+                vertices[points[:, 2] == 0] += tree.root_offset
             emit(
                 rgb,
                 depth,
-                points * scale + origin,
+                vertices,
                 indices,
                 color,
                 offset=offset,
@@ -227,4 +233,5 @@ def screen_bounds(tree: Tree):
     dx = SCALE * (A * tree.radius_x + B * tree.radius_y)
     dy = SCALE * C * (B * tree.radius_x + A * tree.radius_y)
     rise = SCALE * D * tree.height
-    return x - dx, y - dy - rise, x + dx, y + dy
+    foot = min(0, tree.root_offset[2]) if tree.root_offset else 0
+    return x - dx, y - dy - rise, x + dx, y + dy - SCALE * D * foot

@@ -45,6 +45,39 @@ test("a parked car at a patch boundary survives clock jumps and a second lap", (
   expect(position(70 + 360, 25)).toBe(23.75);
   expect(position(70 - 3600, 25)).toBe(23.75);
   expect(position(0, 0)).toBeUndefined();
+  // The preceding knot is at 10 s. A car offset by 9.125 s can arrive late
+  // in the first second, including on the second lap.
+  expect(position.visits(0, 9.125)).toBe(true);
+  expect(position.visits(360, 9.125)).toBe(true);
+  expect(position.visits(180, 25)).toBe(false);
+  expect(position.visits(719, 25)).toBe(true);
+  expect(position.visits(0, 25)).toBe(true);
+});
+
+test("a car can enter a patch just after its own lap wraps within a world second", () => {
+  const position = roadPatchPosition(
+    {
+      purpose: "through",
+      laps: 2,
+      wideView: false,
+      step: 1,
+      phases: [[1, 0.75]],
+      pace: [
+        [0, 0, 4],
+        [0.25, 1, 4],
+        [0.5, 2, 4],
+        [1.5, 6, 4],
+        [360, 1440, 4],
+      ],
+    },
+    2,
+    5,
+  );
+  expect(position(359, 0.75)).toBeUndefined();
+  expect(position.visits(359, 0.75)).toBe(true);
+  expect(position(359.875, 0.75)).toBe(2.5);
+  expect(position.visits(358, 0.75)).toBe(false);
+  expect(position.visits(719, 0.75)).toBe(true);
 });
 
 test("patch windows skip distant cars and retain every passing and occluded pose", () => {
@@ -57,6 +90,7 @@ test("patch windows skip distant cars and retain every passing and occluded pose
     else groups.set(key, [lane]);
   }
   let candidates = 0;
+  let dispatched = 0;
   let total = 0;
   let occluded = 0;
   for (const [key, lanes] of groups) {
@@ -68,6 +102,8 @@ test("patch windows skip distant cars and retain every passing and occluded pose
     for (let t = 0; t < WORLD_LOOP_SECONDS; t += 0.25) {
       const pose = roadPosition(schedule, t, phase);
       const candidate = position(t, phase);
+      if (position.visits(Math.floor(t), phase)) dispatched++;
+      else if (candidate !== undefined) throw Error(`Skipped ${key} at ${t}s (pose ${pose})`);
       total++;
       if (candidate !== undefined) candidates++;
       if (pose < first || pose >= last) continue;
@@ -78,6 +114,7 @@ test("patch windows skip distant cars and retain every passing and occluded pose
   }
   expect(occluded).toBeGreaterThan(0);
   expect(candidates).toBeLessThan(total / 4);
+  expect(dispatched).toBeLessThan(total / 4);
 });
 
 test("the road camera waits through a home stop and tracks departure on that car's clock", () => {

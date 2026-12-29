@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { packMembers } from "../scripts/map-bundles.mjs";
+import { packMembers, prepareBundles, selectPairs } from "../scripts/map-bundles.mjs";
 import { bundleMember, bundlePart, deliveryGroup } from "../src/lib/map-bundle";
 import { bundledBytes, loadTile, unloadTile } from "../src/lib/map-bundle-loader";
 
@@ -10,6 +10,55 @@ vi.mock("../src/lib/map-asset", () => ({
   fetchMapAsset: (path: string, init: RequestInit) => fetch(path, init),
 }));
 afterEach(() => vi.unstubAllGlobals());
+
+test("small terrain neighbours share a file across signed mask boundaries", () => {
+  const cells = [-66, -65, -2, -1, 0, 1, 62, 63, 64].map((row) => `region/3/-3/${row}.webp`);
+  const masks = JSON.parse(JSON.stringify(selectPairs(new Set(cells), () => 2048)));
+  const members = cells.map((path) => bundleMember(path, masks));
+  expect(members.map((member) => member?.slot)).toEqual([0, 1, 0, 1, 0, 1, 0, 1, undefined]);
+  expect(members.map((member) => member?.path)).toEqual(
+    [-33, -33, -1, -1, 0, 0, 31, 31, undefined].map((i) =>
+      i === undefined ? undefined : `region/3/-3/${i}.bundle`,
+    ),
+  );
+  expect(bundleMember("region/3/3/-2.webp", masks)).toBeUndefined();
+  expect(bundleMember("inspection-region/5/-3/0.webp", masks)).toBeUndefined();
+});
+
+test("a large or unreachable neighbour never rides along with an inspection image", () => {
+  const files = new Map([
+    ["inspection/4/0.webp", 800],
+    ["inspection/4/1.webp", 24000],
+    ["inspection/4/2.webp", 1000],
+    ["inspection/4/3.webp", 2000],
+    ["inspection/4/5.webp", 500],
+  ]);
+  const masks = selectPairs(new Set(files.keys()), (name: string) => files.get(name));
+  expect([...files.keys()].map((name) => bundleMember(name, masks)?.path)).toEqual([
+    undefined,
+    undefined,
+    "inspection/4/1.bundle",
+    "inspection/4/1.bundle",
+    undefined,
+  ]);
+  expect(deliveryGroup("inspection/4/1.bundle")).toBe(deliveryGroup("inspection/4/0.webp"));
+  expect(deliveryGroup("inspection/4/1.bundle")).not.toBe(deliveryGroup("inspection/12/0.webp"));
+  expect(deliveryGroup("region/3/-1/0.webp")).not.toBe(deliveryGroup("region/3/0/0.webp"));
+  expect(deliveryGroup("region/3/-1/0.webp")).not.toBe(deliveryGroup("region/2/-1/0.webp"));
+});
+
+test("extending the rail grid changes only the cache key for that level", () => {
+  const overview = "network-tracks/2/-14/2.webp";
+  const track = "network-tracks/4/-58/11.webp";
+  const neighbour = "network-tracks/4/-57/11.webp";
+  const before = prepareBundles(new Set([overview, track]), 4).versions;
+  const after = prepareBundles(new Set([overview, track, neighbour]), 4).versions;
+  const far = deliveryGroup(overview) as string;
+  const near = deliveryGroup(track) as string;
+  expect(after[far]).toMatch(/^[a-f0-9]{20}$/);
+  expect(after[far]).toEqual(before[far]);
+  expect(after[near]).not.toEqual(before[near]);
+});
 
 test("negative rail coordinates address sparse quadrants without crossing the origin", () => {
   const tiles = ["-2/-2", "-1/-2", "-2/-1", "-1/-1"].map((xy) =>

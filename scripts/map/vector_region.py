@@ -21,7 +21,7 @@ from shapely.geometry import LineString, Polygon
 from shapely.geometry.polygon import orient
 from shapely.prepared import prep
 from sources import ROOT
-from tree_mesh import SILVER, VARIANT_COUNT, screen_bounds, tree_faces
+from tree_mesh import SILVER, VARIANT_COUNT, draw_trees, screen_bounds, tree_faces
 
 OUT = ROOT / "public/map/regional-geometry"
 # A footprint-only republish must never join old absolute paths and new
@@ -120,7 +120,7 @@ def surface_paths(ground, shadows, x, y):
     return [s for kind in order for s in layer.get(kind, [])], "".join(shadow_path)
 
 
-def index_building(index, model):
+def index_building(index, model, draw=draw_buildings):
     """Keep only faces touching the cell, with coordinates from the whole face."""
 
     def capture(_im, _z, points, indices, color, kind=0, base=0, phase=0, **_):
@@ -143,7 +143,7 @@ def index_building(index, model):
             ),
         )
 
-    draw_buildings(None, None, [model], emit=capture)
+    draw(None, None, [model], emit=capture)
 
 
 def index_street(terrain, buildings, shadows):
@@ -233,6 +233,21 @@ def tile_coords(bounds):
     )
 
 
+def write_geometry_manifest(paths):
+    # A small minority of cells have no trees. Know which before requesting
+    # the geometry, so a cold forest view can start both downloads together.
+    treeless = [
+        path.removesuffix(".pack")
+        for path in sorted(paths)
+        if path != "trees.pack"
+        and not json.loads(gzip.decompress((OUT / path).read_bytes()))[4]
+    ]
+    manifest = {"span": SPAN, "camera": [A, B, C, D, SCALE], "treeless": treeless}
+    (ROOT / "src/data/geometry.json").write_text(
+        json.dumps(manifest, separators=(",", ":")) + "\n"
+    )
+
+
 def publish():
     footprint = json.loads((ROOT / "src/data/footprint.json").read_text())
     shape = prep(Polygon(footprint["terrain"]))
@@ -277,15 +292,12 @@ def publish():
             archived = ROOT / ".cache/retired-regional-geometry" / relative
             archived.parent.mkdir(parents=True, exist_ok=True)
             public.replace(archived)
+    write_geometry_manifest(wanted)
     print(f"Published {len(wanted) - 1} regional geometry cells", flush=True)
 
 
 def main():
     selected = list(tile_coords(BOUNDS))
-    (ROOT / "src/data/geometry.json").write_text(
-        json.dumps({"span": SPAN, "camera": [A, B, C, D, SCALE]}, separators=(",", ":"))
-        + "\n"
-    )
     prepare()
     tiles = cells()
     terrain = Terrain(tiles)
@@ -300,6 +312,11 @@ def main():
         index_building(buildings, model)
 
     def tree(crown):
+        if crown.root_offset:
+            # Three leaning trunks use local faces. Keep the shared tree
+            # templates and the instance format identical for all other cells.
+            index_building(buildings, crown, draw_trees)
+            return
         px, py = project(crown.x, crown.y, crown.z)
         trees.add(
             screen_bounds(crown),

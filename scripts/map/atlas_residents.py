@@ -100,6 +100,19 @@ def encoded(value):
     )
 
 
+def occupancy(cells):
+    """Conservative camera test before the browser fetches the household rows."""
+    span = CELL_SIZE // 8
+    columns = defaultdict(set)
+    for people in cells:
+        for u, v, *_ in people:
+            columns[math.floor(v / span)].add(math.floor(u / span))
+    return {
+        "span": span,
+        "rows": {str(y): sorted(xs) for y, xs in sorted(columns.items())},
+    }
+
+
 def surveyed_buildings():
     """Represent joined floor surfaces once per surveyed building identifier."""
     all_shapes, homes, civic = [], {}, []
@@ -661,6 +674,7 @@ def main():
         "witnesses": witnesses,
         "countrysideCount": len(wild),
         "venueCount": len(venues),
+        "occupancy": occupancy(rows.values()),
     }
     (DATA / "atlas-residents.json").write_text(encoded(meta))
     (DATA / "resident-discoveries.json").write_text(encoded(discoveries))

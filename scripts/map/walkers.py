@@ -17,7 +17,7 @@ from sources import ROOT
 from traffic import visible_pixels
 
 STEP = 0.14  # metres per pose; ten poses make a full left/right stride
-DENSITY, CELL, COLUMNS, POSITION_SCALE = 3, 23, 48, 4
+DENSITY, CELL, COLUMNS, POSITION_SCALE = 3, 23, 128, 4
 ANCHOR_X, ANCHOR_Y = 10, 19
 # Jacket, trousers, complexion, hair/hat. Colours are mixed for the town palette.
 WARDROBES = [
@@ -226,17 +226,65 @@ def ground_poses(name, line, height):
         yield px, py, h, direction
 
 
+def save_walkers(frames, details, bodies, binary, out):
+    """Keep each stride once, followed by opaque cutouts for its hidden samples."""
+    codes = sorted(bodies)
+    index = {code: i for i, code in enumerate(codes)}
+    cells = [bodies[code] for code in codes]
+    cuts = []
+    remap = []
+    for raw, code in zip(frames, details, strict=True):
+        body = index[abs(code)]
+        if code >= 0:
+            remap.append(body)
+            continue
+        remap.append(len(cells))
+        cuts.append(body)
+        # Palette entry 1 is the translucent shadow. Entry 2 erases both
+        # shadow and clothing completely where foreground scenery hides them.
+        original = np.frombuffer(cells[body], np.uint8)
+        visible = np.frombuffer(raw, np.uint8)
+        hidden = (original != 0) & (visible == 0)
+        if not np.array_equal(np.where(hidden, 0, original), visible):
+            raise ValueError("A walker mask changed the underlying stride")
+        cells.append((hidden.astype(np.uint8) * 2).tobytes())
+
+    grid = np.frombuffer(b"".join(cells), np.uint8).reshape(-1, CELL, CELL)
+    y, x = np.where(np.any(grid, axis=0))
+    left, top = int(x.min()), int(y.min())
+    width, height = int(np.ptp(x)) + 1, int(np.ptp(y)) + 1
+    sheet = Image.new("P", (COLUMNS * width, math.ceil(len(cells) / COLUMNS) * height))
+    for i, cell in enumerate(grid[:, top : top + height, left : left + width]):
+        sheet.paste(
+            Image.frombytes("P", (width, height), cell.tobytes()),
+            ((i % COLUMNS) * width, (i // COLUMNS) * height),
+        )
+    poses = np.frombuffer(binary, dtype="<u2").reshape(-1, 3)
+    poses[:, 2] = np.asarray(remap, dtype="<u2")[poses[:, 2]]
+    save_palette(sheet, out / "walkers.webp", STREET_MATERIALS)
+    write_poses(out / "walkers.bin", binary)
+    (out / "walker-models.bin").write_bytes(np.array(codes, dtype="<i2").tobytes())
+    return {
+        "frame": {"left": left, "top": top, "width": width, "height": height},
+        "firstCut": len(codes),
+        "cuts": cuts,
+    }
+
+
 def bake_walks(features, height, world, world_density, models, out):
     definitions = json.loads((ROOT / "data/walks.json").read_text())
     if len(definitions) > len(STREET_OUTFITS):
         raise ValueError("Assign each pedestrian route its own outfit")
     frames = {}
     details = []
+    bodies = {}
     binary = bytearray()
     routes = []
     paths = []
     advances = {
-        route["id"]: route["phaseAdvance"] for route in definitions if "phaseAdvance" in route
+        route["id"]: route["phaseAdvance"]
+        for route in definitions
+        if "phaseAdvance" in route
     }
     col_centres = (np.arange(CELL) + 0.5 - ANCHOR_X) / DENSITY
     row_centres = (np.arange(CELL) + 0.5 - ANCHOR_Y) / DENSITY
@@ -280,16 +328,15 @@ def bake_walks(features, height, world, world_density, models, out):
                 if frame == len(details):
                     wardrobe = route_index
                     code = 1 + (wardrobe * 16 + heading) * 11 + stride + 1
-                    visible = sprite.any()
-                    details.append(
-                        0
-                        if not visible
-                        else code
-                        if np.array_equal(sprite, pixels)
-                        else -code
-                    )
-                    if visible:
+                    if sprite.any():
+                        bodies[code] = pixels.tobytes()
+                        details.append(
+                            code if np.array_equal(sprite, pixels) else -code
+                        )
                         close_gait(wardrobe, heading, out)
+                    else:
+                        bodies[0] = key
+                        details.append(0)
                 binary.extend(struct.pack("<hhH", px, py, frame))
             if not returning:
                 if "startPose" not in route:
@@ -302,17 +349,6 @@ def bake_walks(features, height, world, world_density, models, out):
                     math.ceil(max(x) + radius),
                     math.ceil(max(y) + radius),
                 ]
-    sheet = Image.new("P", (COLUMNS * CELL, math.ceil(len(frames) / COLUMNS) * CELL))
-    for raw, index in frames.items():
-        sheet.paste(
-            Image.frombytes("P", (CELL, CELL), raw),
-            ((index % COLUMNS) * CELL, (index // COLUMNS) * CELL),
-        )
-    # The lossless sheet preserves the exact mask and contact-shadow opacity. Using the
-    # same finite lighting ramp for every model also keeps the sheet compact.
-    save_palette(sheet, out / "walkers.webp", STREET_MATERIALS)
-    write_poses(out / "walkers.bin", binary)
-    (out / "walker-models.bin").write_bytes(np.array(details, dtype="<i2").tobytes())
     manifest = {
         "step": STEP,
         "cell": CELL,
@@ -322,6 +358,7 @@ def bake_walks(features, height, world, world_density, models, out):
         "anchorX": ANCHOR_X,
         "anchorY": ANCHOR_Y,
         "routes": routes,
+        **save_walkers(frames, details, bodies, binary, out),
     }
     (ROOT / "src/data/walks.json").write_text(json.dumps(manifest, indent=2) + "\n")
 

@@ -193,6 +193,45 @@ for (const [id, title, colour] of details) {
   });
 }
 
+test("the sausage comes back over the crowd and lands before the clock wraps", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.clock.setFixedTime(718_500);
+  await page.goto("/?view=-1490,406.5,6");
+  const crowd = page.locator('canvas[data-map-activity="la-ola"]');
+  // Follow the painted sausage on the second throw. The return flight reuses
+  // earlier poses, including the rest on the left across the world seam.
+  const sausage = () =>
+    crowd.evaluate((canvas: HTMLCanvasElement) => {
+      const { width, height } = canvas;
+      const pixels = canvas.getContext("2d")?.getImageData(0, 0, width, height).data;
+      if (!pixels || width < 190) return null;
+      let left = 0;
+      let top = 0;
+      let count = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (
+          pixels[i] !== 189 ||
+          pixels[i + 1] !== 88 ||
+          pixels[i + 2] !== 59 ||
+          pixels[i + 3] < 250
+        )
+          continue;
+        left += (i / 4) % width;
+        top += Math.floor(i / 4 / width);
+        count++;
+      }
+      if (count < 10) return null;
+      return [left / count / width, top / count / height];
+    });
+  await expect.poll(sausage).toEqual([expect.closeTo(0.42, 1), expect.closeTo(0.06, 1)]);
+  for (const time of [719_990, 720_010]) {
+    await page.clock.setFixedTime(time);
+    await expect.poll(sausage).toEqual([expect.closeTo(0.19, 1), expect.closeTo(0.68, 1)]);
+  }
+  await page.clock.setFixedTime(723_000);
+  await expect.poll(sausage).toEqual([expect.closeTo(0.66, 1), expect.closeTo(0.68, 1)]);
+});
+
 test("the base dog scene works without the close-up sheet and comes back on a later visit", async ({
   page,
 }) => {

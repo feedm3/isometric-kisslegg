@@ -29,7 +29,7 @@ import {
 } from "./balloon-route";
 import { flockApproaching, flockBounds, flockView } from "./bird-flight";
 import { flightSample } from "./glider-flight";
-import { residentJourney, type StoryAt, venueJourney } from "./journey";
+import { errandApproach, residentJourney, type StoryAt, venueJourney } from "./journey";
 import { lazyLoop } from "./lazy-loop";
 import type { FollowPoint } from "./map-follow";
 import { residentDiscovery, residentMinZoom } from "./resident-discoveries";
@@ -706,6 +706,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
             `${id}/forecourt.rgba`,
             "venue-actor",
           ),
+          approaching: errandApproach(id),
           minZoom: scenery ? placeZoom(site.bounds[0]) : vehicleZoom,
           bounds: site.bounds,
           error: `Die Szene „${details.title}“ konnte nicht geladen werden.`,
@@ -772,41 +773,47 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
             const { woodland } = await import("./woodland");
             return woodland(pane, signal, refresh, { id, title, bounds });
           }
-          const [{ default: loops }, { loopingScene }] = await Promise.all([
-            import("../data/encounter-loops.json"),
-            import("./looping-scene"),
-          ]);
           signal.throwIfAborted();
           // One failed part ends the attempt. The others must not attach
           // their artwork to the emptied pane before the retry.
           const attempt = new AbortController();
           const stop = () => attempt.abort();
           signal.addEventListener("abort", stop, { once: true });
-          const story = loopingScene(
-            loops[id as keyof typeof loops],
-            `encounters/${id}/actors`,
-            id === "torflore"
-              ? `encounters/${id}/moor`
-              : dressed
-                ? `scene-dressing/${id}/ground`
-                : undefined,
-            "venue-actor",
-            { id, title },
-          )(pane, attempt.signal, refresh);
+          const sources = Promise.all([
+            import("../data/encounter-loops.json"),
+            import("./looping-scene"),
+          ]);
+          const story = sources.then(([{ default: loops }, { loopingScene }]) => {
+            attempt.signal.throwIfAborted();
+            return loopingScene(
+              loops[id as keyof typeof loops],
+              `encounters/${id}/actors`,
+              id === "torflore"
+                ? `encounters/${id}/moor`
+                : dressed
+                  ? `scene-dressing/${id}/ground`
+                  : undefined,
+              "venue-actor",
+              { id, title },
+            )(pane, attempt.signal, refresh);
+          });
           try {
             if (!dressed) return await story;
-            // Stalls, fences and onlookers around the story: see scene-dressing.ts.
+            // Fetch the companion manifest alongside the story. Start the
+            // story's artwork first even if the companions arrive sooner.
             const [scene] = await Promise.all([
-              import("./scene-dressing").then(({ dressedScene }) =>
-                dressedScene(
+              import("./scene-dressing").then(async ({ dressedScene }) => {
+                const [, { loopingScene }] = await sources;
+                attempt.signal.throwIfAborted();
+                return dressedScene(
                   id,
                   story,
                   (cell, name) => loopingScene(cell, name, undefined, "venue-actor"),
                   pane,
                   attempt.signal,
                   refresh,
-                ),
-              ),
+                );
+              }),
               story,
             ]);
             return scene;

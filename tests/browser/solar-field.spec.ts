@@ -1,6 +1,51 @@
 import { devices, expect, type Response, test } from "@playwright/test";
 import { touch } from "./pinch";
 
+test("the solar park upgrades small overviews only after decoding", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    const release = new Promise<void>((resolve) =>
+      window.addEventListener("solar-decoded", () => resolve(), { once: true }),
+    );
+    const decode = HTMLImageElement.prototype.decode;
+    HTMLImageElement.prototype.decode = async function () {
+      await decode.call(this);
+      if (this.src.endsWith("/solar-field/overview-2.webp")) {
+        document.documentElement.dataset.solar = "pending";
+        await release;
+      }
+    };
+  });
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    const file = request.url().split("/map/solar-field/")[1];
+    if (file) requests.push(file);
+  });
+  await page.goto("/?view=7606,1230,1");
+  const picture = page.locator('img.scene-base-decor[src*="/solar-field/"]');
+  await expect(picture).toBeInViewport();
+  await expect(picture).toHaveAttribute("src", /\/overview-4\.webp$/);
+  expect(requests).toEqual(["overview-4.webp"]);
+  const size = () =>
+    picture.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight]);
+  expect(await size()).toEqual([250, 256]);
+
+  const zoomIn = page.getByRole("button", { name: "Vergrößern", exact: true });
+  await zoomIn.click();
+  await expect(page.locator("html")).toHaveAttribute("data-solar", "pending");
+  await expect(picture).toHaveAttribute("src", /\/overview-4\.webp$/);
+  await page.evaluate(() => window.dispatchEvent(new Event("solar-decoded")));
+  await expect(picture).toHaveAttribute("src", /\/overview-2\.webp$/);
+  expect(await size()).toEqual([500, 511]);
+  await zoomIn.click();
+  await expect(page).toHaveURL((url) => url.searchParams.get("view")?.endsWith(",2") === true);
+  expect(requests).toEqual(["overview-4.webp", "overview-2.webp"]);
+  await zoomIn.click();
+  await expect(picture).toHaveAttribute("src", /\/base\.webp$/);
+  expect(await size()).toEqual([1998, 2044]);
+  expect(requests).toEqual(["overview-4.webp", "overview-2.webp", "base.webp"]);
+});
+
 test.describe("reduced motion on Android", () => {
   const { viewport, deviceScaleFactor, isMobile, hasTouch } = devices["Pixel 7"];
   test.use({ viewport, deviceScaleFactor, isMobile, hasTouch, reducedMotion: "reduce" });

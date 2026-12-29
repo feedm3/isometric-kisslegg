@@ -74,16 +74,21 @@ def clear_sky(bounds, cloud_bounds):
     return {"top": t, "span": span, "rows": rows}
 
 
-def export_footprint():
+def terrain_outline():
     # Keep authored trips and turnbacks on their surveyed boundary. A narrow
     # apron of extra terrain lets the fog retreat beyond the outer farmyards.
-    from moor_mist import mist
-
-    survey = Polygon(OUTLINE)
-    apron = survey.buffer(768, join_style="mitre")
+    apron = Polygon(OUTLINE).buffer(768, join_style="mitre")
     land = [[round(x), round(y)] for x, y in apron.exterior.coords[:-1]]
     if not apron.exterior.is_ccw:  # Clockwise in screen coordinates.
         land.reverse()
+    return land
+
+
+def export_footprint():
+    from moor_mist import mist
+
+    survey = Polygon(OUTLINE)
+    land = terrain_outline()
     xs, ys = zip(*land)
     bounds = [
         min(xs) // 32 * 32,

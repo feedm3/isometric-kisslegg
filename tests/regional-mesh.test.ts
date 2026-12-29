@@ -1,7 +1,16 @@
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { expect, test } from "vitest";
-import { decodeSurveyGrid, meshIndex, touchesTile } from "../src/lib/regional-geometry";
+import geometry from "../src/data/geometry.json";
+import { cellMesh, decodeSurveyGrid, meshIndex, touchesTile } from "../src/lib/regional-geometry";
+
+test("every published cell that skips the tree download really has no instances", () => {
+  for (const cell of geometry.treeless) {
+    const bytes = readFileSync(`public/map/regional-geometry/${cell}.pack`);
+    const crowns = JSON.parse(gunzipSync(bytes).toString())[4];
+    expect(crowns, cell).toHaveLength(0);
+  }
+});
 
 test("the published Zaisenhofen grid preserves hills and shadows across row boundaries", () => {
   const file = readFileSync("public/map/regional-geometry/13/6.pack");
@@ -79,4 +88,67 @@ test("tree tiles address the shared buffer beyond the building vertices", () => 
   expect(tile(96, 0, 32)).toEqual({ first: 15, count: 3 });
   expect(tile(32, 0, 32)).toBeUndefined();
   expect(tile(0, 0, 128)).toEqual({ first: 12, count: 6 });
+});
+
+test("the measured crowns fit the shared template envelope used at block edges", () => {
+  const file = readFileSync("public/map/regional-geometry/trees.pack");
+  const models: Parameters<typeof cellMesh>[2] = JSON.parse(gunzipSync(file).toString());
+  for (const model of models) {
+    let extent = 0;
+    for (const [points] of model) {
+      for (let i = 0; i < points.length; i += 3) {
+        extent = Math.max(
+          extent,
+          Math.abs(points[i]),
+          Math.abs(points[i + 1]),
+          points[i + 2],
+          1 - points[i + 2],
+        );
+      }
+    }
+    expect(extent).toBeLessThanOrEqual(1);
+  }
+});
+
+test("a straddling roof keeps its decals and a neighbouring crown in all four blocks", () => {
+  type Face = Parameters<typeof cellMesh>[0][number];
+  const face = (x: number, height: number): Face => [
+    [x, 84, height, 0, x + 120, 84, height, 0, x + 60, 184, height, 0],
+    [0, 1, 2],
+    [185, 140, 120],
+    0,
+    0,
+    0,
+  ];
+  // The roof spans the four blocks without a single vertex in the four
+  // centre tiles. A large but distant settlement should stay off the GPU.
+  const town = Array.from({ length: 800 }, (_, i) => face(300, i % 8));
+  const lookup = cellMesh(
+    [face(68, 7.25), ...town, face(68, 7.26)],
+    [[136, 141, 2, 8, 6, 6, 0]],
+    [
+      [
+        [
+          [-1, 0, 0, 1, 0, 0, 0, 1, 1],
+          [0, 1, 2],
+          [34, 128, 62],
+        ],
+      ],
+    ],
+  );
+  for (const x of [96, 128])
+    for (const y of [96, 128]) {
+      const tile = lookup(x, y, 32);
+      if (!tile?.faces || !tile.trees) throw Error(`Missing roof or tree at ${x},${y}`);
+      const { first, count } = tile.faces;
+      expect(count).toBe(6);
+      expect(tile.vertices[first * 8 + 2]).toBe(7.25);
+      expect(tile.vertices[(first + 3) * 8 + 2]).toBeCloseTo(7.26);
+      expect(tile.vertices[tile.trees.first * 4 + 2]).toBe(2);
+      expect(tile.vertices.byteLength).toBeLessThan(1024);
+    }
+  const distant = lookup(256, 0, 128);
+  expect(distant?.faces?.count).toBeGreaterThan(2000);
+  expect(distant?.trees).toBeUndefined();
+  expect(lookup(0, 384, 128)).toBeUndefined();
 });

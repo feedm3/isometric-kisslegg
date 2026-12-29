@@ -204,11 +204,9 @@ test("the long tour arrives at an already open rural view without a premature ro
   await stopTime(page);
   const drive = drives.find((d) => d.id === "grosse-landpartie");
   if (!drive) throw Error("Missing long tour");
-  const far = drive.camera.reduce((previous, point) => {
-    const distance = (sample: number[]) =>
-      Math.hypot(sample[1] - drive.point[0], sample[2] - drive.point[1]);
-    return distance(point) > distance(previous) ? point : previous;
-  });
+  // The actual car reaches its farthest point at frame 1,012 (8 Hz).
+  // Keep the witness independent of the follow camera's decoder.
+  const far = [126.5, -589, 1935];
   const requests: string[] = [];
   const group = `/map/resident-drive-${drive.id}/`;
   page.on("request", (r) => requests.push(r.url()));

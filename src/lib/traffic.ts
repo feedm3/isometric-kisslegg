@@ -43,11 +43,20 @@ export function roadPatchPosition(schedule: RoadSchedule, firstPose: number, las
   while (after - 1 > before && pace[after - 1][1] > lastPose) after--;
   const enter = pace[before][0];
   const leave = pace[after][0];
-  return (elapsed: number, phase: number) => {
+  function position(elapsed: number, phase: number) {
     const time = lapTime(schedule, elapsed, phase);
     if (time < enter || time > leave) return;
     return interpolate(pace, time);
-  };
+  }
+  // Keep the entire second containing an arrival or departure. A phase can
+  // wrap inside that second, so also check the beginning of the next lap.
+  const lap = WORLD_LOOP_SECONDS / schedule.laps;
+  return Object.assign(position, {
+    visits(second: number, phase: number) {
+      const time = lapTime(schedule, second, phase);
+      return (time <= leave && time + 1 >= enter) || time + 1 >= lap + enter;
+    },
+  });
 }
 
 function interpolate(pace: RoadSchedule["pace"], withinLap: number) {

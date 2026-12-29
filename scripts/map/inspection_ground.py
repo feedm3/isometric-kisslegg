@@ -8,31 +8,11 @@ from bridges import paint_decks, town_decks
 from landscape import GroundWindow, ground_art, ground_shadows, model_points
 from PIL import Image, ImageChops
 from region_scene import SpatialIndex
-from region_sources import inverse
 from terrain_relief import relief_material, terrain_relief
+from town_ground import TownProjection, sample_ground
 
 MESH_STEP = 4
 LIGHT_DENSITY = 2
-
-
-def sample_ground(height, east, north):
-    fi = np.clip(east + 999.5, 0, 1998.999)
-    fj = np.clip(north + 999.5, 0, 1998.999)
-    i, j = fi.astype(int), fj.astype(int)
-    dx, dy = fi - i, fj - j
-    z = ((1 - dx) * height[j, i] + dx * height[j, i + 1]) * (1 - dy) + (
-        (1 - dx) * height[j + 1, i] + dx * height[j + 1, i + 1]
-    ) * dy
-    return z, i, j
-
-
-def project_ground(x, y, height):
-    z = 8.0
-    for _ in range(4):
-        east, north = inverse(x, y, z)
-        z, i, j = sample_ground(height, east, north)
-    light = 1 + np.clip((height[j, np.minimum(i + 3, 1999)] - z) * 0.04, -0.055, 0.055)
-    return east, north, z, light
 
 
 def textured_mesh(source, window, east, north, span, density):
@@ -69,6 +49,7 @@ def textured_mesh(source, window, east, north, span, density):
 class TownGround:
     def __init__(self, height, features, buildings, trees, fine_height=None):
         self.height = height
+        self.projection = TownProjection(height)
         self.fine_height = fine_height
         self.decks = town_decks(features, height)
         self.features, self.models, self.trees = (
@@ -89,13 +70,12 @@ class TownGround:
                 (*(xy.min(axis=0) - 4), *(xy.max(axis=0) + rise * 0.55 + 4)), model
             )
         for tree in trees:
-            x, y, _z, height, rx, ry, _ = tree
             self.trees.add(
                 (
-                    x - rx - 4,
-                    y - ry - 4,
-                    x + height * 0.45 + rx + 4,
-                    y + height * 0.32 + ry + 4,
+                    tree.x - tree.radius_x - 4,
+                    tree.y - tree.radius_y - 4,
+                    tree.x + tree.height * 0.45 + tree.radius_x + 4,
+                    tree.y + tree.height * 0.32 + tree.radius_y + 4,
                 ),
                 tree,
             )
@@ -111,7 +91,7 @@ class TownGround:
             np.arange(x, x + span + 1, MESH_STEP),
             np.arange(y, y + span + 1, MESH_STEP),
         )
-        east, north, z, _ = project_ground(sx, sy, self.height)
+        east, north, z, _ = self.projection.project(sx, sy)
         window = GroundWindow(
             math.floor(east.min()) - 3,
             math.floor(north.min()) - 3,
@@ -139,7 +119,7 @@ class TownGround:
         light_span = span * LIGHT_DENSITY
         offsets = (np.arange(light_span) + 0.5) / LIGHT_DENSITY
         sx, sy = np.meshgrid(x + offsets, y + offsets)
-        e, n, _, slope = project_ground(sx, sy, self.height)
+        e, n, _, slope = self.projection.project(sx, sy)
         material = np.asarray(art.resize((light_span,) * 2, Image.Resampling.BOX)).astype(
             int
         )

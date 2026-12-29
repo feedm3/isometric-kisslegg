@@ -306,13 +306,16 @@ export function createMap(node: HTMLElement, options: Options) {
   // Frame the original survey. Fitting the hidden terrain apron instead
   // would cost a quarter zoom step on common phone and desktop sizes.
   const extent = L.latLngBounds(footprint.outline.map(coord));
+  // The mist can also clear over a surveyed yard beyond the traffic cut.
+  // Keep the overview framing, but let a drag reach the full camera contour.
+  const panExtent = L.latLngBounds(footprint.camera.map(coord)).extend(extent);
   const sizeInPixels = map
     .project(extent.getSouthEast(), atlas.nativeZoom)
     .subtract(map.project(extent.getNorthWest(), atlas.nativeZoom));
   const [west, north, east, south] = footprint.bounds;
   const terrain = L.latLngBounds(coord([west, south]), coord([east, north]));
   function fitPanBounds(zoom: number) {
-    const allowed = L.latLngBounds(extent.getSouthWest(), extent.getNorthEast());
+    const allowed = L.latLngBounds(panExtent.getSouthWest(), panExtent.getNorthEast());
     const frame = map.sharedFrame(zoom, map.getSize());
     if (frame) allowed.extend(frame);
     const current = map.options.maxBounds;
@@ -382,7 +385,7 @@ export function createMap(node: HTMLElement, options: Options) {
       if (leavingSharedView) {
         map.sharedView = undefined;
         // setMaxBounds would start panning the old view before the destination is applied.
-        map.options.maxBounds = extent;
+        map.options.maxBounds = panExtent;
       }
       action();
       if (leavingSharedView) limits();
@@ -589,11 +592,38 @@ export function createMap(node: HTMLElement, options: Options) {
     townPreview.addTo(map);
     map.off("moveend", warmTownPreview);
   }
+  // Deep in town the opaque town painting covers three viewports across.
+  // Give the outer painting a head start at the first gesture or any failure.
+  const inTown = map.getZoom() >= 0.75 && bounds.contains(map.getBounds().pad(1));
+  function warmRegion() {
+    map.off("movestart move resize", warmRegion);
+    node.removeEventListener("pointerdown", warmRegion);
+    townPreview.off("error", warmRegion);
+    if (!abort.signal.aborted && !map.hasLayer(regionPreview))
+      regionPreview.addTo(map).bringToBack();
+  }
+  if (inTown) {
+    // Follow cameras can pan without movestart, and a pinch can span several
+    // zoom levels before Leaflet settles on the next tile grid.
+    map.on("movestart move resize", warmRegion);
+    node.addEventListener("pointerdown", warmRegion, { once: true, signal: abort.signal });
+    townPreview.once("error", warmRegion);
+  }
+  window.addEventListener(
+    "online",
+    () => {
+      for (const layer of [regionPreview, townPreview, clouds]) {
+        const image = layer.getElement();
+        if (map.hasLayer(layer) && image?.complete && !image.naturalWidth) layer.setUrl(image.src);
+      }
+    },
+    { signal: abort.signal },
+  );
   const lifeReady = deferBackdrops(
     map,
     map.getPane("overview") ?? node,
     () => {
-      regionPreview.addTo(map);
+      if (!inTown) warmRegion();
       map.on("moveend", warmTownPreview);
       warmTownPreview();
     },
@@ -616,6 +646,7 @@ export function createMap(node: HTMLElement, options: Options) {
     updateWhenIdle: false,
   });
   if (lifeReady) tiles.once("tileerror", lifeReady.reveal);
+  if (inTown) tiles.once("tileerror", warmRegion);
   tiles.addTo(map);
   // Drop the opening patch once the real grid paints or the camera leaves it.
   const opening = node.querySelector(".opening-map")?.shadowRoot;

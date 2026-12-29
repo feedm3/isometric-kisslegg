@@ -1,6 +1,29 @@
-// Both the exporter and browser address the original files. No per-tile index
-// travels with the app. Signed grid coordinates must round toward minus infinity.
-export function bundleMember(path: string) {
+// A 32-bit mask describes 64 rows in one signed column. Only small vertical
+// neighbours share a download. Large images stay individually addressable.
+export type PairMasks = Record<string, Record<string, number>>;
+const publishedPairs: PairMasks = JSON.parse(process.env.NEXT_PUBLIC_MAP_TILE_PAIRS || "{}");
+
+export function surveyPair(path: string) {
+  const tile = /^(region\/3|inspection-region\/[56]|inspection)\/(-?\d+)\/(-?\d+)\.webp$/.exec(
+    path,
+  );
+  if (!tile) return;
+  const [, level, column, row] = tile;
+  const pair = Math.floor(Number(row) / 2);
+  return {
+    key: `${level}/${Math.floor(pair / 32)}`,
+    column,
+    bit: 1 << (pair & 31),
+    path: `${level}/${column}/${pair}.bundle`,
+    slot: Number(row) & 1,
+  };
+}
+
+// Both the exporter and browser address the original files. Signed grid
+// coordinates must round toward minus infinity.
+export function bundleMember(path: string, pairs = publishedPairs) {
+  const pair = surveyPair(path);
+  if (pair && (pairs[pair.key]?.[pair.column] ?? 0) & pair.bit) return pair;
   const tile = /^(5|network-tracks\/5)\/(-?\d+)\/(-?\d+)\.webp$/.exec(path);
   if (tile) {
     const [, folder, column, row] = tile;
@@ -28,10 +51,16 @@ export const sceneFolders = ["encounters", "scene-dressing"];
 export function deliveryGroup(path: string) {
   const parts = path.split("/");
   if (sceneFolders.includes(parts[0])) return `${parts[0]}/${parts[1]}`;
+  // The regional overview is a single pyramid. A village or street update
+  // only invalidates a strip at the zoom level where its bytes changed.
+  if (parts[0] === "region" && Number(parts[1]) <= 1) return "region/overview";
+  if (parts[0] === "region" || parts[0] === "inspection-region")
+    return `${parts[0]}/${parts[1]}/${Math.floor(Number(parts[2]) / 8)}`;
+  if (parts[0] === "inspection") return `inspection/${Math.floor(Number(parts[1]) / 4)}`;
   if (path === "regional-geometry/trees.pack") return path;
   if (parts[0] === "regional-geometry" || (parts[0] === "5" && path.endsWith(".bundle")))
     return `${parts[0]}/${Math.floor(Number(parts[1]) / 4)}`;
-  if (parts[0] === "network-tracks" && path.endsWith(".bundle")) return "network-tracks/5";
+  if (parts[0] === "network-tracks") return `${parts[0]}/${parts[1]}`;
   if (path.endsWith(".bundle")) return `${parts.slice(0, -1).join("/")}/models.bundle`;
 }
 

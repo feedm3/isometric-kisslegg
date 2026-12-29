@@ -51,7 +51,8 @@ def poses(loop, tier=-1):
     art = (MAP / path).read_bytes()[start : start + length]
     with Image.open(io.BytesIO(art)) as sheet:
         for i in range(loop["routes"][0]["length"]):
-            row, col = divmod(i, detail["columns"])
+            sample = frame["order"][i] if "order" in frame else i
+            row, col = divmod(sample, detail["columns"])
             if "motion" in frame:
                 x, y, dw, dh = frame["motion"]
                 pose = sheet.crop((0, 0, w, h))

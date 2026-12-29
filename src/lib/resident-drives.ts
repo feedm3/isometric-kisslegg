@@ -2,7 +2,7 @@ import drives from "../data/resident-drives.json";
 import { lazyLoop } from "./lazy-loop";
 import type { LoopManifest } from "./looping-scene";
 import { checkMapRelease } from "./map-release";
-import { driveCamera, driverPosition } from "./resident-drives-camera";
+import { cameraTrack, driveCamera, driverPosition } from "./resident-drives-camera";
 import type { StreetScene, View } from "./street-sprites";
 
 const manifests: Record<string, () => Promise<{ default: LoopManifest }>> = {
@@ -39,6 +39,7 @@ export function residentDrive(id: string) {
     report: (failed: boolean) => void,
   ): Promise<StreetScene> => {
     signal.throwIfAborted();
+    const camera = cameraTrack(drive);
     let paint: StreetScene | undefined;
     let request: AbortController | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
@@ -119,7 +120,7 @@ export function residentDrive(id: string) {
         checked = quarter;
         const time = (elapsed + drive.phase) % drive.period;
         const visible =
-          nearby(view, driveCamera(drive.camera, time)) ||
+          nearby(view, driveCamera(camera, time)) ||
           (drive.walking && nearby(view, driverPosition(drive.walking, time)));
         if (!visible && wanted) hide();
         wanted = !!visible;

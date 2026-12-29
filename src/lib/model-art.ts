@@ -1,13 +1,15 @@
 import { type CastShadow, paintShadow, shadowBounds, shadowRasterDensity } from "./cast-shadow";
 import { fetchMapAsset } from "./map-asset";
 import { loadMapTexture, type MapTexture } from "./map-texture";
-import { blockSprite } from "./sprite-occlusion";
+import { blockSprite, type PackedMask } from "./sprite-occlusion";
 
 // The baker centres each tight crop on its ground anchor at this sample density.
 export const vehicleArtDensity = 16;
 export type DetailModel = {
   path: string;
-  clipped?: boolean;
+  // A baked sprite supplies its visible pixels. Road and station models
+  // can instead supply the underlying bits for the same cut.
+  clipped?: boolean | PackedMask;
   // The model's entire lower edge lies inside its cast footprint.
   trimBelowShadow?: boolean;
   columns?: number;
@@ -20,14 +22,77 @@ type ModelImage = {
   ready: Promise<void>;
   pixels: number;
   failedAt?: number;
+  retry?: ReturnType<typeof retryNotice>;
 };
+const retryDelay = 30_000;
+
+function retryDue(failedAt: number) {
+  return (
+    performance.now() - failedAt >= retryDelay && navigator.onLine !== false && !document.hidden
+  );
+}
+
+// A paused camera has no future tick to notice a failed asset. Share one
+// wake-up among the actors waiting for it, even across a small pan.
+// Give a transient error one timed attempt. After that, wait for an
+// actual reconnection instead of polling a permanently unavailable file.
+function retryNotice(failedAt: number, timed: boolean) {
+  const waiting = new Set<() => void>();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  function cancel() {
+    clearTimeout(timer);
+    timer = undefined;
+    window.removeEventListener("online", resume);
+    document.removeEventListener("visibilitychange", resume);
+  }
+  function resume() {
+    if (navigator.onLine === false) return;
+    if (document.hidden) {
+      document.addEventListener("visibilitychange", resume);
+      return;
+    }
+    cancel();
+    for (const repaint of waiting) repaint();
+    waiting.clear();
+  }
+  return (repaint: () => void) => {
+    if (!waiting.size) {
+      if (timed) timer = setTimeout(resume, Math.max(0, failedAt + retryDelay - performance.now()));
+      window.addEventListener("online", resume);
+    }
+    waiting.add(repaint);
+    return () => {
+      waiting.delete(repaint);
+      if (!waiting.size) cancel();
+    };
+  };
+}
+
 const headings = new Map<string, ModelImage>();
 const pixelBudget = 4 * 1024 * 1024;
 let cachedPixels = 0;
+const aliases: [string, string][] = JSON.parse(process.env.NEXT_PUBLIC_MAP_SHARED_MODELS || "[]");
 
-export function modelImage(key: string) {
+// Resolve before looking in the cache so the two scenes also share the
+// decoded image and any pending request. Pose indices stay scene-specific.
+function sharedPath(path: string) {
+  if (path.endsWith(".webp")) {
+    for (const [from, to] of aliases) {
+      if (path.startsWith(from)) return to + path.slice(from.length);
+    }
+  }
+  return path;
+}
+
+// A reconnect may replace the failed entry early. A second actor must join
+// the request already started by its neighbour, even for an aliased page.
+export function modelImage(path: string, retry = false) {
+  const key = sharedPath(path);
   const cached = headings.get(key);
-  if (cached && (!cached.failedAt || performance.now() - cached.failedAt < 30000)) {
+  if (
+    cached &&
+    (cached.failedAt === undefined || (!retry && performance.now() - cached.failedAt < retryDelay))
+  ) {
     headings.delete(key);
     headings.set(key, cached);
     return cached;
@@ -48,6 +113,7 @@ export function modelImage(key: string) {
     },
     () => {
       heading.failedAt = performance.now();
+      heading.retry = retryNotice(heading.failedAt, !retry);
     },
   );
   return heading;
@@ -58,26 +124,65 @@ export function modelImage(key: string) {
 export function detailCodes(path: string, signal: AbortSignal, refresh: () => void) {
   let codes: DataView | undefined;
   let pending = false;
-  let retryAfter = 0;
-  return (frame: number) => {
-    if (codes) return frame * 2 + 2 <= codes.byteLength ? codes.getInt16(frame * 2, true) : 0;
-    if (!pending && !signal.aborted && performance.now() >= retryAfter) {
-      pending = true;
-      void fetchMapAsset(path, { signal })
-        .then(async (response) => {
-          if (!response.ok) throw new Error("Missing model index");
-          codes = new DataView(await response.arrayBuffer());
-          if (!signal.aborted) refresh();
-        })
-        .catch(() => {
-          retryAfter = performance.now() + 30000;
-        })
-        .finally(() => {
-          pending = false;
-        });
+  let visible = false;
+  let failedAt: number | undefined;
+  let refreshing = false;
+  let cancel: (() => void) | undefined;
+  function schedule(timed: boolean) {
+    if (!visible || cancel || signal.aborted || failedAt === undefined) return;
+    signal.addEventListener("abort", hide, { once: true });
+    cancel = retryNotice(
+      failedAt,
+      timed,
+    )(() => {
+      signal.removeEventListener("abort", hide);
+      cancel = undefined;
+      failedAt = undefined;
+      // artworkReady paints synchronously. A wide view or an empty patch
+      // may no longer ask for the index. Only count an actual retry.
+      refreshing = true;
+      try {
+        refresh();
+      } finally {
+        refreshing = false;
+      }
+    });
+  }
+  function hide() {
+    visible = false;
+    if (cancel) signal.removeEventListener("abort", hide);
+    cancel?.();
+    cancel = undefined;
+  }
+  async function load(retry: boolean) {
+    pending = true;
+    try {
+      const response = await fetchMapAsset(path, { signal });
+      if (!response.ok) throw new Error("Missing model index");
+      codes = new DataView(await response.arrayBuffer());
+    } catch {
+      failedAt = performance.now();
+      schedule(!retry);
+    } finally {
+      pending = false;
     }
+    if (codes && visible && !signal.aborted) refresh();
+  }
+  function code(frame: number) {
+    if (codes) return frame * 2 + 2 <= codes.byteLength ? codes.getInt16(frame * 2, true) : 0;
+    visible = true;
+    if (pending || cancel || signal.aborted) return 0;
+    if (failedAt !== undefined) {
+      if (!retryDue(failedAt)) {
+        schedule(true);
+        return 0;
+      }
+      failedAt = undefined;
+    }
+    void load(refreshing);
     return 0;
-  };
+  }
+  return Object.assign(code, { hide });
 }
 
 export function modelPainter(
@@ -100,6 +205,7 @@ export function modelPainter(
   let mask: HTMLCanvasElement | undefined;
   let revision = 0;
   let currentImage: ModelImage | undefined;
+  let retry: { cancel: () => void; frame: number; requested: number; pose: number } | undefined;
   // A vehicle can cross dozens of foreground masks without turning. Keep
   // just its current full-resolution body, tint and shadow, before the cut.
   let unmasked: HTMLCanvasElement | undefined;
@@ -132,12 +238,40 @@ export function modelPainter(
     if (cast && !cast.clipped) paintShadow(ctx, cast, baseDensity, cell / 2, cell / 2);
   }
 
+  function dropHeading() {
+    retry?.cancel();
+    retry = undefined;
+    currentImage = undefined;
+  }
+
+  function recover() {
+    const next = retry;
+    retry = undefined;
+    if (!next || !currentImage || !lastDetail || canvas.hidden || !canvas.isConnected) return;
+    const generation = revision;
+    const heading = modelImage(lastDetail, true);
+    currentImage = heading;
+    // Keep the existing fallback untouched until the new page has pixels.
+    // A newer pose or a released canvas owns its own paint by then.
+    void heading.ready.then(() => {
+      if (generation !== revision || canvas.hidden || !canvas.isConnected) return;
+      if (heading.image) {
+        previous = -1;
+        paint(next.frame, next.requested, next.pose);
+      } else if (heading.retry) {
+        retry = { ...next, cancel: heading.retry(recover) };
+      }
+    });
+  }
+
   function paint(frame: number, requested: number, pose = 0) {
     const detail = requested > baseDensity ? model(frame, pose) : undefined;
     const artDensity = detail?.density ?? vehicleArtDensity;
     const density = Math.min(artDensity, Math.max(baseDensity, Math.ceil(requested)));
-    if (previous === frame && samples === density && lastDetail === detail?.path) return;
-    if (lastDetail !== detail?.path) currentImage = undefined;
+    if (lastDetail !== detail?.path) dropHeading();
+    else if (currentImage?.failedAt !== undefined && !retry && retryDue(currentImage.failedAt))
+      dropHeading();
+    else if (previous === frame && samples === density) return;
     const cast = shadow?.(frame, pose);
     // At low densities paintShadow already reuses a small shared raster.
     const sameHeading =
@@ -160,7 +294,7 @@ export function modelPainter(
       return;
     }
     const heading = currentImage ?? modelImage(detail.path);
-    if (!heading.failedAt) currentImage = heading;
+    currentImage = heading;
     function draw(image: MapTexture) {
       // CSS padding keeps the original ground anchor and hit box. Only the
       // rectangle occupied by this heading allocates a high-resolution canvas.
@@ -249,6 +383,7 @@ export function modelPainter(
           () => paintBase(low, frame),
           cleanFrame && (() => cleanFrame(low, frame)),
           [ox, oy, pw, ph],
+          detail.clipped === true ? undefined : detail.clipped,
         );
       }
     }
@@ -256,26 +391,36 @@ export function modelPainter(
       draw(heading.image);
     } else {
       ground(frame, cast);
-      if (!heading.failedAt)
+      if (retry) {
+        // A walk cycles through many poses on one page. Keep one subscription
+        // and resume on the current column instead of replaying the old pose.
+        retry.frame = frame;
+        retry.requested = requested;
+        retry.pose = pose;
+      } else if (heading.failedAt === undefined || heading.retry) {
         void heading.ready.then(() => {
-          if (generation === revision && heading.image && !canvas.hidden && canvas.isConnected)
-            draw(heading.image);
-          else if (generation === revision) {
-            currentImage = undefined;
+          if (generation !== revision) return;
+          if (canvas.hidden || !canvas.isConnected) {
+            dropHeading();
             previous = -1;
+          } else if (heading.image) {
+            draw(heading.image);
+          } else if (heading.retry) {
+            retry = { cancel: heading.retry(recover), frame, requested, pose };
           }
         });
+      }
     }
   }
   function release() {
     if (previous < 0) return;
+    dropHeading();
     revision++;
     previous = -1;
     if (canvas.width !== cell || canvas.height !== cell) canvas.width = canvas.height = cell;
     canvas.style.padding = "";
     mask = undefined;
     unmasked = undefined;
-    currentImage = undefined;
   }
   return Object.assign(paint, { release });
 }

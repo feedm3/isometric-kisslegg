@@ -1,5 +1,6 @@
 import { expect, type Locator, test } from "@playwright/test";
 import venues from "../../src/data/venues/venue-views.json";
+import { toggleMotion } from "./neighbourhood-helpers";
 
 async function painted(actor: Locator) {
   return actor.evaluate((node: HTMLCanvasElement) => {
@@ -8,6 +9,76 @@ async function painted(actor: Locator) {
     return pixels?.filter((value, i) => i % 4 === 3 && value >= 200).length ?? 0;
   });
 }
+
+test("the shopping trip loads ahead of its return through town, even on a slow connection", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 728 });
+  await page.clock.setFixedTime(new Date(0));
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/map/besorgung-netto/")) requests.push(request.url());
+  });
+  await page.goto("/?view=1871.75,1114.75,5");
+  await page.waitForLoadState("networkidle");
+  expect(requests).toEqual([]);
+
+  const sheet = "**/map/besorgung-netto/actors.webp";
+  const release = Promise.withResolvers<void>();
+  await page.route(sheet, async (route) => {
+    await release.promise;
+    await route.continue();
+  });
+  const car = page.locator('[data-route="besorgung-netto-car"]');
+  const started = page.waitForRequest(sheet);
+  const received = page.waitForResponse(sheet);
+  // The car is 272 native pixels east of this view, then 117 pixels.
+  // Even after the delay the sheet arrives before the car reaches the map.
+  await page.clock.setFixedTime(new Date(505_500));
+  await started;
+  await page.clock.setFixedTime(new Date(517_000));
+  release.resolve();
+  await received;
+  await page.waitForLoadState("networkidle");
+  await expect(car).not.toBeInViewport();
+  await page.clock.setFixedTime(new Date(525_000));
+  await expect(car).toBeInViewport();
+  await expect.poll(() => painted(car)).toBeGreaterThan(100);
+
+  await toggleMotion(page);
+  await page.clock.setFixedTime(new Date(0));
+  await expect(car).toBeInViewport();
+  await toggleMotion(page);
+  await expect(car).toBeHidden();
+  await page.clock.setFixedTime(new Date(525_000));
+  await expect(car).toBeInViewport();
+  expect(requests.filter((url) => url.endsWith("/actors.webp"))).toHaveLength(1);
+});
+
+test("the editor keeps the shopping car in view over seeks and the loop seam", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(new Date(0));
+  await page.goto("/?editMode=true#besorgung-netto");
+  const timeline = page.getByRole("region", { name: "Streckenverlauf" });
+  const slider = timeline.getByRole("slider");
+  const car = page.locator('[data-route="besorgung-netto-car"]');
+  const position = () => car.evaluate((node: HTMLElement) => node.style.transform);
+  await slider.fill("525");
+  await timeline.getByRole("button", { name: "Folgen", exact: true }).click();
+  await expect(car).toBeInViewport();
+  await expect.poll(() => painted(car)).toBeGreaterThan(100);
+  const town = await position();
+  await slider.fill("720");
+  await expect.poll(position).not.toBe(town);
+  await expect(car).toBeInViewport();
+  const seam = await position();
+  await slider.fill("0");
+  await expect(car).toBeInViewport();
+  expect(await position()).toBe(seam);
+  await slider.fill("525");
+  await expect.poll(position).toBe(town);
+  await expect(car).toBeInViewport();
+});
 
 test("venue art loads at its location and paints recognizable close-up actors", async ({
   page,

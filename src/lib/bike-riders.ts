@@ -19,6 +19,13 @@ const jumps = [
 ];
 const runUp = 2.4;
 const lipHeight = 2.5;
+// The 22 px square rotates about a point 5 px above the ground. Keep its
+// full turning circle and the shadow below it inside the padded street view.
+const riderRadius = Math.ceil(Math.SQRT2 * 11);
+const maxLift = lipHeight + Math.max(...jumps.map((jump) => jump.height));
+// Every heading and pedal stroke fits inside x=7.46…14.54, y=9.80…17.68.
+// Crop the empty margins on whole native pixels, leaving room for antialiasing.
+const crop = { left: 5, top: 8, size: 12 };
 const wheel = Array.from({ length: 20 }, (_, i) => {
   const angle = (i * Math.PI) / 10;
   return [0.33 * Math.cos(angle), 0.35 + 0.33 * Math.sin(angle)];
@@ -82,9 +89,9 @@ function drawRider(
   jersey: string,
   helmet: string,
 ) {
-  const density = ctx.canvas.width / 22;
-  ctx.setTransform(density, 0, 0, density, 0, 0);
-  ctx.clearRect(0, 0, 22, 22);
+  const density = ctx.canvas.width / crop.size;
+  ctx.setTransform(density, 0, 0, density, -crop.left * density, -crop.top * density);
+  ctx.clearRect(crop.left, crop.top, crop.size, crop.size);
   // Recover the ground heading before projecting a metre-sized bicycle.
   // Both hands and shoes use the same local coordinates as the bars and cranks.
   const [, , depth, height, scale] = camera;
@@ -205,6 +212,9 @@ export function bikeRiders(pane: HTMLElement): StreetScene {
     const canvas = document.createElement("canvas");
     canvas.className = "bike-rider";
     canvas.dataset.actor = `bikepark:${index + 1}`;
+    // Keep the original rotation centre, focus box and hit coordinates.
+    canvas.style.width = canvas.style.height = "22px";
+    canvas.style.padding = `${crop.top}px ${crop.left}px ${22 - crop.top - crop.size}px`;
     canvas.width = canvas.height = 1;
     pane.append(canvas);
     const at = bikeTrack(style);
@@ -226,10 +236,25 @@ export function bikeRiders(pane: HTMLElement): StreetScene {
     };
   });
   let lastBeat = -1;
+  let sampledAt = 0;
+  let previousView: View | undefined;
   let paintedDensity = 0;
-  function draw(elapsed: number) {
+  function draw(view: View, sameBeat: boolean) {
     for (const rider of riders) {
-      const { groundX, groundY, dx, dy, distance, segment } = rider.at(elapsed);
+      const { groundX, groundY, dx, dy, distance, segment } = rider.at(sampledAt);
+      const centreY = groundY - 5;
+      if (
+        groundX + riderRadius < view.left ||
+        groundX - riderRadius > view.right ||
+        centreY + riderRadius < view.top ||
+        centreY - riderRadius - maxLift > view.bottom
+      ) {
+        if (!rider.canvas.hidden) rider.canvas.hidden = true;
+        if (!rider.shadow.hidden) rider.shadow.hidden = true;
+        continue;
+      }
+      if (rider.canvas.hidden) rider.canvas.hidden = false;
+      else if (sameBeat) continue;
       const jump = rider.jumps.find(
         ({ lip, flight }) => distance >= lip - runUp && distance < lip + flight,
       );
@@ -268,17 +293,19 @@ export function bikeRiders(pane: HTMLElement): StreetScene {
     if (paintedDensity !== density) {
       for (const drawRamp of ramps) drawRamp(density);
       for (const rider of riders) {
-        rider.canvas.width = rider.canvas.height = 22 * density;
+        rider.canvas.width = rider.canvas.height = crop.size * density;
         rider.lastPose = -1;
       }
       paintedDensity = density;
       lastBeat = -1;
     }
     const beat = Math.floor(elapsed * 16);
-    if (beat !== lastBeat) {
-      draw(elapsed);
-      lastBeat = beat;
-    }
+    // Panning can uncover a rider between beats, including while paused.
+    if (beat === lastBeat && view === previousView) return;
+    if (beat !== lastBeat) sampledAt = elapsed;
+    draw(view, beat === lastBeat);
+    lastBeat = beat;
+    previousView = view;
   }
   return Object.assign(paint, {
     hide() {

@@ -1,13 +1,12 @@
 """Bake static quad meshes against regional terrain and foreground depths."""
 
-import json
 from functools import cache
 
 import numpy as np
 import sun
 from PIL import Image
 from raster import triangle
-from scene_tiles import save_tile
+from scene_tiles import save_tile, write_scenery
 from sources import ROOT
 from venue_survey import elevation, foreground, pixel
 
@@ -66,7 +65,4 @@ def bake(name, sections, *, compact=False):
         base = base.quantize(64, method=Image.Quantize.FASTOCTREE).convert("RGBA")
         base.putalpha(base.getchannel("A").point(lambda a: 0 if a < 4 else a))
     base.save(out / "base.webp", lossless=True)
-    data = {"bounds": [left, top, right, bottom], "tiles": tiles}
-    (ROOT / f"src/data/{name}.json").write_text(
-        json.dumps(data, separators=(",", ":")) + "\n"
-    )
+    write_scenery(out, [left, top, right, bottom], tiles)

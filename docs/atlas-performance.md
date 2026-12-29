@@ -1,4 +1,8 @@
-# Atlas delivery checks for 0.21.0
+# Atlas delivery checks
+
+[Loading and rendering in 0.49.3](#artwork-and-loading-in-0493) includes the
+latest measurements. The original delivery and pinch checks below compare
+0.20.0 with 0.21.0.
 
 ## Static hosting
 
@@ -144,9 +148,9 @@ moment.
 The road scene used to fetch its timetables first and the road patch under the
 camera afterwards. It now requests both as soon as the patch index arrives.
 Both finish about 1.5 s earlier. `tests/browser/road-loading.spec.ts` asserts
-that the patch request starts before the timetable response ends. Splitting
-the timetable into per-patch shards was not attempted. It needs a change to
-the Python generator and its hashed format, and stays open.
+that the patch request starts before the timetable response ends. This
+release still shared a single timetable. The [0.49.3 export](#artwork-and-loading-in-0493)
+splits the schedules into four tables and requests the ones the camera needs.
 
 ### Thirty steps a second on struggling phones
 
@@ -282,3 +286,165 @@ are estimates from step timings. The first run on GitHub will confirm them.
 The hiking test that needed a survey archive now reads recorded trails from
 `scripts/map/fixtures/hiker-trails.json` and compares them with the survey
 whenever the archive is present.
+
+## Artwork and loading in 0.49.3
+
+The export went from 15,964 to **14,605 files**. This leaves 5,395 below
+the 20,000-file ceiling and 4,895 below the 19,500-file build guard.
+The two local builds used 202,318,932 and 202,139,018 bytes respectively.
+The largest file fell from 357,132 to 318,876 bytes. Build identifiers,
+analytics configuration and compression can change the total slightly.
+
+The new export has 14,507 map resources. Of those, 11,513 are individual
+files, including 54 road patches and four schedule packs. The other
+2,994 contain 6,011 members.
+The release audit compared every bundle slot with its offline source,
+checked the road tables and reconstructed the digests of all 250 version groups.
+The [delivery guide](rendering.md#countryside-survey-and-delivery) describes
+how the exporter chooses neighbours. Content hashes cover each published
+group, so a change in one strip leaves the URLs of other strips alone.
+
+### Cold loads by camera
+
+The baseline is 0.49.2 (`325252a7f`). Each pair used the same path,
+viewport and wall clock with reduced motion and a fresh browser context.
+The 52-view columns count each map URL once **per camera**. They include the
+opening view and exclude HTML, scripts, styles, fonts and HTTP headers.
+Values are local file sizes before server compression. A visitor moving
+between views will normally reuse cached files.
+
+| Profile | Opening, bytes | Change | 52 views, MB | Change | Files |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Chromium, Pixel 7 | 1,466,226 → 1,196,700 | −18.4% | 20.640 → 18.125 | −12.2% | 707 → 677 |
+| WebKit, iPhone 13 | 1,357,855 → 1,088,941 | −19.8% | 19.378 → 16.639 | −14.1% | 705 → 671 |
+| Chromium, 1400 × 900 | 1,658,313 → 1,462,258 | −11.8% | 25.650 → 23.393 | −8.8% | 1,507 → 1,488 |
+
+Some individual views cost more. The largest increases on desktop were
+11,380 bytes in Oberriedgarten and 6,378 in Löhle, mostly from the new
+geometry of the Burgermoos-Stüble and Käsefreunde. Neither phone profile
+added more than 1,072 bytes at any camera.
+
+At the start of the loop, the Pixel opening saves 93,444 bytes by deferring
+the regional painting and 39,018 by skipping the household list when the
+viewport has no residents. Road data falls by 64,073 bytes. Visibility
+checks avoid 52,545 bytes for one shopping trip at this instant. The
+more detailed opening tiles add 13,570 bytes.
+
+Time of day matters. A second check repeated the opening every 30 seconds
+through one complete 720-second loop, alternating which build loaded first.
+All 72 pairs used less map data in 0.49.3. Average savings were 16.9% on
+Pixel, 18.2% on iPhone and 10.9% on desktop. These are emulated devices.
+
+To repeat the camera pass, run these steps from the 0.49.3 checkout with
+its dependencies and Playwright browsers installed. The baseline uses
+the same lockfile. Both runs use the same camera list and measuring code.
+`ATLAS_PHASE` accepts a loop second from 0 up to, but excluding, 720.
+Omit it to use the live clock.
+
+```sh
+pnpm review:run sh -ec '
+  root="$PWD"
+  previous="$ATLAS_REVIEW_DIR/base"
+  results="$root/.cache/atlas-measurements"
+  mkdir -p "$previous" "$results"
+  git archive 325252a7f | tar -xf - -C "$previous"
+  (cd "$previous" && pnpm install --frozen-lockfile && pnpm build)
+  pnpm build
+  export ATLAS_PHASE=0
+  for profile in chromium webkit desktop
+  do
+    (cd "$previous" && node "$root/scripts/benchmark/settlements.mjs" "$profile")
+    cp "$ATLAS_REVIEW_DIR/$profile.json" "$results/0.49.2-$profile.json"
+    node scripts/benchmark/settlements.mjs "$profile"
+    cp "$ATLAS_REVIEW_DIR/$profile.json" "$results/0.49.3-$profile.json"
+  done
+'
+```
+
+Compare rows by camera path. Set `ATLAS_VIEWS=Start` to repeat just the
+opening. The [benchmark](../scripts/benchmark/settlements.mjs) records
+the last map response and waits for the remaining Leaflet tiles to finish
+painting. Network idle can precede GPU completion. Compare the paired byte
+counts across revisions before drawing conclusions from unthrottled local
+timings.
+
+### When the artwork arrives
+
+A separate cold-start check ran Chromium with the Pixel 7 profile, reduced
+motion, phase zero, 4× CPU slowdown, 150 ms latency and 1.6 Mbit/s download.
+Five paired runs alternated the build order on each local server. The
+servers applied gzip to text. Response bodies, including HTML, JavaScript,
+fonts and images, fell from 1,852,295 to 1,598,545 bytes. Loaded scripts
+accounted for 345,005 and 337,294 bytes respectively.
+
+| Median from navigation, ms | HTTP/1.1 | HTTP/2 |
+| --- | ---: | ---: |
+| First response for a zoom-4 tile complete | 809 → 667 | 1,357 → 1,379 |
+| Leaflet container initialised | 2,830 → 2,514 | 3,555 → 3,637 |
+| Largest contentful paint | 2,860 → 2,536 | 3,588 → 3,672 |
+| Last response for the opening zoom-4 tiles | 3,489 → 3,543 | 3,054 → 3,182 |
+| First venue actor drawn | 4,054 → 4,187 | 4,421 → 4,505 |
+| First walker drawn | 7,461 → 5,728 | 7,780 → 6,464 |
+| First road vehicle drawn | 7,356 → 7,194 | 8,885 → 7,718 |
+| Last map response | 10,011 → 8,732 | 10,493 → 9,058 |
+
+Walkers appeared earlier on both servers and the last map response arrived
+1.28–1.44 seconds sooner. The last terrain tile and first venue actor
+took slightly longer. On HTTP/2 both container initialisation and LCP
+were about 0.08 seconds later. In a separate comparison, reordering
+async chunks helped on HTTP/1.1 and had no measurable effect on HTTP/2.
+The HTTP/2 test used Node over local TLS. A CDN can schedule and compress
+streams differently. The timings are local measurements with disposable
+instrumentation.
+
+### Including the first pinch
+
+The first gesture in town can start the regional painting. At Achweg on
+the Pixel profile, the gesture alone requested 194,938 bytes of new map
+data, up from 101,070. The initial view plus that gesture fell from
+1,203,470 to 1,115,751 bytes. Counting each requested HTTP map URL once
+from navigation through the pinch, the new version saved between 38,202
+and 168,591 bytes across all 14 scene and device pairs. The transfer pass
+ran once per pair with the seven [pinch scenarios](../scripts/benchmark/mobile-pinch.mjs)
+on both phones, stepping the clock from phase zero with the first touch.
+
+A separate three-trial pass measured frame intervals and canvas backing
+stores. Median p95 intervals in mobile Chromium stayed within 0.1 ms of
+the baseline at every scene. In WebKit they ranged from 3 ms faster at
+the school to 3 ms slower at the station. The peak canvas estimates
+matched to 0.1 MiB. These trials show no consistent change in frame rate.
+
+### Resolution and rendering
+
+The [detail footprint](rendering.md#countryside-survey-and-delivery)
+has 23 more 512-pixel cells. With their four children each, that adds 115
+WebPs. The check compared both tile selectors for every address
+intersecting the illustrated footprint at integer zooms −5 through 6. Of
+476,694 lookups, 7,843 picked a higher resolution raster, including the
+fallback under the 3D layer. All others kept their resolution. The choice
+of whether to draw geometry stayed the same for every lookup. A full pass over these addresses in Node took 165 ms before
+and 53 ms after, medians of eight runs alternating the order. The browser
+only needs a fraction of those lookups for a single view.
+
+To isolate the rendering change, both WebGL paths used the **same new
+survey data**. The comparison covered 56 camera sequences at zooms 4–6,
+with 410 × 800 and 1400 × 900 viewports, DPR 2 and ten-step pans on the
+narrow viewport. The comparison used the WebGL colour buffer before the
+browser blended the geometry onto the raster. Each engine produced 1,135
+matching tile renders.
+
+| Engine | Vertex uploads, bytes | Upload calls | Vertices submitted |
+| --- | ---: | ---: | ---: |
+| Chrome | 91,824,960 → 35,758,464 | 177 → 546 | 19,414,116 → 2,643,366 |
+| WebKit | 92,519,232 → 35,602,176 | 176 → 544 | 19,414,116 → 2,643,366 |
+
+The smaller buffers trade additional calls for fewer bytes and vertices.
+A separate check across all 1,479 cells compared intersecting triangles
+in drawing order at 496,944 tile positions. The largest single buffer
+dropped from 1,355,712 to 294,144 bytes. These counts measure GPU work.
+They cannot predict a visitor's frame rate.
+
+[Traffic and resident measurements](traffic-performance.md) cover the
+train, road, cyclist, walker and household changes. For the model sizes
+and how the artwork was checked, see the [restaurants](inn-details.md),
+[workplaces](industry-details.md) and [churches](parish-church.md).

@@ -43,9 +43,9 @@ async function readMember(
   }
 }
 
-export function bundledBytes(path: string, signal?: AbortSignal) {
+export function bundledBytes(path: string, signal?: AbortSignal, priority?: RequestPriority) {
   const member = isStaticExport && bundleMember(path);
-  if (member) return readMember(member, signal);
+  if (member) return readMember(member, signal, priority);
 }
 
 // Four magnified grid tiles may show different quarters of one WebP.
@@ -85,7 +85,7 @@ export function loadTile(image: HTMLImageElement, path: string) {
   // Town tiles precede the drag margin. The sparse track overlay can follow.
   const source = tileSource(
     path,
-    image.fetchPriority === "high" ? "high" : path.startsWith("5/") ? "auto" : "low",
+    image.fetchPriority === "high" ? "high" : path.startsWith("network-tracks/") ? "low" : "auto",
   );
   if (!source) {
     image.src = mapAsset(path);
