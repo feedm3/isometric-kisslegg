@@ -23,8 +23,11 @@ and the surveyed foreground of the story.
   standing prop. A cell is baked, masked, shaded and published like an
   encounter. The sheets of all cells of a scene share one file per tier,
   `scene-dressing/<id>/{actors,mid,close}.pack`, and the cell names its bytes
-  in that file. A scene costs one request per tier, not one per cell. Each
-  canvas sorts with all other actors by its anchor. Cells use the story's period and phase, so a
+  in that file. Cells entering the same detail tier at different times share
+  one request. The last cell leaving that tier releases its compressed bytes.
+  If a slice fails to decode, the next visit can fetch a fresh copy even
+  while another cell is visible. Each canvas sorts with all other actors by
+  its anchor. Cells use the story's period and phase, so a
   reaction can be written against the story's own timeline.
 
 Register a `Dressing` in the scene's `*_dressing.py` and add it to

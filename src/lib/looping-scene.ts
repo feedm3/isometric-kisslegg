@@ -376,7 +376,7 @@ function detailGroup(
     // A visible base pose is already in place. Let first poses in the
     // rest of the camera precede the intermediate, high-DPI replacement.
     const priority = detail === details.at(-1) ? "auto" : "low";
-    loadMapTexture(group.art, controller.signal, priority)
+    loadMapTexture(group.art, controller.signal, priority, signal)
       .then((target) => {
         if (controller.signal.aborted || signal.aborted) return;
         const container = document.createElement("div");

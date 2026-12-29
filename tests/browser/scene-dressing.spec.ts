@@ -144,6 +144,50 @@ for (const [id, around] of Object.entries(cells)) {
   });
 }
 
+test("the ice-cream terrace shares one close pack while either cell stays in view", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 900, height: 512 });
+  let requests = 0;
+  await page.route(`**${folder}eisnase/close.pack`, (route) => {
+    requests++;
+    return route.continue();
+  });
+  const cell = (name: string) =>
+    page.locator(`canvas[data-actor^="scene-dressing/eisnase/${name}/"]`);
+  const pigeons = cell("tauben");
+  const table = cell("tisch");
+  const closeWidth = (name: "tauben" | "tisch") =>
+    dressing.eisnase[name].details.at(-1)?.groups[0].frame.width;
+  const pan = async (direction: "ArrowUp" | "ArrowDown", steps: number) => {
+    for (let i = 0; i < steps; i++) await page.keyboard.press(direction);
+  };
+
+  // The pigeons finish decoding before the table enters the viewport.
+  await page.goto("/?view=1862,1166,7");
+  await expect(pigeons).toHaveJSProperty("width", closeWidth("tauben"));
+  await expect(table).toHaveJSProperty("width", dressing.eisnase.tisch.frame.width);
+  await pan("ArrowDown", 2);
+  await expect(table).toHaveJSProperty("width", closeWidth("tisch"));
+  expect(requests).toBe(1);
+
+  // Leave the first cell, keep the second visible, then revisit the first.
+  await pan("ArrowDown", 2);
+  await expect(pigeons).toHaveJSProperty("width", dressing.eisnase.tauben.frame.width);
+  await pan("ArrowUp", 2);
+  await expect(pigeons).toHaveJSProperty("width", closeWidth("tauben"));
+  expect(requests).toBe(1);
+
+  // After the last cell leaves, a new visit goes back to the HTTP cache.
+  await pan("ArrowUp", 7);
+  await expect(pigeons).toHaveJSProperty("width", dressing.eisnase.tauben.frame.width);
+  await expect(table).toHaveJSProperty("width", dressing.eisnase.tisch.frame.width);
+  await pan("ArrowDown", 5);
+  await expect(pigeons).toHaveJSProperty("width", closeWidth("tauben"));
+  expect(requests).toBe(2);
+});
+
 test("the hikers never appear at the map origin while the station story loads", async ({
   page,
 }) => {

@@ -55,25 +55,74 @@ function packBlob(path: string, priority: RequestPriority) {
   return pack;
 }
 
-async function packedPart(path: string, priority: RequestPriority, signal?: AbortSignal) {
-  const bytes = bundledBytes(path, signal, priority);
-  if (bytes) return new Blob([await bytes], { type: "image/webp" });
-  const [pack, part] = path.split("#");
-  if (!part) return;
-  const [start, length] = part.split(",").map((value) => Number.parseInt(value, 10));
-  const blob = await packBlob(pack, priority);
-  if (blob.size < start + length) throw Error(`Incomplete map textures: ${pack}`);
-  return blob.slice(start, start + length, "image/webp");
-}
+// Neighbouring cells can enter the view long after the shared fetch finished.
+// Retain compressed bytes until the last cell leaves the tier.
+type CompanionPack = { bytes: Promise<Blob>; users: number };
+const companionPacks = new WeakMap<AbortSignal, Map<string, CompanionPack>>();
 
 export async function loadMapTexture(
   path: string,
   signal?: AbortSignal,
   priority: RequestPriority = "auto",
+  scene?: AbortSignal,
+): Promise<MapTexture> {
+  if (!scene || !signal || !path.startsWith("scene-dressing/") || !path.includes("#"))
+    return decodeTexture(path, signal, priority);
+
+  signal.throwIfAborted();
+  scene.throwIfAborted();
+  const pack = path.slice(0, path.indexOf("#"));
+  let cache = companionPacks.get(scene);
+  if (!cache) {
+    cache = new Map();
+    companionPacks.set(scene, cache);
+  }
+  const entry = cache.get(pack) ?? { bytes: packBlob(pack, priority), users: 0 };
+  if (entry.users++ === 0) cache.set(pack, entry);
+  const forget = () => {
+    if (cache.get(pack) === entry) cache.delete(pack);
+  };
+  signal.addEventListener(
+    "abort",
+    () => {
+      if (--entry.users === 0) forget();
+    },
+    { once: true },
+  );
+  try {
+    return await decodeTexture(path, signal, priority, entry.bytes);
+  } catch (error) {
+    // A corrupt slice must be retried even if another cell decoded successfully.
+    if (!signal.aborted) forget();
+    throw error;
+  }
+}
+
+async function packedPart(
+  path: string,
+  priority: RequestPriority,
+  signal: AbortSignal | undefined,
+  shared?: Promise<Blob>,
+) {
+  const bytes = bundledBytes(path, signal, priority);
+  if (bytes) return new Blob([await bytes], { type: "image/webp" });
+  const [pack, part] = path.split("#");
+  if (!part) return;
+  const [start, length] = part.split(",").map((value) => Number.parseInt(value, 10));
+  const blob = await (shared ?? packBlob(pack, priority));
+  if (blob.size < start + length) throw Error(`Incomplete map textures: ${pack}`);
+  return blob.slice(start, start + length, "image/webp");
+}
+
+async function decodeTexture(
+  path: string,
+  signal: AbortSignal | undefined,
+  priority: RequestPriority,
+  shared?: Promise<Blob>,
 ): Promise<MapTexture> {
   const [straight, part] = await Promise.all([
     straightAlphaNeeded(path),
-    packedPart(path, priority, signal),
+    packedPart(path, priority, signal, shared),
   ]);
   signal?.throwIfAborted();
   if (straight) {
