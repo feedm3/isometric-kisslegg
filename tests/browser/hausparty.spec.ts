@@ -14,7 +14,9 @@ test.use({
   userAgent,
 });
 
-test("the rooftop DJ stays painted through a pinch and sharpens on release", async ({ page }) => {
+test("the terrace party stays painted through a pinch and sharpens on release", async ({
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.clock.setFixedTime(new Date(456_000));
   const loaded: string[] = [];
@@ -29,12 +31,14 @@ test("the rooftop DJ stays painted through a pinch and sharpens on release", asy
   const party = page.locator("canvas.achweg-party");
   await page.goto("/?view=2161,1580,3.25");
   await expect(setting).toBeInViewport({ ratio: 0.9 });
+  await expect(party).toHaveAttribute("width", "0");
+  await page.goto("/?view=2189,1562,4");
   await expect.poll(() => painted(party)).toBe(true);
   expect(loaded.some((url) => url.includes("/_atlas/") && url.endsWith("/setting.svg"))).toBe(true);
   const buffer = () => party.evaluate((node: HTMLCanvasElement) => node.width);
   const screenWidth = () => party.evaluate((node) => node.getBoundingClientRect().width);
   const base = await buffer();
-  await touch(page, "touchstart", 20);
+  await touch(page, "touchstart", 30);
   await touch(page, "touchmove", 120);
   await expect.poll(screenWidth).toBeGreaterThan(220);
   await page.clock.setFixedTime(new Date(456_250));
@@ -55,7 +59,7 @@ test("the rooftop DJ stays painted through a pinch and sharpens on release", asy
   await expect.poll(() => painted(party)).toBe(true);
 });
 
-test("the guide frames the duck, the roof stays closed and motion rejoins live time", async ({
+test("the guide frames the terrace and both windows, the roof stays closed and motion rejoins live time", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -65,23 +69,43 @@ test("the guide frames the duck, the roof stays closed and motion rejoins live t
   await expect(party).toBeInViewport({ ratio: 0.99 });
   await expect(party).toHaveAttribute("data-phase", "719.99");
   const pose = () => party.evaluate((node: HTMLCanvasElement) => node.toDataURL());
-  // The actual yellow body should be easy to spot on the phone, even without notes.
-  const yellowWidth = await party.evaluate((node: HTMLCanvasElement) => {
-    const { width, height } = node;
-    const pixels = node.getContext("2d")?.getImageData(0, 0, width, height).data;
-    if (!pixels) throw Error("No 2D context");
-    let left = width;
-    let right = 0;
-    for (let i = 0; i < pixels.length; i += 4) {
-      if (pixels[i] < 240 || pixels[i + 1] < 175 || pixels[i + 2] > 100 || pixels[i + 3] < 250)
-        continue;
-      const x = (i / 4) % width;
-      left = Math.min(left, x);
-      right = Math.max(right, x);
-    }
-    return ((right - left) * node.getBoundingClientRect().width) / width;
-  });
-  expect(yellowWidth).toBeGreaterThan(90);
+  // Check real paint in separate parts of the canvas. An intact setting
+  // with an empty terrace or a guest behind the gable must fail.
+  const paint = () =>
+    party.evaluate((node: HTMLCanvasElement, site) => {
+      const [l, t, r] = site.partyBounds;
+      const density = node.width / (r - l);
+      const ctx = node.getContext("2d");
+      if (!ctx) throw Error("No 2D context");
+      const count = (x: number, y: number, w: number, h: number, shirt?: number[]) => {
+        const pixels = ctx.getImageData(
+          (x - l) * density,
+          (y - t) * density,
+          w * density,
+          h * density,
+        ).data;
+        let area = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+          if (
+            pixels[i + 3] > 200 &&
+            (!shirt || shirt.every((channel, k) => Math.abs(pixels[i + k] - channel) < 4))
+          )
+            area++;
+        }
+        return area / (density * density);
+      };
+      return {
+        roof: count(site.opaqueRoofWitness[0] - 1, site.opaqueRoofWitness[1] - 1, 2, 2),
+        toast: count(2212, 1556, 5, 5, [201, 92, 64]),
+        left: count(2193, 1576, 5, 5, [149, 93, 119]),
+        right: count(2202, 1573, 5, 6, [105, 167, 147]),
+      };
+    }, site);
+  const scene = await paint();
+  expect(scene.roof).toBe(0);
+  expect(scene.toast).toBeGreaterThan(1.7);
+  expect(scene.left).toBeGreaterThan(0.6);
+  expect(scene.right).toBeGreaterThan(0.6);
   const first = await pose();
   await page.clock.setFixedTime(new Date(720_010));
   await expect(party).toHaveAttribute("data-phase", "0.01");
@@ -94,16 +118,7 @@ test("the guide frames the duck, the roof stays closed and motion rejoins live t
   await expect(party).toHaveAttribute("data-phase", "1.25");
   expect(await pose()).not.toEqual(second);
 
-  await page.goto("/?view=2193,1536,8");
+  await page.goto("/?view=2216,1558,8");
   await expect.poll(() => painted(party)).toBe(true);
-  const roof = page.locator('img[src$="/map/achweg/roofs.svg"]');
-  await expect(roof).toBeInViewport();
-  const roofPoint = await roof.evaluate((node, site) => {
-    const rect = node.getBoundingClientRect();
-    const scale = rect.width / (site.bounds[2] - site.bounds[0]);
-    return rect.top + (site.opaqueRoofWitness[1] - site.bounds[1]) * scale;
-  }, site);
-  expect(await party.evaluate((node) => node.getBoundingClientRect().bottom)).toBeLessThan(
-    roofPoint,
-  );
+  expect((await paint()).toast).toBeGreaterThan(1.7);
 });

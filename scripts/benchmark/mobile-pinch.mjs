@@ -15,7 +15,7 @@ if (tracing && (engine !== "chromium" || !process.env.ATLAS_REVIEW_DIR))
 if (!["webkit", "chromium"].includes(engine) || !Number.isInteger(repeats) || repeats < 1)
   throw Error("Choose webkit or chromium and a positive integer BENCH_REPEAT");
 const scenarios = [
-  ["achweg", "2193,1536,4", 'img[src*="/map/achweg/roofs."]', 150, 37.5],
+  ["achweg", "2210,1562,4", "canvas.achweg-party", 150, 37.5],
   ["park", "1941,1051,5.5", ".party-guest", 30],
   ["station", "1046,-89,6", ".train-car", 17],
   ["school", "3147,879,6", ".schoolyard-person", 17],

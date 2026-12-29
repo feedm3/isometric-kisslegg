@@ -114,7 +114,13 @@ def main():
     roofs = main_roofs | other_roofs
     if set(main_roofs) != {"E1", "E2", "E3", "E3n", "E5"} or len(other_roofs) != 6:
         raise ValueError("Unexpected Achweg roof plates")
-    footprints = [project(p) for roof in roofs.values() for p in roof]
+    # nDOM1 566-5292 shows the terrace in the eastern end of E5 and a
+    # low extension east of E1. LoD2 bridges both height breaks with tiles.
+    original = roofs.copy()
+    roofs["E5"] = [original["E5"][0], original["E5"][1],
+                   (27.7, -43.17, 11.28), (27.7, -38.39, 17.12)]
+    roofs["E1"] = [*original["E1"][:3], (31.8, -56.04, 12.12), original["E1"][-1]]
+    footprints = [project(p) for roof in original.values() for p in roof]
     left = math.floor(min(p[0] for p in footprints)) - 1
     right = math.ceil(max(p[0] for p in footprints)) + 1
     top = math.floor(min(p[1] for p in footprints)) - 1
@@ -134,7 +140,130 @@ def main():
         return polygon(roof, [(x, y), (x+w, y), (x+w, y+h), (x, y+h)],
                        f'fill="{fill}" stroke="{rim}" stroke-width="{stroke}"')
 
+    def face(colour, shape, edge="none", width=.1):
+        art.append(f'<polygon points="{points(map(project, shape))}" fill="{colour}" '
+                   f'stroke="{edge}" stroke-width="{width}"/>')
+
+    def seam(colour, width, *vertices):
+        art.append(f'<polyline points="{points(map(project, vertices))}" fill="none" '
+                   f'stroke="{colour}" stroke-width="{width}"/>')
+
+    def window(a, b, low, high, opened=False, shutter=0):
+        shape = [(*a, low), (*b, low), (*b, high), (*a, high)]
+        seam("#a79784", .52, shape[0], shape[3], shape[2])
+        face("#493f3b" if opened else "#50606a", shape, "#ede5d7", .29)
+        if opened:
+            open_windows.append(shape)
+            seam("#f9f2df", .32, *shape, shape[0])
+        else:
+            mid = [(u+v)/2 for u, v in zip(a, b)]
+            seam("#d3cabb", .13, (*mid, low), (*mid, high))
+        if shutter:
+            face("#d6cfc2", [(*a, high-shutter), (*b, high-shutter), shape[2], shape[3]])
+        seam("#817569", .33, shape[0], shape[1])
+        seam("#fff0d6", .2, (*a, low+.05), (*b, low+.05))
+
+    open_windows = []
+    # The upper terrace is level with the white house's eaves. Its rear
+    # end is recessed along the ridge, above the lower connecting roofs.
+    deck = [(27.7,-44.81,11.25), (30.78,-44.60,11.25),
+            (30.41,-35.85,11.25), (27.7,-35.85,11.25)]
+
+    def house():
+        # Street gable and south wall. The two open windows face the court.
+        face("#cec9ba", [(17.98,-33.63,4), (18.01,-43.2,4), roofs["E5"][1],
+                         roofs["E5"][0], (17.98,-33.63,11.38)])
+        for y in [-34.6, -36.8, -39.0, -41.2]:
+            window((18,y), (18,y-1.09), 8.18, 9.79, shutter=.16)
+        for y in [-36.7, -39.22]:
+            window((18,y), (18,y-1), 11.79, 13.17, shutter=.18)
+        for y in [-34.8, -40.05]:
+            window((18,y), (18,y-1.75), 5.24, 6.78, shutter=.39)
+        arch = [(18, -38.49+.78*math.cos(i*math.pi/12), 5.72+.78*math.sin(i*math.pi/12))
+                for i in range(13)]
+        face("#65564c", [(18,-37.71,4.14), *arch, (18,-39.27,4.14)], "#ada699", .3)
+        face("#eee6d4", [(18,-43.2,4), (26.61,-43.17,4),
+                         (26.61,-43.17,11.28), roofs["E5"][1]])
+        seam("#a59682", .56, roofs["E5"][1], (26.61,-43.17,11.28))
+        for x in [18.97, 22.09, 24.79]:
+            window((x,-43.2), (x+1.18,-43.2), 8.2, 9.74, opened=x>21,
+                   shutter=.94 if x<20 else 0)
+            window((x,-43.2), (x+1.18,-43.2), 5.32, 6.79, shutter=.42)
+        face("#bdb7a9", [(26.61,-43.17,4), (26.62,-44.92,4),
+                         (26.62,-44.92,11.25), (26.61,-43.17,11.25)])
+        face("#e1dac9", [(26.62,-44.92,4), (30.8,-44.61,4),
+                         (30.8,-44.61,11.25), (26.62,-44.92,11.25)])
+        window((26.98,-44.89), (28.2,-44.8), 8.22, 9.76)
+        seam("#8a8173", .26, (26.71,-44.92,4), (26.71,-44.92,11.25))
+        # Cap the LoD2 overhang behind the terrace with the shaded return.
+        face("#d5ccba", [roofs["E5"][-1], original["E5"][-1],
+                         original["E3"][0], deck[2], deck[3]])
+        seam("#a09585", .4, roofs["E5"][-1], original["E5"][-1], original["E3"][0])
+        face("#635854", [original["E5"][-1], original["E3"][0],
+                         original["E3"][1], original["E5"][-2]])
+        face("#756663", [original["E3"][0], original["E3"][1],
+                         (30.78,-44.60,9.48), deck[2]])
+        face("#d2c8b7", [deck[3], deck[2], (30.41,-35.85,13.43), (27.7,-35.85,13.43)])
+        window((28.56,-35.85), (30.01,-35.85), 11.34, 13.27)
+        face("#b2a292", [deck[1], deck[2], (30.78,-44.60,9.48)])
+        face("#998876", [(26.62,-44.92,11.25), deck[1], deck[2], deck[3],
+                         (27.7,-43.17,11.25), (26.61,-43.17,11.25)])
+        for i in range(1, 21):
+            y = -44.67 + .42*i
+            seam("#73685b", .095, (27.7,y,11.25), (30.78-.04*(y+44.6),y,11.25))
+        seam("#655c55", .36, (26.62,-44.92,11.25), deck[1], deck[2])
+        # Return the front guard to the wall across the narrow west lip.
+        for j in range(5):
+            x = 26.62 + j*.27
+            y = -44.92 + j*.0275
+            seam("#4d4944", .09, (x,y,11.25), (x,y,12.25))
+        seam("#4d4944", .2, (26.62,-43.17,12.25), (26.62,-44.92,12.25), (27.7,-44.81,12.25))
+        seam("#4d4944", .11, (26.62,-43.17,11.25), (26.62,-43.17,12.25))
+
+    def foreground():
+        # Split the red house and the two flat roofs. Cover the old hip
+        # and its wall before painting the shorter tiled slope on top.
+        face("#bcb3a3", [(30.7,-44.62,9.5), (35.2,-42.87,9.47),
+                         (35.6,-46.54,12.29), (36.6,-54.93,12.29),
+                         (36.6,-54.93,4.3), (30.25,-56.39,4.3), (30.25,-56.39,12.06)])
+        face("#b9b4a7", [(30.7,-42.88,9.58), (35.17,-42.88,9.58),
+                         (36.6,-52.7,9.24), (31.2,-52.7,9.24)])
+        face("#bbb9ad", [(31.2,-52.7,9.24), (36.6,-52.7,9.24),
+                         (36.6,-54.93,7.27), (31.3,-56.14,7.27)])
+        seam("#716c64", .34, (31.2,-52.7,9.24), (36.6,-52.7,9.24))
+        for x in [32.15,34.34]:
+            y = -56.04+(x-31.8)*.23
+            face("#857e73", [(x,y,4.38),(x+1.98,y+.46,4.38),
+                             (x+1.98,y+.46,6.91),(x,y,6.91)], "#d6cbbb", .3)
+            for i in range(1,7):
+                z = 4.38+i*.36
+                seam("#aa9e90", .13, (x,y,z), (x+1.98,y+.46,z))
+        face("#8b4843", [(18.88,-49.03,4.3), (20.21,-57.95,4.3),
+                         (20.21,-57.95,12.29), (19.55,-53.49,15.95), (18.88,-49.03,12.29)])
+        seam("#643d38", .43, (18.88,-49.03,12.29), (19.55,-53.49,15.95), (20.21,-57.95,12.29))
+        for i, count in enumerate([3, 2, 1]):
+            for j in range(count):
+                y = -53.48 - (j-(count-1)/2)*2.65
+                x = 19.55 - (y+53.48)*.149
+                window((x-.09,y+.6), (x+.09,y-.6), 5.5+i*3.1, 6.86+i*3.1, shutter=.46)
+        face("#bf6962", [(20.21,-57.95,4.3), (31.8,-56.04,4.3),
+                         (31.8,-56.04,12.12), (20.21,-57.95,12.29)])
+        for i in range(4):
+            x = 21.3 + i*2.7
+            y = -57.95 + (x-20.21)*.165
+            window((x,y), (x+1.24,y+.2), 9.15,10.64, shutter=.27 if i%2 else 0)
+            if i == 1:
+                face("#665954", [(x,y,4.42),(x+1.2,y+.2,4.42),
+                                 (x+1.2,y+.2,6.85),(x,y,6.85)], "#e0d1bb", .23)
+            else:
+                window((x,y), (x+1.24,y+.2), 5.42,6.92, shutter=.57)
+        seam("#75473f", .56, (20.21,-57.95,12.29), (31.8,-56.04,12.12))
+
     for key in ["E2", "E3n", "E3", "PVn", "PV", "E5", "E1", "SWn", "SW", "SEn", "SE"]:
+        if key == "E5":
+            house()
+        if key == "E1":
+            foreground()
         roof = roofs[key]
         art.append(f'<g clip-path="url(#{key})">')
         y0, y1 = min(p[1] for p in roof), max(p[1] for p in roof)
@@ -144,7 +273,7 @@ def main():
             "E5": "#b87151", "SW": "#ba7e60", "SWn": "#95654e", "SE": "#ac634b",
             "SEn": "#925641", "PV": "#b67c5f", "PVn": "#9f6a54",
         }[key]
-        alpha = ".73" if key in other_roofs else ".79" if key != "E5" else ".72"
+        alpha = "1" if key in {"E1", "E5"} else ".73" if key in other_roofs else ".79"
         art.append(f'<polygon points="{points(map(project, roof))}" fill="{tone}" fill-opacity="{alpha}"/>')
         for course in range(math.ceil((y1-y0)/0.42)):
             y = y0 + course*0.42
@@ -178,58 +307,61 @@ def main():
             for x, y in [(34.7, -36.1), (38.0, -36.05), (41.9, -35.95)]:
                 art.append(panel(roof, x, y, .69, .65, "#5e656f", "#867974", .14))
         if key == "E1":
-            for x, y in [(22.0, -54.4), (25.0, -53.8)]:
-                # The two small hoods are an illustration of the dark DOP20
-                # projections. Only their plan positions come from the image.
-                front = y - .52
-                floor = elevation(roof, x, front)
-                end = y + .69
-                ridge = (x, front, floor + .91)
-                tip = (x, end, elevation(roof, x, end) + .21)
-                west = (x - .62, front, floor + .15)
-                east = (x + .62, front, floor + .15)
-                back_w = (x - .56, end, elevation(roof, x - .56, end))
-                back_e = (x + .56, end, elevation(roof, x + .56, end))
-                front_shape = (
-                    (x - .57, front, floor), (x + .57, front, floor),
-                    east, ridge, west,
-                )
-                for colour, shape in [
-                    ("#604b42", (ridge, tip, back_e, east)),
-                    ("#84695a", (west, back_w, tip, ridge)),
-                    ("#be9a78", front_shape),
-                    ("#423943", ((x-.17, front, floor+.12), (x+.17, front, floor+.12),
-                                 (x+.17, front, floor+.43), (x-.17, front, floor+.43))),
-                ]:
-                    art.append(f'<polygon points="{points(map(project, shape))}" fill="{colour}"/>')
+            for x, y in [(22.05, -54.7), (25.95, -54.1)]:
+                # Broad shed dormers on the south slope.
+                floor = elevation(roof, x, y)
+                front = [(x-1.23, y, floor), (x+1.23, y, floor),
+                         (x+1.23, y, floor+1.27), (x-1.23, y, floor+1.27)]
+                back = [(u, y+1.65, elevation(roof, u, y+1.65)+.08) for u in (x-1.23, x+1.23)]
+                face("#a55248", front)
+                face("#7d443f", [front[0], front[3], back[0]])
+                face("#685854", [front[3], front[2], back[1], back[0]])
+                window((x-1, y), (x+1, y), floor+.18, floor+1.06)
+            for i in range(3):
+                for j in range(4):
+                    art.append(panel(roof, 28.1+i*.82, -55.55+j*.85, .79, .82,
+                                     "#495662", "#9d9a8f", .08))
         if key == "PV":
             for col in range(10):
                 for row in range(2):
                     art.append(panel(roof, 59.35 + .84*col, -38.55 + row, .80, .95,
                                      "#4f5c69", "#8d9ba4", .11))
         if key == "E5":
-            art.append(panel(roof, 22.35,-39.8,.66,.72,"#774537","#c89173",.27))
+            # Brick stack, with two visible faces and a cap.
+            corners = [(22.35,-39.8), (23.01,-39.8), (23.01,-39.08), (22.35,-39.08)]
+            stack_cap = [(*p,17.74) for p in corners]
+            for i, shade in [(3,"#815244"),(0,"#b47a5f")]:
+                j = (i+1)%4
+                face(shade, [stack_cap[i], stack_cap[j], (*corners[j],elevation(roof,*corners[j])),
+                             (*corners[i],elevation(roof,*corners[i]))])
+            face("#544442", stack_cap, "#9d8a76", .22)
             art.append(panel(roof, 23.2,-42.0,.76,.83,"#907a6b","#e2b59b",.25))
         art.append("</g>")
+        if key in {"E1","E5"}:
+            seam("#665649", .34, *roof[1:3] if key=="E5" else roof[1:4])
     art.append("</svg>")
     output = ROOT / "public/map/achweg"
     output.mkdir(exist_ok=True)
     (output / "roofs.svg").write_text("\n".join(art) + "\n")
 
-    # Mount the fictional sound system halfway along the highest E5 edge.
-    ridge = sorted(roofs["E5"], key=lambda p: p[2], reverse=True)[:2]
-    x, y = project(tuple((a + b) / 2 for a, b in zip(*ridge)))
-    cx, cy = round(x), round(y)
+    def projected(shape):
+        return [[round(value, 3) for value in project(p)] for p in shape]
+
     record = {
         "bounds": [left, top, right, bottom],
-        "partyBounds": [cx - 17, cy - 21, cx + 17, cy + 9],
-        "point": [cx, cy - 6],
-        "ridge": [round(x, 3), round(y, 3)],
-        "opaqueRoofWitness": [round(v, 3) for v in project(
-            (22.5, -41, elevation(roofs["E5"], 22.5, -41))
-        )],
+        "partyBounds": [2192, 1540, 2228, 1583],
+        "point": [2210, 1562],
+        "opaqueRoofWitness": projected([(25.4, -40, elevation(roofs["E5"], 25.4, -40))])[0],
+        "windows": [projected(shape) for shape in open_windows],
+        "deck": projected(deck),
+        "slope": projected(roofs["E5"]),
     }
-    rows = [f'  "{key}": {json.dumps(value)}' for key, value in record.items()]
+    rows = []
+    for key, value in record.items():
+        data = json.dumps(value)
+        if isinstance(value[0], list) and len(f'  "{key}": {data},') > 100:
+            data = "[\n    " + ",\n    ".join(map(json.dumps, value)) + "\n  ]"
+        rows.append(f'  "{key}": {data}')
     (ROOT / "src/data/achweg.json").write_text("{\n" + ",\n".join(rows) + "\n}\n")
     print({key: record[key] for key in ('bounds', 'partyBounds', 'point')})
 

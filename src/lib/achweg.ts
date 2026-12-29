@@ -23,7 +23,10 @@ export async function achwegRoofs(pane: HTMLElement, signal: AbortSignal): Promi
   const height = south - y;
   const canvas = document.createElement("canvas");
   canvas.className = "achweg-party";
-  canvas.setAttribute("aria-label", "Eine gelbe Ente mit Kopfhörern legt auf dem Dach auf");
+  canvas.setAttribute(
+    "aria-label",
+    "Vier Gäste feiern auf der Dachterrasse, zwei schauen aus den Fenstern.",
+  );
   canvas.setAttribute("role", "img");
   canvas.style.cssText = `pointer-events:none;position:absolute;left:${x}px;top:${y}px;width:${width}px;height:${height}px`;
   const context = canvas.getContext("2d");
@@ -47,14 +50,15 @@ export async function achwegRoofs(pane: HTMLElement, signal: AbortSignal): Promi
       view.left + inset < east &&
       view.bottom - inset > y &&
       view.top + inset < south;
-    if (!inView) {
+    if (!inView || (view.scale ?? 1) < 1.4) {
       if (!canvas.hidden) releaseCanvas();
       return;
     }
-    // Keep the existing buffer throughout a gesture. A newly visible DJ
+    // Keep the existing buffer throughout a gesture. A newly visible party
     // starts with the base art and sharpens once the camera settles.
     const target = view.density ?? 1;
-    const next = view.zooming ? density || 4 : target <= 4 ? 4 : target <= 8 ? 8 : 12;
+    const settled = target > 16 ? 24 : Math.ceil(target / 4) * 4;
+    const next = view.zooming ? density || 4 : settled;
     if (density !== next) {
       density = next;
       canvas.width = width * density;
