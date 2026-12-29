@@ -15,6 +15,7 @@ if (tracing && (engine !== "chromium" || !process.env.ATLAS_REVIEW_DIR))
 if (!["webkit", "chromium"].includes(engine) || !Number.isInteger(repeats) || repeats < 1)
   throw Error("Choose webkit or chromium and a positive integer BENCH_REPEAT");
 const scenarios = [
+  ["achweg", "2193,1536,4", 'img[src*="/map/achweg/roofs."]', 150, 37.5],
   ["park", "1941,1051,5.5", ".party-guest", 30],
   ["station", "1046,-89,6", ".train-car", 17],
   ["school", "3147,879,6", ".schoolyard-person", 17],
@@ -42,7 +43,7 @@ try {
   if (!origin) throw Error(line);
   browser = await (engine === "webkit" ? webkit : chromium).launch();
   console.log(engine, browser.version(), device, "trials", repeats);
-  for (const [name, view, selector, radius] of scenarios) {
+  for (const [name, view, selector, radius, startRadius = 150] of scenarios) {
     if (selectedScene && selectedScene !== name) continue;
     const trials = [];
     for (let i = 0; i < repeats; i++) {
@@ -77,7 +78,7 @@ try {
               "toplevel,devtools.timeline,blink.user_timing,disabled-by-default-v8.cpu_profiler,disabled-by-default-devtools.timeline",
           });
         }
-        const metrics = await page.locator(".map-canvas").evaluate(pinch, radius);
+        const metrics = await page.locator(".map-canvas").evaluate(pinch, [startRadius, radius]);
         if (tracing) {
           const done = once(cdp, "Tracing.tracingComplete");
           await cdp.send("Tracing.end");
@@ -89,7 +90,7 @@ try {
         }
         await page.waitForLoadState("networkidle");
         const zoom = Number(new URL(page.url()).searchParams.get("view")?.split(",")[2]);
-        const target = Math.round((Number(view.split(",")[2]) + Math.log2(radius / 150)) * 4) / 4;
+        const target = Math.round((Number(view.split(",")[2]) + Math.log2(radius / startRadius)) * 4) / 4;
         if (zoom !== target) throw Error(`Expected zoom ${target}, got ${zoom}`);
         if (errors.length) throw Error(errors.join("\n"));
         const resources = await page.evaluate(() =>
@@ -137,7 +138,7 @@ try {
   preview.kill();
 }
 
-async function pinch(map, endRadius) {
+async function pinch(map, [startRadius, endRadius]) {
   const pane = map.querySelector(".leaflet-traffic-pane");
   const box = map.getBoundingClientRect();
   const touch = (type, radius) => {
@@ -195,10 +196,10 @@ async function pinch(map, endRadius) {
   performance.clearResourceTimings();
   window.pinchStart = performance.now();
   performance.mark("pinch-start");
-  touch("touchstart", 150);
+  touch("touchstart", startRadius);
   for (let i = 1; i <= 18; i++) {
     performance.mark(`pinch-move-${i}`);
-    touch("touchmove", 150 * (endRadius / 150) ** (i / 18));
+    touch("touchmove", startRadius * (endRadius / startRadius) ** (i / 18));
     await frame();
   }
   const hold = performance.now();

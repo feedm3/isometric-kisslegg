@@ -9,8 +9,8 @@ import airfield from "../src/data/gliders.json" with { type: "json" };
 export const sceneShots = {
   "hausparty-am-achweg": {
     selector: 'canvas.achweg-party',
-    width: 430,
-    captureTime: new Date(456000),
+    width: 320,
+    captureTime: new Date(456250),
   },
   feuerwehr: {
     selector: 'canvas[data-route="feuerwehr-lf20"]',

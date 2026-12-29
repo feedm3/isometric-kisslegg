@@ -1913,8 +1913,8 @@ point. The dice draw their first three rolls from `openingScenes` in
 
 On both sides of Fürst-Maximilian-Straße at the Achweg junction, keep the
 existing OSM street network and LoD2 houses. The Achweg party does not
-replace, lower or open a roof. Only the glass openings of the street-front
-house and the small flat connector behind it carry activity.
+replace, lower or open a roof. A fictional inflatable DJ sits at the midpoint
+of the street-front house’s surveyed ridge.
 
 The DOP20 RGB reference windows checked on 2026-12-27 are in EPSG:25832:
 
@@ -1937,21 +1937,32 @@ houses and existing tree envelopes. It leaves the roadway, markings, tree
 positions and the overall covered-garden outline intact. Neither script ships
 the source photographs.
 
-The low flat connector is in `DEBW_001000dhiE1` at 649.58 m. The imagery
-does not establish that it is accessible. Its approximately 4.1 × 2.7 m
-party setting, low railing, lights and guests are fictional; the deck is
-partially occluded by an actual foreground gable. Standing guests are about
-4.6 native pixels tall, comparable to a 1.55 m person at 2.995 native pixels
-per vertical metre in the map projection. The illustrations in each window
-stay inside the E5 glass panes. Roof plates remain opaque at every zoom.
+The setting generator subtracts the projected buildings, tree envelopes and
+carriageways before export. The browser draws eight paths without a live
+junction-wide SVG mask. The roof generator locates the highest E5 edge
+(12.46 m long, 42.93 native pixels across) and centres the camera six
+native pixels above it. The lower shingles at (2191.33, 1559.00) stay
+outside the animation crop.
 
-The setting remains visible around overview zoom 3.25. At close zoom around
-4.5, the terrace and silhouettes begin moving automatically in the usual
-720-second shared map time, following the map's pause setting. No modal or
-additional clock is used. Pan outside the party crop or zoom out to release
-its one canvas; the wider setting needs only vector images.
+The duck is deliberately an oversized party prop. Its 10.42-pixel head
+is about 2.74 m across. The headphones span 13 pixels and the bill
+spans 5.74. Over a full cycle in Chromium at 12 samples per native
+pixel, the opaque yellow silhouette including the wings measured
+14.8–15.9 native pixels (141–151 CSS pixels at the guide zoom). The booth runs parallel to the ridge. Its 20.9-pixel
+front spans about 6.1 m including two 1.07 m wide speakers. Each speaker
+stands 5.9 pixels tall, close to the 5.39 pixels of a 1.8 m walker.
+The 4.24-pixel turntables and floating notes are enlarged for readability.
+At zoom 3.25 the booth spans 25 CSS pixels, at the guide zoom 6.25 about
+199 and at zoom 8 about 669. All dimensions exclude the shadow.
 
-Build, run `node scripts/scene-previews.mjs hausparty-am-achweg` and rebuild
-to ship the regenerated guide sizes. Check both the approximately 100 m
-setting and the ordinary no-click close view against the DOP20 crop and the
-exported roof witness, including unmodified shingles at the 720-second seam.
+The head bobs twice a second and the four-second sequence repeats 180
+times per UTC loop. The DJ appears with the setting. During a pinch the
+map scales the same canvas. After release it uses 4, 8 or 12 samples per
+native pixel, at most 146,880 pixels. Panning off the roof releases the
+canvas independently of the surrounding street.
+
+Build, run `pnpm review:run node scripts/scene-previews.mjs hausparty-am-achweg`
+and rebuild to ship the three guide sizes. Use
+`pnpm review:run node scripts/benchmark/mobile-pinch.mjs webkit achweg`
+to measure a pinch from zoom 4 to 6. The browser test checks the guide,
+the unselected scene, pinch, pan, pause, live resume and UTC wrap.

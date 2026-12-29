@@ -409,8 +409,8 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       title: "Hausparty am Achweg",
       location: "Fürst-Maximilian-Straße · Achweg",
       discovery: true,
-      highlightSpan: 45,
-      view: { point: achweg.point, zoom: 5.25 },
+      highlightSpan: 33,
+      view: { point: achweg.point, zoom: 6.25 },
       layer: {
         bounds: [achwegSetting.bounds, achweg.bounds, achweg.partyBounds],
         minZoom: 3.25,

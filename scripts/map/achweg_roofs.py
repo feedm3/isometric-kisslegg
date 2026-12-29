@@ -215,73 +215,22 @@ def main():
     output = ROOT / "public/map/achweg"
     output.mkdir(exist_ok=True)
     (output / "roofs.svg").write_text("\n".join(art) + "\n")
-    def projected(shape):
-        return [[round(value, 3) for value in project(p)] for p in shape]
 
-    def facade(a, b, low, high):
-        return projected([(*a, low), (*b, low), (*b, high), (*a, high)])
-
-    # Fit the glazes over the atlas's existing southwest-façade openings.
-    # Omit the lower south apertures the foreground gable hides.
-    windows = [
-        facade((x, -43.23), (x + 1.62, -43.23), 8.08, 9.46)
-        for x in [18.59, 21.48, 24.33]
-    ] + [
-        facade((18.59, -43.23), (20.21, -43.23), 5.42, 6.78),
-    ] + [
-        facade((17.95, y), (17.95, y - 1.57), z, z + 1.35)
-        for z in [8.04, 5.34]
-        for y in [-35.26, -40.05]
-    ]
-    deck_world = [(30.96, -46.6), (35.07, -46.06), (34.96, -43.4), (30.98, -43.55)]
-    deck = projected([(*xy, 9.59) for xy in deck_world])
-
-    # The foreground pitched roof hides part of the flat roof. Keep that
-    # silhouette in front of the guests rather than putting the party over it.
-    masks = []
-    for building in root.iter():
-        if building.get(f"{GML}id") not in {"DEBW_001000dhiE1", "DEBW_001000dhiE5"}:
-            continue
-        for plate in building.iter():
-            if not plate.tag.endswith(("}RoofSurface", "}WallSurface")):
-                continue
-            for ring in plate.iter(f"{GML}posList"):
-                raw = list(map(float, ring.text.split()))
-                face = [
-                    (e - 566000, n - 5293000, h - 640)
-                    for e, n, h in zip(raw[::3], raw[1::3], raw[2::3])
-                ][:-1]
-                crop = []
-                for a, b in zip(face, face[1:] + face[:1]):
-                    if a[2] > 9.68:
-                        crop.append(a)
-                    if (a[2] > 9.68) != (b[2] > 9.68):
-                        k = (9.68 - a[2]) / (b[2] - a[2])
-                        crop.append(tuple(i + k * (j - i) for i, j in zip(a, b)))
-                if len(crop) < 3:
-                    continue
-                shape = projected(crop)
-                if (max(p[0] for p in shape) >= 2222 and min(p[0] for p in shape) <= 2245
-                        and max(p[1] for p in shape) >= 1556 and min(p[1] for p in shape) <= 1577):
-                    masks.append(shape)
-
-    points2d = [p for shape in windows + [deck] for p in shape]
-    party_bounds = [
-        math.floor(min(p[0] for p in points2d)) - 2,
-        math.floor(min(p[1] for p in points2d)) - 10,
-        math.ceil(max(p[0] for p in points2d)) + 2,
-        math.ceil(max(p[1] for p in points2d)) + 2,
-    ]
+    # Mount the fictional sound system halfway along the highest E5 edge.
+    ridge = sorted(roofs["E5"], key=lambda p: p[2], reverse=True)[:2]
+    x, y = project(tuple((a + b) / 2 for a, b in zip(*ridge)))
+    cx, cy = round(x), round(y)
     record = {
         "bounds": [left, top, right, bottom],
-        "partyBounds": party_bounds,
-        "point": [2204, 1559],
-        "opaqueRoofWitness": projected([(22.5, -41, elevation(roofs["E5"], 22.5, -41))])[0],
-        "windows": windows,
-        "deck": deck,
-        "deckOccluders": masks,
+        "partyBounds": [cx - 17, cy - 21, cx + 17, cy + 9],
+        "point": [cx, cy - 6],
+        "ridge": [round(x, 3), round(y, 3)],
+        "opaqueRoofWitness": [round(v, 3) for v in project(
+            (22.5, -41, elevation(roofs["E5"], 22.5, -41))
+        )],
     }
-    (ROOT / "src/data/achweg.json").write_text(json.dumps(record, indent=2) + "\n")
+    rows = [f'  "{key}": {json.dumps(value)}' for key, value in record.items()]
+    (ROOT / "src/data/achweg.json").write_text("{\n" + ",\n".join(rows) + "\n}\n")
     print({key: record[key] for key in ('bounds', 'partyBounds', 'point')})
 
 

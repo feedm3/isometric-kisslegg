@@ -7,6 +7,9 @@ import math
 import urllib.request
 import zipfile
 
+from shapely import Point, Polygon, get_parts, union_all
+from shapely.affinity import scale
+
 from achweg_roofs import GML, ROOT, points, project, survey
 
 ARCHIVE = ROOT / ".cache/sources/terrain.zip"
@@ -96,7 +99,6 @@ def silhouettes(root, bounds):
     for building in root.iter():
         if not building.tag.endswith(("}Building", "}BuildingPart")):
             continue
-        envelope = []
         for pos in building.iter(GML + "posList"):
             values = list(map(float, pos.text.split()))
             if len(values) < 12:
@@ -109,9 +111,7 @@ def silhouettes(root, bounds):
             projected = [project((x-566000, y-5293000, z-640)) for x, y, z in triples]
             if (max(p[0] for p in projected) >= l and min(p[0] for p in projected) <= r
                     and max(p[1] for p in projected) >= t and min(p[1] for p in projected) <= b):
-                envelope.append(projected)
-        for polygon in envelope:
-            yield f'<polygon points="{points(polygon)}" fill="#000"/>'
+                yield Polygon(projected).buffer(0)
 
 
 def carriageways(grid):
@@ -137,7 +137,7 @@ def carriageways(grid):
                     continue
                 quad = [(p[0]+nx,p[1]+ny), (q[0]+nx,q[1]+ny),
                         (q[0]-nx,q[1]-ny), (p[0]-nx,p[1]-ny)]
-                yield f'<polygon points="{points(shape(grid, quad))}" fill="#000"/>'
+                yield Polygon(shape(grid, quad)).buffer(0)
 
 
 def crowns(grid):
@@ -153,7 +153,7 @@ def crowns(grid):
             cx, cy = project((x, y, z + height * .64))
             rx = max(2, 1.94 * max(ew, ns))
             ry = max(1, .6 * rx + height * .6)
-            yield f'<ellipse cx="{cx:.2f}" cy="{cy:.2f}" rx="{rx:.2f}" ry="{ry:.2f}" fill="#000"/>'
+            yield scale(Point(cx, cy).buffer(1, quad_segs=24), rx, ry)
 
 
 def main():
@@ -168,19 +168,27 @@ def main():
     ]
     l, t, r, b = bounds
     width, height = r-l, b-t
-    svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="{l} {t} {width} {height}">',
-        f'<defs><mask id="clear" maskUnits="userSpaceOnUse" x="{l}" y="{t}" width="{width}" height="{height}">',
-        f'<rect x="{l}" y="{t}" width="{width}" height="{height}" fill="#fff"/>',
-        *(polygon for e in (565, 566) for n in (5292, 5293)
-          for polygon in silhouettes(survey(f"{e}_{n}"), bounds)),
+    # Clip once in the generator. A live SVG mask otherwise needs a surface
+    # the size of the whole junction on every zoom, including empty pixels.
+    cover = union_all([
+        *(face for e in (565, 566) for n in (5292, 5293)
+          for face in silhouettes(survey(f"{e}_{n}"), bounds)),
         *crowns(grid),
         *carriageways(grid),
-        '</mask></defs><g mask="url(#clear)">',
+    ], grid_size=0.001)
+    svg = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="{l} {t} {width} {height}">',
     ]
     for colour, opacity, polygon in areas:
-        svg.append(f'<polygon points="{points(polygon)}" fill="{colour}" opacity="{opacity}"/>')
-    svg.extend(["</g>", "</svg>"])
+        visible = Polygon(polygon).buffer(0).difference(cover, grid_size=0.001)
+        path = "".join(
+            f"M{points(ring.coords)}Z"
+            for part in get_parts(visible) if part.area > 0
+            for ring in [part.exterior, *part.interiors]
+        )
+        if path:
+            svg.append(f'<path d="{path}" fill-rule="evenodd" fill="{colour}" opacity="{opacity}"/>')
+    svg.append("</svg>")
     output = ROOT / "public/map/achweg"
     output.mkdir(exist_ok=True)
     (output / "setting.svg").write_text("\n".join(svg) + "\n")

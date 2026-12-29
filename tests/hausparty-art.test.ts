@@ -1,36 +1,14 @@
-import { describe, expect, it } from "vitest";
-import site from "../src/data/achweg.json";
-import { paintAchwegParty } from "../src/lib/hausparty-art";
+import { expect, test } from "vitest";
+import { partyPose } from "../src/lib/hausparty-art";
 
-function drawing(seconds: number) {
-  const commands: (string | number)[][] = [];
-  const ctx = new Proxy(
-    {},
-    {
-      get(_target, key) {
-        return (...args: number[]) => commands.push([String(key), ...args]);
-      },
-      set(_target, key, value: string | number) {
-        commands.push([String(key), value]);
-        return true;
-      },
-    },
-  ) as CanvasRenderingContext2D;
-  paintAchwegParty(ctx, seconds);
-  return commands;
-}
-
-describe("house party on the map", () => {
-  it("uses the same pose across each 720-second clock wrap", () => {
-    expect(drawing(0)).toEqual(drawing(720));
-    expect(drawing(719.75)).toEqual(drawing(-0.25));
-    expect(drawing(0.25)).toEqual(drawing(720.25));
-  });
-
-  it("stages a busier party and clips the terrace separately from the windows", () => {
-    expect(site.deckOccluders.length).toBeGreaterThan(0);
-    expect(drawing(458).length).toBeGreaterThan(drawing(0).length);
-    expect(drawing(458)).toContainEqual(["globalCompositeOperation", "destination-out"]);
-    expect(drawing(458).filter(([name]) => name === "clip")).toHaveLength(site.windows.length * 4);
-  });
+test("the duck finishes a beat and sways through the UTC seam without a jump", () => {
+  const before = partyPose(719.99);
+  const after = partyPose(0.01);
+  expect(before.lean).toBeLessThan(0);
+  expect(after.lean).toBeGreaterThan(0);
+  expect(after.lean - before.lean).toBeLessThan(0.13);
+  expect(before.bounce).toBeCloseTo(after.bounce);
+  expect(Math.abs(after.wave - before.wave)).toBeLessThan(0.07);
+  expect(partyPose(720.25)).toEqual(partyPose(0.25));
+  expect(partyPose(0.25).bounce).toBeGreaterThan(0.95);
 });
