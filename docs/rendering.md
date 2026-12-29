@@ -1999,8 +1999,10 @@ The standing pair toast every six seconds. The 12-second scene repeats
 60 times per world loop and the two window guests wave in turn.
 
 The setting generator subtracts the buildings, tree envelopes and roads
-before export. At zoom 3.25 the junction uses just the two SVGs. From
-3.5 the party uses one viewport-culled canvas, up to 36 × 43 × 24² pixels.
+before export. Both SVGs stay fully opaque down to the junction's
+`placeZoom` limit (−0.5) and fade out by zoom −1. This keeps the roof
+and façade colours consistent in the town overview. From zoom 3.5
+the party uses one viewport-culled canvas, up to 36 × 43 × 24² pixels.
 The 24 cap limits the buffer to 3.4 MiB. At zoom 8 on a 3× display the
 browser scales the artwork up fourfold. While visible above the cutoff,
 the buffer stays fixed through a pinch. See `tests/browser/hausparty.spec.ts`

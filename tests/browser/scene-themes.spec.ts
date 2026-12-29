@@ -40,7 +40,7 @@ test("the guide opens with local stories and switches themes in place without sp
   const party = guide.getByText("Parkfest mit Livemusik");
   const houseParty = guide.getByText("Hausparty am Achweg", { exact: true });
   await expect(party).toBeAttached();
-  await expect(houseParty).toBeAttached();
+  await expect(houseParty).not.toBeAttached();
   await expect(guide.getByRole("searchbox")).toHaveCount(0);
   await expect(themes.getByRole("button")).toHaveText(["Alle", "Dorfleben", "Natur", "Unterwegs"]);
   const titles = guide.locator(".scene-list .scene-row strong");
@@ -71,7 +71,7 @@ test("the guide opens with local stories and switches themes in place without sp
   await expect(guide.getByText("Saurier im Wald")).not.toBeAttached();
   await themes.getByRole("button", { name: "Dorfleben" }).click();
   await expect(guide.getByText("Eine Nase voll Erdbeereis")).toBeVisible();
-  await expect(houseParty).toBeVisible();
+  await expect(houseParty).not.toBeAttached();
   await expect(nature).toHaveAttribute("aria-pressed", "false");
   await expect(guide.getByText("Alle mal lächeln!")).not.toBeAttached();
   await nature.click();
@@ -104,6 +104,9 @@ test("the end of each theme shows exactly its tips from Alle with one control", 
   await tips.click();
   const group = guide.getByRole("group", { name: "Thema" });
   const entries = ["Dorfleben", "Natur", "Unterwegs"];
+  await expect(
+    guide.getByRole("list", { name: "Dorfleben" }).getByText("Hausparty am Achweg"),
+  ).toBeVisible();
   const lists = await Promise.all(
     entries.map(async (name) => {
       const list = guide.getByRole("list", { name, exact: true });

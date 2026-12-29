@@ -107,6 +107,7 @@ test("a round of surprises reaches unlisted scenes and does not flood the picker
     const pick = next(0);
     if (!pick || titles.has(pick.title)) break;
     expect(pick.id).not.toBe("venue-parking");
+    expect(pick.id).not.toBe("hausparty-am-achweg");
     titles.add(pick.title);
   }
   expect(titles).toContain("Gartenfest mit Wimpelkette");

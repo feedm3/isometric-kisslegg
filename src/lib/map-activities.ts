@@ -430,6 +430,8 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       title: "Hausparty am Achweg",
       location: "Fürst-Maximilian-Straße · Achweg",
       discovery: true,
+      ambient: true,
+      excludeFromSurprise: true,
       highlightSpan: 40,
       view: {
         point: achweg.point,
@@ -439,7 +441,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       },
       layer: {
         bounds: [achwegSetting.bounds, achweg.bounds, achweg.partyBounds],
-        minZoom: 3.25,
+        minZoom: placeZoom(achwegSetting.bounds),
         load: async (pane, signal) => (await import("./achweg")).achwegRoofs(pane, signal),
         error: "Die Hausparty am Achweg konnte nicht geladen werden.",
       },

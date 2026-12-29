@@ -16,6 +16,7 @@ test("places with scenery stay on the map until they are hard to make out", () =
     "torflore",
     "betonwerk",
     "parkfest",
+    "hausparty-am-achweg",
     "grundschule",
     "fahrradschule",
     "klaeranlage",

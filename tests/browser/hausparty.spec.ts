@@ -29,6 +29,12 @@ test("the terrace party stays painted through a pinch and sharpens on release", 
 
   const setting = page.locator('img[src$="/map/achweg/setting.svg"]');
   const party = page.locator("canvas.achweg-party");
+  await page.goto("/?view=2210,1562,2");
+  const junction = page.locator('[data-scene-id="hausparty-am-achweg"]');
+  await expect(junction).toHaveCSS("opacity", "1");
+  await expect(junction.locator('img[src$="/map/achweg/roofs.svg"]')).toBeInViewport();
+  await expect(setting).toBeInViewport();
+  await expect(party).toHaveAttribute("width", "0");
   await page.goto("/?view=2161,1580,3.25");
   await expect(setting).toBeInViewport({ ratio: 0.9 });
   await expect(party).toHaveAttribute("width", "0");

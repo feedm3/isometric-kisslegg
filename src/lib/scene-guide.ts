@@ -10,7 +10,6 @@ const publicLineup = [
   ["parkfest", "village"],
   ["schlossstoerche", "nature"],
   ["glasfaser", "village"],
-  ["hausparty-am-achweg", "village"],
   ["feuerwehr", "village"],
   ["skatepark", "village"],
   ["pizza-express", "travel"],
@@ -79,6 +78,7 @@ export const sceneThemes = [
     name: "Dorfleben",
     ids: [
       ...publicIds("village"),
+      "hausparty-am-achweg",
       "hochzeitsfoto",
       "bluetenregen",
       "entenlift",
