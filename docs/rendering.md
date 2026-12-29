@@ -1909,6 +1909,42 @@ point. The dice draw their first three rolls from `openingScenes` in
 [surprise.ts](../src/lib/surprise.ts), subject to the usual presence checks.
 [first-minute.spec.ts](../tests/browser/first-minute.spec.ts) covers all three.
 
+## Fibre works on Löhleweg
+
+The fictional [Löhleweg scene](../src/lib/fibre-art.ts) sits on the 5.3 m
+residential way from (350.7, −108.1) towards (423, −213) in the committed
+town extract. Start at (365.45, −129.51) in local metres. The road basis
+is (0.5675, −0.8234) with positive lateral offsets towards the house.
+Project the local ground using the fitted slope in `ground`. DGM1
+samples at (−15, 0) and (10, 5) project to (3465.43, 1413.61) and
+(3556.98, 1431.86). The nearest baked regional car pose is over 260
+native pixels away and no authored road reservation crosses this site.
+When changing the layout recheck the town depth, resident cells and
+the two turns into the drives. Keep the hedge clear of the tree crowns.
+
+The eight 90-second rounds share the map clock. Inspect `#glasfaser` at
+19.5 s (spade), 29–32 s (plan), 41–50 s (move) and 54 s (second site).
+Two canvases share the native crop. Only the actors repaint on a tick.
+The lazy JS chunk contains all drawing instructions, including base art.
+No model download or external map service is needed. The guide uses the
+versioned images from `pnpm review:run node scripts/scene-previews.mjs glasfaser`.
+
+Compare zoom 3 and 6 against the upright 1.80 m walker (5.39 and 43.1 CSS
+pixels). The flat figures use 3 native pixels per upright metre, including
+the illustrated heads. The 1.82 m neighbour measures 5.46 and 43.7 px.
+The van roof at 2.23 m measures 6.69 and 53.5 px. The 4 m car along the
+street spans 13.9 and 111 px against a 4.4 m estate at 15.3 and 122 px.
+The cab roof stands about 2.9 m above the track (8.7 and 69.6 px).
+The 2.56 m parasol reaches 7.68 and 61.4 px, chair backs 3.39 and 27.1,
+table 2.31 and 18.5, and signal top 7.14 and 57.1. The 1.62 m reel
+flanges span 4.86 and 38.9 px. The 1.1 m unfolded plan, spade blade,
+cups, hats and orange duct thickness are exaggerated to read on phones.
+
+The 116 × 65 native crop caps both buffers at 1,392 × 780 px each
+(8.28 MiB of RGBA in total). During a pinch, both keep their current
+resolution. A pan out of view drops both buffers. To profile this spot,
+run `pnpm review:run node scripts/benchmark/mobile-pinch.mjs webkit glasfaser`.
+
 ## Achweg junction and closed-roof party scene
 
 On both sides of Fürst-Maximilian-Straße at the Achweg junction, keep the

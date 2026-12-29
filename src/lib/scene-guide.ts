@@ -9,6 +9,7 @@ const publicLineup = [
   ["ballonfahrt", "travel"],
   ["parkfest", "village"],
   ["schlossstoerche", "nature"],
+  ["glasfaser", "village"],
   ["hausparty-am-achweg", "village"],
   ["feuerwehr", "village"],
   ["skatepark", "village"],

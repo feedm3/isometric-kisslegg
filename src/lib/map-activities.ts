@@ -206,6 +206,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       yard,
     ],
   ] as const;
+  const worksBounds = [3454, 1394, 3570, 1459];
   const followZoom = 3.5;
   const balloonLayer: StreetLayer = {
     load: async (pane) => (await import("./balloon")).balloon(pane),
@@ -404,6 +405,26 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
   ] as const;
   return [
     ...discoveries.map((site) => ({ ...residentDiscovery(site), layer: residentLayer })),
+    {
+      id: "glasfaser",
+      title: "Do liegt doch scho oins!",
+      location: "Glasfaserausbau · Löhleweg",
+      discovery: true,
+      highlightSpan: 49,
+      view: {
+        point: [3519, 1423],
+        zoom: 6.25,
+        around: [3489, 1400, 3549, 1445],
+        reframeOnPick: true,
+      },
+      layer: {
+        bounds: [worksBounds],
+        minZoom: placeZoom(worksBounds),
+        load: async (pane, signal) =>
+          (await import("./fibre-works")).fibreWorks(pane, signal, worksBounds),
+        error: "Die Baustelle am Löhleweg konnte nicht geladen werden.",
+      },
+    },
     {
       id: "hausparty-am-achweg",
       title: "Hausparty am Achweg",

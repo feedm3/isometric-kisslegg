@@ -7,6 +7,13 @@ import airfield from "../src/data/gliders.json" with { type: "json" };
 // uses the optional custom view. Browser tests always open the public hash.
 /** @type {Record<string, {selector: string, width: number, offsetX?: number, offsetY?: number, view?: string, captureTime?: Date}>} */
 export const sceneShots = {
+  glasfaser: {
+    selector: "canvas.fibre-works",
+    width: 380,
+    offsetX: 20,
+    offsetY: -32,
+    captureTime: new Date(29600),
+  },
   "hausparty-am-achweg": {
     selector: 'canvas.achweg-party',
     width: 336,
