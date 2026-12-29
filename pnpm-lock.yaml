@@ -186,8 +186,8 @@ importers:
   .:
     dependencies:
       '@fontsource/dm-sans':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.0
+        version: 6.0.0
       '@fontsource/dm-serif-text':
         specifier: ^5.3.1
         version: 5.3.1
@@ -309,8 +309,8 @@ packages:
   '@emnapi/runtime@1.11.3':
     resolution: {integrity: sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==}
 
-  '@fontsource/dm-sans@5.3.1':
-    resolution: {integrity: sha512-qe5M3z4+aqz7XsfqUCCNnLDnjb1K/NbejQMdgtEECgT2skQLzFpStZrJFPkNRUoNhZaejt6xba57uA+FRyEzJg==}
+  '@fontsource/dm-sans@6.0.0':
+    resolution: {integrity: sha512-tJpDmJmDdjs0IE7RGnELmZOhITiBtoemL6HOvcaD6Li3+itQkPRpCdyTbaQhIY/T+tKg4uyr7TvY1Eo0A+YWAg==}
 
   '@fontsource/dm-serif-text@5.3.1':
     resolution: {integrity: sha512-Y7gNGKlZb16aZfdJTGHOimAgF5w1HIvmlOxyBwxlPXuDLIiFRO6t7ND4ZusCnNBxRPbfiDHcDM1dSPVuMz8uRg==}
@@ -1318,7 +1318,7 @@ snapshots:
       tslib: 2.9.1
     optional: true
 
-  '@fontsource/dm-sans@5.3.1': {}
+  '@fontsource/dm-sans@6.0.0': {}
 
   '@fontsource/dm-serif-text@5.3.1': {}
 

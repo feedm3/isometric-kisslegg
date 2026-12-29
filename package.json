@@ -21,7 +21,7 @@
     "preview": "node scripts/preview.mjs"
   },
   "dependencies": {
-    "@fontsource/dm-sans": "^5.3.1",
+    "@fontsource/dm-sans": "^6.0.0",
     "@fontsource/dm-serif-text": "^5.3.1",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.94.0",
