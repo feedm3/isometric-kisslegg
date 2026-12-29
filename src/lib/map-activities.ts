@@ -206,7 +206,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
       yard,
     ],
   ] as const;
-  const worksBounds = [3454, 1394, 3570, 1459];
+  const worksBounds = [2343, 1241, 2393, 1301];
   const followZoom = 3.5;
   const balloonLayer: StreetLayer = {
     load: async (pane) => (await import("./balloon")).balloon(pane),
@@ -407,14 +407,14 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
     ...discoveries.map((site) => ({ ...residentDiscovery(site), layer: residentLayer })),
     {
       id: "glasfaser",
-      title: "Do liegt doch scho oins!",
-      location: "Glasfaserausbau · Löhleweg",
+      title: "Gestern erst geteert!",
+      location: "Glasfaserausbau · Herrenstraße",
       discovery: true,
-      highlightSpan: 49,
+      highlightSpan: 32,
       view: {
-        point: [3519, 1423],
-        zoom: 6.25,
-        around: [3489, 1400, 3549, 1445],
+        point: [2368, 1272],
+        zoom: 7,
+        around: [2349, 1250, 2387, 1294],
         reframeOnPick: true,
       },
       layer: {
@@ -422,7 +422,7 @@ export function mapActivities(bounds: SceneBounds): RegisteredActivity[] {
         minZoom: placeZoom(worksBounds),
         load: async (pane, signal) =>
           (await import("./fibre-works")).fibreWorks(pane, signal, worksBounds),
-        error: "Die Baustelle am Löhleweg konnte nicht geladen werden.",
+        error: "Die Baustelle an der Herrenstraße konnte nicht geladen werden.",
       },
     },
     {

@@ -9,10 +9,8 @@ import airfield from "../src/data/gliders.json" with { type: "json" };
 export const sceneShots = {
   glasfaser: {
     selector: "canvas.fibre-works",
-    width: 380,
-    offsetX: 20,
-    offsetY: -32,
-    captureTime: new Date(29600),
+    width: 570,
+    captureTime: new Date(14300),
   },
   "hausparty-am-achweg": {
     selector: 'canvas.achweg-party',
