@@ -189,8 +189,8 @@ importers:
         specifier: ^6.0.0
         version: 6.0.0
       '@fontsource/dm-serif-text':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.0
+        version: 6.0.0
       leaflet:
         specifier: ^1.9.4
         version: 1.9.4
@@ -312,8 +312,8 @@ packages:
   '@fontsource/dm-sans@6.0.0':
     resolution: {integrity: sha512-tJpDmJmDdjs0IE7RGnELmZOhITiBtoemL6HOvcaD6Li3+itQkPRpCdyTbaQhIY/T+tKg4uyr7TvY1Eo0A+YWAg==}
 
-  '@fontsource/dm-serif-text@5.3.1':
-    resolution: {integrity: sha512-Y7gNGKlZb16aZfdJTGHOimAgF5w1HIvmlOxyBwxlPXuDLIiFRO6t7ND4ZusCnNBxRPbfiDHcDM1dSPVuMz8uRg==}
+  '@fontsource/dm-serif-text@6.0.0':
+    resolution: {integrity: sha512-C3P49iHH65gRZIEUR1i+sYhUs/wxrVmiH/9eZFITuKyVYhI4tclZVYWKb59ZxvIYgN4b736SGYJ4YsuxGcRaBA==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -1320,7 +1320,7 @@ snapshots:
 
   '@fontsource/dm-sans@6.0.0': {}
 
-  '@fontsource/dm-serif-text@5.3.1': {}
+  '@fontsource/dm-serif-text@6.0.0': {}
 
   '@img/colour@1.1.0':
     optional: true
