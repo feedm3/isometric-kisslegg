@@ -78,6 +78,47 @@ test("reversing wheel zoom keeps painted town tiles under the pointer", async ({
   await expect(centerTile).toHaveCount(0);
 });
 
+test("zooming out aborts a pending single town tile and a return can reload it", async ({
+  page,
+}) => {
+  const path = "/map/5/30/22.webp";
+  let attempts = 0;
+  let cancelled = 0;
+  let releaseChecks = 0;
+  page.on("requestfailed", (request) => {
+    if (request.url().endsWith(path)) cancelled++;
+  });
+  page.on("request", (request) => {
+    if (request.url().endsWith("/atlas-release.json")) releaseChecks++;
+  });
+  await page.route(`**${path}`, async (route) => {
+    // Leave the first request pending until the old grid is evicted.
+    if (++attempts > 1) await route.continue();
+  });
+  await page.goto("/?view=1952,1440,4");
+  const map = page.locator(".map-canvas");
+  await expect(page.locator(".leaflet-tile-loaded").first()).toBeVisible();
+  const rect = await map.boundingBox();
+  if (!rect) throw Error("Missing map viewport");
+  const wheel = async (deltaY: number) => {
+    await map.dispatchEvent("wheel", {
+      clientX: rect.x + rect.width / 2,
+      clientY: rect.y + rect.height / 2,
+      deltaY,
+    });
+    await page.clock.runFor(450);
+  };
+  await wheel(-88);
+  await expect.poll(() => attempts).toBe(1);
+  await wheel(88);
+  await expect.poll(() => cancelled).toBe(1);
+  await wheel(-88);
+  const tile = page.locator('.leaflet-tile-loaded img[data-tile="5/30/22.webp"]');
+  await expect(tile).toBeInViewport();
+  expect(attempts).toBe(2);
+  expect(releaseChecks).toBe(0);
+});
+
 test("a fast reversal restores the same fine tile after the camera settles", async ({ page }) => {
   await page.goto("/?view=1838,1016,5");
   const map = page.locator(".map-canvas");

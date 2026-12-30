@@ -19,12 +19,13 @@ from venue_survey import elevation, foreground
 
 
 class BandHall(unittest.TestCase):
-    def test_plaque_and_shelter_over_the_cut_back_corner(self):
+    def test_plain_gable_and_shelter_over_the_cut_back_corner(self):
         # A plain LoD2 gable leaves the south-east corner open to the sky.
         for zoom in (2, 3):
             with self.subTest(zoom=zoom):
                 red, green, blue = patch(zoom, 7741, 3269).mean((0, 1))
-                self.assertGreater(green - max(red, blue), 12)
+                self.assertGreater(min(red, green, blue), 140)
+                self.assertLess(abs(green - red), 20)
         # Also check the close geometry. The measured eave is about 18.5 m
         # above the atlas datum, the ground beneath is at 13.6 m.
         overhang = foreground(7766, 3258, np.array([-0.5, 0, 0.5]))

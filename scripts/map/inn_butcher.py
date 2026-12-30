@@ -2,29 +2,30 @@
 
 from functools import cache
 
-from inn_fronts import BRASS, CREAM, GLASS, IRON, casement, oval, panel, together, wall
+from inn_fronts import CREAM, GLASS, IRON, casement, door, panel, steps, together, wall
 
 SEED = 813689354
 BASE = 5.922
-ROSE = "e59791"
+ROSE = "df706d"
 BURGUNDY = "7e3f40"
 
 
-def crest(m):
-    """A pig under three little battlements on the courtyard gable."""
-    oval(m, 4.51, 10.64, 1.49, 1.33, 0.07, CREAM)
-    oval(m, 4.51, 10.64, 1.37, 1.21, 0.09, BURGUNDY)
-    for x, z in ((3.85, 11.28), (4.39, 11.54), (4.93, 11.28)):
-        m.south(x, -0.12, 11.01, 0.24, z - 11.01, BRASS)
-    m.south(3.85, -0.12, 10.89, 1.32, 0.12, BRASS)
-    oval(m, 4.56, 10.4, 0.78, 0.39, 0.12, CREAM)
-    for x in (4.12, 4.81):
-        m.south(x, -0.14, 9.84, 0.14, 0.29, CREAM)
-    m.south(3.59, -0.15, 10.17, 0.29, 0.24, "f3b998")
-    panel(m, [(3.94, 10.57), (3.85, 10.87), (4.21, 10.69)], 0.14, CREAM)
-    oval(m, 4, 10.47, 0.06, 0.06, 0.16, IRON)
-    oval(m, 5.37, 10.6, 0.14, 0.15, 0.13, CREAM)
-    oval(m, 5.37, 10.6, 0.065, 0.07, 0.15, BURGUNDY)
+def shop(m):
+    """The street is over two metres above the low end of the plot."""
+    a = (21.76, 0, 0) @ m.axes + m.origin
+    b = (21.76, 9.02, 0) @ m.axes + m.origin
+    east = wall(a[:2], b[:2], BASE)
+    panel(east, [(0, 0), (9.02, 0), (9.02, 9.38), (4.51, 13.55), (0, 9.38)], 0, ROSE)
+    for x in (1.65, 4.51, 7.37):
+        casement(east, x, 6.43, 1.31, 1.54)
+    for x in (3.27, 5.75):
+        casement(east, x, 9.49, 1.09, 1.18)
+    east.south(0.44, -0.03, 2.1, 8.15, 3.18, "aa9c84")
+    casement(east, 1.68, 3.11, 2.15, 2.03)
+    casement(east, 6.48, 3.11, 3.81, 2.03)
+    door(east, 3.67, 2.64, 1.64, 2.53, CREAM, glazed=True)
+    steps(east, 3.67, 2.64, 1.86, 3, rails=False)
+    return east
 
 
 def street_house(m):
@@ -75,7 +76,8 @@ def street_house(m):
         "dc8988",
     )
     end.south(0, -0.04, 9, 9.02, 0.19, CREAM)
-    crest(end)
+    for x in (3.27, 5.75):
+        casement(end, x, 9.49, 1.09, 1.18)
     return end
 
 
@@ -104,15 +106,13 @@ def service_wing(m):
     m.top(3.81, 9.02, 9.18, 10.41, 5.54, "a69b8a", shadow=True)
     for y in (0.03, 2.25, 4.46, 6.67, 8.89):
         m.bar((3.81, y, 5.78), (9.18, y, 8.48), 0.036, "a69b8a")
-    # Two light vents on the lower roof and a shuttered service opening.
+    # Two light vents on the lower roof.
     for y in (2.03, 6.73):
         m.block(0.54, y, 5.74, 1.96, 1.34, 0.22, IRON, "74685e", "cac4ad")
         for x in (0.67, 1.58):
             m.top(x, y + 0.12, x + 0.79, y + 1.22, 5.99, "91a6af")
     m.south(0, -0.03, 0, 9.18, 0.89, "af8776")
-    m.south(0.45, -0.04, 0.21, 2.75, 2.85, BURGUNDY)
-    for i in range(8):
-        m.south(0.58, -0.06, 0.32 + i * 0.33, 2.49, 0.29, "af7461")
+    casement(m, 1.84, 1.27, 2.14, 1.49, frame=BURGUNDY)
     for x in (1.12, 2.56, 4.46, 5.9):
         casement(m, x, 3.74, 0.92, 1.21)
     casement(m, 4.91, 1.27, 2.14, 1.49, frame=BURGUNDY)
@@ -123,4 +123,4 @@ def schlossmetzgerei():
     m = wall((-102.06, 571.76), (-81.55, 579.02), BASE)
     end = street_house(m)
     service_wing(m)
-    return together(m, end)
+    return together(m, end, shop(m))

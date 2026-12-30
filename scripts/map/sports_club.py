@@ -243,7 +243,9 @@ def sports_club():
     wing(m, 6.73, 19.96, -7.25, 2.0, -2.63, 6.03, 4.8)
     wing(m, -3.41, 6.75, -7.46, 7.01, -0.77, 7.79, 6.11, north_eave=5.96)
     terrace(m)
-    for x in (-17.64, -14.91, -12.18, -9.45):
+    # Both team entrances are on the pitch side in the club's plan.
+    # Continue the south elevation into the street-side return.
+    for x in (-17.64, -14.91, -12.18, -9.45, -6.72):
         glazing(m, x, -1.08, 2.62, 2.23, 1.65, 2)
         glazing(m, x, -1.08, 1.01, 1.47, 0.59, 1)
     for x in (-2.47, 0.62, 3.71):
@@ -254,22 +256,6 @@ def sports_club():
         glazing(m, x, -7.25, 1.26, 1.89, 0.65, 1)
     for i in range(3):
         glazing(m, -3.41, -6.86 + 1.94 * i, 3.21, 1.37, 1.27, 1, west=True)
-    # A sheltered players' entrance in the return between the two tall wings.
-    m.south(-6.48, -1.16, 0.49, 2.36, 2.68, "3d6c4a")
-    glazing(m, -6.14, -1.21, 1.08, 1.73, 1.96, 2)
-    m.block(-6.77, -2.93, 3.54, 3.02, 1.87, 0.19, ZINC, "77956c", "a6ad9e")
-    for i in range(3):
-        m.block(
-            -6.65,
-            -2.25 + 0.37 * i,
-            0.02,
-            2.73,
-            0.39,
-            0.45 + 0.14 * i,
-            "7b766a",
-            "939083",
-            "ccc9bb",
-        )
     for j in range(2):
         v = j * 2.05
         collectors(m, -3.15, -7.57 + v, 9, 0.231, 6.35 + v * 0.231, 2.02)

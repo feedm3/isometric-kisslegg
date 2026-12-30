@@ -5,6 +5,7 @@ import { surveyGutter } from "./map-tile-source";
 // Geometry cells are in native map pixels. The camera always sees the same
 // orthographic projection; only the last rasterization depends on zoom/DPR.
 const cellSize = geometry.span;
+const lightSide = 33;
 const treeless = new Set(geometry.treeless);
 type Surface = [string, number, string | Path2D, number?];
 type Face = [number[], number[], number[], number, number, number];
@@ -20,6 +21,7 @@ type Cell = {
   paths: Surface[];
   pathUnits: number;
   shadows: Path2D;
+  illumination: Uint8Array;
   light: HTMLCanvasElement;
   dark: HTMLCanvasElement;
   mesh: TileLookup;
@@ -140,6 +142,28 @@ export function decodeSurveyGrid(data: string, differenced: boolean) {
     grid[i] = raw.charCodeAt(i) + (differenced && i ? grid[i - 1] : 0);
   }
   return grid;
+}
+
+// Canvas magnifies the whole grid, including its outer samples, to the
+// cell. Keep two extra source pixels on each side for interpolation at
+// fractional device scales. Black is neutral for both blend operations.
+export function tileLighting(grid: Uint8Array, x: number, y: number, span: number) {
+  const scale = lightSide / cellSize;
+  const left = Math.max(0, Math.floor(x * scale) - 2);
+  const top = Math.max(0, Math.floor(y * scale) - 2);
+  const right = Math.min(lightSide, Math.ceil((x + span) * scale) + 2);
+  const bottom = Math.min(lightSide, Math.ceil((y + span) * scale) + 2);
+  let light = false;
+  let dark = false;
+  for (let row = top; row < bottom; row++) {
+    for (let col = left; col < right; col++) {
+      const sample = grid[row * lightSide + col];
+      light ||= sample > 128;
+      dark ||= sample < 128;
+      if (light && dark) return { light, dark };
+    }
+  }
+  return { light, dark };
 }
 
 function buildMesh(
@@ -270,10 +294,10 @@ function decodeCell(
   const illumination = decodeSurveyGrid(light, differenced);
   function lighting(sign: number) {
     const shade = document.createElement("canvas");
-    shade.width = shade.height = 33;
+    shade.width = shade.height = lightSide;
     const ctx = shade.getContext("2d");
     if (!ctx) throw Error("Missing canvas");
-    const data = ctx.createImageData(33, 33);
+    const data = ctx.createImageData(lightSide, lightSide);
     for (let i = 0; i < illumination.length; i++) {
       const delta = Math.max(0, sign * (illumination[i] - 128));
       const j = i * 4;
@@ -287,6 +311,7 @@ function decodeCell(
     paths,
     pathUnits,
     shadows: new Path2D(shadows),
+    illumination,
     light: lighting(1),
     dark: lighting(-1),
     mesh: cellMesh(faces, trees, models),
@@ -877,11 +902,16 @@ export class RegionalGeometry {
       }
     }
     ctx.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
-    ctx.globalCompositeOperation = "lighter";
-    ctx.drawImage(cell.light, 0, 0, cellSize, cellSize);
+    const { light, dark } = tileLighting(cell.illumination, left, top, span);
+    if (light) {
+      ctx.globalCompositeOperation = "lighter";
+      ctx.drawImage(cell.light, 0, 0, cellSize, cellSize);
+    }
     // All base terrain colours exceed the largest negative shade magnitude.
-    ctx.globalCompositeOperation = "difference";
-    ctx.drawImage(cell.dark, 0, 0, cellSize, cellSize);
+    if (dark) {
+      ctx.globalCompositeOperation = "difference";
+      ctx.drawImage(cell.dark, 0, 0, cellSize, cellSize);
+    }
     ctx.globalCompositeOperation = "source-over";
     ctx.fillStyle = "rgba(0,0,0,.24)";
     ctx.setTransform(pathScale, 0, 0, pathScale, -left * scale, -top * scale);

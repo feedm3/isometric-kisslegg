@@ -5,8 +5,13 @@ import json
 import unittest
 
 import numpy as np
+from industry_dairy import dairy
+from industry_details import BUILDINGS
 from industry_motor import dealership, forecourt
+from industry_retail import electrical
+from industry_timber import office
 from PIL import Image
+from raster import project
 from roads import surfaces
 from shapely import MultiPoint, Point, Polygon, union_all
 from sources import ROOT
@@ -27,7 +32,66 @@ def regional_sample(zoom, x, y):
     return rgb[j - 2 : j + 3, i - 2 : i + 3].mean((0, 1))
 
 
+def floor_panels(model, plane=0, *, west=False, grade=0):
+    """Centres of door-sized panels touching a given wall at ground level."""
+    along, across = (1, 0) if west else (0, 1)
+    centres = []
+    for points, *_ in model.faces:
+        local = (points - model.origin) @ model.axes.T
+        low, high = local.min(axis=0), local.max(axis=0)
+        size = high - low
+        # Ignore the cladding itself, narrow trim, raised windows and
+        # freestanding yard objects. Include both door leaves and frames.
+        if (
+            size[across] < 0.01
+            and abs(low[across] - plane) < 0.6
+            and low[2] < grade + 0.32
+            and high[2] > grade + 2
+            and 0.9 < size[along] < 7.5
+            and size[2] < 6.7
+        ):
+            centres.append((high[along] + low[along]) / 2)
+    return np.array(centres)
+
+
 class Works(unittest.TestCase):
+    def test_delivery_bays_align_with_all_six_service_nodes(self):
+        # OSM 13718286471–473 in survey metres. The eastern opening is
+        # recessed on a separate line of the south wall.
+        m = dairy()
+        for x, y in ((962.234, -920.061), (907.834, -937.729), (900.948, -939.576)):
+            u, v = (np.array([x, y]) - m.origin[:2]) @ m.axes[:2, :2].T
+            self.assertLess(np.min(abs(floor_panels(m, v) - u)), 0.25)
+        # OSM 13718286468–470 are on the *opposite* elevation. Measure
+        # where each dock roof meets the rear wall, not its outer edge.
+        edges = []
+        for _, rings in m.roofs:
+            p = rings[0]
+            if 17.8 < p[:, 2].mean() < 18.6 and len(p) == 4:
+                edges.extend((p[:, :2] + np.roll(p[:, :2], 1, axis=0)) / 2)
+        for xy in ((883.085, -891.441), (888.276, -890.047), (894.699, -888.328)):
+            self.assertLess(np.min(np.linalg.norm(np.array(edges) - xy, axis=1)), 0.55)
+
+    def test_access_matches_concrete_office_and_western_shopfront(self):
+        # The 2018 Stengele photo and the centre of its 34.48 m wall.
+        centre = floor_panels(office())
+        self.assertGreaterEqual(len(centre), 2)
+        self.assertLess(abs(centre.mean() - 34.48 / 2), 0.4)
+        # Schneider's drive runs past the west wall. Only the northern
+        # section beyond the service door has floor-height shop glazing.
+        west = floor_panels(electrical(), -2, west=True)
+        self.assertLess(np.min(abs(west - 37)), 1.0)
+        self.assertLess(np.min(abs(west - 48)), 1.0)
+        self.assertGreater(west.max(), 53)
+        self.assertGreater(west.min(), 35)
+
+    def test_southern_elevations_without_evidence_of_a_door_stay_closed(self):
+        for build in BUILDINGS.values():
+            if build not in (dairy, office):
+                with self.subTest(building=build.__name__):
+                    self.assertEqual(len(floor_panels(build())), 0)
+        self.assertEqual(len(floor_panels(dealership(), west=True)), 0)
+
     def test_pumps_and_columns_clear_both_mapped_drives(self):
         features = json.loads(
             gzip.decompress((ROOT / "data/osm/region.json.gz").read_bytes())
@@ -55,7 +119,8 @@ class Works(unittest.TestCase):
 
     def test_new_roof_strips_do_not_paint_over_the_car_park_overlay(self):
         # vehicle_yard supplies eight of the fields as a separate layer.
-        installed = union_all([Polygon(p[:, :2]) for p, _ in panels()])
+        fields = [p for p, _ in panels()]
+        installed = union_all([Polygon(p[:, :2]) for p in fields])
         extra = union_all(
             [
                 Polygon(p[:, :2])
@@ -64,6 +129,18 @@ class Works(unittest.TestCase):
             ]
         )
         self.assertGreater(extra.distance(installed), 0.08)
+        # The raised skylight can obscure panels in projection even
+        # when the footprints don't overlap in the orthophoto.
+        bank = union_all([Polygon(np.column_stack(project(*p.T))) for p in fields])
+        light = union_all(
+            [
+                Polygon(np.column_stack(project(*p.T)))
+                for p, *_ in dealership().faces
+                if p[:, 2].max() > 24.3
+            ]
+        )
+        self.assertGreater(light.distance(bank), 5)
+        self.assertTrue(light.contains(Point(7238, 4635)))
 
     def test_four_missing_tank_tops_reach_the_measured_height(self):
         # nDOM1 gives about 34 m above datum, versus 19–22 m for the
@@ -89,19 +166,40 @@ class Works(unittest.TestCase):
             self.assertGreater(light - glass, 85)
 
     def test_town_and_regional_art_have_the_fitted_materials(self):
+        # The gable facing the Wenzler courtyard is undecorated plaster.
         for level in (3, 5, "inspection"):
             with self.subTest(level=level):
-                red, _, blue = sample(level, 2328.4, 1250.5)
-                self.assertGreater(red - blue, 28)  # Wenzler sign
-        # Schneider sits in the southern strip of regional inspection tiles.
-        red, _, blue = sample(3, 3106, 2993)
-        self.assertGreater(blue - red, 14)
+                for x, y in ((2331, 1251), (2324, 1253)):
+                    self.assertGreater(sample(level, x, y).min(), 170)
+        # Schneider's anthracite gable crosses the town inspection strip.
+        self.assertLess(sample(3, 3121, 3019).max(), 95)
         for zoom in (4, 5, 6):
-            red, _, blue = regional_sample(zoom, 3106, 2993)
-            self.assertGreater(blue - red, 18)
+            self.assertLess(regional_sample(zoom, 3121, 3019).max(), 95)
+        # A flat dormer at 10.6 m above the driveway in nDOM1. The
+        # underlying sloping roof would give about 21.4 m above datum.
+        roof = foreground(3088, 2959, np.array([-0.5, 0, 0.5]))
+        np.testing.assert_allclose(roof, 22.65, atol=0.25)
+        # Check the sloping strip below the dormer. Its dark finish
+        # must continue along the eaves on either side of the recess.
+        for x, y in ((3085.38, 2977.63), (3080.14, 2966.38), (3074.9, 2955.14)):
+            self.assertLess(sample(3, x, y).mean(), 120)
         for level in (2, 3):
-            red, green, _ = patch(level, 4844, 1396).mean((0, 1))
-            self.assertGreater(red - green, 25)  # Speidel fascia
+            # Former signs, a showroom mural, and invented shutters.
+            for x, y in (
+                (4847, 1401),  # Speidel
+                (6616, 2605),  # dairy
+                (7227, 4667),  # Stützenberger
+                (7267, 4651),
+                (8573, 4589),  # hall beside Friedrich-List-Straße 19
+                (8605, 4588),
+                (9024, 4505),  # office at 28
+                (9024, 4524),
+                (9047, 4516),  # adjoining eastern hall
+                (8424, 4877),  # Cafésito
+                (-8443, 3137),  # Krumbach
+            ):
+                with self.subTest(level=level, x=x):
+                    self.assertGreater(patch(level, x, y).mean(), 192)
             red, _, blue = patch(level, 8371, 4862).mean((0, 1))
             self.assertGreater(red - blue, 75)  # red south slope at Cafésito
 

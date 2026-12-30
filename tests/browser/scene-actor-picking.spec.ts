@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { toggleMotion } from "./neighbourhood-helpers";
+import { tapAldiDriver, toggleMotion } from "./neighbourhood-helpers";
 
 test.use({ hasTouch: true });
 
@@ -38,7 +38,7 @@ test("the ALDI driver enters the shop, walks back and drives off in the same fol
   await page.goto("/?view=7181,4126,5");
   const driver = page.locator('[data-route="aldi-driver"]');
   await expect(driver).toBeInViewport();
-  await driver.tap();
+  await tapAldiDriver(driver);
   await page.clock.runFor(64);
   await expect(page.locator(".drive-follow")).toContainText("Einkauf bei ALDI SÜD");
   await toggleMotion(page);

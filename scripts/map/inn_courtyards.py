@@ -1,40 +1,27 @@
 """Cafés and restaurant elevations facing the smaller courtyards."""
 
-import math
 from functools import cache
 
 from inn_fronts import (
-    BRASS,
     CREAM,
     GLASS,
     IRON,
     WOOD,
-    awning,
+    bistro,
     casement,
     door,
+    doorway,
     flowers,
     oval,
     panel,
     parasol,
+    steps,
+    table,
     together,
     wall,
 )
 
 MERLOT = "8b373a"
-
-
-def bistro(m, x, y, z, tones):
-    """A two-seat café table. Keep the centre line free for the parasol."""
-    for dx in (-0.77, 0.77):
-        u = x + dx
-        m.block(u - 0.23, y - 0.22, z + 0.41, 0.46, 0.44, 0.07, WOOD, WOOD, "b57543")
-        for side in (-0.17, 0.17):
-            m.west(u + side, y - 0.18, z - 0.11, 0.36, 0.52, IRON)
-        m.west(u + math.copysign(0.22, dx), y - 0.22, z + 0.48, 0.44, 0.46, WOOD)
-    m.block(x - 0.49, y - 0.37, z + 0.71, 0.98, 0.74, 0.07, "82543a", WOOD, "c6864a")
-    for dx in (-0.25, 0.25):
-        m.top(x + dx - 0.12, y - 0.12, x + dx + 0.12, y + 0.12, z + 0.8, CREAM)
-    parasol(m, x, y, z, 1.24, tones)
 
 
 def link_roof():
@@ -76,27 +63,19 @@ def link_roof():
 def lieblings_cafe():
     """Public vestibule on Pfarrer-Lohr-Straße and the opposite garden terrace."""
     green = "517752"
-    lime = "a6bf6c"
     porcelain = "f9f2de"
     # LoD2 gives the 5.46 m entrance and the 10 m garden projection as
     # separate solids. Keep both surfaces and dress the public link only.
     entry = wall((96.78, -341.16), (96.79, -346.62), 11.23)
     entry.south(0, -0.02, 0, 5.46, 3.43, porcelain)
-    entry.south(0.06, -0.04, 0.27, 5.34, 2.65, green)
-    door(entry, 2.73, 0.24, 2.16, 2.54, IRON)
+    entry.south(0.06, -0.04, 0.27, 5.34, 2.65, "878988")
+    door(entry, 2.73, 0.24, 2.16, 2.54, "bfc2bd", glazed=True)
     for x in (0.18, 3.91):
         entry.south(x, -0.08, 0.36, 1.37, 2.38, GLASS)
         entry.south(x, -0.10, 0.36, 1.37, 1.37, "7a9fa0")
-    entry.block(-0.02, -0.32, 2.94, 5.5, 0.35, 0.5, green, lime, porcelain)
-    # A small layer-cake poster inside the sidelight beside the doorway.
-    entry.south(0.28, -0.12, 0.89, 1.16, 1.43, green)
-    for i, colour in enumerate((BRASS, CREAM, MERLOT, CREAM, BRASS, CREAM)):
-        entry.south(0.45, -0.14, 1.24 + i * 0.1, 0.82, 0.1, colour)
-    oval(entry, 1, 1.93, 0.13, 0.13, 0.15, "e36752")
-    entry.south(0.35, -0.15, 1.13, 1.02, 0.11, CREAM)
-    for x in (0.16, 4.68):
-        entry.block(x, -0.88, -0.14, 0.62, 0.61, 0.92, IRON, "82695a", green)
-        entry.block(x - 0.07, -0.93, 0.78, 0.76, 0.74, 0.41, green, green, lime)
+    entry.block(-0.02, -0.32, 2.94, 5.5, 0.35, 0.5, "a8a69e", "dddcd4", porcelain)
+    entry.block(0.16, -0.88, -0.14, 0.62, 0.61, 0.92, IRON, "827d71", green)
+    entry.block(0.09, -0.93, 0.78, 0.76, 0.74, 0.41, green, green, "97ac70")
     link = wall((98.98, -341.16), (98.99, -346.62), 10.876)
     panel(link, [(0, 3.78), (5.46, 3.78), (5.46, 10.68), (0, 11.72)], 0.02, porcelain)
     for z in (4.39, 7.59):
@@ -104,7 +83,7 @@ def lieblings_cafe():
             link.south(x, -0.05, z, 1.68, 2.42, IRON)
             link.south(x + 0.06, -0.07, z + 0.06, 1.56, 2.3, "698c94")
             link.south(x + 0.06, -0.09, z + 0.06, 1.56, 0.6, "93adb1")
-        link.south(0, -0.12, z - 0.29, 5.46, 0.22, lime)
+        link.south(0, -0.12, z - 0.29, 5.46, 0.22, "b9b8ad")
     # Tables on the east side of the central wing sit between its roof
     # edge and the pale garden path. Keep the chairs west of that path.
     garden = wall((117.77, -348.79), (117.76, -338.8), 11.094)
@@ -121,20 +100,10 @@ def swagat():
     m.south(0, -0.02, 0, 15.65, 7.69, "fae1aa")
     m.south(0, -0.04, 0, 15.65, 1.32, "b76740")
     for i, x in enumerate((1.59, 4.71, 7.83, 10.95, 14.07)):
-        if i != 2:
-            casement(m, x, 1.41, 2.26, 2.1, frame=MERLOT)
-            casement(m, x, 4.97, 1.44, 1.76, shutters=MERLOT)
+        casement(m, x, 1.41, 2.26, 2.1, frame=MERLOT)
+        casement(m, x, 4.97, 1.44, 1.76, shutters=MERLOT)
         if i != 4:
             m.south(x + 1.49, -0.08, 0, 0.14, 3.82, MERLOT)
-    door(m, 7.83, 0.71, 1.98, 2.73, MERLOT)
-    # A steaming copper bowl over the central opening.
-    oval(m, 7.83, 5.85, 1.36, 1.26, 0.1, MERLOT)
-    panel(m, [(6.92, 5.91), (7.36, 5.21), (8.3, 5.21), (8.74, 5.91)], 0.14, "ed9950")
-    m.south(6.78, -0.16, 5.83, 2.1, 0.15, CREAM)
-    for x in (7.35, 7.76, 8.17):
-        m.bar((x, -0.19, 6.14), (x + 0.16, -0.19, 6.6), 0.066, BRASS)
-    cloth = (("d8943b", "b45b35"), ("f3bd55", "e7913e"))
-    awning(m, 7.83, 15.18, 3.69, 1.08, 21, cloth)
     # Leave the east end of the apron clear for the produce stall and
     # its crates in the Saturday market scene.
     for x, ground in ((1.05, 0.13), (4.10, 0.21)):
@@ -143,31 +112,59 @@ def swagat():
 
 
 @cache
-def kaffeehaus():
-    """Baker's side of the square. A pretzel hangs above the bread window."""
+def strang_bakery():
+    """The bakery has its own coral-coloured gable west of the coffee house."""
     m = wall((92.38, 75.11), (93.75, 60.34), 6.558)
-    m.south(0, -0.025, 0, 14.83, 8.5, "efcd9f")
-    m.south(0, -0.04, 0, 14.83, 3.09, MERLOT)
-    for i, x in enumerate((1.42, 4.41, 7.4, 10.39, 13.38)):
-        if i:
-            casement(m, x, 3.89, 1.29, 1.47, shutters=MERLOT)
+    m.south(0, -0.025, 0, 14.83, 8.5, "d88b79")
+    m.south(0, -0.04, 0, 14.83, 0.72, "bba688")
+    # Match the three upper lights visible in the municipal photograph
+    # to the operator's older view of the entire west wall.
+    for x in (1.93, 3.78, 5.76, 8.38, 10.37, 12.98):
+        casement(m, x, 3.65, 1.17, 1.36)
         casement(m, x, 6.24, 1.19, 1.43)
-    casement(m, 2.22, 0.82, 3.52, 1.77)
-    door(m, 5.09, 0.26, 1.66, 2.42)
-    casement(m, 7.98, 0.82, 3.26, 1.77)
-    for x in (10.91, 13.49):
-        casement(m, x, 0.98, 1.53, 1.58)
-    for i in range(5):
-        oval(m, 0.96 + 0.62 * i, 1.19, 0.27, 0.16, 0.19, ("d68d40", BRASS)[i % 2])
-    awning(m, 5.07, 9.79, 2.82, 0.88, 15, (("f6ead0", "cfab77"),))
-    oval(m, 1.47, 4.71, 1.26, 1.05, 0.14, MERLOT)
-    for x in (1.01, 1.93):
-        oval(m, x, 4.81, 0.52, 0.44, 0.17, BRASS)
-        oval(m, x, 4.81, 0.28, 0.23, 0.19, MERLOT)
-        end = 2.94 - x
-        m.bar((x, -0.21, 4.37), (end, -0.21, 4.99), 0.1, BRASS)
-    m.south(0.83, -0.23, 4.24, 1.28, 0.18, BRASS)
-    bistro(m, 2.28, -2.57, 0.24, ("b74b4b", "d47257", MERLOT))
+    for x in (8.38, 10.37, 12.98):
+        casement(m, x, 1.09, 1.2, 1.51)
+    casement(m, 2.77, 1.03, 1.47, 1.43, frame=WOOD)
+    m.block(1.91, -0.27, 0.95, 1.72, 0.24, 0.095, WOOD, WOOD, "9e795c")
+    # A single white door with a small arched light on the courtyard side.
+    doorway(m, 5.76, 0.3, 1.09, 2.16, "c4c1b6")
+    m.south(5.31, -0.09, 0.37, 0.9, 2.01, "f6f1e7")
+    oval(m, 5.76, 1.78, 0.25, 0.25, 0.10, GLASS)
+    m.south(5.51, -0.10, 1.26, 0.5, 0.52, GLASS)
+    m.south(5.74, -0.12, 1.26, 0.04, 0.77, CREAM)
+    for z in (1.48, 1.74):
+        m.south(5.51, -0.12, z, 0.5, 0.04, CREAM)
+    m.south(6.09, -0.13, 1.23, 0.058, 0.21, IRON)
+    for x in (4.92, 6.60):
+        m.block(x - 0.18, -0.72, 0.15, 0.36, 0.36, 0.43, WOOD, "a96844", "525a38")
+        m.block(x - 0.27, -0.79, 0.58, 0.54, 0.54, 0.36, "476038", "638346", "d2bf56")
+    for y in (-1.13, -2.97):
+        table(m, 1.39, y, 0.21)
+    parasol(m, 2.86, -2.01, 0.21, 1.55, ("f8de93", "ffe5a0", "ddb159"))
+    street = wall((99.21, 75.65), (92.38, 75.11), 6.558)
+    street.south(0, -0.024, 0, 6.85, 2.73, "cab599")
+    street.south(0, -0.024, 2.73, 6.85, 5.8, "df907d")
+    door(street, 3.43, 0.36, 1.46, 2.23, "957246", glazed=True)
+    for x in (1.57, 5.29):
+        casement(street, x, 0.78, 1.91, 1.71)
+        for z in (3.58, 6.41):
+            casement(street, x, z, 1.17, 1.39)
+        flowers(street, x, 3.35)
+    return together(m, street)
+
+
+@cache
+def kaffeehaus():
+    """The adjoining cream house has its own entrance on Herrenstraße."""
+    m = wall((106.55, 76.08), (99.99, 75.42), 6.914)
+    m.south(0, -0.024, 0, 6.59, 8.73, "f3e5d1")
+    m.south(0.23, -0.045, 0, 6.13, 2.64, "ba7748")
+    door(m, 3.29, 0.13, 1.37, 2.28, "ba7748", glazed=True)
+    for x in (1.42, 5.16):
+        casement(m, x, 0.42, 2.04, 1.85)
+    for x in (0.95, 3.29, 5.63):
+        for z in (3.41, 6.28):
+            casement(m, x, z, 0.98 if x == 3.29 else 1.11, 1.41)
     return m
 
 
@@ -183,77 +180,116 @@ def dolce_vita():
             casement(m, x, z, 1.36, 1.61, shutters=pine)
         casement(m, x, 1.03, 1.95, 1.73, frame=WOOD)
         flowers(m, x, 0.77, 1.79)
-    awning(m, 12.59, 5.84, 2.97, 0.99, 11, (("c45c49", MERLOT), ("faf1d1", "cbaf89")))
     corner = wall((60.47, 56.66), (63.27, 52.96), 6.159)
     panel(corner, [(0, 0), (4.64, 0), (4.64, 11.89), (0, 9.84)], 0.02, "f6dcb1")
-    door(corner, 2.32, 0.17, 1.89, 2.56)
+    casement(corner, 2.32, 1.03, 1.95, 1.73, frame=WOOD)
     for x in (1.17, 3.47):
         casement(corner, x, 7.16, 1.19, 1.61)
         flowers(corner, x, 6.87, 1.32)
-    corner.block(0.9, -0.83, 2.87, 2.84, 0.84, 0.19, WOOD, MERLOT, "b25d47")
-    # A fork twirling strands of pasta.
-    oval(corner, 2.32, 4.94, 1.28, 1.42, 0.13, pine)
-    corner.south(2.23, -0.17, 4.97, 0.18, 1.11, CREAM)
-    corner.south(1.95, -0.17, 4.96, 0.74, 0.16, CREAM)
-    for x in (1.95, 2.26, 2.57):
-        corner.south(x, -0.17, 4.46, 0.12, 0.54, CREAM)
-    for i in range(3):
-        oval(corner, 2.32, 4.37 + 0.2 * i, 0.84 - 0.08 * i, 0.14, 0.21, BRASS)
-    oval(corner, 2.32, 4.03, 0.86, 0.12, 0.19, CREAM)
-    oval(corner, 2.87, 4.29, 0.2, 0.18, 0.25, "ee563e")
-    return together(m, corner)
+    casement(corner, 2.32, 4.11, 1.36, 1.61, shutters=pine)
+    street = wall((74.89, 73.83), (59.41, 72.37), 6.159)
+    door(street, 7.77, 0.59, 1.82, 2.65)
+    for x in (1.62, 4.38, 11.16, 13.92):
+        casement(street, x, 1.31, 1.16, 1.57)
+    return together(m, corner, street)
+
+
+def striped_shutters(m, x, z):
+    """Pairs of diagonally striped shutters on the Bärenweiler courtyard."""
+    casement(m, x, z, 1.39, 1.46)
+    for left in (x - 1.29, x + 0.79):
+        m.south(left, -0.07, z, 0.5, 1.46, "e6ad58")
+        for bottom in (z, z + 0.48, z + 0.96):
+            panel(
+                m,
+                [
+                    (left, bottom + 0.29),
+                    (left + 0.5, bottom),
+                    (left + 0.5, bottom + 0.18),
+                    (left, bottom + 0.47),
+                ],
+                0.09,
+                "503b33",
+            )
+
+
+def heimat_link():
+    """Glazing, seating and a roof rail to the right of the west house."""
+    m = wall((-1039.847, -1321.489), (-1031.92, -1318.02), 16.619)
+    deck = 1.31
+    steel = "747875"
+    # The west house obscures part of the link. The photograph establishes
+    # the height of the raised terrace but no particular door in the glass.
+    m.block(0.09, -5.43, 0.31, 8.35, 5.45, deck - 0.31, "776657", "938475", "ccc1ac")
+    m.south(0, -0.023, deck, 8.64, 4.18 - deck, "d8ccba")
+    for x in (0.17, 3.01, 5.85):
+        m.south(x, -0.052, deck, 2.58, 2.38, CREAM)
+        for i in range(3):
+            u = x + 0.07 + 0.84 * i
+            m.south(u, -0.07, deck + 0.07, 0.76, 2.24, GLASS)
+            m.south(u, -0.09, deck + 0.71, 0.76, 1.60, "77929a")
+    # Closed light-coloured awning casing just below the dark roof edge.
+    m.block(0.02, -0.22, 3.71, 8.59, 0.25, 0.14, steel, CREAM, "d7c8ae")
+    m.south(0, -0.08, 3.86, 8.64, 0.32, "666461")
+    silver = "bdc1bf"
+    for z in (4.24, 5.09):
+        m.bar((0.05, 0.07, z), (8.59, 0.07, z), 0.046, silver)
+    for i in range(41):
+        x = 0.05 + i * 0.2135
+        width = 0.088 if i % 8 == 0 else 0.038
+        m.south(x - width / 2, 0.07, 4.15, width, 0.95, silver)
+    # A low rail follows the west edge of the deck beside the rising path.
+    for z in (deck + 0.1, deck + 0.97):
+        m.bar((0.18, -5.35, z), (0.18, -1.03, z), 0.041, steel)
+    for i in range(19):
+        y = -1.03 - 0.24 * i
+        m.west(0.18, y - 0.028, deck, 0.056, 0.97, steel)
+    for x in (1.86, 5.68):
+        table(m, x, -2.82, deck)
+    return m
 
 
 @cache
 def heimat_terrace():
-    """The low link between the two steep roofs at Bärenweiler."""
-    m = wall((-1039.847, -1321.489), (-1031.92, -1318.02), 16.619)
-    sage = "507866"
-    floor = 1.27
-    m.south(0, -0.025, 0, 8.65, 4.18, "efe2c6")
-    for x in (1.51, 7.14):
-        casement(m, x, 1.56, 2.52, 2.07, frame=sage)
-    door(m, 4.33, floor, 1.81, 2.44, sage)
-    m.block(0.08, -0.71, 3.76, 8.49, 0.75, 0.24, WOOD, sage, "67877a")
-    m.block(0.12, -6.48, 0.21, 8.38, 6.5, floor - 0.21, "a99576", "8b7b68", "d0b894")
-    for i in range(3):
-        m.block(
-            3.35,
-            -7.53 + 0.35 * i,
-            0.29,
-            1.95,
-            0.36,
-            0.46 + 0.17 * i,
-            "977e67",
-            "947e66",
-            "cba982",
-        )
-    for x in (1.82, 6.85):
-        bistro(m, x, -3.58, floor, ("f7dda7", CREAM, "ce956d"))
-        for dx in (-1.14, 1.14):
-            m.block(
-                x + dx - 0.23, -6.31, floor, 0.46, 0.46, 0.63, WOOD, "ac6847", "82503b"
-            )
-            for dz, radius, tint in ((0.62, 0.36, "507148"), (0.95, 0.27, "809446")):
-                m.block(
-                    x + dx - radius,
-                    -6.09 - radius,
-                    floor + dz,
-                    2 * radius,
-                    2 * radius,
-                    0.37,
-                    "466c45",
-                    tint,
-                    "849f53",
-                )
-        for dz in (0.41, 0.94):
-            m.bar(
-                (x - 1.14, -6.07, floor + dz),
-                (x + 1.14, -6.07, floor + dz),
-                0.046,
-                IRON,
-            )
-    return m
+    """The west house in the estate photograph, facing the fork in the path."""
+    m = wall((-1062.05, -1332.46), (-1039.4, -1322.51), 16.619)
+    m.south(0, -0.025, 0, 24.74, 8.04, "f6f1e4")
+    m.south(0, -0.04, 0, 24.74, 1.11, "d3cdbf")
+    for i in range(7):
+        x = 2.11 + 3.42 * i
+        striped_shutters(m, x, 5.64)
+        if i != 3:
+            striped_shutters(m, x, 2.69)
+        if i > 3:
+            casement(m, x, 0.26, 0.93, 0.61, frame="aaa28f")
+    door(m, 12.37, 1.36, 1.52, 2.61, CREAM, glazed=True)
+    # Only two narrow vertical lights interrupt the white leaves.
+    for left in (11.65, 12.63):
+        m.south(left, -0.12, 1.39, 0.46, 2.54, CREAM)
+    m.south(11.62, -0.12, 1.39, 1.5, 0.74, CREAM)
+    steps(m, 12.37, 1.36, 2.48, 8, 0.17)
+    # A continuous shed dormer with six window pairs, unlike the nine
+    # separately roofed dormers on the neighbouring house.
+    m.south(2.21, 0.51, 8.58, 20.32, 1.87, "8c7d70")
+    for i in range(6):
+        for dx in (-0.68, 0.68):
+            x = 3.84 + i * 3.41 + dx
+            m.south(x - 0.59, 0.46, 8.96, 1.18, 1.14, CREAM)
+            for u in (x - 0.50, x + 0.04):
+                m.south(u, 0.42, 9.03, 0.46, 0.99, GLASS)
+    m.face([(2.21, 0.51, 8.58), (2.21, 3.51, 12.02), (2.21, 0.51, 10.45)], "725e51")
+    m.face(
+        [
+            (1.95, 0.32, 10.42),
+            (22.79, 0.32, 10.42),
+            (22.79, 3.6, 12.08),
+            (1.95, 3.6, 12.08),
+        ],
+        "b66345",
+        tile=True,
+    )
+    m.south(1.95, 0.32, 10.29, 20.84, 0.13, WOOD)
+    return together(m, heimat_link())
 
 
 @cache

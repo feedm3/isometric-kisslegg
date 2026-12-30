@@ -11,7 +11,9 @@ export function witness(
   x: number,
   y: number,
 ) {
-  let nearest: { id: string; phase: number; x: number; y: number; distance: number } | undefined;
+  let nearest:
+    | { id: string; phase: number; lapStart: number; x: number; y: number; distance: number }
+    | undefined;
   for (const lane of assets.sections.filter(select)) {
     const schedule = assets.schedules[lane.course];
     const lap = schedule.pace.at(-1)?.[0] ?? 0;
@@ -38,6 +40,7 @@ export function witness(
       nearest = {
         distance,
         phase: (((t - offset) % lap) + lap) % lap,
+        lapStart: ((-offset % lap) + lap) % lap,
         id: `road-${lane.course}-${vehicle}`,
         x: start.x,
         y: start.y,

@@ -2,6 +2,7 @@
 
 import math
 
+import gate_approaches
 import numpy as np
 from numba import njit
 
@@ -53,18 +54,12 @@ def edge_key(a, b):
 
 
 class Layout:
-    def __init__(self, seed, faces, base, top, role):
-        from raster import A, B
-
+    def __init__(self, seed, faces, base, top, role, gate):
         palette = {8: TIMBER, 14: CLADDING}.get(role, PLASTER)
         self.colour = np.array(palette[seed % len(palette)])
         shutters = role == 6 and top - base <= 10 and seed % 3 == 0
         boxes = role == 6 and top - base <= 10 and seed % 5 in (1, 2)
         self.sides = {}
-        self.entrance = None
-        # Choose one broad, visible face. Project the top edge onto screen x
-        # to favour the short end on garages and a wider elevation on barns.
-        best = 0.0
         eaves = set()
         ends = []
         for kind, rings in faces:
@@ -109,19 +104,9 @@ class Layout:
                     and abs(math.hypot(*(a[:2] - b[:2])) - width) < 0.02
                 ):
                     eaves.add(edge_key(a, b))
-            if width < (4.8 if role in (6, 14) else 3.1):
-                continue
-            # The signed projected area also handles cyclically rotated rings.
-            q = p[:, 0] * A - p[:, 1] * B
-            apparent = sum(
-                q[i] * (p[(i + 1) % len(p), 2] - p[i - 1, 2]) for i in range(len(p))
-            )
-            score = apparent / (2 * height)
-            if role == 10:
-                score /= max(1.0, width - 3.0)
-            if score > best:
-                best = score
-                self.entrance = key
+            if gate is not None and gate_approaches.edge_key(floor) == gate:
+                code, width = self.sides[key]
+                self.sides[key] = code + 1, width
         # LoD2 often splits a plain gable from its wall. Match the entire
         # shared edge in 3D so short returns and roof intersections stay bare.
         for p in ends:
@@ -143,7 +128,7 @@ class Layout:
     def style(self, points):
         key = points.tobytes()
         code, width = self.sides.get(key, (5, 0.0))
-        return code + int(key == self.entrance), width, self.colour
+        return code, width, self.colour
 
 
 class Utility:
@@ -162,7 +147,7 @@ class Utility:
         return self.role, 0.0, self.colour
 
 
-def layout(seed, faces, base, top):
+def layout(seed, faces, base, top, *, custom_front=False):
     function = getattr(faces, "function", None)
     if function in HOMES:
         role = 6
@@ -180,7 +165,12 @@ def layout(seed, faces, base, top):
         return Utility(5)
     else:
         return None
-    return Layout(seed, faces, base, top, role)
+    # Paving alone cannot locate a shop entrance, front door or loading bay.
+    # A hand-drawn front also owns all openings on its underlying survey.
+    gate = None
+    if not custom_front and (function == GARAGE or function in FARM):
+        gate = gate_approaches.register().get(seed)
+    return Layout(seed, faces, base, top, role, gate)
 
 
 @njit(cache=True)

@@ -164,10 +164,8 @@ def stock():
 @cache
 def automarket():
     m = Works((833.69, -1827.8), (854.25, -1828.95), 15.55)
-    red = "af3936"
-    # The survey base follows the north end, 1.25 m below the south door.
-    # The 10 m grid drops 32 cm at the eastern end and crests just before
-    # the door. Give each strip a shared threshold and a 5 cm reveal.
+    # The survey base follows the north end, 1.25 m below the south
+    # apron. Cover the 32 cm fall at the east corner with a 5 cm reveal.
     edges = (-1.32, 7.86, 12.75, 16.9, 20.66)
     grades = (
         (-4.85, (0, -3, -5, -6, -36)),
@@ -183,29 +181,26 @@ def automarket():
                     (right, back, (rear[i + 1] + 5) / 100),
                     (x, back, (rear[i] + 5) / 100),
                 ],
-                "c1bfb5" if i == 1 else "b8b6aa",
+                "b8b6aa",
             )
     for y, start, end, stop in ((0, 0.05, 28, -0.06), (28, -0.06, 31.7, -0.13)):
         m.face(
             [(-1.32, y, start), (0, y, start), (0, end, stop), (-1.32, end, stop)],
             "b8b6aa",
         )
-    m.top(7.86, -4.72, 12.75, -4.54, 0.05, "858984")
     m.south(0, -0.09, -1.26, 20.59, 5.41, "dfdfd6")
     m.face([(0, -0.09, 4.15), (20.59, -0.09, 4.15), (10.42, -0.09, 6)], "dfdfd6")
-    for x in (0.81, 13.58):
-        m.ribbon(x, -0.16, 0.65, 6.27, 2.55, 4)
-        m.south(x, -0.18, 3.34, 6.27, 0.19, red)
-    m.shutter(8.12, -0.18, 4.38, 3.72, FRAME)
-    m.sign("APEG", 7.59, -0.24, 4.32, 5.51, 0.98, red)
+    # The aerial view shows uninterrupted paving south of the gable.
+    # No shutter, threshold or company sign could be located here.
+    for x in (0.81, 7.38, 13.95):
+        m.ribbon(x, -0.16, 1.26, 5.85, 1.61, 4)
     m.west(-0.09, 0, -1.26, 47.83, 5.37, "c1c6c2")
     m.west(-0.14, 0, 3.85, 47.83, 0.31, FRAME)
     for bay in range(8):
         y = 0.58 + 5.83 * bay
-        m.west(-0.16, y, 0.34, 5.15, 2.68, FRAME)
+        m.west(-0.16, y, 1.39, 5.15, 1.62, FRAME)
         for j in range(3):
-            m.west(-0.22, y + 0.13 + j * 1.67, 0.48, 1.54, 2.4, "577785")
-        m.west(-0.26, y, 3.22, 5.15, 0.17, red)
+            m.west(-0.22, y + 0.13 + j * 1.67, 1.51, 1.54, 1.37, "577785")
     for place in stock():
         parked(m, *place)
     return m

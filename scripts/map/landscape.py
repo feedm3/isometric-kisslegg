@@ -408,7 +408,7 @@ def draw_buildings(rgb, depth, models, offset=(0, 0), density=1, emit=draw_face)
         roof = color(roofs[(seed // 7) % len(roofs)])
         observations = iter(assignments().get(str(seed), ()))
         panels = array_meshes().get(seed) or observed_meshes().get(seed)
-        layout = facades.layout(seed, faces, base, top)
+        layout = facades.layout(seed, faces, base, top, custom_front=seed in ADDITIONS)
         fittings = roof_fixtures.register().get(seed, {})
         roof_index = -1
         for kind, rings in faces:

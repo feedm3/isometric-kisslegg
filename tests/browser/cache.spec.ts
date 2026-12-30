@@ -83,3 +83,25 @@ test("town detail shares an immutable download and decodes each original tile", 
     1,
   );
 });
+
+test("large neighbours in a town strip arrive as separate immutable images", async ({
+  page,
+  request,
+}) => {
+  const rows = [22, 23];
+  const downloads = rows.map((row) => page.waitForResponse(`**/map/5/30/${row}.webp`));
+  await page.goto("/?view=1952,1472,5");
+  const responses = await Promise.all(downloads);
+  const strip = new URL(".", responses[0].url());
+  expect(strip.pathname).toMatch(/^\/_atlas\/[a-f0-9]+\/map\/5\/30\/$/);
+  for (const [i, response] of responses.entries()) {
+    expect(response.status()).toBe(200);
+    expect(response.headers()["cache-control"]).toContain("immutable");
+    expect(response.url()).toBe(new URL(`${rows[i]}.webp`, strip).href);
+    const tile = page.locator(`.leaflet-tile-loaded img[data-tile="5/30/${rows[i]}.webp"]`);
+    await expect(tile).toBeInViewport();
+    expect(await tile.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(512);
+  }
+  expect((await request.head(new URL("11.bundle", strip).href)).status()).toBe(404);
+  expect((await request.head(new URL("../28/7.bundle", strip).href)).status()).toBe(200);
+});

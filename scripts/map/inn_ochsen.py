@@ -4,13 +4,10 @@ from functools import cache
 
 from inn_fronts import (
     BRASS,
-    CREAM,
     GLASS,
     IRON,
     casement,
     door,
-    flowers,
-    oval,
     panel,
     together,
     wall,
@@ -25,88 +22,69 @@ PINE, GOLD, SEA = "3b7c58", "ddae49", "588a9e"
 PLASTER = "efe9d9"
 
 
-def ox(m, x, z):
-    """A small gilded ox on an iron bracket between the centre casements."""
-    for dx in (-0.94, 0.94):
-        m.bar((x + dx, 0, z + 0.82), (x + dx, -0.62, z + 0.82), 0.055, IRON)
-        m.bar((x + dx, 0, z + 0.45), (x + dx, -0.62, z + 0.82), 0.045, IRON)
-        m.bar((x + dx, -0.62, z + 0.82), (x + dx, -0.62, z), 0.042, IRON)
-    m.bar((x - 1.21, -0.62, z + 0.82), (x + 1.21, -0.62, z + 0.82), 0.06, IRON)
-    oval(m, x, z, 1.23, 0.81, 0.64, IRON)
-    oval(m, x, z, 1.17, 0.75, 0.67, BRASS)
-    oval(m, x, z, 1.11, 0.69, 0.70, "165441")
-    # The silhouette is original. Keep both horns distinct from the ears.
-    oval(m, x + 0.11, z + 0.03, 0.62, 0.29, 0.72, BRASS)
-    for dx in (-0.4, -0.18, 0.29, 0.5):
-        m.south(x + dx, -0.73, z - 0.43, 0.107, 0.39, BRASS)
-    for dx in (-0.79, -0.5):
-        panel(
-            m,
-            [(x + dx, z + 0.48), (x + dx + 0.14, z + 0.22), (x + dx - 0.06, z + 0.20)],
-            0.73,
-            CREAM,
-        )
-    oval(m, x - 0.56, z + 0.11, 0.26, 0.19, 0.75, BRASS)
-    oval(m, x - 0.71, z - 0.005, 0.15, 0.11, 0.78, "f8d694")
-    oval(m, x - 0.61, z + 0.15, 0.044, 0.044, 0.8, IRON)
-    panel(
-        m,
+def ox(m):
+    """The small gilt animal projects at right angles to Herrenstraße."""
+    x = 6.14
+    m.bar((x, 0, 5.51), (x, -1.32, 5.51), 0.038, IRON)
+    m.bar((x, 0, 6.13), (x, -1.28, 5.52), 0.031, IRON)
+    for y in (-0.48, -1.04):
+        m.bar((x, y, 5.51), (x, y, 4.93), 0.024, IRON)
+        for u in (y - 0.07, y + 0.07):
+            m.west(x, u, 4.50, 0.065, 0.26, BRASS)
+    m.face(
         [
-            (x + 0.6, z + 0.2),
-            (x + 0.83, z + 0.11),
-            (x + 0.91, z - 0.29),
-            (x + 0.74, z - 0.14),
+            (x, y, z)
+            for y, z in (
+                (-1.18, 4.88),
+                (-1.04, 5.01),
+                (-0.44, 4.99),
+                (-0.36, 4.83),
+                (-0.49, 4.67),
+                (-1.02, 4.69),
+            )
         ],
-        0.75,
         BRASS,
     )
-
-
-def entrance(m):
-    x = WIDTH / 2
-    door(m, x, 0.18, 2.19, 2.42)
-    m.block(x - 1.46, -1.11, 2.69, 2.92, 1.16, 0.16, IRON, "2b5246", "5a8174")
-    for dx in (-1.25, 1.25):
-        m.bar((x + dx, 0, 2.16), (x + dx, -1.05, 2.68), 0.047, IRON)
-        m.block(
-            x + dx - 0.25, -0.7, -0.09, 0.5, 0.52, 0.83, "8c543c", "a0674c", "644435"
-        )
-        for bottom, radius, depth, tint in (
-            (0.74, 0.38, 0.47, "476b47"),
-            (1.11, 0.29, 0.5, "609057"),
-        ):
-            m.face(
-                [
-                    (x + dx - radius, -depth, bottom),
-                    (x + dx + radius, -depth, bottom),
-                    (x + dx, -depth, bottom + 0.72),
-                ],
-                tint,
-            )
-    ox(m, x, 4.26)
+    m.west(x, -1.27, 4.76, 0.20, 0.22, "da9937")
+    m.bar((x, -1.15, 4.94), (x, -1.26, 5.07), 0.029, BRASS)
 
 
 def front(m):
     m.south(0, 0, -0.15, WIDTH, 8.15, PLASTER)
-    m.south(0, -0.02, -0.15, WIDTH, 0.71, "baa998")
-    m.south(0, -0.03, 2.91, WIDTH, 0.14, "c4b8a2")
+    m.south(0, -0.02, -0.15, WIDTH, 0.56, "baa998")
     for a, ridge, b, top in ((0, 7.7, 15.6, 12.35), (21.9, 28.3, WIDTH, 11.59)):
         panel(m, [(a, 7.93), (ridge, top - 0.07), (b, 7.93)], 0, PLASTER)
-        for x in (ridge - 1.28, ridge + 1.28):
-            casement(m, x, 8.47, 1.0, 1.22, shutters=PINE)
-        oval(m, ridge, top - 1.03, 0.32, 0.33, 0.03, "ab9682")
-        oval(m, ridge, top - 1.03, 0.23, 0.24, 0.05, GLASS)
-    # The illustrated colour rhythm echoes the shutters of the inn.
-    for i in range(-6, 7):
-        x = WIDTH / 2 + i * 2.64
-        shade = (PINE, SEA, PINE, GOLD, PINE, SEA, GOLD)[abs(i)]
-        casement(m, x, 6.02, 1.22, 1.39, shutters=shade)
-        if i:
-            casement(m, x, 3.65, 1.22, 1.42, shutters=shade)
-            casement(m, x, 0.92, 1.58, 1.57, frame="e5d7b6")
-        if i in (-5, -3, 3, 5):
-            flowers(m, x, 0.68, 1.61)
-    entrance(m)
+    # The hotel photo shows five axes under the west gable, three across
+    # the link and four under the smaller gable. The two doors are offset.
+    axes = (1.7, 4.7, 7.7, 10.7, 13.7, 16.8, 18.8, 20.8, 23.5, 26.65, 29.8, 32.95)
+    for i, x in enumerate(axes):
+        width = 0.93 if 5 <= i <= 7 else 1.26
+        for z in (1.17, 4.49):
+            if z < 2 and x in (7.7, 32.95):
+                continue
+            casement(m, x, z, width, 1.69)
+            for dx, tone in zip(
+                (-width / 2 - 0.43, width / 2 + 0.04),
+                ((PINE, GOLD), (SEA, GOLD), (GOLD, PINE), (GOLD, SEA))[i % 4],
+            ):
+                m.south(x + dx, -0.08, z, 0.39, 1.69, tone)
+    for x, z, shade in (
+        (4.7, 7.64, SEA),
+        (7.7, 7.64, GOLD),
+        (10.7, 7.64, SEA),
+        (7.7, 9.82, GOLD),
+        (26.9, 8.11, PINE),
+        (29.7, 8.11, SEA),
+    ):
+        casement(m, x, z, 1.07, 1.34, shutters=shade)
+    for x, width, sill in ((7.7, 1.95, 0.18), (32.95, 1.62, 0.24)):
+        for edge in (x - width / 2 - 0.42, x + width / 2):
+            m.south(edge, -0.064, sill, 0.42, 2.48, "a4ac4b")
+        door(m, x, sill, width, 2.48, "544136", glazed=True)
+    for x in (6.14, 9.26):
+        m.block(x - 0.24, -0.63, -0.03, 0.48, 0.48, 0.65, "827564", "a49882", "644435")
+        panel(m, [(x - 0.26, 0.62), (x + 0.26, 0.62), (x, 1.29)], 0.4, "476b47")
+    ox(m)
     for x in (0.32, 15.6, 21.9, WIDTH - 0.27):
         m.bar((x, -0.11, 0.06), (x, -0.11, 7.96), 0.072, "727673")
 
@@ -230,6 +208,6 @@ def ochsen():
     side.south(0, 0, 0, 16.41, 8.02, "f7f0de")
     m.west(-0.35, -0.44, 7.75, 18.17, 0.17, "67463b")
     for x in (2.24, 5.28, 8.02, 11.09, 14.4):
-        for z in (1.09, 3.65, 6.02):
+        for z in (1.17, 4.49):
             casement(side, x, z, 1.26, 1.39)
     return together(m, side)

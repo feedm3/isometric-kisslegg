@@ -2,15 +2,12 @@
 
 import gzip
 import json
-import math
-import re
 from functools import cache
 
 import anna_grounds
 import band_hall
 import churchyard
 import community_house
-import farm_bays
 import festival_hall
 import ground_surfaces
 import inn_details
@@ -19,16 +16,17 @@ import numpy as np
 import sports_club
 import tennis_club
 import town_hall
+import zaisenhofen_ground
 from countryside import rings
-from shapely import LineString, Polygon, STRtree, box, unary_union
+from shapely import LineString, Polygon, box
 from shapely.affinity import affine_transform
 from sources import ROOT
 
 # Paint below roads and above generalised hardstanding. Thin marks have a
 # separate colour from the wider material beneath them for overview legibility.
 COLORS = {
+    **zaisenhofen_ground.COLORS,
     "slab-light": "#c0bbad",
-    "slab-dark": "#ada79a",
     "yard-joint": "#a39e92",
     "bay-bed": "#c6c2b5",
     "bay-concrete": "#d3ccbb",
@@ -230,16 +228,6 @@ PARKING_ROWS = (
 
 
 def parking():
-    # Keep Zaisenhofen in sync with the existing cars. Two or more empty
-    # positions indicate an entrance or loading bay, so leave a gap there.
-    from vehicle_yard import PITCH, ROWS
-
-    for x, y, angle, occupation in ROWS:
-        a = math.radians(angle)
-        step = PITCH * np.array([math.sin(a), -math.cos(a)])
-        for group in re.finditer(r"\d+(?:\.\d+)*", occupation):
-            yield from bays([x, y] + group.start() * step, step, len(group[0]))
-
     for x, y, dx, dy, mask in PARKING_ROWS:
         yield from bays([x, y], [dx, dy], len(mask))
     yield "bay-divider", stripe([(263.2, 681.4), (306, 679.7)], 1.4)
@@ -267,32 +255,6 @@ def parking():
     yield from bays([-888.7, -1252.7], [0.26, -2.94], 25, depth=4.8)
 
 
-def yards():
-    # Broad, low-contrast repair bands and expansion joints. Their orientation
-    # follows the DOP20 paved outline. Individual slabs are illustrative.
-    storage = STRtree([Polygon(p) for p in farm_bays.clearings(farm_bays.register())])
-    for kind, parts in ground_surfaces.surfaces()[0]:
-        if kind not in {"hardstanding", "light-paving"}:
-            continue
-        yard = Polygon(parts[0], parts[1:])
-        if yard.area < 800:
-            continue
-        transform, length, width = frame(yard)
-        if width < 10:
-            continue
-        # Preserve the frame of the original yard outside the surveyed lanes.
-        covered = storage.query(yard, predicate="intersects")
-        if len(covered):
-            yard = yard.difference(unary_union(storage.geometries[covered]))
-        tone = "slab-light" if kind == "light-paving" else "slab-dark"
-        for i, d in enumerate(np.arange(-width / 2 + 5, width / 2, 7.5)):
-            segment = affine_transform(box(-length, d, length, d + 0.15), transform)
-            yield "yard-joint", segment.intersection(yard)
-            if i % 3 == 1:
-                slab = affine_transform(box(-length, d, length, d + 7.5), transform)
-                yield tone, slab.intersection(yard)
-
-
 def engine_bays():
     # Carry the concrete from the existing forecourt to all seven thresholds.
     yield (
@@ -318,7 +280,7 @@ def engine_bays():
 def surfaces():
     marks = []
     for layers in (
-        yards(),
+        zaisenhofen_ground.surfaces(),
         parking(),
         courts(),
         tennis_park(),

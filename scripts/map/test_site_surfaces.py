@@ -4,7 +4,11 @@ import gzip
 import json
 import unittest
 
+import ground_surfaces
+import numpy as np
 import site_surfaces
+from landscape import GroundWindow
+from PIL import Image, ImageColor
 from shapely import Point, Polygon, box, union_all
 from shapely.affinity import rotate, translate
 from sources import ROOT
@@ -56,20 +60,27 @@ class Sites(unittest.TestCase):
         self.assertFalse(loop.intersects(Point(-2339, -183).buffer(10)))
         self.assertTrue(loop.exterior.distance(Point(-2339, -183)) > 20)
 
-    def test_paved_joints_do_not_enter_a_building_or_hole_in_the_source(self):
-        from ground_surfaces import surfaces
+    def test_friedrich_list_strasse_has_one_uninterrupted_loading_apron(self):
+        # A continuous 58 m transect in DOP20, across eight former bands.
+        # Check the ground before objects and shadows, down to fine joints.
+        window = GroundWindow(1070, -1968, 1128, -1966, 16)
+        image = Image.new("RGB", (58 * 16, 2 * 16))
+        ground_surfaces.paint(image, window)
+        ground_surfaces.paint(
+            image, window, site_surfaces.surfaces, site_surfaces.COLORS
+        )
+        asphalt = ImageColor.getrgb(ground_surfaces.COLORS["hardstanding"])
+        self.assertEqual(image.getcolors(), [(image.width * image.height, asphalt)])
 
-        records, index = surfaces()
-        for kind, piece in site_surfaces.yards():
-            if piece.is_empty:
-                continue
-            self.assertTrue(
-                any(
-                    Polygon(records[i][1][0], records[i][1][1:])
-                    .buffer(0.001)
-                    .covers(piece)
-                    for i in index.query(piece)
-                    if records[i][0] in {"hardstanding", "light-paving"}
-                ),
-                (kind, piece.bounds),
-            )
+    def test_exported_asphalt_keeps_the_grade_without_dark_stripes(self):
+        from test_realschule import patch
+        from venue_survey import pixel
+
+        # These points in alternating dark and light strips have comparable
+        # measured slopes. Allow for compression and the change in grade.
+        for zoom in (2, 3):
+            samples = [
+                patch(zoom, *pixel((x, -1967))).mean((0, 1))
+                for x in (1071, 1079, 1095, 1103, 1119, 1127)
+            ]
+            self.assertLess(np.ptp(samples, axis=0).max(), 5, (zoom, samples))

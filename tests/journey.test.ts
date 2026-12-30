@@ -81,8 +81,10 @@ for (const name of [
           point[0] - poses.getInt16(index * 6, true) / manifest.positionScale,
           point[1] - poses.getInt16(index * 6 + 2, true) / manifest.positionScale,
         );
-      if (frame(driver.offset + pose) !== blank)
+      if (frame(driver.offset + pose) !== blank) {
+        if (status === "Im Laden") throw Error(`${name} driver still visible at ${elapsed}s`);
         footError = Math.max(footError, error(driver.offset + pose));
+      }
       // Check moving car poses independently of the camera's stage metadata.
       // During the final half-second of braking the view eases to the driver's side.
       if (

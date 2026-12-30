@@ -1,9 +1,14 @@
 import { expect, test } from "@playwright/test";
 import { version } from "../../package.json";
 import atlas from "../../src/data/atlas.json";
+import { homeView } from "../../src/lib/home-view";
+import { readRoadAssets, witness } from "../road-assets";
 import { expectSameView } from "./map-view";
 
 test("desktop atlas, place links, controls and attribution", async ({ page }) => {
+  // The opening streets can stay empty longer than the assertion timeout.
+  const car = witness(readRoadAssets(), (lane) => lane.town, homeView.x, homeView.y);
+  await page.clock.setFixedTime(new Date(Math.round(car.phase * 1000)));
   const failures: string[] = [];
   page.on("pageerror", (e) => failures.push(e.message));
   page.on("response", (r) => {
@@ -11,7 +16,7 @@ test("desktop atlas, place links, controls and attribution", async ({ page }) =>
   });
   await page.goto("/");
   await expect(page.locator(".leaflet-tile-loaded").first()).toBeVisible();
-  await expect(page.locator("canvas.vehicle").first()).toBeAttached();
+  await expect(page.locator(`canvas.vehicle[data-vehicle="${car.id}"]`)).toBeInViewport();
   await expect(page.locator(".map-canvas")).not.toContainText("Neues Schloss");
   await page.goto("/#palace");
   await expect(page.getByRole("heading", { name: "Neues Schloss" })).toBeVisible();

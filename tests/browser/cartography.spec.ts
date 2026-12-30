@@ -266,10 +266,13 @@ test.describe("retina map detail", () => {
     }
 
     // Light tennis terrace roof, blue solar field over the changing rooms,
-    // green sign above the rear doors of the rehearsal hall.
+    // light plaster between the rehearsal hall windows. The entrance is
+    // round the corner, on the uphill side. No sign above a garden door.
     await checkCentre(-893, 712, (rgb) => Math.min(...rgb), 180);
     await checkCentre(-1388, 402, ([r, , b]) => b - r, 20);
-    await checkCentre(7741, 3269, ([r, g, b]) => g - Math.max(r, b), 10);
+    await checkCentre(7741, 3269, (rgb) => Math.min(...rgb), 185);
+    await checkCentre(7729, 3271, ([r, , b]) => b - r, 20);
+    await checkCentre(7749, 3267, ([r, , b]) => b - r, 20);
   });
 });
 

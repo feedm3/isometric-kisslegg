@@ -7,7 +7,6 @@ import unittest
 
 import farm_bays as bays
 import numpy as np
-import site_surfaces
 from building_supplement import by_tile
 from landscape import draw_buildings, model_points
 from raster import project, triangle
@@ -66,13 +65,6 @@ class FarmBays(unittest.TestCase):
                     self.assertEqual(
                         bool(len(paving.query(point, predicate="within"))), expected
                     )
-
-    def test_generic_paving_bands_stop_outside_storage_lanes(self):
-        marks = STRtree([shape for _, shape in site_surfaces.yards()])
-        for site in bays.register():
-            for points in bays.clearings([site]):
-                pad = Polygon(points).buffer(-0.02)
-                self.assertEqual(len(marks.query(pad, predicate="intersects")), 0)
 
     def test_released_crowns_stay_beside_the_pads_in_published_cells(self):
         # Include the once-obscured trees at way 653790696 and the two

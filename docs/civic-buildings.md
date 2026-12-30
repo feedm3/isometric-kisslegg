@@ -28,8 +28,11 @@ and finial reach about 18.6 m above the base. The [painted façade](https://www.
 faces east, away from the atlas camera. The [garden side](https://commons.wikimedia.org/wiki/File:J%C3%B6rg_Bach_Vielfalt_der_Kr%C3%A4fte_Ki%C3%9Flegg_01.jpg)
 shows two arches, an extra upper window, a half-round dormer and a hedge.
 [Street photographs](https://www.goingelectric.de/stromtankstellen/Deutschland/Kisslegg/Rathaus-Fuerst-Eberhard-Strasse-3/11412/)
-also show the railing and low wall. The rear entrance, west window layout,
-roof fittings, 7 m striped poles and 1.72 m piers are estimates.
+also show the railing and low wall. The [east portal](https://commons.wikimedia.org/wiki/File:Ki%C3%9Flegg_Rathaus_01.jpg)
+faces Schlossstraße. Neither the garden photograph nor DOP20 establishes
+another portal on the west wall. It has a continuous window rhythm, with
+no entrance, stair or notice board added. The west windows, roof fittings,
+7 m striped poles and 1.72 m piers are estimates. Check `?view=1678,1141,6.65`.
 
 The [Amtsschimmel](../scripts/map/town_hall_scene.py) stamps a form with a
 hoof at 1.5 s. At 4 s the clerk displays the horseshoe, then files the form.
@@ -68,14 +71,21 @@ in Zaisenhofen matches [OSM way 351949965](https://www.openstreetmap.org/way/351
 and LoD2 `DEBW_001000dhiXR`. The [club's renovation gallery](https://www.mv-kisslegg.de/vereinsheim/)
 shows the plaster, boarded gable, flue, gutters and dark roof. DOP20 carries
 that roof across the inset in the 11.77 × 10.99 m plan. The ridge is 8.79 m
-above the LoD2 base. The garden door, rear window spacing, geraniums and
-note plaque are illustrative. The existing `#notenflug` stays southeast.
+above the LoD2 base. The [club photograph](https://www.mv-kisslegg.de/%C3%BCber-uns/unser-vereinsheim/)
+shows a single door, steps and a high window under the eave. The paved
+approach is on the uphill east side. The west lawn lies about 1.6 m lower.
+The step layout follows this grade, with the lowest tread about 19 cm
+above the apron. The 2.16 m leaf spans 6.47 native pixels or 52 CSS pixels
+at zoom 6. The roof hides most of it. The south gable has neither a garden
+entrance nor a music sign. Glazing, step dimensions and geraniums are
+estimates. Compare `?view=7741,3260,3` and `?view=7741,3260,6.85`.
+The existing `#notenflug` stays southeast.
 The players with the instrument case move 2.5 m east along the paved approach
 to clear the projecting roof.
 
 A [tuba soloist](../scripts/map/brass_scene.py) blows bubbles over the west
 lawn. One encloses a leaping hound's nose, then bursts. The musician reaches
-6.0 / 6.1 pixels from feet to hair against the 6.47-pixel garden door.
+6.0 / 6.1 pixels from feet to hair against the 6.47-pixel east door.
 The close artwork gives the tuba 4.67 pixels in height and a 2.08-pixel bell
 (1.56 m and 0.55 m), the dog 2.75 pixels to the ears and 4.5 pixels nose to
 tail (0.92 m and 1.18 m). The 3-pixel bubble is large enough to frame the muzzle.
@@ -114,7 +124,10 @@ glass front facing the pitch. The atlas sees its western return and the
 viewing deck. Three staggered roof ridges follow LoD2 at 6.18, 7.79 and
 6.03 m above the base. The 15.04 m west wing frontage spans 51.8 pixels,
 the 10.16 m central frontage 35 pixels. DOP20 shows two dark solar fields.
-Pane divisions, street doors, module counts, seats and the [green and white](https://www.fupa.net/club/sg-kisslegg)
+The [club's site plan, page 9](https://s85d7e8200dccb09d.jimcontent.com/download/version/1650398289/module/14460840923/name/2020_09%20HYGIENEKONZEPT%20SGK%20September%202020.pdf#page=9)
+marks the home and visiting team entrances on the pitch side. Neither
+projects into the street-side return. Check `?view=-1443,406,5.75`.
+Pane divisions, module counts, seats and the [green and white](https://www.fupa.net/club/sg-kisslegg)
 scarf on the rail are illustrative.
 
 The [three supporters](../scripts/map/club_games.py) stand between the
@@ -139,11 +152,15 @@ confirms the address. The club history also mentions a boules court in
 2014. Neither the aerial image nor the OSM extract clearly identifies
 its current position, so it is omitted.
 
-The 11.82 m south wall projects to 43 pixels. The club photo host returned
-HTTP 403 and a street-view search yielded no reliable façade reference.
-Wall colours, windows, steps, flower boxes, railing and fence
-details are estimates. The path joins the south parking area to the stairs
-and the gaps in the court fences.
+The 11.82 m south wall projects to 43 pixels. The [archived DOP20 cell
+565-5293](../data/orthophoto-sources.json) shows a narrow walk from the
+parking row to a second roof over the western part of this wall. At 7 m
+south of the model origin, nDOM1 measures about 4.2 m above the ground
+across this roof and only 0.1 m to its east. The roof and walk remain
+visible. Neither the surveys, the pinned OSM extract nor the club's
+description establishes the exact doorway or stairs. The club's photo host
+returned HTTP 403. Wall colours, windows, flower boxes, railing and fence
+details are estimates. Check `?view=-856,743,6.5`.
 
 The [court markings](../scripts/map/site_surfaces.py) follow the
 [ITF dimensions](https://www.itftennis.com/media/7221/2024-rules-of-tennis-english.pdf#page=5).

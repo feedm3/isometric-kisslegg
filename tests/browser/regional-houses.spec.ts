@@ -63,7 +63,7 @@ test("the upper window at Straßburg has two panes, a mullion and a sill", async
   });
 });
 
-test("Burgermoos has shutters, flowers and attic glazing beside the horseshoe", async ({
+test("Burgermoos has shutters, flowers and attic glazing in a plain timber gable", async ({
   page,
 }) => {
   // The inn has individually modelled windows on LoD2 building 984863059.
@@ -79,7 +79,7 @@ test("Burgermoos has shutters, flowers and attic glazing beside the horseshoe", 
     divider: [-4916.03125, 4721.90625],
     ledge: [-4916.21875, 4723.53125],
     timber: [-4911.78125, 4717.78125],
-    horseshoe: [-4906.65625, 4722.40625],
+    gableCentre: [-4906.65625, 4722.40625],
   });
   await detail.toEqual({
     plaster: rgb(236, 224, 188),
@@ -93,7 +93,7 @@ test("Burgermoos has shutters, flowers and attic glazing beside the horseshoe", 
     divider: rgb(255, 244, 218),
     ledge: rgb(154, 137, 116),
     timber: rgb(137, 80, 55),
-    horseshoe: rgb(244, 188, 81),
+    gableCentre: rgb(137, 80, 55),
   });
 });
 

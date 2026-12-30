@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, expect, test, vi } from "vitest";
 import roads from "../public/map/road-life/index.json";
-import { offlineTraffic } from "../scripts/legacy-map-assets.mjs";
+import { extraVenueSheets, offlineTraffic } from "../scripts/legacy-map-assets.mjs";
 import { mapActivities } from "../src/lib/map-activities";
 import { WORLD_LOOP_SECONDS } from "../src/lib/map-clock";
 import type { modelPainter } from "../src/lib/model-art";
@@ -26,6 +26,15 @@ vi.mock("../src/lib/model-art", () => ({
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+test("a clipped venue pose can be the only user of the last close-up sheet", () => {
+  const files = ["0.rgba.webp", "1.rgba.webp", "2.rgba.webp", "frames.bin", "3.webp"];
+  // Eight columns. Model 8 fills the first sheet and clipped model 9 opens the next.
+  const frames = Buffer.from([8, 0, 0xf7, 0xff, 0, 0]);
+  expect(extraVenueSheets(frames, 8, files)).toEqual(["2.rgba.webp"]);
+  expect(extraVenueSheets(frames.subarray(0, 2), 8, files)).toEqual(["1.rgba.webp", "2.rgba.webp"]);
+  expect(() => extraVenueSheets(frames.subarray(0, 3), 8, files)).toThrow();
 });
 
 test("the junction and Zaisenhofen use the complete road fleet without the offline survey", async () => {

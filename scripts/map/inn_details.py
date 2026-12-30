@@ -9,6 +9,7 @@ from inn_courtyards import (
     heimat_terrace,
     kaffeehaus,
     lieblings_cafe,
+    strang_bakery,
     swagat,
 )
 from inn_ochsen import LEFT, RIGHT, ochsen
@@ -17,7 +18,7 @@ from inn_park import schlossgarten, sontags
 from inn_station import gleis_neun
 from inn_streets import herrenstrasse_7, lotus, sontag_deli, zappa
 from inn_villages import burgermoos, kegelstueble, salvatore
-from shapely import LineString, Point, Polygon
+from shapely import LineString, Polygon
 
 __all__ = ["BUILDINGS", "REPLACEMENTS", "surfaces"]
 
@@ -95,7 +96,7 @@ def surfaces():
             ]
         ),
     )
-    # Continue the narrow footway to both sides of Zappa's angled door.
+    # Continue the narrow footway to both sides of Zappa's angled corner.
     yield (
         "hall-apron",
         Polygon(
@@ -111,25 +112,7 @@ def surfaces():
             ]
         ),
     )
-    # Leave soil around the surveyed tree on the joint café forecourt.
-    courtyard = Polygon(
-        [
-            (11.85, 142.36),
-            (9.21, 136.23),
-            (22.92, 130.46),
-            (32.17, 134.07),
-            (33.0, 136.71),
-            (27.07, 138.9),
-            (22.11, 137.18),
-        ]
-    )
-    yield (
-        "club-path",
-        courtyard.buffer(-0.74)
-        .buffer(0.74, quad_segs=4)
-        .difference(Point(15.5, 134.5).buffer(0.81, quad_segs=4)),
-    )
-    # Paving beneath the tables at Swagat and the bakery on Herrenstraße.
+    # Paving beneath the tables at Swagat.
     yield (
         "club-path",
         Polygon(
@@ -143,15 +126,16 @@ def surfaces():
             ]
         ),
     )
+    # Cobblestones and two sets of seats around the bakery's north-west corner.
     yield (
         "club-path",
         Polygon(
             [
                 (92.38, 75.11),
-                (88.1, 74.71),
-                (88.5, 70.33),
-                (90.54, 66.7),
-                (93.38, 64.36),
+                (87.88, 74.69),
+                (88.33, 70.22),
+                (90.06, 67.16),
+                (93.21, 66.15),
             ]
         ),
     )
@@ -186,7 +170,8 @@ BUILDINGS = {
     1784474657: kegelstueble,
     984863059: burgermoos,
     3752021100: swagat,
-    2392015415: kaffeehaus,
+    2392015415: strang_bakery,
+    4187255457: kaffeehaus,
     1743841026: dolce_vita,
     3380921156: heimat_terrace,
     1949447991: heimat_roof,

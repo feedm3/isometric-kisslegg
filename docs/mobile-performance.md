@@ -462,3 +462,69 @@ The longest gap during opening fell from 183 to 67 ms at the median,
 and both first drags moved the map within 100 ms. Across all seven
 views the WebKit iPhone SE profile's median last tile changed from
 113.5 to 114.5 ms.
+
+## Regional lighting
+
+The [regional renderer](../src/lib/regional-geometry.ts) already decodes
+a 33 × 33 grid of terrain lighting per cell. It keeps those 1,089 bytes
+for up to six cached cells. Before drawing a foreground tile it checks
+the visible part of that grid, including two extra samples on every
+side for interpolation. If there are no positive or no negative offsets,
+the corresponding `lighter` or `difference` blend would paint only black
+into an opaque ground layer. Skipping that operation saves canvas work.
+The [mesh tests](../tests/regional-mesh.test.ts) exercise both signs,
+boundary samples and actual cell data.
+
+Two local exports used identical 0.49.4 map assets. Only the renderer
+changed. The comparison covered 16 regional cameras at zooms 4–6,
+including the cells at `-5750,6160,6`, `9235,4667,5`, `10027,3615,5.75`
+and `-8245,2866,4.125`. It counted the blend operations and compared
+the RGBA bytes of each matching terrain canvas at three device scales.
+
+| Browser | Viewport pixels @ requested DPR | Canvases | Blends before → after |
+| --- | --- | ---: | ---: |
+| Chrome | 412 × 915 @ 2, 1133 × 825 @ 1, 564 × 721 @ 1.33 | 666 | 1,332 → 999 |
+| WebKit | 390 × 844 @ 3, 934 × 775 @ 1, 512 × 769 @ 1.25 | 587 | 1,174 → 883 |
+
+This removes 624 of 2,506 passes (24.9%). In WebKit all 83,069,996
+pixels matched. With Chrome's default acceleration, 664 of 666 canvases
+matched byte for byte. The other two differed by one channel level on
+48 of 93,870,684 pixels in this run. Repeats showed small variations.
+With accelerated 2D canvas disabled, all Chrome canvases matched.
+
+Separate cold-page timings used emulated phone profiles. The median
+paired change in time to the last loaded tile was +0.3 ms over 48
+comparisons on Chrome (Pixel 7, 3× CPU throttling) and 0 ms over 32 on
+WebKit (iPhone 13). The savings are in draw calls. These timings do not
+establish a faster page load.
+
+## Large town tiles
+
+The [town delivery rule](rendering.md#static-delivery) now pairs two level-5
+tiles only if both are at most 14.5 KiB. A view that includes both files
+can need another request. A view that ends inside a pair can skip a large
+unseen neighbour. The opening view is unchanged.
+
+The comparison held all 0.49.4 WebPs constant and changed only the
+pairing and loader. Each row covers cold opens of 11 views on a local
+server, alternating which export opened first. Nine views were at level 5
+or 5.25, including `1881,1196,5`, `1937,1175,5`, `1850,1210,5`,
+`2237,1216,5`, `1838,1016,5`, `2132,1265,5`, `128,128,5`,
+`1082,1953,5` and `2798,1596,5.25`. The start view and
+`1850,1210,6` were controls. These deliberately include several
+busy central streets. The sample does not estimate visitor traffic.
+
+| Browser profile | Paired opens | Mean distinct map URLs | Mean map bytes | Median paired change to last tile |
+| --- | ---: | ---: | ---: | ---: |
+| Chrome, Pixel 7 emulation, 3× CPU throttling | 44 | 25.0 → 26.6 | 691,154 → 676,359 | +1.3 ms |
+| WebKit, iPhone 13 emulation | 33 | 23.1 → 24.3 | 659,552 → 642,733 | 0 ms |
+| Chrome, 1400 × 900 | 33 | 47.3 → 50.1 | 990,967 → 952,080 | +0.1 ms |
+
+Bytes are the sum of unique map response content lengths. They exclude
+HTTP overhead. The mean level-5 raster bytes alone fell by 13–16%.
+Savings vary strongly by view. The isolated export added 233 files
+to the 14,602-file baseline. In a separate check, holding back the
+response for `5/30/22.webp` and reversing a zoom at `1952,1440,4`
+closed the pending HTTP connection in both browsers. Zooming back in
+displayed the original 512 px image. The [browser regression](../tests/browser/zoom-continuity.spec.ts)
+checks cancellation and retry.

@@ -2,7 +2,14 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { expect, test } from "vitest";
 import geometry from "../src/data/geometry.json";
-import { cellMesh, decodeSurveyGrid, meshIndex, touchesTile } from "../src/lib/regional-geometry";
+import { surveyGutter } from "../src/lib/map-tile-source";
+import {
+  cellMesh,
+  decodeSurveyGrid,
+  meshIndex,
+  tileLighting,
+  touchesTile,
+} from "../src/lib/regional-geometry";
 
 test("every published cell that skips the tree download really has no instances", () => {
   for (const cell of geometry.treeless) {
@@ -36,6 +43,48 @@ test("ground culling keeps every tile touched by a path at all three zooms", () 
   expect(touchesTile(crossing, 160, 192, 32)).toBe(false);
   expect(touchesTile(crossing, 0, 192, 64)).toBe(false);
   expect(touchesTile(crossing, 96, 352, 32)).toBe(false);
+});
+
+function lightGrid(key: string) {
+  const file = readFileSync(`public/map/regional-geometry/${key}.pack`);
+  const [, , light, , , , units] = JSON.parse(gunzipSync(file).toString());
+  return decodeSurveyGrid(light, units !== undefined);
+}
+
+test("the painter can skip one or both black passes on real regional tiles", () => {
+  expect(tileLighting(lightGrid("18/9"), 0, 0, 64)).toEqual({ light: true, dark: false });
+  expect(tileLighting(lightGrid("-12/12"), 352, 0, 32)).toEqual({ light: false, dark: true });
+  expect(tileLighting(lightGrid("9/13"), 320, 0, 32)).toEqual({ light: false, dark: false });
+  // Near the roastery a negative sample just outside the tile can still be filtered in.
+  expect(tileLighting(lightGrid("16/9"), 128, 256, 128)).toEqual({ light: true, dark: true });
+});
+
+test.each([32, 64, 128])("omitted lighting is black across each %ipx tile's filter", (span) => {
+  const grid = lightGrid("16/9");
+  for (const dpr of [1, 1.33, 2]) {
+    const side = Math.ceil(256 * dpr);
+    // Map device pixel centres back to the grid. A cubic filter can use
+    // four samples on each axis, even at the edge of the two-pixel gutter.
+    const windows = Array.from({ length: geometry.span / span }, (_, i) => {
+      const start = i * span;
+      const sample = (pixel: number) =>
+        Math.floor(((start + ((pixel + 0.5) * span) / side) * 33) / geometry.span - 0.5);
+      return { start, low: sample(0) - 1, high: sample(side + surveyGutter - 1) + 2 };
+    });
+    for (const x of windows) {
+      for (const y of windows) {
+        const { light, dark } = tileLighting(grid, x.start, y.start, span);
+        if (light && dark) continue;
+        const samples = grid.filter((_, i) => {
+          const col = i % 33;
+          const row = Math.floor(i / 33);
+          return col >= x.low && col <= x.high && row >= y.low && row <= y.high;
+        });
+        if (!light) expect(Math.max(...samples)).toBeLessThanOrEqual(128);
+        if (!dark) expect(Math.min(...samples)).toBeGreaterThanOrEqual(128);
+      }
+    }
+  }
 });
 
 function mesh(...points: [number, number][]) {

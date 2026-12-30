@@ -11,6 +11,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 import countryside
+import farm_basins
 import farm_bays
 import garden_borders
 import garden_cover
@@ -21,6 +22,8 @@ import nurseries
 import road_details
 import site_surfaces
 import wetlands
+import zaisenhofen_ground
+import zaisenhofen_yards
 from bridges import Deck, SurveyDeck, draw_faces, is_span
 from building_supplement import models as supplementary_models
 from landscape import (
@@ -159,6 +162,7 @@ def visit_survey(terrain, shadows, tiles, add_building, add_tree):
     """Visit one shared crown catalogue alongside the surveyed buildings."""
     yards = list(farm_bays.selected(set(tiles)))
     replaced = {seed for yard in yards for seed in yard.get("replaces", [])}
+    replaced.update(zaisenhofen_ground.OPEN_GROUND)
     clearings = list(farm_bays.clearings(yards))
     if nurseries.TILE in tiles:
         for site in nurseries.register():
@@ -183,6 +187,10 @@ def visit_survey(terrain, shadows, tiles, add_building, add_tree):
                 if model[0] not in replaced
             ]
         for model in models:
+            if model[0] in farm_basins.SITES:
+                # The original roof footprint still keeps crowns off the basin.
+                add_building(farm_basins.model(model, terrain.at, shadows))
+                continue
             add_building(model)
             for kind, rings in shadow_faces(model):
                 if kind != 2 or isinstance(model[1], SurveyDeck):
@@ -212,6 +220,10 @@ def visit_survey(terrain, shadows, tiles, add_building, add_tree):
     if nurseries.TILE in tiles:
         for model in nurseries.shelters(terrain.at, shadows):
             add_building(model)
+    if zaisenhofen_yards.WEST in tiles:
+        add_building(zaisenhofen_yards.shelters(terrain.at, shadows))
+    for model in zaisenhofen_yards.models(tiles, terrain.at, shadows):
+        add_building(model)
     crowns = merge_boundary_trees(crowns)
     for tree in crowns:
         add_tree(tree)
@@ -283,6 +295,11 @@ def read_ground(terrain):
                         )
             continue
         if tags.get("highway") in ROAD:
+            if (
+                tags["highway"] == "service"
+                and tags.get("osm_id") in zaisenhofen_ground.AISLES
+            ):
+                continue
             for surface, polygon in surfaces(tags, rings[0]):
                 x, y = polygon.T
                 h = np.nan_to_num(terrain.at(x, y))

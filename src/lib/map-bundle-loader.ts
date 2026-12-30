@@ -59,18 +59,27 @@ type TileSource = {
 const sources = new Map<string, TileSource>();
 
 function tileSource(path: string, priority: RequestPriority) {
+  if (!isStaticExport) return;
   const cached = sources.get(path);
   if (cached) return cached;
-  const member = isStaticExport && bundleMember(path);
-  if (!member) return;
+  const member = bundleMember(path);
+  // Town close-ups can be evicted mid-zoom. Keep the same cancellation
+  // boundary for a single WebP as for a pair, including its CSS edge.
+  if (!member && !path.startsWith("5/")) return;
   const controller = new AbortController();
-  const bytes = readMember(member, controller.signal, priority);
+  const { signal } = controller;
+  const image = member
+    ? readMember(member, signal, priority).then((part) => new Blob([part], { type: "image/webp" }))
+    : fetchMapAsset(path, { signal, priority }).then((response) => {
+        if (!response.ok) throw Error(`Missing map tile: ${path}`);
+        return response.blob();
+      });
   const source: TileSource = {
     controller,
     users: 0,
-    ready: bytes.then((part) => {
-      controller.signal.throwIfAborted();
-      source.url = URL.createObjectURL(new Blob([part], { type: "image/webp" }));
+    ready: image.then((blob) => {
+      signal.throwIfAborted();
+      source.url = URL.createObjectURL(blob);
       return source.url;
     }),
   };

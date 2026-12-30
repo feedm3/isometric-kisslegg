@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, sep } from "node:path";
 import { checkExport, measureExport, protectDocument } from "./export-checks.mjs";
-import { offlineTraffic, unusedGuidePreviews } from "./legacy-map-assets.mjs";
+import { offlineTraffic, unusedGuidePreviews, unusedVenueSheets } from "./legacy-map-assets.mjs";
 import { prepareBundles, sharedModels } from "./map-bundles.mjs";
 import { headersFile } from "./hosting.mjs";
 import { prioritizeOpening } from "./opening.mjs";
@@ -119,7 +119,9 @@ const published = { ...versions, ...bundles.versions };
 // Legacy food hashes still open the map at the venue. The retired restaurant
 // directory's standalone map crops can stay with the offline survey.
 const retiredCrops = catalog.filter(({ group }) => group === "food").map(({ id }) => `${id}.webp`);
-const legacyFiles = new Set([...retiredCrops, ...offlineTraffic(), ...unusedGuidePreviews()]);
+const legacyFiles = new Set([
+  ...retiredCrops, ...offlineTraffic(), ...unusedGuidePreviews(), ...unusedVenueSheets(),
+]);
 // The region replaces the entire town level zero. All reachable files
 // in the other directories are fingerprinted and moved by prepareBundles.
 // Keep the full source checksums for the copy audit below.

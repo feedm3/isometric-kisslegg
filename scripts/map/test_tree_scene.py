@@ -1,26 +1,54 @@
-import gzip
-import json
 import math
 import unittest
+import zipfile
 from unittest.mock import patch
 
 import numpy as np
 from countryside import waterways
+from landscape import survey_models
 from raster import project
 from region_scene import survey_sprites
-from region_sources import inverse
+from region_sources import BOUNDS, filepath, inverse
 from scipy.spatial import cKDTree
-from shapely import MultiPoint, Point, Polygon, STRtree
-from sources import ROOT
+from shapely import MultiPoint, Point, Polygon, STRtree, box, union_all
+from sources import ORIGIN
 from test_fire_drill import sample
 from tree_inventory import TreeRecord
 from tree_mesh import Tree, draw_trees, model_variant, screen_bounds, tree_faces
-from tree_scene import merge_boundary_trees, survey_trees
+from tree_scene import anchor_records, merge_boundary_trees, survey_trees
 from vector_region import SPAN, tile_coords
 from venue_survey import cell
 
 
 class TreeReconciliation(unittest.TestCase):
+    def test_roof_clearings_stay_on_the_neighbouring_lod2_roof(self):
+        reviewed = {r["building"]: r for r in anchor_records()["roofClearings"]}
+        for tile in ((565, 5286), (565, 5290), (565, 5292)):
+            path = filepath("buildings", *tile)
+            if not path.is_file():
+                self.skipTest("needs the pinned LGL LoD2 archives")
+            with zipfile.ZipFile(path) as archive:
+                for seed, faces, *_ in survey_models(archive, BOUNDS):
+                    if seed not in reviewed:
+                        continue
+                    record = reviewed.pop(seed)
+                    self.assertNotEqual(tile, tuple(record["tile"]))
+                    x, y = np.array(record["tile"]) * 1000 - ORIGIN[:2]
+                    sheet = box(x, y, x + 2000, y + 2000)
+                    roof = union_all(
+                        [
+                            Polygon(r[0][:, :2], [h[:, :2] for h in r[1:]])
+                            for kind, r in faces
+                            if kind == 2
+                        ]
+                    )
+                    for ring in record["rings"]:
+                        p = Polygon(ring)
+                        self.assertTrue(p.is_valid and sheet.covers(p), seed)
+                        # The committed intersections are rounded to millimetres.
+                        self.assertTrue(roof.buffer(0.002).covers(p), seed)
+        self.assertFalse(reviewed)
+
     def test_prefers_planted_centre_and_rejects_non_tree_height_peaks(self):
         canopy = np.zeros((64, 64), np.float32)
         forest = np.zeros_like(canopy, bool)
@@ -65,7 +93,7 @@ class TreeReconciliation(unittest.TestCase):
                 return_value=(vegetation, np.ones_like(vegetation)),
             ),
             patch("tree_scene.read_inventory", return_value={tile: records}),
-            patch("tree_scene.anchor_records", return_value=([anchor], [])),
+            patch("tree_scene.anchor_records", return_value={"points": [anchor]}),
         ):
             trees = survey_trees(tile, canopy, lambda x, y: 3 + x / 100, buildings)
 
@@ -126,7 +154,7 @@ class TreeReconciliation(unittest.TestCase):
         measured = TreeRecord(1, 1000.5, 892.5, 15, 10, 10, "OtherDeciduous", 0.7)
         wide = TreeRecord(2, 994.5, 914.5, 17.5, 14, 10, "OtherDeciduous", 0.7)
         with (
-            patch("tree_scene.anchor_records", return_value=([], [])),
+            patch("tree_scene.anchor_records", return_value={}),
             patch(
                 "tree_scene.read_inventory",
                 return_value={(565, 5292): (wide,), (567, 5292): (measured,)},
@@ -139,7 +167,56 @@ class TreeReconciliation(unittest.TestCase):
         )
 
 
+def packed_crowns(points):
+    cells = set()
+    for x, y in points:
+        u, v = project(x, y, 0)
+        cells.update(tile_coords((u - 3, v - 200, u + 3, v + 200)))
+
+    # A crown may be written to more than one cell when its canopy
+    # crosses a boundary. Deduplicate after restoring the native origin.
+    crowns = set()
+    for col, row in cells:
+        _, instances, _ = cell(col, row)
+        for u, v, base, height, rx, ry, _ in instances:
+            x, y = inverse(col * SPAN + u, row * SPAN + v, base)
+            crowns.add((round(x, 2), round(y, 2), height, rx, ry))
+    return crowns
+
+
 class PublishedTreeWitnesses(unittest.TestCase):
+    def test_school_shelter_keeps_one_overhanging_crown_off_the_platform(self):
+        # The nDOM1 profile rises continuously towards HeiGIT 15766289.
+        # Masking the shelter clips the profile at the edge of the footway.
+        crowns = packed_crowns([(816.3, -67.3), (819.5, -73.5)])
+        self.assertTrue(
+            any(
+                math.hypot(x - 816.3, y + 67.3) < 0.5 and h > 10
+                for x, y, h, *_ in crowns
+            )
+        )
+        self.assertFalse(
+            any(math.hypot(x - 819.5, y + 73.5) < 1 for x, y, *_ in crowns)
+        )
+
+    def test_roof_peaks_at_survey_boundaries_leave_nearby_trees_intact(self):
+        # Windows around false peaks seen through the solar array, low
+        # planted roofs and roof slopes. Check real off-roof trees too.
+        for bounds, neighbour in (
+            ((1029, -1895, 1040, -1886), (1045, -1838.2)),
+            ((1030, -1735, 1058, -1724), (1039.5, -1715.5)),
+            ((1000, -1802, 1009, -1792), (1029.3, -1804.7)),
+            ((1010, -1808, 1019, -1798), (1029.3, -1804.7)),
+            ((1000, -293, 1001.7, -281.4), (1006.7, -299.1)),
+            ((-247.5, -4998, -244, -4994), (-245.4, -4978.7)),
+        ):
+            with self.subTest(roof=bounds):
+                roof = box(*bounds)
+                crowns = packed_crowns((*roof.exterior.coords, neighbour))
+                roots = MultiPoint([(x, y) for x, y, *_ in crowns])
+                self.assertLess(roots.distance(Point(neighbour)), 0.5)
+                self.assertTrue(roots.disjoint(roof), roots.intersection(roof))
+
     def test_overhanging_crowns_keep_their_shape_and_meet_dry_ground(self):
         # Pre-correction crown measurements and independent local planes
         # through DGM1 samples (east, north, elevation, east/north slopes).
@@ -255,24 +332,7 @@ class PublishedTreeWitnesses(unittest.TestCase):
             (356.5, 126.5),
             (354.5, 133.5),
         )
-        cells = set()
-        for x, y in (*planted, *clear):
-            u, v = project(x, y, 0)
-            for col in range(math.floor((u - 3) / SPAN), math.floor((u + 3) / SPAN) + 1):
-                for row in range(
-                    math.floor((v - 200) / SPAN), math.floor((v + 200) / SPAN) + 1
-                ):
-                    cells.add((col, row))
-
-        # A crown may be written to more than one cell when its canopy
-        # crosses a boundary. Deduplicate after restoring the native origin.
-        crowns = set()
-        for col, row in cells:
-            path = ROOT / f"public/map/regional-geometry/{col}/{row}.pack"
-            instances = json.loads(gzip.decompress(path.read_bytes()))[4]
-            for u, v, base, height, rx, ry, _ in instances:
-                x, y = inverse(col * SPAN + u, row * SPAN + v, base)
-                crowns.add((round(x, 2), round(y, 2), height, rx, ry))
+        crowns = packed_crowns((*planted, *clear))
 
         for x, y in planted:
             with self.subTest(planting=(x, y)):

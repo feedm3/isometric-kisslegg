@@ -97,39 +97,11 @@ def elevations(m):
     for i in range(8):
         m.south(0.54 + 0.14 * i, -0.07, 0.05, 0.04, 1.32, METAL)
     m.south(0.51, -0.09, 1.12, 1.06, 0.08, METAL)
-    # Rear casement divisions, delivery door and display case are inferred.
-    for i, y in enumerate((1.89, 5.2, 8.52, 11.84, 15.15)):
-        for z in (4.52, 7.46):
-            window(m, y, z)
-        if i != 2:
-            window(m, y, 1.66, arch=True)
-    m.west(-0.03, 7.47, 0, 2.1, 3.2, "c2b299")
-    m.west(-0.06, 7.62, 0, 1.8, 3.04, "6e4935")
-    for y in (7.73, 8.56):
-        m.west(-0.09, y, 1.36, 0.73, 1.53, GLASS)
-        m.west(-0.09, y, 0.53, 0.73, 0.63, "815a3d")
-        m.west(-0.11, y, 2.46, 0.73, 0.08, "c6b090")
-    m.west(-0.12, 8.26, 1.28, 0.13, 0.32, "cea458")
-    m.block(-0.55, 7.4, 3.14, 0.57, 2.26, 0.13, METAL, METAL, "677576")
-    m.west(-0.09, 9.95, 1.47, 0.93, 1.48, METAL)
-    m.west(-0.11, 10.02, 1.54, 0.79, 1.34, "f9ecd4")
-    for i in range(4):
-        m.west(-0.13, 10.13, 2.01 + i * 0.19, 0.56, 0.068, "826651")
-    for i in range(3):
-        m.block(
-            -0.33 * (i + 1),
-            7.26,
-            -0.42,
-            0.34,
-            2.52,
-            0.8 - 0.14 * i,
-            SILL,
-            SILL,
-            "d7cdbd",
-        )
-    for y in (7.3, 9.72):
-        m.bar((-0.15, y, 1.23), (-0.89, y, 0.94), 0.051, METAL)
-        m.bar((-0.89, y, 0.1), (-0.89, y, 0.95), 0.051, METAL)
+    # The arched portal faces Schlossstraße on the east. No second
+    # entrance or projecting stair is established on the west wall.
+    for y in (1.89, 5.2, 8.52, 11.84, 15.15):
+        for z in (1.66, 4.52, 7.46):
+            window(m, y, z, arch=z < 2)
     for x, y in ((-0.14, 0.29), (10.44, -0.14), (-0.14, 16.63)):
         m.bar((x, y, 0), (x, y, 9.63), 0.082, METAL)
         m.bar(

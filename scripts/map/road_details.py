@@ -5,6 +5,7 @@ from functools import cache
 
 import ground_surfaces
 import numpy as np
+import side_streets
 from roads import COLORS, ROAD
 
 # OSM node, east, north, road bearing counterclockwise from east, atlas
@@ -136,6 +137,7 @@ def broken_ring(x, y, radius, bearing, count):
 @cache
 def paint():
     pieces = [zebra(*row) for row in CROSSINGS] + [island(*row) for row in ISLANDS]
+    pieces.insert(0, side_streets.paint())
     pieces.append(approaches())
     return ground_surfaces.indexed(
         [

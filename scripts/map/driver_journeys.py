@@ -79,9 +79,10 @@ def journey(name, manifest, driver):
         enter, leave = longest_stop(walking[first : last + 1])
         enter, leave = enter + first, leave + first
         if name != "pizza-express":
-            # Stay at the visible entrance while the shopper is inside.
-            enter = int(visit[visit < enter][-1]) + 1
-            leave = int(visit[visit > leave][0])
+            # The stop includes both end poses. A shopper can already be
+            # visible at either one before the quantized anchor moves.
+            enter = int(visit[visit <= enter][-1]) + 1
+            leave = int(visit[visit >= leave][0])
             walking[enter:leave] = walking[enter - 1]
         assert first < enter < leave < last, name
         follow_walk(first, last)

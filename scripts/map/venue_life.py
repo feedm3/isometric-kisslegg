@@ -9,7 +9,7 @@ import numpy as np
 from authored_traffic import overlaps, reserve, write_reservations
 from driver_journeys import write_journeys
 from resident_drives import TRIPS, plan_drives
-from shop_buildings import ALDI_APPROACH
+from shop_buildings import ALDI_APPROACH, edeka_approach
 from shopping import SITES, check_bay_clearance, parking_bay, rounded
 from sources import ROOT
 from venue_bake import Scene
@@ -228,8 +228,10 @@ def pizza(scene, reservations, *, reservations_only=False):
         atlas_point(*p)
         for p in [(947.6, -1587.5), (948.6, -1583.3), (956, -1584.4), (968, -1586)]
     ]
-    door = [atlas_point(*p) for p in [(943, -1579.8), (946.8, -1581.3), (947, -1585.5)]]
-    # Fictional doorsteps on the paved frontages of Herrenstraße and
+    apron = [
+        atlas_point(*p) for p in [(943, -1579.8), (946.8, -1581.3), (947, -1585.5)]
+    ]
+    # Fictional handovers on the paved frontages of Herrenstraße and
     # Löhleweg in Kißlegg. Each pair is a bay-to-road path and a walk.
     deliveries = [
         (
@@ -246,7 +248,7 @@ def pizza(scene, reservations, *, reservations_only=False):
         "punto",
         6,
         home,
-        door,
+        apron,
         [
             ([atlas_point(*p) for p in bay], [atlas_point(*p) for p in walk])
             for bay, walk in deliveries
@@ -302,8 +304,8 @@ ERRANDS = {
     "aldi": {
         "origin": [(493, -931), (497, -931), (500, -923), (504, -923.4)],
         "door": [(488.8, -934.5), (491.5, -933.1), (493, -932.2)],
-        "aisle": [(2.25, -24.1), (2.25, -11.6), (28, -11.6)],
-        "foot": [(-3.8, -22.75), (-0.85, -22.75), (-0.85, -10.5), *ALDI_APPROACH],
+        "aisle": [(4.75, -24.1), (4.75, -11.6), (28, -11.6)],
+        "foot": [(0.25, -22.75), (3.2, -22.75), (3.2, -10.5), *ALDI_APPROACH],
         "colour": 5,
         "phase": 63,
         "speed": 5.85,
@@ -333,8 +335,7 @@ ERRANDS = {
             (-37, 10),
             (-37, 17),
             (-30, 22),
-            (-15.5, 23),
-            (-15.5, 29),
+            *edeka_approach(24.5),
         ],
         "colour": 3,
         "phase": 12,

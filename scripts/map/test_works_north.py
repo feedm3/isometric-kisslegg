@@ -9,7 +9,7 @@ from roads import surfaces
 from roof_observations import observed_meshes
 from shapely import LineString, MultiPoint, Polygon, union_all
 from sources import ROOT
-from test_industry_details import regional_sample
+from test_industry_details import floor_panels, regional_sample
 from test_realschule import patch
 from venue_survey import foreground
 from works_north import SOLAR, precast, solar_hall
@@ -17,14 +17,19 @@ from works_north import SOLAR, precast, solar_hall
 
 class Stolzenseeweg(unittest.TestCase):
     def test_railway_close_views_keep_both_sides_of_the_line(self):
-        # The station inspection tiles cover the works sign on the north
-        # side and the large solar bank south of the railway.
+        # A plain wall over the precast stock on the north side and the
+        # large solar bank south of the railway.
         for zoom in (4, 5, 6):
             with self.subTest(zoom=zoom):
-                sign = regional_sample(zoom, 2339, -673)
-                self.assertGreater(sign[2] - sign[0], 15)
+                wall = regional_sample(zoom, 2361, -680)
+                self.assertGreater(wall.min(), 180)
                 glass = regional_sample(zoom, 2466, -220)
                 self.assertGreater(glass[2] - glass[0], 28)
+
+    def test_paved_yards_do_not_imply_doors(self):
+        # Short end towards the road, casting bay and long south wall.
+        for plane, grade in ((0, 0.1), (35.5, 0.6), (49.7, 0.6)):
+            self.assertEqual(len(floor_panels(precast(), plane, grade=grade)), 0)
 
     def test_precast_stock_leaves_the_pavement_and_railway_clear(self):
         features = json.loads(

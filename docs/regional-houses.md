@@ -21,7 +21,9 @@ is elevation above the base. For fitted walls the phase slot holds the
 surveyed width in metres. The low four bits of the material code select a
 plain wall (5), home (6–7), agricultural building (8–9), garage (10–11),
 silo or tank (12), canopy (13), or workshop or warehouse (14–15).
-Within each pair the odd code marks the entrance. The upper bits count
+Within each pair the odd code marks an opening. The generator assigns
+these codes from [physical approaches](facades.md#entrances-and-signs)
+or an authored façade, independently of the projection. The upper bits count
 window rows or half-metres of gate or wall height. A residential row count with bit
 5 set enables shutters on wide enough bays. Bit 6 adds window boxes.
 Pitched roofs use 16 times the course count plus 0 for tile or 1 for

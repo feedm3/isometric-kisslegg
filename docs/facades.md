@@ -31,10 +31,53 @@ wall is visible behind trees, roofs or clouds.
 | Transformer buildings | 31001_2523 | 39 |
 
 The survey provides wall coordinates, roof edges and a use classification.
-The positions of doors, windows and shutters, floor heights, colours, joinery
-and cladding are illustrations. A mixed-use code does not identify a tenant
-or the use of each floor. Supplementary ALKIS footprints have no retained
-use and keep their original treatment.
+The survey does not place entrances. A mixed-use code does not identify a
+tenant or the use of each floor. Window positions, shutters, floor heights,
+colours, joinery and cladding are illustrations. Supplementary ALKIS
+footprints have no retained use and keep their original treatment.
+
+## Entrances and signs
+
+Start from the real approach in east/north metres. Match a photograph to
+the footprint using the road, roof breaks and neighbouring buildings.
+An address or a business marker identifies a site. It cannot locate a
+door or establish a wall sign. Keep an unconfirmed opening or sign off the
+model. A photographed entrance may be behind the roof in this view.
+See the site records for [food and drink](inn-details.md),
+[businesses](industry-details.md), [shops](venue-research.md#entrances-and-lettering)
+and [public buildings](civic-buildings.md).
+
+The shared wall painter leaves residential, mixed-use, shed and industrial
+walls without automatic doors. Authored additions own all the openings in
+their buildings. In particular a generic door cannot appear below a shop
+window, beside a custom entrance or on an unrelated return.
+
+For garages and agricultural service buildings, a gate is an inference from
+vehicle access. Test every eligible wall in survey space. The outside lies
+to the right of the directed floor edge in an outward-wound LoD2 wall.
+A single [hardstanding polygon](rendering.md#ground-surfaces-from-the-orthophoto)
+must cover a 2.4 m wide approach centred on that wall, extending from 1 to
+4.5 m outside it. The first metre allows for the roof edge in the ground
+mask. Continue the full lane straight ahead until it reaches a road or
+drive, allowing up to 2 m for a footway. Require a clear run from the
+threshold to a full-width crossing into the road within 18 m. A remote
+corner of a shared yard cannot establish access. Check competing approaches
+anywhere along every other wall, including the ends. They need only 85%
+coverage by the union of paved ground, parking and road surfaces. Sample
+at most 20 cm apart, counting the half-step uncertainty as paved. This
+prevents a kerb, a seam or a lawn in the middle of a long wall from
+hiding a second likely approach.
+Count even narrow competing approaches before fitting a gate to a wall at
+least 3.1 m wide. If zero or several walls qualify, omit the gate.
+
+The [survey](../scripts/map/gate_approaches.py) checks for obstructing
+walls and hedges up to the threshold. It also checks that a car fits
+4.5 m inside the building. At the threshold, 1 m and 4.5 m out, compare
+the centre and both sides of the lane with the building base in both DGM1
+and the coarser rendered terrain. Allow 20 cm at the threshold plus 10 cm
+per metre of run and at most 25 cm of crossfall across the lane.
+Record both endpoints of the chosen edge in local metres. The camera has no
+part in the choice. The precise gate position and design remain illustrative.
 
 ## How the illustration works
 
@@ -42,12 +85,13 @@ Use the full span of the wall at its base. Leave short returns, upper gable
 fragments, holes and uncertain shapes plain. Fit as many complete window
 rows as the lowest roof junction permits. Space the bays evenly and keep the
 reveal inside the corners. Some low houses have green shutters when there
-is room. The entrance takes the place of one window on a broad face towards
-the camera. Garages favour a shorter end. A barn has a braced gate, a garage
-has slats, and taller workshops have a high band of glazing. Under a canopy
+is room. A fitted barn gate has braces and a garage door has slats.
+Taller workshops have a high band of glazing. Under a canopy
 the dark recess is painted between posts, preserving the original depth.
 
-The entrance includes a glazed panel, transom and handle. A selection of
+An explicitly placed house door, as in the
+[Gartenstraße courtyard](rendering.md#gartenstraße-blumenstraße-and-the-solar-park),
+includes a glazed panel, transom and handle. A selection of
 homes have window boxes. Workshops can have a band of upper windows, and
 barns have ventilation slots where the gap under the eave permits them.
 Tile courses fit the rise of each pitched roof. Metal roofs use folded

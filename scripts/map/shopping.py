@@ -16,7 +16,7 @@ from raster import WIDTH, draw_face, project
 from region_scene import SpatialIndex, Terrain, add_survey
 from regional_traffic import BLOCK, road_surface, survey_depth
 from shapely import LineString, box
-from shop_buildings import ALDI_APPROACH, DECOR_DENSITY, building_mesh
+from shop_buildings import ALDI_APPROACH, DECOR_DENSITY, building_mesh, edeka_approach
 from sources import CACHE, ROOT
 from traffic import car
 from venue_models import SIZE, artwork
@@ -49,7 +49,8 @@ SITES = {
         "relocated": {(0, 1): (0, 4), (0, 3): (2, 1)},
         "walk": [(-4.2, 21.3), (-7.35, 21.3), (-7.35, 7.3), (0, 3), (0, -0.5)],
         "other": [(14, 15.3), (10.4, 15.3), (10.4, 6), (0, 3), (0, -0.5)],
-        "station": (15, 10),
+        # DOP20 shows two blue bays with a charger on their western edge.
+        "station": (-18.5, 26.5),
         "focus": (-2, 23),
     },
     "aldi": {
@@ -58,22 +59,24 @@ SITES = {
         "name": "ALDI SÜD",
         "colours": ("234a74", "fff4dd"),
         "carts": (4, -4.5),
+        # The two surveyed tree rows run down the middle of the double
+        # bays. Leave the entire planted width clear, including the end trees.
         "rows": [
-            (-10.2, -64, "10301000214030301"),
-            (-3.8, -64, "30021001000301002"),
-            (8.5, -64, "01200140301000200"),
-            (15.2, -64, "20301000000200102"),
+            (-8.55, -64, "10301000214030301"),
+            (0.25, -64, "30021001000310002"),
+            (10.15, -64, "01200143001000200"),
+            (18.05, -64, "20301000000200102"),
         ],
-        "arrival": [(28, -11.6), (2.8, -11.6), (2.8, -38.35)],
+        "arrival": [(28, -11.6), (5.2, -11.6), (5.2, -38.35)],
         "visitor_bays": {"customer": (2, 9), "errand": (1, 14), "waiting": (1, 1)},
-        "local_turn": 1.6,
+        "local_turn": 2.0,
         "customer_timetable": (144, 34),
-        "shopper_timetable": (72, 37),
-        # Keep the existing parking reservation on the longer walk east.
+        "shopper_timetable": (72, 32),
+        # Preserve the parking reservation while walking around the tree island.
         "walk_seconds": 34.35434831334872,
         "shopper_speed": 1.45,
-        "walk": [(8.5, -37.1), (3.8, -37.1), (3.8, -11), *ALDI_APPROACH],
-        "other": [(-3.8, -19.7), (0.2, -19.7), (0.2, -10), *ALDI_APPROACH],
+        "walk": [(10.55, -36.94), (6.2, -36.76), (6.2, -11), *ALDI_APPROACH],
+        "other": [(0.25, -19.95), (3.5, -19.95), (3.5, -10), *ALDI_APPROACH],
         "focus": (2, -21),
     },
     "netto": {
@@ -108,7 +111,7 @@ SITES = {
         "angle": 3.4,
         "name": "EDEKA",
         "colours": ("245487", "ffe04f"),
-        "carts": (-22, 26.1),
+        "carts": (-23.6, 26.1),
         "flowers": (-12, 27.1),
         "rows": [
             (-51, -17, "120314200000"),
@@ -122,17 +125,16 @@ SITES = {
         "arrival": [(-45.2, 20.8), (-45.2, 11.5)],
         "visitor_bays": {"customer": (0, 10), "errand": (1, 9), "waiting": (0, 8)},
         "customer_timetable": (120, 35),
-        "shopper_timetable": (120, 3),
+        "shopper_timetable": (120, 4),
         "shopper_speed": 1.4,
         "walk_seconds": 33,
         "walk": [
             (-51, 12.9),
             (-48.4, 14),
-            (-48.4, 25),
-            (-16.8, 25),
-            (-16.8, 29),
+            (-48.4, 22),
+            *edeka_approach(25.4),
         ],
-        "other": [(-39.5, 4.35), (-31, 4.35), (-30, 17), (-14, 24), (-14, 29)],
+        "other": [(-39.5, 4.35), (-31, 4.35), (-30, 17), *edeka_approach(25)],
         "focus": (-29, 16),
     },
 }

@@ -61,6 +61,9 @@ class RegionalHouses(unittest.TestCase):
         self.assertEqual(len(east), 1)
         points, indices, _, kind, base, width = east[0]
         self.assertEqual(len(indices), 6)
-        self.assertEqual((kind % 16, kind // 16 % 32, base, width), (7, 2, 1, 12))
+        # A plain two-storey home has no surveyed entrance. Both cells
+        # must preserve the window-only wall and its full 12 m cadence.
+        self.assertEqual((kind % 16, kind // 16 % 32, base, width), (6, 2, 1, 12))
+        self.assertEqual(west[0][3:], east[0][3:])
         np.testing.assert_array_equal(points[:, 3], [12, 0, 0, 12])
         np.testing.assert_array_equal(west[0][0], points)

@@ -16,6 +16,20 @@
       "license": "dl-de/by-2-0",
       "note": "LGL TrueDOP20 and same-flight nDOM1 identify physical features at the listed positions."
     },
+    "zaisenhofen-2025": {
+      "url": "https://opengeodata.lgl-bw.de/data/dop20/dop20rgb_32_567_5290_2_bw.zip",
+      "captureDate": "2025-08-09",
+      "sha256": "54cec0ac7dc5dfc6a46c10cbc3a9d3ec19555ffde8602fa3d9ae236931aee0f9",
+      "surfaceUrl": "https://opengeodata.lgl-bw.de/data/ndom1/ndom1_32_567_5290_2_bw.zip",
+      "license": "dl-de/by-2-0",
+      "note": "TrueDOP20 shows a solar array and two low, planted roofs. The buildings are in the neighbouring LoD2 archive 565-5290."
+    },
+    "roof-crossings": {
+      "url": "https://owsproxy.lgl-bw.de/owsproxy/ows/WMS_LGL-BW_ATKIS_DOP_20_C",
+      "infraredUrl": "https://owsproxy.lgl-bw.de/owsproxy/ows/WMS_LGL-BW_ATKIS_DOP_20_CIR",
+      "license": "dl-de/by-2-0",
+      "note": "LGL DOP20 colour and infrared imagery, nDOM1 and adjacent LoD2 roof planes. See docs/roof-trees.md for the checked faces and archive keys."
+    },
     "lubw-end": {
       "url": "https://rips-metadaten.lubw.de/trefferanzeige?docuuid=e825bb7c-a50c-4fe5-844d-5419c33d8115",
       "serviceUrl": "https://rips-gdi.lubw.baden-wuerttemberg.de/arcgis/services/wfs/Naturdenkmal_Einzelgebilde/MapServer/WFSServer?request=GetCapabilities&service=WFS",
@@ -117,7 +131,42 @@
     {"x": 87.06, "y": 168.38, "source": "osm", "kind": "fagus", "note": "The blood beech near Neues Schloss, OSM node 7552409604. Its dark red crown is visible in the August 2025 orthophoto and nDOM1."},
     {"x": 82.05, "y": 485.49, "source": "osm", "kind": "deciduous", "note": "Park tree at OSM node 2289637381. Its mature crown is visible in the August 2025 orthophoto and nDOM1."}
   ],
+  "roofClearings": [
+    {
+      "building": 1449068784, "tile": [567, 5290], "source": "zaisenhofen-2025",
+      "rings": [
+        [[1042.79, -1879.5], [1041.84, -1905.82], [1019.387, -1904.961], [1020.303, -1878.68], [1030.17, -1879.04]]
+      ]
+    },
+    {
+      "building": 2220002573, "tile": [567, 5290], "source": "zaisenhofen-2025",
+      "rings": [
+        [[1058.39, -1736.83], [1027.94, -1736.4], [1028.02, -1731.02], [1028.018, -1731.02], [1028.058, -1728.207], [1028.056, -1728.207], [1028.13, -1723.24], [1058.58, -1723.67]]
+      ]
+    },
+    {
+      "building": 797159508, "tile": [567, 5290], "source": "zaisenhofen-2025",
+      "rings": [
+        [[1009.32, -1796.707], [1000, -1796.421], [1000, -1791.026], [1009.93, -1791.33], [1009.74, -1796.72]],
+        [[1009.15, -1803.08], [1000, -1802.822], [1000, -1796.421], [1009.32, -1796.707]],
+        [[1009, -1808.71], [1009.15, -1803.08], [1009.32, -1796.708], [1009.74, -1796.72], [1012.67, -1796.81], [1012.66, -1797.06], [1016.37, -1797.16], [1020.44, -1797.28], [1020.37, -1799.79], [1020.2, -1805.94], [1020.113, -1809.059]]
+      ]
+    },
+    {
+      "building": 1886748973, "tile": [567, 5292], "source": "roof-crossings",
+      "rings": [
+        [[1000, -293.709], [1000, -292.466], [1000, -281.208], [1001.96, -281.24], [1001.771, -292.496], [1001.75, -293.74]]
+      ]
+    },
+    {
+      "building": 2754920178, "tile": [565, 5288], "source": "roof-crossings",
+      "rings": [
+        [[-248, -4999.318], [-248, -4992.331], [-244.55, -4991.53], [-242.952, -4998.133]]
+      ]
+    }
+  ],
   "removals": [
+    {"x": 819.5, "y": -73.5, "radius": 0.4, "source": "dop20-2025", "note": "The mask around school shelter 4161013619 cuts the slope of HeiGIT crown 15766289 into a second nDOM1 peak over the paved boarding area."},
     {"x": -563.5, "y": 621.5, "radius": 5.85, "source": "dop20-2025", "note": "The five-metre nDOM ridge belongs to the extended west terrace roof at the tennis club."},
     {"x": 356, "y": 114, "radius": 2.1, "source": "dop20-2025", "note": "The primary school metal canopy roof is visible at this surface-model peak."},
     {"x": 355, "y": 130, "radius": 2.1, "source": "dop20-2025", "note": "The primary school metal canopy roof is visible at this surface-model peak."},

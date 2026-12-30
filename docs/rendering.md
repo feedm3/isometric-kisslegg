@@ -98,6 +98,25 @@ Run `.venv/bin/python scripts/map/hardstanding.py` to update
 123 survey archives, then uses the committed OSM extract and ALKIS supplement.
 The ordinary scenery bakes read the committed courtyard geometry directly.
 
+After changing regional survey archives, the building supplement, roads,
+hardstanding or garden borders, run `.venv/bin/python scripts/map/gate_approaches.py`
+before the scenery bakes. This rebuilds [gate approaches](../data/gate-approaches.json)
+from the pinned archives. See [entrances and signs](facades.md#entrances-and-signs)
+for the site checks.
+
+After updating either OSM extract, the orthophoto or regional survey locks,
+countryside, hardstanding or forecourts, run
+`.venv/bin/python scripts/map/track_survey.py` before baking scenery.
+The [field track register](field-tracks.md) records the verified grassy
+sections. Review [side streets](side-streets.md) against the current
+road junctions and the [Zaisenhofen yards](ground-checks.md) against
+the current paved areas, including the full width of the service ways.
+The [freight](zaisenhofen-yards.md), yard covers and [low farm basins](farm-basins.md)
+use the shared survey visitor. Rebuild the regional raster, inspection
+tiles and vector geometry together when those models change.
+Check the [survey boundaries on roofs](roof-trees.md) after changing
+the LoD2 or canopy archives.
+
 Within 48 m of a surveyed roof, 1 m colour and nDOM1 samples vote on neutral,
 low ground. Strong near-infrared reflectance identifies planted ground and
 leafy canopy, including vegetation in shadow. Mapped cemeteries, gardens,
@@ -507,6 +526,8 @@ terrain, survey or regional artwork changes. For a footprint-only change,
 `.venv/bin/python scripts/map/vector_region.py --publish` selects the visible
 cells from the complete survey cache in `.cache/regional-geometry/relative/`. Both
 commands add the [authored ground marks](scene-dressing.md#marks-on-the-regional-ground).
+After that pass, [cell compression](region-compression.md) selects the
+smaller gzip representation of the same serialized artwork.
 
 The seventh field of a [compact cell](../scripts/map/regional_pack.py)
 gives the number of path units per native pixel (100). Round points before
@@ -522,6 +543,8 @@ Rebuild the complete cache once after a format change.
 Canvas 2D and depth-tests buildings and trees in one reusable WebGL context.
 It copies each result into a flat tile once. Animated vehicles and camera
 movement reuse the painted tiles. At most six decoded cells are retained.
+The painter keeps the decoded illumination grid and [skips black passes](mobile-performance.md#regional-lighting)
+when the entire source window, including its filter margin, is neutral.
 Leaving a cell before it loads cancels the last outstanding request for it.
 Unloading a tile clears its canvas backing store. If the browser evicts the
 scratch WebGL context, the next mesh tile recreates it using the retained
@@ -930,8 +953,13 @@ The six sprint lanes run along its north edge. The eastern runway ends in
 sand. The red all-weather court and beach field are south of the pitch.
 
 `school_grounds.py` fits array fields to seven areas of the surveyed roofs.
-The classroom bands, west doorway, arcade details and module divisions are
-illustrative. The court lines on the smaller fields,
+The [school's view from the sports field](https://rs-kisslegg.de/wp-content/uploads/2025/12/Drohne-scaled.webp)
+shows timber cladding, a glazed deck frontage and an external stair at
+the west end of the south wing. The glazing spans about 11.6 m of the 29 m
+wall. The 3.42 m rise is 10.2 native pixels, compared with 5.4 for a
+standing adult. Compare `?view=4903,716,4` and `?view=4903,716,7`.
+Stair dimensions, classroom bands, arcade details and module divisions
+are illustrative. The court lines on the smaller fields,
 net and equipment could not be established from DOP20 or the school photos.
 The regional geometry and the raster pyramid share the school paths and
 faces from `ground_marks.py`. The raster bake samples the painted lines at
@@ -1597,7 +1625,11 @@ the shopper's clearance from both cars between successive pose changes.
 [Shop elevations](../scripts/map/shop_buildings.py) use each lot’s local
 axes and absolute survey heights relative to 640 m. Only the visible sides
 receive artwork. Feneberg’s and Rossmann’s north entrances face away.
-EDEKA’s south doors open onto the shared lot. The ALDI door is 14.45 m east of the lot origin. Both local walks
+The [store photographs](venue-research.md#entrances-and-lettering)
+place EDEKA’s south doors about 9.8 m from the southwest corner.
+The two local customers and both visiting drivers meet that threshold.
+The drinks market opens towards the same lot under the west gable.
+The ALDI door is 14.45 m east of the lot origin. Both local walks
 and the visiting driver use the same final approach. The visiting driver
 walks at 1.35 m/s and spends 20 seconds inside, independent of walk length.
 The local driver covers the approach at about 1.38 m/s to keep the reserved
@@ -1830,8 +1862,8 @@ The [farm register and scale checks](farm-bays.md) cover open storage
 lanes and a riding arena. Inspect these sites before changing the building
 survey. A few generic LoD2 storage blocks represent low or open ground.
 Only the regional renderer replaces the reviewed blocks. The measured
-lanes, bale rows and loading areas exclude spurious canopy detections and
-generic paving marks. This leaves trees outside their edges intact.
+lanes, bale rows and loading areas exclude spurious canopy detections.
+This leaves trees outside their edges intact.
 
 The [countryside review](countryside.md) covers the field, water, house,
 garden and roof evidence. Normal scenery bakes read the committed extracts.
@@ -1875,6 +1907,10 @@ The published guide uses the union of scene themes and trail previews. Place
 dialogs use their own larger WebP files. Both the junction and the surrounding
 lanes use the road-life fleet. The release fingerprint covers only published
 headings, including when a folder also shares or omits railway models.
+Each venue's signed `models/frames.bin` gives the highest addressable
+close-up sheet. The build leaves surplus sheets from earlier, longer
+bakes in the checkout and excludes them from both the export and its
+cache key. Clipped poses count towards the last required sheet.
 
 Where the opaque town backdrop covers the viewport and a full viewport of
 margin, the outer painting waits for a pointer, camera movement, resize or
@@ -1884,8 +1920,8 @@ cells can paint independently. If a cell transfer fails, keep its raster
 visible during a retry and on reconnect. A browser without WebGL keeps
 the native raster for the whole visit to that area.
 
-The [export packer](../scripts/map-bundles.mjs) combines adjacent pairs
-of town level-5 tiles in a column, sparse 2 × 2 patches of level-5 railway
+The [export packer](../scripts/map-bundles.mjs) combines small vertical
+tile pairs, sparse 2 × 2 patches of level-5 railway
 track, and pairs of consecutive model strips at the cycling school and
 concrete works. A four-entry little-endian uint32 table gives the end offsets
 of the original WebP streams, starting at byte 16. Empty slots repeat the
@@ -1893,9 +1929,11 @@ previous offset. The export verifies each stream byte for byte. It keeps
 the individual files in the checkout for development and offline bakers.
 The opening level needs direct URLs and cannot be bundled.
 
+At town level 5 a pair needs two reachable neighbours of at most
+14.5 KiB each. This bounds the extra image bytes at the top and bottom
+of a view while keeping smaller pairs together to limit the file count.
 For level 3 in the countryside and level 5 in the regional inspection
-layer, two vertical neighbours can also share a request when both are
-reachable and each is at most 10 KiB. At inspection level 6 a single
+layer, use 10 KiB per member. At inspection level 6 a single
 image already covers four cells. Use 6 KiB per member in both town and
 region there. The compiled manifest groups 64-row bands by level. A
 32-bit mask for each signed column records the paired rows within its
@@ -1903,12 +1941,17 @@ band. Use floor division on both sides of zero.
 
 The [browser loader](../src/lib/map-bundle-loader.ts) shares pending requests
 and decodes only the requested members. Magnified subtiles share one image
-URL until the last consumer leaves. The same straight-alpha decoder still
+URL until the last consumer leaves. Single level-5 town images use the
+same abortable request lifecycle. Only the completed blob URL reaches
+the image and its CSS edge extension, so a quick reversal can release
+the transfer before the server replies. The same straight-alpha decoder still
 handles transparent artwork. A cold request can transfer adjacent bytes.
 Keep the groups small and compare phone loads before extending them.
 
-Town level-5 bundles, town inspection tiles and regional geometry each use
-four-column cache groups. The countryside and regional inspection rasters
+Town level-5 pairs and individual tiles share a four-column cache group.
+Crossing the size limit changes the version of that strip alone.
+Town inspection tiles and regional geometry also use four-column groups.
+The countryside and regional inspection rasters
 use eight-column groups per level. Levels through 1 share one overview
 version. Fingerprint just the published streams in each group.
 The common tree library has its own version. Keep geometry cells individually

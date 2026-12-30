@@ -4,7 +4,7 @@ export type PairMasks = Record<string, Record<string, number>>;
 const publishedPairs: PairMasks = JSON.parse(process.env.NEXT_PUBLIC_MAP_TILE_PAIRS || "{}");
 
 export function surveyPair(path: string) {
-  const tile = /^(region\/3|inspection-region\/[56]|inspection)\/(-?\d+)\/(-?\d+)\.webp$/.exec(
+  const tile = /^(5|region\/3|inspection-region\/[56]|inspection)\/(-?\d+)\/(-?\d+)\.webp$/.exec(
     path,
   );
   if (!tile) return;
@@ -23,15 +23,12 @@ export function surveyPair(path: string) {
 // coordinates must round toward minus infinity.
 export function bundleMember(path: string, pairs = publishedPairs) {
   const pair = surveyPair(path);
-  if (pair && (pairs[pair.key]?.[pair.column] ?? 0) & pair.bit) return pair;
-  const tile = /^(5|network-tracks\/5)\/(-?\d+)\/(-?\d+)\.webp$/.exec(path);
+  if (pair) return (pairs[pair.key]?.[pair.column] ?? 0) & pair.bit ? pair : undefined;
+  const tile = /^(network-tracks\/5)\/(-?\d+)\/(-?\d+)\.webp$/.exec(path);
   if (tile) {
     const [, folder, column, row] = tile;
     const x = Number(column);
     const y = Number(row);
-    // A phone generally sees more rows than columns. Pair vertically and
-    // keep the sparse rail layer in small two-by-two patches.
-    if (folder === "5") return { path: `5/${x}/${Math.floor(y / 2)}.bundle`, slot: y & 1 };
     return {
       path: `${folder}/${Math.floor(x / 2)}/${Math.floor(y / 2)}.bundle`,
       slot: (x & 1) + 2 * (y & 1),
@@ -58,7 +55,7 @@ export function deliveryGroup(path: string) {
     return `${parts[0]}/${parts[1]}/${Math.floor(Number(parts[2]) / 8)}`;
   if (parts[0] === "inspection") return `inspection/${Math.floor(Number(parts[1]) / 4)}`;
   if (path === "regional-geometry/trees.pack") return path;
-  if (parts[0] === "regional-geometry" || (parts[0] === "5" && path.endsWith(".bundle")))
+  if (parts[0] === "regional-geometry" || parts[0] === "5")
     return `${parts[0]}/${Math.floor(Number(parts[1]) / 4)}`;
   if (parts[0] === "network-tracks") return `${parts[0]}/${parts[1]}`;
   if (path.endsWith(".bundle")) return `${parts.slice(0, -1).join("/")}/models.bundle`;

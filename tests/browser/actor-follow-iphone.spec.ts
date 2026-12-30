@@ -1,5 +1,6 @@
 import { devices, expect, test } from "@playwright/test";
 import { readRoadAssets, witness } from "../road-assets";
+import { tapAldiDriver } from "./neighbourhood-helpers";
 
 const { viewport, deviceScaleFactor, isMobile, hasTouch, userAgent } = devices["iPhone 13"];
 test.use({
@@ -88,7 +89,10 @@ test("dismissing a pending follow preserves the next zoom input", async ({ page 
   await page.clock.pauseAt(new Date(0));
   await page.goto("/?view=7181,4126,5");
   // Hold the frame that would start the follow camera, as during a Leaflet zoom.
-  await page.locator('[data-route="aldi-driver"]').tap();
+  const driver = page.locator('[data-route="aldi-driver"]');
+  await expect(driver).toBeInViewport();
+  await tapAldiDriver(driver);
+  await expect(page.getByRole("button", { name: "Szenentitel schließen" })).toBeVisible();
   await page.getByRole("button", { name: "Verkleinern", exact: true }).tap();
   await page.getByRole("button", { name: "Szenentitel schließen" }).tap();
   await page.clock.runFor(450);

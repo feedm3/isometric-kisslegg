@@ -38,15 +38,20 @@ export function packMembers(parts) {
   return Buffer.concat([header, ...parts.filter(Boolean)]);
 }
 
-// A zoom-six bitmap fills four grid squares. A phone is less likely to need
-// both halves of a pair there. Keep its extra download below six KiB.
+// Cap the cost of the unused neighbour on either edge of a viewport.
+// A zoom-six bitmap fills four grid squares and needs the tightest cap.
+function neighbourLimit(tile) {
+  if (tile.startsWith("5/")) return 14.5 * 1024;
+  return /^(region\/3|inspection-region\/5)\//.test(tile) ? 10240 : 6144;
+}
+
 export function selectPairs(tiles, size) {
   const masks = {};
   for (const tile of tiles) {
     const pair = surveyPair(tile);
     if (!pair || pair.slot !== 0) continue;
     const next = tile.replace(/-?\d+\.webp$/, (y) => `${Number.parseInt(y, 10) + 1}.webp`);
-    const limit = /^(region\/3|inspection-region\/5)\//.test(tile) ? 10240 : 6144;
+    const limit = neighbourLimit(tile);
     if (tiles.has(next) && size(tile) <= limit && size(next) <= limit) {
       const columns = (masks[pair.key] ??= {});
       columns[pair.column] = (columns[pair.column] ?? 0) | pair.bit;

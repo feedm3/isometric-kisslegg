@@ -3,15 +3,42 @@
 import unittest
 
 import numpy as np
+import tennis_club
+from civic_models import Model
 from club_games import CANOPY, FELT
 from raster import SCALE
 from scipy.ndimage import binary_fill_holes, distance_transform_edt
+from shapely import LineString, Point, union_all
 from test_encounter_art import LOOPS, frames, painted, sheet_frames
 from test_realschule import patch, pixels
 from venue_survey import SPAN, cell, elevation
 
 
 class Clubs(unittest.TestCase):
+    def test_tennis_south_path_ends_under_the_lower_roof(self):
+        # Follow the DOP20 walk from parking to cover, clear of the east lawn.
+        paths = union_all(
+            [area for kind, area in tennis_club.surfaces() if kind == "club-path"]
+        )
+        walk = LineString([(-559.6, 601.5), (-558.4, 609.2), (-558.2, 613)])
+        self.assertTrue(paths.contains(walk))
+        self.assertFalse(paths.contains(Point(-551.5, 612.5)))
+
+        # nDOM1 measures the smaller roof above the path. Do not infer a
+        # particular flight of steps or upper doorway behind its leading edge.
+        building = Model(tennis_club.ORIGIN, tennis_club.ANGLE)
+        tennis_club.clubhouse(building)
+        cover = []
+        for points, *_ in building.faces:
+            x, y, z = ((points - building.origin) @ building.axes.T).T
+            if y.mean() < -5 and x.mean() < 0 and np.ptp(x) > 1:
+                self.assertGreater(z.min(), 4.5)
+                cover.extend(x)
+            if y.mean() < -4.08 and x.mean() < -0.5 and z.max() > 5:
+                self.assertFalse(2.8 < z.min() < 3.4)
+        self.assertGreater(len(cover), 0)
+        self.assertAlmostEqual(np.ptp(cover), 5.8, delta=0.5)
+
     def test_backstops_reach_the_rendered_ground_along_the_forest_edge(self):
         bases = []
         for points, _, tint, *_ in cell(-2, 1)[0]:

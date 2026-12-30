@@ -48,6 +48,7 @@ COLORS = {
     "sidewalk": "#e2dac7",
     "track-grass": "#a6b377",
     "track-wheel": "#c8b692",
+    "field-wheel": "#b29b75",
     "earth": "#c5ac83",
     "path": "#d6c6a5",
     "gravel": "#d4c8b2",
@@ -69,6 +70,8 @@ COLORS = {
     "ring-line": "#eeeae0",
 }
 ORDER = list(COLORS)
+STONE_FINISHES = {"compacted", "fine_gravel", "gravel", "pebblestone"}
+GROUND_FINISHES = {"grass", "dirt", "earth", "ground", "unpaved"}
 
 
 def trail_material(tags):
@@ -78,13 +81,13 @@ def trail_material(tags):
         return "sealed"
     if finish in {"paving_stones", "sett", "cobblestone"}:
         return "sidewalk"
-    if finish in {"compacted", "fine_gravel", "gravel", "pebblestone"}:
+    if finish in STONE_FINISHES:
         return "gravel"
     if finish in {"wood", "wooden"}:
         return "planks"
     if finish == "sand":
         return "path"
-    if finish in {"grass", "dirt", "earth", "ground", "unpaved"}:
+    if finish in GROUND_FINISHES:
         return "track-grass" if tags["highway"] == "track" else "earth"
     grade = tags.get("tracktype")
     if grade == "grade1":
@@ -193,6 +196,90 @@ def ribbon_axes(points):
     return p, length, normal, miter
 
 
+def field_candidate(tags, surface):
+    # Preserve the ordinary fallback for ambiguous or unfamiliar surfaces.
+    finish = tags.get("surface")
+    return (
+        tags.get("highway") == "track"
+        and surface in {"gravel", "track-grass"}
+        and (finish is None or finish in STONE_FINISHES or finish in GROUND_FINISHES)
+        and not sidewalk_sides(tags)
+        and all(tags.get(k, "no") == "no" for k in ("bridge", "tunnel", "ford", "area"))
+    )
+
+
+def field_track(p, arc, miter, half, surface, sections, bends):
+    """Keep two continuous wheel paths. Reveal the field only along the surveyed runs."""
+    # A three-metre transition follows the existing joined edges, including
+    # where a change of finish falls between two OSM vertices.
+    knots = []
+    for a, b in sections:
+        if a > 0:
+            knots.extend(((a, 0), (a + 3, 1)))
+        else:
+            knots.append((a, 1))
+        if b < arc[-1]:
+            knots.extend(((b - 3, 1), (b, 0)))
+        else:
+            knots.append((b, 1))
+    stops, values = np.asarray(knots).T
+    gaps = np.r_[0, sections.ravel(), arc[-1]].reshape(-1, 2)
+    shoulders = []
+    for start, end in gaps:
+        if end - start > 6:
+            if start > 0:
+                shoulders.append(start + 3)
+            if end < arc[-1]:
+                shoulders.append(end - 3)
+    stations = np.unique(np.r_[arc, stops, bends, shoulders])
+    exposed = np.interp(stations, stops, values)[:, None]
+
+    def at(xy):
+        return np.column_stack([np.interp(stations, arc, col) for col in xy.T])
+
+    axis, joins = at(p), at(miter)
+
+    def strip(a, b, part=slice(None)):
+        return np.vstack(((axis + a * joins)[part], (axis + b * joins)[part][::-1]))
+
+    if surface == "gravel":
+        # A small overlap prevents an antialias seam in full-width gravel.
+        inner = -0.10 * (1 - exposed) + 0.53 * exposed
+        outer = half * (1 - exposed) + 0.97 * exposed
+    else:
+        inner, outer = 0.46 + 0.10 * exposed, 1.04 - 0.10 * exposed
+
+    def ruts(tone, part=slice(None)):
+        yield tone, strip(-outer, -inner, part)
+        yield tone, strip(inner, outer, part)
+
+    # Keep the original bed at junctions, yards and woods. Taper the grey
+    # edge into the full-width surface before the wheel tracks separate.
+    for start, end in gaps:
+        if end > start:
+            part = (stations >= start) & (stations <= end)
+            edge = np.full((len(stations), 1), half + 0.20)
+            if start > 0:
+                edge[stations == start] = half
+            if end < arc[-1]:
+                edge[stations == end] = half
+            if np.any(edge[part] > half):
+                yield "curb", strip(-edge, edge, part)
+            if surface == "track-grass":
+                # The last bit of compacted grass recedes between the ruts.
+                # The two tones meet over this taper to avoid a hairline.
+                transition = (stations >= start - 3) & (stations <= end + 3)
+                width = half * (1 - 0.96 * exposed)
+                yield "track-grass", strip(-width, width, transition)
+                yield from ruts("track-wheel", transition)
+
+    if surface == "gravel":
+        yield from ruts("gravel")
+    else:
+        for start, end in sections:
+            yield from ruts("field-wheel", (stations >= start) & (stations <= end))
+
+
 def surfaces(tags, points):
     """Joined strips retain surveyed bends. OSM left/right follows the way direction."""
     axes = ribbon_axes(points)
@@ -225,6 +312,14 @@ def surfaces(tags, points):
         surface = "arterial"
     else:
         surface = "local"
+    if field_candidate(tags, surface):
+        from track_survey import sections
+
+        arc = np.r_[0, np.cumsum(length)]
+        survey = sections(tags, p, arc[-1])
+        if survey is not None:
+            yield from field_track(p, arc, miter, half, surface, *survey)
+            return
     yield "curb", strip(-half - 0.20, half + 0.20)
     for side in sidewalk_sides(tags):
         sign = 1 if side == "left" else -1

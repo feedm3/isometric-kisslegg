@@ -39,11 +39,17 @@ and [regeneration](rendering.md).
   outlines checked against DOP20. The thirteen sites include eight sand
   arenas, a training surface, an outdoor loop, one tennis court and two
   beach courts. Dedicated school and football artwork stays separate.
-  The parking stripes follow observed rows and the existing parking
-  layout at Zaisenhofen. At Feneberg six concrete rows use the shopping
+  The [Zaisenhofen yards](ground-checks.md) retain observed bay ends
+  and wide, unmarked loading areas. The number of parked cars alone
+  tells us little about the paint. At Feneberg six concrete rows use the shopping
   scene's 2.85 m spacing. The scene supplies their stripes, including
-  the bays that visitors enter during the loop. Slab bands and joints
-  follow large paved yards.
+  the bays that visitors enter during the loop. Keep paved yards continuous
+  under the existing grade and shadows. Reserve joints for identified
+  concrete surfaces such as the fire-station apron and farm storage lanes.
+* The [street details](side-streets.md) follow turning heads and planted
+  islands. Farther out, paired [wheel paths](field-tracks.md) leave existing
+  field colours visible. Eleven [farm basins](farm-basins.md) retain their
+  surveyed outlines with lower rims and recessed or covered centres.
 * The [roof field register](../data/roof-inlays.json) covers 242 faces of
   213 buildings, outside the two earlier array catalogues. Each entry
   records the LoD2 identifier, roof index, EPSG:25832 crop bounds and

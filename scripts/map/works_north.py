@@ -21,20 +21,10 @@ def main_hall(m):
     m.south(0, -0.12, 11.74, 25.96, 0.64, SLATE)
     m.south(0, -0.15, 11.58, 25.96, 0.16, RED)
     m.south(0, -0.11, 0.08, 25.96, 0.94, ZINC)
-    m.sign("RINNINGER", 2.92, -0.19, 8.53, 20.12, 2.09, "3d4c50")
-    for x in (4.39, 15.18):
-        m.shutter(x, -0.17, 6.43, 6.12, RED, sill=0.11)
-        # The drive falls away by about 0.7 m below the south doors.
-        m.face(
-            [
-                (x - 0.21, -6.68, -0.56),
-                (x + 6.64, -6.68, -0.56),
-                (x + 6.64, -0.15, 0.12),
-                (x - 0.21, -0.15, 0.12),
-            ],
-            "bcbeb6",
-        )
-        m.block(x - 0.38, -1.32, 6.59, 7.19, 1.28, 0.21, SLATE, FRAME, SHADE)
+    # The yard and stock are surveyed. No wall openings can be located
+    # from Stolzenseeweg or the aerial image, so keep the plinth intact.
+    for x in (0.57, 8.95, 17.33):
+        m.ribbon(x, -0.18, 7.2, 7.94, 2.64, 4)
     for y, length, top in ((0, 49.73, 12.38), (49.73, 43.68, 12.02)):
         m.west(-0.15, y, 0.04, length, top - 0.04, SHADE)
         m.west(-0.2, y, top - 0.61, length, 0.61, SLATE)
@@ -60,8 +50,6 @@ def main_hall(m):
             x = left + i * width
             m.south(x, 49.53, 0.23, 0.26, height - 0.86, SHADE)
             m.ribbon(x + 0.39, 49.56, 7.32, width - 0.53, 2.09, 4)
-    for x in (33.64, 56, 79.32, 95, 149.87, 181.36):
-        m.shutter(x, 49.46, 5.86, 5.82, SLATE, sill=0.64)
 
 
 def casting_bay(m):
@@ -77,10 +65,6 @@ def casting_bay(m):
             m.faces.append(field)
     m.south(108.76, 35.42, 7.57, 39.05, 0.57, SLATE)
     m.south(108.76, 35.39, 7.35, 39.05, 0.22, RED)
-    for x in (110.44, 140.4):
-        m.shutter(x, 35.37, 5.49, 5.76, RED, sill=0.58)
-    m.south(120.54, 35.34, 3.64, 15.36, 3.03, SLATE)
-    m.sign("WERK 3", 121.61, 35.27, 4.22, 13.18, 1.87, CREAM)
     m.ribbon(120.54, 35.37, 1.31, 15.36, 1.73, 9)
 
 

@@ -16,6 +16,14 @@ export const framedEncounters = [
 export const residents = "canvas.neighbourhood-resident";
 export const car = (id: string) => `canvas.resident-drive[data-route="${id}"]`;
 
+// At the start of the loop the driver's ground anchor is between the feet.
+// Aim at the torso so the tap selects immediately, before the next frame.
+export async function tapAldiDriver(driver: Locator) {
+  const box = await driver.boundingBox();
+  if (!box) throw Error("Missing ALDI driver");
+  await driver.tap({ position: { x: box.width / 2, y: box.height * 0.3 } });
+}
+
 export async function painted(actors: Locator) {
   return actors.evaluateAll((nodes) => {
     const viewport = document.querySelector(".map-canvas")?.getBoundingClientRect();

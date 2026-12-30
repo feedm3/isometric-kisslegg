@@ -10,7 +10,7 @@ credits and reuse terms below apply.
 | Building geometry | LGL Baden-Württemberg, LoD2 CityGML, 41 survey tiles listed in `data/region-survey.json`, including town tile 32/565/5292. Roof and wall surfaces are triangulated, styled and projected. | Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (verändert). [LGL product](https://www.lgl-bw.de/Produkte/3D-Produkte/3D-Gebaeudemodelle/LoD2/) · [Licence](https://www.govdata.de/dl-de/by-2-0) |
 | [Parish church](docs/parish-church.md) | The LoD2 walls, roof, DGM1, nDOM1 and DOP20 locate the new tower cap, porch, chapel and terrace. OpenStreetMap provides the course of the Kirchweg steps. The Gemeinde Kißlegg, Montaregio and the regional tourism directory provide exterior views. The clock, cross, windows, shutters, sundial, dormers, handrails and finishes are original drawings. | © OpenStreetMap contributors, ODbL 1.0 · Datenquelle: LGL-BW, www.lgl-bw.de, dl-de/by-2-0 (verändert) · original illustration CC BY 4.0. Photographs stay with their publishers. |
 | [St. Anna](docs/parish-church.md#st-anna) | LGL LoD2, DGM1, nDOM1 and DOP20 locate the chapel, second hall, walls and planting. The municipal cemetery site, Oberschwaben Tourismus and the cited Wikimedia Commons views helped identify the buildings and architectural features. All finishes and garden details are original illustrations. | © OpenStreetMap contributors, ODbL 1.0 · Datenquelle: LGL-BW, www.lgl-bw.de, dl-de/by-2-0 (verändert) · original illustration CC BY 4.0. No photographs are redistributed. |
-| [Inns and cafés](docs/inn-details.md) and [workshops and factories](docs/industry-details.md) | LGL LoD2, DGM1, nDOM1 and DOP20 inform building dimensions, roof outlines, additions and courtyards. The credited OSM extracts locate roads, drives and gardens. See the linked notes for each site, operator and visual reference. The façades, signs, furniture, vehicles, materials and equipment are drawn for the atlas. | © OpenStreetMap contributors, ODbL 1.0 · Datenquelle: LGL-BW, www.lgl-bw.de, dl-de/by-2-0 (verändert) · original illustration CC BY 4.0. No third-party photos or logos are bundled. |
+| [Inns and cafés](docs/inn-details.md) and [workshops and factories](docs/industry-details.md) | LGL LoD2, DGM1, nDOM1 and DOP20 inform building dimensions, roof outlines, additions and courtyards. The pinned OSM extract locates roads, drives, gardens and the six service points on [way 351949969](https://www.openstreetmap.org/way/351949969). The linked site records identify the operator photographs, plans and public references used to assign entrances and the projecting figure at the Ochsen. Openings, furniture, vehicles and finishes are drawn for the atlas. | © OpenStreetMap contributors, ODbL 1.0 · Datenquelle: LGL-BW, www.lgl-bw.de, dl-de/by-2-0 (verändert) · original illustration CC BY 4.0. No third-party photos or logos are bundled. |
 | Bridges | OpenStreetMap ways and LGL DGM elevations locate the illustrated decks and connect them to the approaches. Overlapping LoD2 bridge slabs are replaced in the drawing. Railings, abutments, plank spacing and colours are illustrative. | © OpenStreetMap contributors, ODbL 1.0. Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (verändert). [OSM copyright](https://www.openstreetmap.org/copyright) · [LGL licence](https://www.govdata.de/dl-de/by-2-0) |
 | Roof colours and rooftop details | LGL DOP20 colour orthophotos, accessed 2026-12-02 and sampled at 0.5 m across the illustrated extent. Illustrated tones represent LoD2 and supplementary roof faces. Adjacent slopes are compared under estimated local source illumination to distinguish shade from material changes. Narrow unsampled borders can inherit a consistent nearby roof tone. The three school roof strips were checked against native 20 cm imagery. Selected rectangular contrasts are generalised to four corners. | Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (verändert). [LGL orthophotos](https://www.lgl-bw.de/Produkte/Geodatendienste/Luftbildprodukte/) · [Licence](https://www.govdata.de/dl-de/by-2-0) |
 | [Fresh asphalt on Herrenstraße](docs/rendering.md#fresh-asphalt-on-herrenstraße) | Local OSM centreline and LGL DGM1 locate this fictional street scene. The asphalt, vehicles and workers are original illustrations. They describe no actual operator, infrastructure or household. | © OpenStreetMap contributors, ODbL 1.0 · Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (verändert) · original illustration CC BY 4.0. |
@@ -32,7 +32,7 @@ credits and reuse terms below apply.
 | Local discoveries | The Gemeinde documents Kino Weiland, the Käseküche and the Rochus custom. The municipality and Allgäu tourism describe the Mariensäule and the Schaupunkt. The catalogue links each story and, where applicable, the coordinate reference. | Original summaries. [Kino Weiland](https://www.kisslegg.de/buerger/freizeit-kultur/kunst-kultur/kleine-kinoreihe) · [Mariensäule](https://www.outdooractive.com/de/poi/allgaeu/mariensaeule-vor-dem-rathaus-in-kisslegg/49995415/) · [Schaupunkt](https://www.outdooractive.com/en/poi/allgaeu/schaupunkt-zeller-see-am-trilogie-rundgang-kisslegg/7200135/) |
 | Place descriptions | Original short descriptions informed by the Gemeinde Kißlegg. Each place links to its municipal source in the guide. | The municipality's photographs and page text are hosted by the municipality. |
 | Primary school courtyard | The paved courtyard, safety surface, canopy edges and rooftop solar arrays follow the LGL DOP20. The entrance roof heights and a setback in the upper floors were checked against nDOM1. The cream classroom wing, ringed rope tower, painted circles, benches and small trees are illustrated from the [school’s October 2024 reopening photographs](https://www.gwrs-kisslegg.de/schoene-einweihung-des-neu-sanierten-schulhofs-an-der-grundschule-kisslegg/). Dimensions and the figures at play are illustrative. | Same LGL attribution. Original scene artwork is CC BY 4.0. Photographs stay with the school. |
-| Realschule and school sports ground | The LGL DOP20 colour image at 20 cm per pixel, checked 2026-12-17, locates the roof arrays, field lines, runways, red surfaces and sand. [Image bounds and checksum](docs/rendering.md#realschule-and-school-sports-ground). LoD2 supplies roof planes and wall edges. OSM identifies pitch surfaces. The school documents its [sports facilities](https://rs-kisslegg.de/faecher/) and [summer tournament](https://rs-kisslegg.de/spannung-und-teamgeist-das-smv-sommerturnier-2024/). The window bands, court markings, equipment, people and events are illustrations. No photographs are distributed. | Datenquelle: LGL-BW, www.lgl-bw.de, dl-de/by-2-0 (verändert) · © OpenStreetMap contributors, ODbL 1.0 · Original artwork CC BY 4.0 · [DOP20 service](https://owsproxy.lgl-bw.de/owsproxy/ows/WMS_LGL-BW_ATKIS_DOP_20_C?SERVICE=WMS&REQUEST=GetCapabilities) |
+| Realschule and school sports ground | The LGL DOP20 colour image at 20 cm per pixel, checked 2026-12-17, locates the roof arrays, field lines, runways, red surfaces and sand. [Image bounds and checksum](docs/rendering.md#realschule-and-school-sports-ground). LoD2 supplies roof planes and wall edges. OSM identifies pitch surfaces. The [school's aerial photograph](https://rs-kisslegg.de/wp-content/uploads/2025/12/Drohne-scaled.webp) shows the deck and external stairs on the west end of the south wing. The school documents its [sports facilities](https://rs-kisslegg.de/faecher/) and [summer tournament](https://rs-kisslegg.de/spannung-und-teamgeist-das-smv-sommerturnier-2024/). The window bands, court markings, equipment, people and events are illustrations. No photographs are distributed. | Datenquelle: LGL-BW, www.lgl-bw.de, dl-de/by-2-0 (verändert) · © OpenStreetMap contributors, ODbL 1.0 · Original artwork CC BY 4.0 · [DOP20 service](https://owsproxy.lgl-bw.de/owsproxy/ows/WMS_LGL-BW_ATKIS_DOP_20_C?SERVICE=WMS&REQUEST=GetCapabilities) |
 | Albert-Schweitzer-Schule | The [school](https://www.ass-kisslegg.schule/unsere-einrichtung.html) identifies the site at Gebrazhofer Straße 29. Its [entrance photo](https://www.ass-kisslegg.schule/unsere-einrichtung/schule/leitung.html) informs the pale fascia, name and red frames. DOP20 and LoD2 supply the roof layout, skylight positions, garden and footprint. [Reference and interpretation](docs/rendering.md#albert-schweitzer-schule). No photographs are distributed. | Datenquelle: LGL-BW, www.lgl-bw.de, dl-de/by-2-0 (verändert) · Original artwork CC BY 4.0 · [DOP20 service](https://owsproxy.lgl-bw.de/owsproxy/ows/WMS_LGL-BW_ATKIS_DOP_20_C?SERVICE=WMS&REQUEST=GetCapabilities) |
 | Moor mist | Original procedural artwork derived from the credited LGL terrain and buildings, OSM water and settlement data and projected traffic paths. The older OpenAI ImageGen studies in `data/cloud-*.webp` are retained as source history. | Isometric Kißlegg contributors · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · map data credits as above |
 | Fonts and icons | DM Sans and DM Serif Text, served locally through Fontsource. Lucide icons. Leaflet map interactions. | [Font licences](https://openfontlicense.org/) · [Lucide licence](https://lucide.dev/license) · [Leaflet licence](https://github.com/Leaflet/Leaflet/blob/main/LICENSE) |
@@ -98,7 +98,7 @@ The meshes use the published length, wingspan and height of each type. The DG 30
 
 The Kißlegg works supplies ready-mixed concrete and precast elements. Rinninger’s product range includes reinforced pipes and shaft systems. The operator dates its nearly 40 m central mixing tower to 2014. The aggregate bin, bucket elevator, six binder silos and loading bay were illustrated from the operator's works photograph and the equipment manufacturer's account of delivery to truck mixers and the bucket conveyor. LGL DOP20, nDOM1 and LoD2 locate the tower at the west end of its production hall and the two yard accesses on Stolzenseeweg. The stock layout, workers' rounds and vehicle movements are illustrative. [Rinninger company history and works photograph](https://www.rinninger.de/unternehmen/) · [Liebherr Betomat IV-515 at Rinninger](https://www.liebherr.com/de-de/n/hans-rinninger-sohn-gmbh-co-kg-nimmt-neuen-liebherr-mischturm-zur-betonwaren-herstellung-in-betrieb-23144-3704916)
 
-The street-facing administration building follows LGL LoD2 building 889764393. The wood-clad entrance, glazing, blind bands, white portal and roof sign are illustrated from a user-supplied photograph. Façade dimensions and lettering are approximate.
+The street-facing administration building follows LGL LoD2 building 889764393. The wood cladding, glazing, blind bands, white portal and roof sign are illustrated from a user-supplied photograph. [Rinninger's office and tower photographs](docs/venue-research.md#entrances-and-lettering) distinguish the red lettering above the office from the single dark name curving around the mixing tower. Dimensions and letterforms are approximate.
 
 ### Gartenstraße and the eastern solar park
 
@@ -125,10 +125,33 @@ occupancy and module divisions are illustrative. The skateboarder and
 terrier are original fiction. No aerial photographs are distributed.
 © OpenStreetMap contributors · Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0
 
+### Service yards, side streets and farm sites
+
+The [yard outlines and ground paint](docs/ground-checks.md), [freight and
+containers](docs/zaisenhofen-yards.md), [turning heads and islands](docs/side-streets.md),
+[field tracks](docs/field-tracks.md), [roof and tree boundaries](docs/roof-trees.md)
+and [round farm structures](docs/farm-basins.md)
+use LGL DOP20 colour and colour-infrared surveys, DGM1, nDOM1, LoD2
+and ALKIS building outlines. The dated OpenStreetMap extract identifies
+roads, junctions, the helipad and site boundaries. The OSM-derived way
+selections and positions in `data/zaisenhofen-ground.json`,
+`data/side-streets.json` and `data/field-tracks.json` are available under
+[ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+Datenquelle: LGL-BW (2026), www.lgl-bw.de,
+[dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0) (verändert).
+
+Apple Maps and Google Maps satellite views served as visual checks.
+The linked operators' photographs show types of equipment. Vehicle
+details, supports, cargo and finishes are original illustrations under
+CC BY 4.0. No commercial imagery or photographs are distributed.
+
 ### Supermarket forecourts
 
 The store names and services were checked on the branch pages on 2 December 2026.
-Feneberg lists a bakery and rapid charging. The Siemensstraße branch is ALDI SÜD.
+Feneberg lists a bakery and rapid charging. The [forecourt photo and LGL DOP20](docs/venue-research.md#feneberg)
+locate the charging cabinet on the west row. The Federal Network Agency
+register identifies the installation. The Siemensstraße branch is ALDI SÜD.
 The 17 December 2026 revision follows the operator’s current address at Erlenweg 1.
 Local information identifies the vacant former market across Erlenweg and
 confirms Netto on the east side of the lot. The contributor’s aerial view
@@ -136,8 +159,11 @@ guides the new north and south buildings and their roof arrays. Local
 observations identify the EDEKA drinks market opposite Rossmann and the
 noise barrier at the Buchenweg end of the parking aisle. The drinks market
 uses LGL LoD2 buildings 2745398742 and 26209918. The LGL
-photograph shows construction. Heights, glazing and door locations are
-illustrative. [Feneberg](https://www.feneberg.de/maerkte-service/markt/feneberg-kisslegg/) · [Netto](https://www.netto-online.de/filialen/kisslegg/erlenweg-3/7949) · [ALDI SÜD](https://www.aldi-sued.de/filialen/l/kisslegg/siemensstrasse-5/bl91) · [EDEKA Hammer, Erlenweg 1](https://www.edeka.de/maerkte/035375/)
+photograph shows construction. The [operator's photographs and local
+reporting](docs/venue-research.md#entrances-and-lettering) establish the sides
+of the entrances, including EDEKA Hammer's bakery recess and the separate
+drinks market. Heights, glazing and offsets are estimates.
+[Feneberg](https://www.feneberg.de/maerkte-service/markt/feneberg-kisslegg/) · [Netto](https://www.netto-online.de/filialen/kisslegg/erlenweg-3/7949) · [ALDI SÜD](https://www.aldi-sued.de/filialen/l/kisslegg/siemensstrasse-5/bl91) · [EDEKA Hammer, Erlenweg 1](https://www.edeka.de/maerkte/035375/)
 
 The 14 December 2026 revision uses [local photographs of Netto and Feneberg](https://diebildschirmzeitung.de/kisslegg/grosser-zuspruch-bei-der-eroeffnung-der-neuen-rossmann-filiale-255516/)
 for the yellow entrance, shutters and four south window bays at Netto and
@@ -325,7 +351,13 @@ www.lgl-bw.de, [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0)
 ### Homes, gardens and fields
 
 The [façade painter](docs/facades.md) uses building functions and wall dimensions
-from the credited CityGML data. The [roof inserts](docs/roof-observations.md)
+from the credited CityGML data. At garages and agricultural service buildings
+the [gate register](data/gate-approaches.json) combines DGM1, LoD2, the
+ALKIS supplement, OSM parking areas and streets and the DOP20 and nDOM1 derivatives in the
+[hardstanding](data/hardstanding.json.gz) and [hedge](data/garden-borders.json.gz)
+surveys. A [gate inferred from an approach](docs/facades.md#entrances-and-signs)
+remains an illustration.
+The [roof inserts](docs/roof-observations.md)
 simplify contrasts on DOP20 imagery. The [low hedges](docs/garden-borders.md)
 combine DOP20 RGBI and nDOM1. Windows, doors, materials, individual leaves
 and roof fittings are original illustrations. The OSM and LGL credits above
@@ -477,14 +509,17 @@ Datenquelle: LGL-BW (2026), www.lgl-bw.de,
 © OpenStreetMap contributors, ODbL 1.0.
 
 The Rathaus uses [Andreas Praefcke's garden view](https://commons.wikimedia.org/wiki/File:J%C3%B6rg_Bach_Vielfalt_der_Kr%C3%A4fte_Ki%C3%9Flegg_01.jpg)
-as a reference. The [municipal building record](https://www.kisslegg.de/buerger/gemeindeinfo-wirtschaft/gemeindeentwicklung/aktueller-stand-buergerhaus-im-ehem-gasthaus-loewen)
+and the [Schlossstraße elevation](https://commons.wikimedia.org/wiki/File:Ki%C3%9Flegg_Rathaus_01.jpg)
+as references. The [municipal building record](https://www.kisslegg.de/buerger/gemeindeinfo-wirtschaft/gemeindeentwicklung/aktueller-stand-buergerhaus-im-ehem-gasthaus-loewen)
 and [south elevation](https://www.tag-der-staedtebaufoerderung.de/fileadmin/veranst_fotos_2026/2423/598/mid/B%C3%BCrgerhaus%20L%C3%B6wen.jpg)
 inform the planned exterior of the Bürgerhaus Löwen.
 [Hall photographs](https://www.sport-jugend-kultur.de/projekte/steckbrief/kisslegg/mehrzweckhalle),
 the [Musikverein renovation gallery](https://www.mv-kisslegg.de/vereinsheim/)
 and [Musikball report](https://www.mv-kisslegg.de/musikball/) document the
 two music venues and the indoor ski-jumping sketch.
-[SG Kißlegg](https://sg-kisslegg-de.jimdofree.com/der-verein/sportheim-sgk/),
+The [clubhouse view](https://www.mv-kisslegg.de/%C3%BCber-uns/unser-vereinsheim/)
+shows the uphill entrance. [SG Kißlegg](https://sg-kisslegg-de.jimdofree.com/der-verein/sportheim-sgk/),
+its [site plan, p. 9](https://s85d7e8200dccb09d.jimcontent.com/download/version/1650398289/module/14460840923/name/2020_09%20HYGIENEKONZEPT%20SGK%20September%202020.pdf#page=9),
 [stadium photographs](https://www.europlan-online.de/krumbach-stadion/stadion-13123.html)
 and [TC Kißlegg](https://tc-kisslegg.jimdofree.com/unser-verein/) informed
 the clubhouses and playing surfaces. All six outdoor sketches and all

@@ -5,14 +5,11 @@ from functools import cache
 from itertools import pairwise
 
 from inn_fronts import (
-    BRASS,
     CREAM,
     GLASS,
     IRON,
     casement,
-    door,
     flowers,
-    oval,
     parasol,
     table,
     together,
@@ -106,24 +103,14 @@ def sontags():
     street.south(0, -0.04, 1.65, 10.76, 1.31, "c0ae97")
     for x in (1.65, 4.14, 6.62, 9.11):
         casement(street, x, 6.37, 1.22, 1.73, shutters=SAGE)
-    for x in (1.68, 4.21, 6.75):
+    for x in (1.68, 4.21, 6.75, 9.14):
         casement(street, x, 3.18, 1.78, 2.0, frame=SAGE)
-    door(street, 9.14, 2.23, 1.78, 2.46)
-    street.block(7.86, -0.89, 4.86, 2.56, 0.9, 0.17, SAGE, SAGE, VERDIGRIS)
     corner = wall((-30.34, 381.23), (-29.55, 376.58), BASE)
     corner.south(0, -0.02, 1.61, 4.72, 5.15, LIME)
     for x in (1.22, 3.53):
         casement(corner, x, 2.92, 1.84, 2.06, frame=SAGE)
-    # A plate, fork and knife facing the street.
-    corner.south(1.13, -0.07, 5.19, 2.52, 1.48, SAGE)
-    for i, colour in enumerate((CREAM, VERDIGRIS, CREAM)):
-        radius = 0.56 - 0.11 * i
-        oval(corner, 2.39, 5.93, radius, radius, 0.11 + 0.03 * i, colour)
-    for x in (1.57, 3.13):
-        corner.south(x, -0.12, 5.42, 0.095, 0.98, BRASS)
-    for x in (1.49, 1.65):
-        corner.south(x, -0.12, 6.16, 0.08, 0.26, BRASS)
-    corner.south(3.21, -0.12, 5.92, 0.09, 0.48, BRASS)
+    for x in (1.22, 3.53):
+        casement(corner, x, 5.51, 1.32, 1.18, frame=SAGE)
     return together(m, street, corner)
 
 
@@ -148,16 +135,4 @@ def schlossgarten():
                 )
         if x != 1.03:
             parasol(m, x, 3.86, 0, 1.57, ("fff1d2", "d6b77c", "884c37"))
-    # A sagging line of cloth pennants marks the far edge of the pop-up garden.
-    for x in (-4.2, 6.26):
-        m.bar((x, 6.73, -0.34), (x, 6.73, 2.91), 0.056, "684935")
-    points = [
-        (-4.2 + 10.46 * i / 16, 6.69, 2.8 - 0.54 * math.sin(math.pi * i / 16))
-        for i in range(17)
-    ]
-    for i, (a, b) in enumerate(pairwise(points)):
-        m.bar(a, b, 0.025, IRON)
-        m.face(
-            [a, b, (a[0] + 0.33, 6.68, a[2] - 0.63)], ("b7523e", CREAM, "51879e")[i % 3]
-        )
     return m

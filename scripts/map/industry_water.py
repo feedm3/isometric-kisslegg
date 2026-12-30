@@ -106,8 +106,8 @@ def storage(m):
 
 
 def loading(m):
-    m.south(0, -0.09, -0.22, 97.98, 15.87, "dce4df")
-    m.south(98, 0.29, -0.22, 53.94, 15.72, "dce4df")
+    m.cladding(0, -0.09, -0.22, 97.98, 15.87, "dce4df")
+    m.cladding(98, 0.29, -0.22, 53.94, 15.72, "dce4df")
     for x, y, width in ((0, -0.14, 98), (98, 0.24, 53.94)):
         m.south(x, y, 14.31, width, 1.21, WATER)
         m.south(x, y, 13.89, width, 0.36, ICE)
@@ -118,29 +118,20 @@ def loading(m):
         y = -0.21 if x < 97 else 0.2
         m.ribbon(x, y, 10.27, 6.63, 2.05, 4)
         m.south(x - 0.59, y, 1.12, 0.19, 12.77, ZINC)
-    m.west(152.08, 0.53, -0.16, 137.33, 15.67, "b5c5c6")
+    m.cladding(152.08, 0.53, -0.16, 137.33, 15.67, "b5c5c6", west=True)
     m.west(152.14, 0.53, 14.31, 137.33, 1.21, DEEP)
     for i in range(16):
         y = 1.29 + 8.53 * i
         m.west(152.19, y, 10.27, 7.17, 2.05, FRAME)
         m.west(152.27, y + 0.16, 10.42, 6.85, 1.75, "628290")
-    # Dark dock seals and short horizontal windows on the lower level.
-    for i in range(6):
-        x = 46.49 + 7.57 * i
-        m.south(x, -0.25, 0, 4.87, 5.41, FRAME)
-        m.south(x + 0.6, -0.33, 0.65, 3.67, 4.02, "93a5ac")
-        m.south(x + 0.71, -0.4, 2.32, 3.42, 0.47, DEEP)
-        m.south(x + 0.46, -0.49, 0.54, 3.95, 0.25, "dfb95d")
-        m.south(x - 0.11, -0.39, 5.21, 5.1, 0.41, WATER)
-    for x in (3.3, 12.16):
-        m.shutter(x, -0.32, 5.82, 5.18, DEEP)
+    # DOP20 shows a short projecting cover at the west end, but the
+    # service way runs parallel to this wall and does not locate doors.
     m.block(0.18, -8.13, 5.81, 21.86, 8.21, 0.44, DEEP, WATER, "cbdbdb")
     for x in (0.62, 10.94, 21.38):
         m.block(x, -7.76, -0.23, 0.36, 0.36, 6.05, FRAME, ZINC, CREAM)
     m.ribbon(2.07, -0.19, 10.27, 18.53, 2.05, 10)
     m.ribbon(24, -0.19, 2.28, 19.3, 2.27, 10)
-    m.south(23.54, -0.18, 8.16, 20.25, 4.61, DEEP)
-    m.sign("KRUMBACH", 24.61, -0.26, 9.18, 18.15, 2.63, CREAM)
+    m.ribbon(24, -0.19, 10.27, 19.3, 2.05, 10)
 
 
 def crates(m):

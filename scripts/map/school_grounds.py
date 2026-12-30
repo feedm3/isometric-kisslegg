@@ -92,10 +92,53 @@ def surfaces():
     # Pavers below the covered walk and a curved planting island in the yard.
     area("#c9bfab", box(-25, -3.7, 25, 3.7), 828, 4.1)
     area("#54493e55", box(-15.9, -1.65, 15.9, 1.65), 835.9, 7.4)
-    area("#54493e44", box(-0.88, -3.95, 0.88, 3.95), 819.76, -18.4)
+    # Deck in front of the south wing, between the yard and the garden.
+    area("#c2b5a6", box(-6.3, 11, 0, 22.8), 820.98, -34.42)
     bed = Polygon([(795, -4), (810, -5), (803, -9), (797, -16), (794, -21)])
     marks.extend([("#d6ceb7", bed.buffer(0.5)), ("#91ae70", bed)])
     return marks
+
+
+def _west_end(quad, plane, east, north, up):
+    """South wing as seen from the pitches in the school's drone photograph."""
+    # The cladding follows the sloping eave for the full 29 m wall.
+    base = np.array([820.98, -34.42, 13.71]) - 0.15 * east
+    end = base + 28.95 * north
+    quad(
+        [base - 0.17 * up, end, end + 5.84 * up, base + 8.34 * up],
+        "9f8876",
+    )
+    seams = plane(base - 0.03 * east, north, up)
+    for z in np.arange(0.5, 8, 0.57):
+        seams(0, z, min(28.95, (8.25 - z) / 0.087), z + 0.05, "866f61")
+
+    # Dark glazing facing the deck, with no projecting entrance roof.
+    frames = plane(base - 0.05 * east, north, up)
+    frames(11, 0.22, 22.8, 3.24, "493f3b")
+    glass = plane(base - 0.08 * east, north, up)
+    for a in np.linspace(11.13, 20.78, 6):
+        glass(a, 0.34, a + 1.81, 3.12, "485761")
+    glass(8.35, 3.35, 10.77, 6.05, "404e57")
+
+    # The stair rises northwards to a small landing beside the glazing.
+    run, rise, count = 0.28, 0.18, 19
+    foot = base + 2.93 * north - 0.07 * up
+    tread = plane(foot, north, -east)
+    for i in range(count):
+        tread(i * run, 0, (i + 1) * run, 1.4, "babbb4", (i + 1) * rise)
+    length = run * count
+    landing = foot + length * north + rise * count * up
+    plane(landing, north, -east)(0, 0, 2.64, 1.4, "bfc2bd")
+    side = plane(landing - 1.4 * east, north, up)
+    side(0, -0.2, 2.64, 0, "686663")
+    side(0, 0.94, 2.64, 1, "c4c6c3")
+    side(2.58, 0, 2.64, 1, "a7aaa7")
+    plane(landing + 2.64 * north, -east, up)(0, 0.94, 1.4, 1, "c4c6c3")
+    rail = plane(foot - 1.4 * east, north + up * (rise / run), up)
+    rail(0, -0.2, length, 0.08, "77736d")
+    rail(0, 0.94, length, 1, "c4c6c3")
+    for n in np.linspace(0, length - 0.06, 4):
+        rail(n, 0, n + 0.06, 1, "a7aaa7")
 
 
 def details():
@@ -143,10 +186,10 @@ def details():
         for x in np.linspace(0, width, round(width / 2) + 1):
             panel(x, 0, x + 0.07, length, "8499ab", 0.05)
 
-    # Classroom windows, projecting sills and a glazed west entrance.
+    _west_end(quad, plane, east, north, up)
+    # Classroom windows and projecting sills.
     for origin, along, outward, bays in (
         ((820.98, -34.42, 13.71), east, -north, 18),
-        ((820.98, -34.42, 13.71), north, -east, 9),
         ((862.54, -19.06, 13.71), north, -east, 13),
     ):
         front = np.array(origin) + 0.15 * outward
@@ -158,9 +201,8 @@ def details():
             wall(0, base, bays * 3, base + 3.14, "e6ddc9")
             for i in range(bays):
                 a = i * 3
-                door = bays == 9 and i in (4, 5) and not row
-                bottom = base if door else base + 0.95
-                if not row and not door:
+                bottom = base + 0.95
+                if not row:
                     # The ground rises towards the north end of the east wing.
                     ends = (front + along * u for u in (a + 0.18, a + 2.82))
                     grade = max(elevation(*pixel(pt[:2])) for pt in ends)
@@ -170,7 +212,7 @@ def details():
                     bottom,
                     a + 2.82,
                     base + 2.72,
-                    "40616a" if door else "617b85",
+                    "617b85",
                 )
                 trim(a + 0.2, base + 2.2, a + 2.8, base + 2.69, "96b7bf")
                 trim(a + 1.38, bottom, a + 1.49, base + 2.72, "ede3c9")
@@ -185,9 +227,6 @@ def details():
             # Close off the generic third row of windows below the high eave.
             wall(0, 6.28, 54, 8.29, "ddd2b9")
             trim(0, 7.88, 54, 8.25, "9e795c")
-        if bays == 9:
-            plane(front + up * 3.2, along, outward)(11, 0, 19, 2.3, "497a79")
-            plane(front + outward * 2.3, along, up)(11, 2.93, 19, 3.2, "2c5656")
 
     # Hall arcade, clerestory and south-facing columns.
     front = np.array([819.24, 8.5, 13.95])

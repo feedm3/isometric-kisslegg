@@ -1,14 +1,16 @@
-import { afterEach, expect, test, vi } from "vitest";
+import { afterAll, afterEach, expect, test, vi } from "vitest";
 import { packMembers, prepareBundles, selectPairs } from "../scripts/map-bundles.mjs";
 import { bundleMember, bundlePart, deliveryGroup } from "../src/lib/map-bundle";
 import { bundledBytes, loadTile, unloadTile } from "../src/lib/map-bundle-loader";
 
 const checkRelease = vi.hoisted(() => vi.fn());
 vi.mock("../src/lib/map-release", () => ({ checkMapRelease: checkRelease }));
-vi.mock("../src/lib/map-asset", () => ({
-  isStaticExport: true,
-  fetchMapAsset: (path: string, init: RequestInit) => fetch(path, init),
-}));
+vi.hoisted(() => {
+  // The loader fixtures share the first two rows. Other rows have individual URLs.
+  vi.stubEnv("NEXT_PUBLIC_MAP_TILE_PAIRS", JSON.stringify({ "5/0": { "0": 1 } }));
+  vi.stubEnv("NEXT_PUBLIC_MAP_VERSIONS", JSON.stringify({ "5/0": "0123456789abcdef0123" }));
+});
+afterAll(() => vi.unstubAllEnvs());
 afterEach(() => vi.unstubAllGlobals());
 
 test("small terrain neighbours share a file across signed mask boundaries", () => {
@@ -45,6 +47,36 @@ test("a large or unreachable neighbour never rides along with an inspection imag
   expect(deliveryGroup("inspection/4/1.bundle")).not.toBe(deliveryGroup("inspection/12/0.webp"));
   expect(deliveryGroup("region/3/-1/0.webp")).not.toBe(deliveryGroup("region/3/0/0.webp"));
   expect(deliveryGroup("region/3/-1/0.webp")).not.toBe(deliveryGroup("region/2/-1/0.webp"));
+});
+
+test("town pairs limit the extra download in either direction and skip missing neighbours", () => {
+  const sizes = [14848, 14848, 14850, 3100, 4000, 16100, 1150];
+  const tiles = sizes.map((_, row) => `5/28/${row}.webp`);
+  const masks = selectPairs(new Set(tiles), (path: string) => sizes[tiles.indexOf(path)]);
+  expect(tiles.map((path) => bundleMember(path, masks)?.path)).toEqual([
+    "5/28/0.bundle",
+    "5/28/0.bundle",
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+  ]);
+});
+
+test("a new town single changes only its own strip version, including any pairs there", () => {
+  const small = ["5/28/14.webp", "5/28/15.webp"];
+  const other = ["5/32/14.webp", "5/32/15.webp"];
+  const large = ["5/30/22.webp", "5/30/23.webp"];
+  const before = prepareBundles(new Set([...small, ...other]), 4);
+  const after = prepareBundles(new Set([...small, ...other, ...large]), 4);
+  expect(small.every((name) => after.members.has(name))).toBe(true);
+  expect(large.some((name) => after.members.has(name))).toBe(false);
+  expect(deliveryGroup("5/28/7.bundle")).toBe("5/7");
+  expect(deliveryGroup(large[1])).toBe("5/7");
+  expect(after.versions["5/7"]).toMatch(/^[a-f0-9]{20}$/);
+  expect(after.versions["5/7"]).not.toEqual(before.versions["5/7"]);
+  expect(after.versions["5/8"]).toEqual(before.versions["5/8"]);
 });
 
 test("extending the rail grid changes only the cache key for that level", () => {
@@ -86,6 +118,28 @@ test("distant town strips and shared tree models have independent cache keys", (
 
 const response = () =>
   new Response(Uint8Array.from(packMembers([Buffer.from("north"), Buffer.from("south")])));
+
+test("large town tiles use the same immutable prefix as adjacent bundles", async () => {
+  const fetcher = vi.fn(async (path: string) =>
+    path.endsWith(".bundle") ? response() : new Response("large town tile"),
+  );
+  vi.stubGlobal("fetch", fetcher);
+  const tile = { dataset: {} } as HTMLImageElement;
+  loadTile(tile, "5/0/2.webp");
+  await vi.waitFor(() => expect(tile.src).toMatch(/^blob:/));
+  expect(await (await originalFetch(tile.src)).text()).toBe("large town tile");
+  expect(fetcher).toHaveBeenCalledWith(
+    "/_atlas/0123456789abcdef0123/map/5/0/2.webp",
+    expect.anything(),
+  );
+  await bundledBytes("5/0/1.webp");
+  expect(fetcher).toHaveBeenCalledWith(
+    "/_atlas/0123456789abcdef0123/map/5/0/0.bundle",
+    expect.anything(),
+  );
+  unloadTile(tile);
+  await expect(originalFetch(tile.src)).rejects.toThrow();
+});
 
 test("cancelling one tile keeps the shared download alive for the other", async () => {
   const request = Promise.withResolvers<Response>();

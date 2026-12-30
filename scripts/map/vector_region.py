@@ -3,6 +3,7 @@
 import argparse
 import gzip
 import json
+import zlib
 from math import ceil, floor
 
 import ground_marks
@@ -233,16 +234,39 @@ def tile_coords(bounds):
     )
 
 
-def write_geometry_manifest(paths):
-    # A small minority of cells have no trees. Know which before requesting
-    # the geometry, so a cold forest view can start both downloads together.
-    treeless = [
-        path.removesuffix(".pack")
-        for path in sorted(paths)
-        if path != "trees.pack"
-        and not json.loads(gzip.decompress((OUT / path).read_bytes()))[4]
-    ]
-    manifest = {"span": SPAN, "camera": [A, B, C, D, SCALE], "treeless": treeless}
+def published_cell(data):
+    """Choose the smaller single gzip member and collect the tree flag in one pass."""
+    raw = gzip.decompress(data)
+    pack = json.loads(raw)
+    fields = [json.dumps(field, separators=(",", ":")).encode() for field in pack]
+    fields[0] = b"[" + fields[0]
+    fields[-1] += b"]"
+    # Keep even whitespace and numeric spelling intact in an older cache.
+    if b",".join(fields) == raw:
+        # Give paths, light, meshes and elevations separate Huffman tables
+        # while retaining the DEFLATE history across their boundaries.
+        stream = zlib.compressobj(9, zlib.DEFLATED, 31, 7, zlib.Z_FILTERED)
+        candidate = bytearray()
+        for i, field in enumerate(fields):
+            if i in (2, 3, 5):
+                candidate.extend(stream.flush(zlib.Z_BLOCK))
+            candidate.extend(stream.compress(b"," + field if i else field))
+        candidate.extend(stream.flush())
+        if len(candidate) < len(data):
+            data = bytes(candidate)
+    # Both producers use a simple header with no optional fields. zlib
+    # records the host OS, whereas gzip.compress uses 255 (unspecified).
+    if data[9] != 255:
+        data = data[:9] + b"\xff" + data[10:]
+    return data, bool(pack[4])
+
+
+def write_geometry_manifest(treeless):
+    manifest = {
+        "span": SPAN,
+        "camera": [A, B, C, D, SCALE],
+        "treeless": sorted(treeless),
+    }
     (ROOT / "src/data/geometry.json").write_text(
         json.dumps(manifest, separators=(",", ":")) + "\n"
     )
@@ -263,7 +287,15 @@ def publish():
             f"Missing cached survey cell {missing}. Run vector_region.py to rebuild the regional geometry."
         )
 
+    treeless = []
+
     def write(path, data):
+        # Only the final cell includes inspection pruning and authored marks.
+        # Reuse its original gzip as the baseline even on a cache-only publish.
+        if path != "trees.pack":
+            data, has_trees = published_cell(data)
+            if not has_trees:
+                treeless.append(path.removesuffix(".pack"))
         target = OUT / path
         if not target.exists() or target.read_bytes() != data:
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -292,7 +324,7 @@ def publish():
             archived = ROOT / ".cache/retired-regional-geometry" / relative
             archived.parent.mkdir(parents=True, exist_ok=True)
             public.replace(archived)
-    write_geometry_manifest(wanted)
+    write_geometry_manifest(treeless)
     print(f"Published {len(wanted) - 1} regional geometry cells", flush=True)
 
 

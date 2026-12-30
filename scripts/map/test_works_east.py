@@ -15,6 +15,7 @@ from roof_observations import observed_meshes
 from shapely import MultiPoint, Point, Polygon, box, union_all
 from shapely.affinity import rotate, translate
 from sources import ROOT
+from test_industry_details import floor_panels
 from test_realschule import patch
 from venue_survey import elevation, foreground
 from works_east import automarket, coachworks, dome, stock
@@ -24,7 +25,7 @@ TERRAIN = ((565, 5290), (567, 5290))
 
 def paving(model):
     """Sample every level-3 pavement pixel before foreground objects hide it."""
-    paint = {"b8b6aa", "c1bfb5", "a49f91", "b3b2a5"}
+    paint = {"b8b6aa", "a49f91", "b3b2a5"}
     faces = [f for f in model.faces if bytes(map(int, f[2])).hex() in paint]
     x, y = project(*np.vstack([f[0] for f in faces]).T)
     left, top = math.floor(x.min()), math.floor(y.min())
@@ -53,6 +54,19 @@ def curb(way):
 
 
 class EasternWorks(unittest.TestCase):
+    def test_workshop_doors_face_the_north_yard_and_not_the_south_apron(self):
+        # The operator's open-day photograph looks into the north yard.
+        # The two vehicle bays lie on the surveyed return x = 22 m.
+        gates = floor_panels(coachworks(), 22, west=True)
+        self.assertAlmostEqual(gates.min(), 56.5, delta=0.8)
+        self.assertAlmostEqual(gates.max(), 62.5, delta=0.8)
+        self.assertEqual(len(floor_panels(coachworks())), 0)
+        self.assertEqual(len(floor_panels(automarket())), 0)
+        for zoom in (2, 3):
+            # The two former shutter positions are now light cladding.
+            for x, y in ((8358, 4508), (8382, 4502)):
+                self.assertGreater(patch(zoom, x, y).mean(), 185)
+
     def test_paving_clears_the_interpolated_ground_across_each_site(self):
         # A terrain test at the corners alone misses the crest in front of
         # the dealership. Require coverage as well as a low kerb height.

@@ -58,28 +58,20 @@ def window(m, x, z, width, height, *, west=False):
     pane(0.13, -0.12, -0.12, width + 0.24, 0.10, ZINC)
 
 
-def sign(m):
-    """Illustrated brass notes on a green plaque, distinct from the club crest."""
-    m.south(3.65, -0.04, 3.78, 1.94, 1.55, "b5a689")
-    m.south(3.68, -0.06, 3.84, 1.88, 1.48, "216050")
-    for x, z in ((4.11, 4.19), (4.92, 4.35)):
-        m.face(
-            [
-                (x + 0.24 * math.cos(a), -0.11, z + 0.17 * math.sin(a))
-                for a in (i * math.pi / 5 for i in range(10))
-            ],
-            "ffdc75",
-        )
-        m.south(x + 0.12, -0.1, z, 0.12, 0.76, "ffdc75")
-    m.face(
-        [
-            (4.23, -0.11, 4.78),
-            (5.16, -0.11, 4.94),
-            (5.16, -0.11, 5.13),
-            (4.23, -0.11, 4.97),
-        ],
-        "ffdc75",
-    )
+def east_steps(m):
+    """Single leaf, landing and six risers on the paved, uphill eave side."""
+    # The west lawn is almost two metres lower. The club photograph shows
+    # the small high window to the right of the door when looking west.
+    m.west(11.77, 3.72, 0, 7.27, 6.38, "dedbd1")
+    m.west(11.79, 5.43, 2.48, 1.12, 2.21, "ccc9bf")
+    m.west(11.81, 5.48, 2.48, 1.02, 2.16, "777c7d")
+    m.west(11.79, 7.93, 3.82, 1.87, 0.9, FRAME)
+    m.west(11.81, 8.02, 3.92, 1.69, 0.7, GLASS)
+    # Anchor every riser below grade to follow the sloping apron.
+    for i in range(6):
+        x = 11.77 if not i else 12.95 + (i - 1) * 0.32
+        run = 1.18 if not i else 0.32
+        m.block(x, 4.75, 1.25, run, 2.12, 1.23 - 0.16 * i, "929590", "888a87", "ccc9bf")
 
 
 def roof(m):
@@ -129,7 +121,7 @@ def garden(m):
             [(a, -4.54, l), (b, -4.54, r), (b, -3.86, r), (a, -3.86, l)],
             ("879848", "8fa453", "84984d")[i % 3],
         )
-    # Two boxes of geraniums flank the garden door.
+    # Two boxes beneath the south windows.
     for x in (0.94, 6.36):
         m.block(x, -0.36, 3.28, 1.82, 0.32, 0.25, "bd7950", "905337", "c27a4d")
         for i in range(5):
@@ -164,24 +156,12 @@ def hall():
     for x in (0.92, 6.34):
         window(m, x, 1.82, 1.85, 0.72)
         window(m, x, 3.65, 1.85, 1.48)
-    sign(m)
-    # Garden access and the edge of a sheltered entrance.
-    m.south(3.66, -0.04, 0.68, 1.92, 2.33, "786d5a")
-    m.south(3.76, -0.07, 0.76, 1.72, 2.16, "49665e")
-    for x in (3.86, 4.71):
-        m.south(x, -0.09, 1.63, 0.68, 1.18, "65868a")
-    m.south(4.59, -0.11, 0.77, 0.07, 2.18, FRAME)
-    m.south(4.71, -0.12, 1.49, 0.24, 0.07, FRAME)
+    east_steps(m)
+    # The survey recess is a sheltered return. The entrance on the upper
+    # drive does not repeat under this gable or beside the garden.
     for x in (9.1, 11.44):
         m.block(x, 0.21, 0.98, 0.24, 0.24, 5.36, "b7b3a5", "918d82", "b7b3a5")
     m.block(9, 0.18, 6.05, 2.77, 0.28, 0.32, "928a79", "9c9587", "bcb8b0")
-    m.south(9.62, 3.65, 1.58, 1.62, 2.26, "485f5f")
-    m.south(9.69, 3.61, 2.42, 1.47, 1.31, "6e8187")
-    # Continuous plinth fitted to the sloping apron.
-    for front, back, top in ((-0.92, 0, 0.99), (-1.23, -0.92, 0.83)):
-        m.south(3.42, front, 0.3, 2.4, top - 0.3, "87857d")
-        m.west(3.42, front, 0.3, back - front, top - 0.3, "96958b")
-        m.top(3.42, front, 5.82, back, top, "cec8bc")
     garden(m)
     roof(m)
     return m

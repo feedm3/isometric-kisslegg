@@ -88,7 +88,7 @@ test("the dice offer the pasture in time to see the train on both legs", () => {
 });
 
 test.each([
-  ["kreuzung", 45, 100],
+  ["kreuzung", 477, 186],
   ["zaisenhofen-verkehr", 30, 580],
 ] as const)("skip %s while the street is empty on a phone", (id, quiet, busy) => {
   const street = mapActivities(sceneBounds).filter((a) => a.id === id);

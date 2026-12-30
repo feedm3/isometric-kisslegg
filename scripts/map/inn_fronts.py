@@ -71,38 +71,50 @@ def casement(m, x, z, width, height, *, frame=CREAM, shutters=None):
                 m.south(start + 0.04, -0.09, z + dz, 0.36, 0.065, IRON)
 
 
-def door(m, x, z, width, height, frame=WOOD):
-    """Two glazed leaves with timber kick panels and paired brass pulls."""
+def doorway(m, x, z, width, height, frame):
+    """The stone sill projects outwards from the documented wall."""
     m.south(x - width / 2, -0.07, z, width, height, frame)
-    for start in (x - width / 2 + 0.1, x + 0.05):
-        m.south(start, -0.09, z + 0.56, width / 2 - 0.15, height - 0.67, GLASS)
-        m.south(start, -0.10, z + 0.62, width / 2 - 0.21, 0.96, "61747a")
-        m.south(start, -0.11, z + 0.13, width / 2 - 0.15, 0.32, "995b3b")
-    for dx in (-0.12, 0.05):
-        m.south(x + dx, -0.14, z + 0.91, 0.07, 0.35, BRASS)
     m.top(x - width / 2, -0.23, x + width / 2, 0, z + 0.02, STONE)
 
 
-def awning(m, x, width, z, reach, stripes, tones):
-    """Canvas panels, front valance and two return braces at the ends."""
-    l, r = x - width / 2, x + width / 2
-    for i in range(stripes):
-        a = l + i * width / stripes
-        b = l + (i + 1) * width / stripes
-        shade, edge = tones[i % len(tones)]
-        m.face(
-            [(a, -reach, z), (b, -reach, z), (b, 0, z + 0.55), (a, 0, z + 0.55)],
-            shade,
-            shadow=True,
+def door(m, x, z, width, height, frame=WOOD, *, glazed=False):
+    """A pair of glazed leaves, with or without timber kick panels."""
+    doorway(m, x, z, width, height, frame)
+    for start in (x - width / 2 + 0.1, x + 0.05):
+        sill = 0.1 if glazed else 0.56
+        m.south(start, -0.09, z + sill, width / 2 - 0.15, height - 0.11 - sill, GLASS)
+        m.south(start, -0.10, z + 0.62, width / 2 - 0.21, 0.96, "61747a")
+        if not glazed:
+            m.south(start, -0.11, z + 0.13, width / 2 - 0.15, 0.32, "995b3b")
+    for dx in (-0.12, 0.05):
+        m.south(x + dx, -0.14, z + 0.91, 0.07, 0.35, BRASS)
+
+
+def steps(m, x, z, width, count, rise=0.16, *, rails=True):
+    """Short exterior flight with the landing level with the door sill."""
+    half = width / 2
+    base = z - count * rise - 0.18
+    for i in range(count):
+        front = -0.58 - i * 0.32
+        height = z - i * rise
+        m.block(
+            x - half,
+            front,
+            base,
+            width,
+            0.58 if not i else 0.32,
+            height - base,
+            "887f72",
+            "a3998a",
+            "ded6c4",
         )
-        panel(
-            m,
-            [(a, z), (a, z - 0.16), ((a + b) / 2, z - 0.22), (b, z - 0.16), (b, z)],
-            reach,
-            edge,
-        )
-    for u in (l + 0.05, r - 0.05):
-        m.bar((u, 0, z - 0.27), (u, -reach, z), 0.036, IRON)
+    if not rails:
+        return
+    end = -0.41 - (count - 1) * 0.32
+    for u in (x - half + 0.07, x + half - 0.07):
+        for y, h in ((-0.41, z), (end, z - (count - 1) * rise)):
+            m.bar((u, y, h), (u, y, h + 0.92), 0.035, IRON)
+        m.bar((u, -0.41, z + 0.92), (u, end, z - (count - 1) * rise + 0.92), 0.04, IRON)
 
 
 def flowers(m, x, z, width=1.36):
@@ -126,6 +138,24 @@ def parasol(m, x, y, ground, radius, tones):
     for i, (a, b) in enumerate(pairwise([*corners, corners[0]])):
         m.face([(*a, rim), (*b, rim), (x, y, rim + 0.51)], tones[i % 2], shadow=True)
         m.face([(*a, rim), (*b, rim), (*b, rim - 0.16), (*a, rim - 0.16)], tones[2])
+
+
+def bistro(m, x, y, z, tones=None):
+    """A two-seat café table. Keep the centre line free for the parasol."""
+    for dx in (-0.77, 0.77):
+        u = x + dx
+        m.block(u - 0.23, y - 0.22, z + 0.41, 0.46, 0.44, 0.07, WOOD, WOOD, "b57543")
+        for side in (-0.17, 0.17):
+            m.west(u + side, y - 0.18, z - 0.11, 0.36, 0.52, IRON)
+        m.west(u + math.copysign(0.22, dx), y - 0.22, z + 0.48, 0.44, 0.46, WOOD)
+    m.block(x - 0.49, y - 0.37, z + 0.71, 0.98, 0.74, 0.07, "82543a", WOOD, "c6864a")
+    for dx in (-0.25, 0.25):
+        m.top(x + dx - 0.12, y - 0.12, x + dx + 0.12, y + 0.12, z + 0.8, CREAM)
+    if tones:
+        parasol(m, x, y, z, 1.24, tones)
+    else:
+        for dx in (-0.31, 0.31):
+            m.west(x + dx, y - 0.23, z - 0.11, 0.46, 0.83, IRON)
 
 
 def table(m, x, y, ground):

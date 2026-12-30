@@ -7,10 +7,11 @@ import unittest
 import cv2
 import numpy as np
 from authored_traffic import RELATIVE_ANCHOR_ERROR
-from concrete_plant import SILO_HALL, retained_faces
+from concrete_plant import SILO_HALL, Steelwork, administration, retained_faces
 from concrete_yard import (
     CREW,
     CYCLE,
+    DETAIL,
     OUT,
     START_DEPARTURE,
     START_LOADING,
@@ -29,6 +30,52 @@ from sources import OSM, ROOT
 
 
 class MixerJourney(unittest.TestCase):
+    def test_both_rinninger_signs_keep_two_separate_dots_at_close_zoom(self):
+        # Render the two wordmarks at the shipped density. On the curved
+        # casing the western i is much narrower than the one in the centre.
+        for tower, centre in ((True, (22, 864, 32)), (False, (-9.6, 791.4, 8.94))):
+            with self.subTest(tower=tower):
+                offset = np.floor(project(*centre)) - [25, 9]
+                depth = np.full((30 * DETAIL, 50 * DETAIL), -99, np.float32)
+                rgb = np.zeros((*depth.shape, 3), np.uint8)
+                if tower:
+                    Steelwork(rgb, depth, offset, DETAIL, 0).tower()
+                else:
+                    administration(rgb, depth, offset, DETAIL, 0)
+                ink = (depth > (30 if tower else 8.44)) & (rgb.max(axis=2) < 65)
+                _, _, stats, _ = cv2.connectedComponentsWithStats(ink.astype(np.uint8))
+                marks = stats[1:]
+                dots = marks[marks[:, 3] < DETAIL]
+                letters = marks[marks[:, 3] >= DETAIL]
+                self.assertEqual(len(letters), len("Rinninger"))
+                self.assertEqual(len(dots), 2)
+                for x, y, w, h, _ in dots:
+                    self.assertTrue(
+                        any(
+                            left < x + w / 2 < left + width and y + h < top
+                            for left, top, width, *_ in letters
+                        )
+                    )
+
+    def test_dark_tower_letters_follow_the_southwest_drum(self):
+        # The works photos show the name on the curved casing above the
+        # loading bay. A flat sign aimed due south misses its western end.
+        ink = []
+        tower = Steelwork(None, None, (0, 0), 1, 0)
+
+        def collect(points, colour):
+            if min(z for _, _, z in points) > 29 and max(bytes.fromhex(colour)) < 90:
+                ink.extend(points)
+
+        tower.face = collect
+        tower.tower()
+        self.assertTrue(ink)
+        x, y, _ = np.asarray(ink).T
+        self.assertTrue(np.all((x < 0) & (y < 0)))
+        self.assertLess(x.min(), -4.8)
+        self.assertLess(y.min(), -4.8)
+        np.testing.assert_allclose(np.hypot(x, y), 5, atol=0.1)
+
     def test_tower_cutout_leaves_the_east_wing_unchanged(self):
         wing = np.array([[32, 0, 5], [44, 0, 5], [44, 6, 8], [32, 6, 8]])
         tower = wing - [26, 0, 0]

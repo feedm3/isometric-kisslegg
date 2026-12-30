@@ -13,6 +13,15 @@ DECOR_DENSITY = 8
 ALDI_DOOR = 14.45
 ALDI_APPROACH = [(ALDI_DOOR, -4), (ALDI_DOOR, 0.5)]
 
+# In the straight-on team photo, the south entrance is about 2.2 glazed
+# bays from the west corner. The recessed bakery is to its left.
+EDEKA_DOOR = -14.2
+
+
+def edeka_approach(turn):
+    """Keep the crossings separate until the turn towards the sliding leaves."""
+    return [(EDEKA_DOOR, turn), (EDEKA_DOOR, 29)]
+
 
 def strip_spacing(axes, along, across, pitch, width):
     """Snap repeated strips to whole detail pixels across their projected run."""
@@ -286,16 +295,14 @@ def pv_field(faces, x, y, columns, rows, roof):
 
 
 def rossmann(faces):
-    # South end of the shared lot. The entrance faces north, away from us.
+    # The north-facing entrance and its sign are on the far side. There
+    # is no evidence for a loading gate or coloured bands on the rear.
     roof = 18.4
     side = Wall(faces, west=-56)
     side.cladding(-62, -36, 11.6, roof, "cbc6bb")
-    side.panel(-62, -36, 16.4, 17.15, "ab4139")
     side.glazing(-44, -36.5, 12.5, 16.25, 6)
     rear = Wall(faces, south=-62)
     rear.cladding(-56, -26, 11.6, roof, "ddd9cd")
-    rear.panel(-56, -26, 16.4, 17.15, "bd4840")
-    rear.panel(-30, -27, 12.2, 15.6, "797f80")
     rectangle(faces, -56, -62, 30, 26, lambda x, y: roof, "e3dfd1")
     for x in (-54, -39.5):
         for y in (-60, -49):
@@ -311,11 +318,14 @@ def beverage_market(faces):
     for y in (-57, -44):
         rectangle(faces, 0.75, y, 25.55, 0.72, lambda x, y: 18.93, "d6d4c9")
     front = Wall(faces, west=-2.32)
-    front.cladding(-63.5, -29.45, 12.4, 16.92, "d4cfc1")
-    front.glazing(-53, -37, 12.98, 15.42, 12)
-    front.doors(12.65, -44.8)
-    front.panel(-56, -34, 15.58, 16.4, "305987")
-    front.panel(-56, -34, 16.4, 16.63, "f3c94c")
+    # The west gable overlooks the parking aisle. Its photograph shows
+    # a single dark pair of doors between plain walls, with solid kick plates.
+    front.panel(-63.5, -29.45, 12.4, 16.92, "dedbd1")
+    front.panel(-63.5, -29.45, 12.4, 13.03, "838180")
+    front.glazing(-47.5, -44.1, 12.65, 15.58, 4)
+    front.panel(-47.5, -44.1, 12.65, 13.42, "475258")
+    front.panel(-45.83, -45.77, 12.65, 14.96, "293c42")
+    front.panel(-63.5, -29.45, 16.30, 16.92, "737d82")
 
 
 def sound_barrier(faces):
@@ -337,30 +347,41 @@ def edeka(faces, _axes):
     # The completed roof tapers along Gebrazhofer Straße.
     roof = 19.5
     west = Wall(faces, west=-24)
-    west.cladding(28.7, 67, 11.8, roof, "c1b399")
+    west.cladding(31, 67, 11.8, roof, "c1b399")
     west.glazing(47, 60, 13.25, 15.65, 8)
     Wall(faces, west=-29).cladding(34, 45, 11.6, 17.1, "b9ac92")
     Wall(faces, south=34).cladding(-29, -24, 11.6, 17.1, "d7c8ab")
     rectangle(faces, -29, 34, 5, 11, lambda x, y: 17.1, "dedbd1")
+    # Erlenweg 1. The bakery glazing turns onto the west side of the
+    # projecting vestibule. Only this end of the wall has a dark canopy.
+    pale = "e1ded1"
+    bakery = Wall(faces, south=31)
+    bakery.panel(-24, -16.8, 12.25, roof, pale)
+    bakery.panel(-21.9, -21.0, 12.35, 14.5, "41494c")
+    bakery.glazing(-19.8, -16.8, 12.41, 16.33, 5)
+    corner = Wall(faces, west=-16.8)
+    corner.panel(28.7, 31, 12.25, roof, pale)
+    corner.glazing(28.9, 31, 12.41, 16.33, 3)
     front = Wall(faces, south=28.7)
-    front.cladding(-24, 5, 12.25, roof, "e1d4b8")
-    front.glazing(-23.6, 4.5, 12.65, 15.5, 19)
-    front.doors(12.37, -15.5)
-    front.panel(-24, 5, 15.65, 16.64, "305987")
-    front.panel(-24, 5, 16.64, 16.96, "f3c94c")
-    for x in (-23.8, -18.3, -13.1, -7, -1, 4.6):
-        front.panel(x, x + 0.24, 12.24, 15.68, "424f55")
-    rectangle(faces, -24, 26.9, 29, 1.8, lambda x, y: 15.65, "536576")
-    Wall(faces, south=26.9).panel(-24, 5, 15.4, 15.65, "efbd3e")
-    Wall(faces, south=31).cladding(5, 23, 12.32, roof, "e1d4b8")
-    Wall(faces, west=5).panel(28.7, 31, 12.25, roof, "a9987d")
+    front.panel(-16.8, 5, 12.25, roof, pale)
+    front.doors(12.37, EDEKA_DOOR)
+    front.glazing(EDEKA_DOOR - 2.2, EDEKA_DOOR + 2.2, 15.27, 16.4, 3)
+    front.panel(-11.6, 5, 12.25, 12.75, "929089")
+    for x in (-25.7, -20.9, -16.9, -11.7):
+        Wall(faces, south=27.4).panel(x, x + 0.15, 12.25, 16.65, "919697")
+        Wall(faces, west=x).panel(27.4, 27.55, 12.25, 16.65, "707b7e")
+    rectangle(faces, -26, 26.9, 14.8, 4.1, lambda x, y: 17.53, "565d60")
+    Wall(faces, south=26.9).panel(-26, -11.2, 16.55, 17.53, "41484a")
+    Wall(faces, west=-26).panel(26.9, 31, 16.55, 17.53, "394143")
+    Wall(faces, south=31).panel(5, 23, 12.32, roof, pale)
+    Wall(faces, west=5).panel(28.7, 31, 12.25, roof, "bfbdb4")
     faces.append(
         (
             [(-24, 31, roof), (23, 31, roof), (23, 51, roof), (-24, 67, roof)],
             "eae6d9",
         )
     )
-    rectangle(faces, -24, 28.7, 29, 2.3, lambda x, y: roof, "eae6d9")
+    rectangle(faces, -16.8, 28.7, 21.8, 2.3, lambda x, y: roof, "eae6d9")
     # Stagger the northern rows, leaving service lanes and openings clear.
     for x, y, cols, rows in (
         (-22, 32, 10, 4),

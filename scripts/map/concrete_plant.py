@@ -32,12 +32,16 @@ def retained_faces(model):
 @cache
 def lettering(text):
     """Horizontal ink runs in Pillow's bundled font, normalized to the sign."""
-    font = ImageFont.load_default(size=30)
-    bounds = font.getbbox(text, stroke_width=1)
+    # Keep capitals bold. At 31 px the unoutlined lowercase i has two
+    # empty rows between its dot and stem, even on the smaller office sign.
+    capitals = text.isupper()
+    font = ImageFont.load_default(size=30 if capitals else 31)
+    stroke = 1 if capitals else 0
+    bounds = font.getbbox(text, stroke_width=stroke)
     w, h = bounds[2] - bounds[0], bounds[3] - bounds[1]
     mask = Image.new("L", (w, h))
     ImageDraw.Draw(mask).text(
-        (-bounds[0], -bounds[1]), text, font=font, fill=255, stroke_width=1
+        (-bounds[0], -bounds[1]), text, font=font, fill=255, stroke_width=stroke
     )
     runs = []
     for row, ink in enumerate(np.array(mask) >= 128):
@@ -178,9 +182,31 @@ class Steelwork:
         self.box(-5.49, -4.7, 6.65, 0.08, 9.4, 0.62, "e2dfcd")
         for y in (-3.4, -1.7, 1.7, 3.4):
             self.box(-5.48, y, 13.4, 0.08, 0.82, 1.12, "455965")
-        # The south-facing fascia is above the smaller silos, towards the street.
-        self.box(-2.95, -5.08, 31.0, 5.9, 0.25, 2.45, "f3f0e2")
-        self.sign("RIKI", -2.57, -5.11, 31.32, 5.14, 1.8, "c44332")
+
+        # The works photos show the dark name wrapped around the drum
+        # above the west loading bay, continuing towards the south silos.
+        def band(start, end, lower, upper, radius, colour):
+            def at(u, z):
+                angle = math.pi + u * math.pi / 2
+                return radius * math.cos(angle), radius * math.sin(angle), z
+
+            # Keep each chord outside the ribs and the lettering off the backing.
+            steps = max(1, math.ceil((end - start) * 16))
+            for a, b in itertools.pairwise(np.linspace(start, end, steps + 1)):
+                self.face(
+                    [at(a, lower), at(b, lower), at(b, upper), at(a, upper)], colour
+                )
+
+        band(0, 1, 30.45, 32.76, 5.03, "f3f0e2")
+        for l, r, b, t in lettering("Rinninger"):
+            band(
+                0.03 + l * 0.94,
+                0.03 + r * 0.94,
+                30.92 + b * 1.53,
+                30.92 + t * 1.53,
+                5.05,
+                "283237",
+            )
 
     def sign(self, text, x, y, z, width, height, colour):
         for left, right, bottom, top in lettering(text):

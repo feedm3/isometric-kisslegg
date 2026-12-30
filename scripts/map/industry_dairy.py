@@ -5,7 +5,7 @@ from functools import cache
 
 from industry_models import CREAM, FRAME, ZINC, Works
 
-TEAL = "177680"
+BLUE = "4883ae"
 STEEL = "74858e"
 
 
@@ -101,6 +101,29 @@ def rooftop_plant(m):
             m.top(cx - 0.11, cy - 0.92, cx + 0.11, cy + 0.92, top + 0.17, "bdcacc")
 
 
+def loading_gates(m):
+    """The six service nodes on OSM way 351949969, fitted to the LoD2 walls."""
+    # The eastern opening sits at a 1 m step in the wall under the
+    # lower canopy. A short return closes the reveal on its western edge.
+    m.west(84.32, 2.81, -0.04, 1.12, 3.68, STEEL)
+    for x, y, width, height in (
+        (85.98, 2.81, 3.32, 3.64),  # 13718286471
+        (28.88, -0.19, 4.35, 4.5),  # 13718286472
+        (21.75, -0.19, 4.35, 4.5),  # 13718286473
+    ):
+        left = x - width / 2
+        m.south(left, y, -0.04, width, height, FRAME)
+        m.south(left + 0.18, y - 0.06, -0.04, width - 0.36, height - 0.23, ZINC)
+        for i in range(1, round(height / 0.58)):
+            m.south(left + 0.18, y - 0.12, i * 0.58, width - 0.36, 0.06, "bcc4be")
+
+    # The other three docks (13718286468–470) project north, behind the
+    # hall in the atlas. nDOM1 gives roughly 4.8 m at their outer ends.
+    for x in (16.57, 21.94, 28.59):
+        m.west(x - 1.92, 51.34, -0.22, 3.55, 5.02, STEEL)
+        m.top(x - 1.92, 51.34, x + 1.92, 54.89, 4.8, "a9b5b7", shadow=True)
+
+
 @cache
 def dairy():
     m = Works((879.86, -944.92), (914.43, -935.94), 13.45)
@@ -108,22 +131,12 @@ def dairy():
     rooftop_plant(m)
     # The shorter roof over the first loading bays projects another 4 m.
     m.south(0, -0.08, -0.42, 35.72, 7.2, "e3e6dc")
-    m.south(0, -0.14, 6.42, 35.72, 0.42, TEAL)
+    m.south(0, -0.14, 6.42, 35.72, 0.42, BLUE)
     m.south(0, -0.13, -0.44, 35.72, 1.14, ZINC)
-    # OSM nodes 13718286473 and 13718286472 mark gates 3 and 2.
-    for x, number in ((21.76, "3"), (28.88, "2")):
-        m.shutter(x - 2.175, -0.19, 4.35, 4.5, TEAL)
-        m.south(x - 0.59, -0.22, 4.75, 1.18, 1.19, TEAL)
-        m.sign(number, x - 0.27, -0.3, 5, 0.54, 0.69, CREAM)
-    m.ribbon(15.65, -0.19, 0.04, 1.82, 2.48, 1)
+    loading_gates(m)
     m.ribbon(3.14, -0.19, 1.36, 9.84, 2.08, 6)
-    m.south(2.4, -0.23, 3.89, 11.03, 1.95, TEAL)
-    # Pillow's bundled alphabet lacks the umlaut.
-    m.sign("KASEFREUNDE", 2.98, -0.31, 4.18, 9.87, 1.13, "fff6da")
-    for x in (3.97, 4.43):
-        m.south(x, -0.31, 5.42, 0.19, 0.19, "fff6da")
     m.west(-0.1, 0, -0.6, 30, 7.42, "bfd1cc")
-    m.west(-0.17, 0, 6.42, 30, 0.42, "196670")
+    m.west(-0.17, 0, 6.42, 30, 0.42, "3a6e93")
     m.west(-0.16, 0, -0.62, 30, 1.32, STEEL)
     for y in (1, 7.2, 13.4, 19.6):
         m.west(-0.23, y, 3.65, 5.08, 1.42, FRAME)
@@ -135,13 +148,15 @@ def dairy():
         m.bar((-5.85, 26.65, z), (-5.85, 44.25, z), 0.12, ZINC)
         for y in (29.5, 33.65, 39.25, 44.25):
             m.bar((-5.85, y, z), (-4.65, y, z), 0.1, STEEL)
-    # The apron roof covers the lower setback, stopping at the east office.
-    m.block(35.74, -0.28, 4.03, 49.95, 4.3, 0.31, ZINC, TEAL, "e2e4dc")
-    for x in (36.14, 44.3, 52.46, 60.62, 68.78, 76.94, 85.1):
+    # nDOM1 resolves an extra 2.3 m of cover at the east end. Keep
+    # columns and glazing clear of the service opening at x = 85.98.
+    m.block(35.74, -0.28, 4.03, 49.95, 4.3, 0.31, ZINC, BLUE, "e2e4dc")
+    m.block(68.64, -2.57, 3.94, 18.11, 2.29, 0.32, ZINC, BLUE, "e2e4dc")
+    for x in (36.14, 44.3, 52.46, 60.62, 68.78, 76.94):
         m.block(x, 0.02, -0.52, 0.28, 0.28, 4.56, FRAME, ZINC, ZINC)
     for x in (36, 51.34, 67.55):
         m.ribbon(x, 3.66, 0.9, 14.32, 2.16, 7)
     m.south(67.28, 3.8, 4.64, 18.62, 5.17, "e9e9df")
     m.ribbon(68.05, 3.7, 6.07, 17.07, 2.34, 10)
-    m.south(67.28, 3.7, 9.31, 18.62, 0.55, TEAL)
+    m.south(67.28, 3.7, 9.31, 18.62, 0.55, BLUE)
     return m

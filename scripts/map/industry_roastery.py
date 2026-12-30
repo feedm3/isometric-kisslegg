@@ -1,9 +1,8 @@
 """Cafésito's two-tone roof and the shallow south bay of the roastery."""
 
-import math
 from functools import cache
 
-from industry_models import CREAM, ZINC, Works
+from industry_models import ZINC, Works
 
 BEAN = "613d32"
 OCHRE = "c57d48"
@@ -88,35 +87,8 @@ def south_bay():
     m.south(0, -0.13, 2.64, 29.98, 0.21, BEAN)
     for x in (0.18, 7.68, 11.56, 19.85, 23.58, 29.61):
         m.south(x, -0.19, -0.24, 0.23, 3.06, OCHRE)
-    for x, width in ((0.75, 6.45), (12.27, 7.05)):
-        m.ribbon(x, -0.16, 0.56, width, 1.73, 4, BEAN)
-    for x in (8.54, 20.48):
-        m.ribbon(x, -0.16, 0.02, 2.43, 2.39, 2, BEAN)
-    m.shutter(24.53, -0.22, 4.27, 3.96, BEAN)
-    m.south(11.62, -0.18, 3.04, 11.65, 1.99, BEAN)
-    m.sign("CAFESITO", 13.95, -0.26, 3.43, 8.77, 1.02, CREAM)
-    m.face(
-        [
-            (17.8, -0.26, 4.55),
-            (18.09, -0.26, 4.55),
-            (18.29, -0.26, 4.83),
-            (17.95, -0.26, 4.83),
-        ],
-        CREAM,
-    )
-    # A hand-drawn bean on the sign, split by a short curved crease.
-    bean = []
-    for i in range(16):
-        a = i * math.tau / 16
-        bean.append(
-            (
-                12.8 + 0.58 * math.cos(a) + 0.28 * math.sin(a),
-                -0.26,
-                4.01 + 0.71 * math.sin(a),
-            )
-        )
-    m.face(bean, OCHRE)
-    m.line(
-        [(12.49, 3.35), (12.9, 3.86), (12.74, 4.24), (13.11, 4.69)], -0.33, 0.11, BEAN
-    )
+    # There is no mapped entrance on this gable. Part of the south
+    # apron is already occupied by the neighbouring roof and stock.
+    for x, width in ((0.75, 6.45), (12.27, 7.05), (24.08, 5.09)):
+        m.ribbon(x, -0.16, 0.91, width, 1.48, 4, BEAN)
     return m

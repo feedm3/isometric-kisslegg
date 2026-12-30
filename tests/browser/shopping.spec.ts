@@ -4,7 +4,7 @@ import { painted } from "./neighbourhood-helpers";
 
 // Native map centres checked against each forecourt's painted bays.
 const parkingCentres = {
-  aldi: [7216.7, 4155.5],
+  aldi: [7222.5, 4154.25],
   feneberg: [2585.6, 2205.3],
   edeka: [4910, 1197.5],
   netto: [5055.6, 1208.2],

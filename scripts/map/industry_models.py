@@ -5,11 +5,9 @@ from itertools import pairwise
 
 import numpy as np
 from civic_models import Model
-from concrete_plant import lettering
 from raster import AZIMUTH
 from roof_arrays import TRIANGLES
 from roof_inlays import GLASS, LIGHT
-from shapely import box, get_parts, union_all
 
 FRAME = "44545d"
 ZINC = "899597"
@@ -32,8 +30,19 @@ class Works(Model):
         self.south(x, y, z, width, height, front)
         self.top(x, y, x + width, y + length, z + height, lid, shadow=True)
 
+    def cladding(self, x, y, z, width, height, tint, *, west=False):
+        """A single wall with folded seams behind the glazing and trim."""
+        u, v = (x, y + width) if west else (x + width, y)
+        wall = np.array([(x, y, z), (u, v, z), (u, v, z + height), (x, y, z + height)])
+        rgb = np.array(tuple(bytes.fromhex(tint)), float)
+        # Material 18 already draws the long seams of sheet roofs at 1.54 m
+        # pitch. Its U axis follows the wall without extra geometry per seam.
+        self.faces.append(
+            (wall @ self.axes + self.origin, TRIANGLES, rgb, 18, 0, width)
+        )
+
     def line(self, points, y, width, tint):
-        """A narrow painted stroke on a wall or sign."""
+        """A narrow edge or hose in a vertical plane."""
         for a, b in pairwise(points):
             dx, dz = b[0] - a[0], b[1] - a[1]
             scale = width / (2 * math.hypot(dx, dz))
@@ -45,31 +54,6 @@ class Works(Model):
                 ],
                 tint,
             )
-
-    def sign(self, word, x, y, z, width, height, colour):
-        """Use the atlas lettering without storing a mesh per row of ink."""
-        from landscape import triangulate
-
-        mask = union_all(
-            [
-                box(l * width, b * height, r * width, t * height)
-                for l, r, b, t in lettering(" ".join(word))
-            ]
-        )
-        rgb = np.array(tuple(bytes.fromhex(colour)), float)
-        # A little less than one pixel in the 30 px type. Keep counters open.
-        for glyph in get_parts(mask.simplify(height * 0.034)):
-            rings = []
-            for ring in [glyph.exterior, *glyph.interiors]:
-                u, v = np.asarray(ring.coords)[:-1].T
-                p = np.column_stack((x + u, np.full_like(u, y), z + v))
-                rings.append(p @ self.axes + self.origin)
-            points, triangles, _ = triangulate(rings)
-            # Earcut can connect three collinear points along a diagonal.
-            # Quantising a zero-area triangle can turn it into stray ink.
-            a, b, c = points[triangles].transpose(1, 0, 2)
-            triangles = triangles[np.linalg.norm(np.cross(a - b, c - b), axis=1) > 1e-8]
-            self.faces.append((points, triangles, rgb, 0, 0, 0))
 
     def field(self, x, y, right, back, level, *, light=False):
         """Draw a panel bank or strip light on a flat roof without raising it."""
@@ -100,17 +84,3 @@ class Works(Model):
         for i in range(1, panes):
             self.south(x + i * width / panes - 0.05, y - 0.13, z, 0.1, height, frame)
         self.south(x - 0.06, y - 0.16, z - 0.06, width + 0.12, 0.1, ZINC)
-
-    def shutter(self, x, y, width, height, trim, *, sill=0):
-        """Sectional door, side stops, vision panels and corner protectors."""
-        self.south(x, y, sill, width, height, FRAME)
-        self.south(x + 0.2, y - 0.06, sill, width - 0.4, height - 0.3, "839397")
-        for i in range(1, round(height / 0.58)):
-            self.south(x + 0.2, y - 0.1, sill + i * 0.58, width - 0.4, 0.048, "bcc4be")
-        for side in (x - 0.1, x + width - 0.1):
-            self.south(side, y - 0.12, sill, 0.2, height, trim)
-            self.south(side - 0.04, y - 0.18, sill, 0.28, 0.88, "eeb644")
-            for z in (0.25, 0.62):
-                self.south(side - 0.04, y - 0.23, sill + z, 0.28, 0.13, FRAME)
-        self.south(x - 0.1, y - 0.16, sill + height - 0.2, width + 0.2, 0.26, trim)
-        self.ribbon(x + 0.34, y - 0.16, sill + 1.23, width - 0.68, 0.46, 4)

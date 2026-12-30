@@ -36,17 +36,17 @@ def ground_surfaces():
             box(x - 5.485, y - 11.885, x + 5.485, y + 11.885),
         )
 
-    # The clubhouse and the entrances to the courts connect to the parking
-    # row in the south. The north path crosses between the two runs of clay.
+    # A narrow paved walk crosses the lawn from the parking row to the
+    # smaller roof. The north path runs between the two rows of clay courts.
     for path in [
-        [(-4, -18.2), (-4, -7)],
+        [(-4, -18.2), (-4, -14), (-3.3, -10), (-3.3, -7)],
         [(-18.9, -2.5), (-18.9, 15), (10.3, 15), (10.3, -1.6), (6.4, -1.6)],
         [(-4.3, 8), (-4.3, 15)],
         [(10.3, 9.0), (17.9, 4.4), (25, 4.4)],
     ]:
         yield "club-path", LineString(path).buffer(0.86, quad_segs=2)
     yield "club-path", box(-11, -1, 8.6, 9.1)
-    yield "club-path", box(-7, -7.5, 6.8, 0)
+    yield "club-path", box(-6.34, -7.11, -0.77, -4.06)
     # Pair of gates between courts, equipment bench by the path.
     yield "club-path", box(-20.1, 30.3, -18.45, 36.3)
     yield "club-path", box(18, 31.7, 18.6, 36.3)
@@ -97,9 +97,6 @@ def clubhouse(m):
     for x in (-5.35, -3.64, -1.93, 0.33, 2.04, 3.75):
         m.south(x, -4.09, 1.74, 1.17, 0.68, "ffefd1")
         m.south(x + 0.08, -4.14, 1.82, 1.01, 0.52, GLASS)
-    for x in (-3.86, -2.11):
-        m.south(x, -4.1, 3.21, 1.55, 2.33, MOSS)
-        m.south(x + 0.12, -4.16, 3.72, 1.31, 1.69, GLASS)
     # An open, overhung terrace looks north across the nets and west
     # towards the isolated court. Its deck follows the cut-out in the walls.
     m.block(-9.45, -0.14, 2.88, 3.55, 7.79, 0.31, "776655", "a88f71", STONE)
@@ -120,24 +117,8 @@ def clubhouse(m):
         m.block(-9.65, y, 3.89, 0.34, 1.53, 0.32, "93583e", "b77851", "566b40")
         for i in range(6):
             m.west(-9.68, y + 0.26 * i, 4.12, 0.23, 0.21, ("71824a", "bf4842")[i % 2])
-    # Stairs and entrance hood on the parking side.
-    for i in range(13):
-        m.block(
-            -5.5,
-            -7.52 + i * 0.26,
-            0.45,
-            2.44,
-            0.27,
-            0.46 + i * 0.177,
-            "847968",
-            "aa9c83",
-            "c6bda8",
-        )
-    for x in (-5.45, -3.09):
-        m.bar((x, -7.45, 1.94), (x, -4.1, 4.1), 0.052, MOSS)
-        for y in (-7.35, -6.1, -4.74):
-            z = 0.99 + (y + 7.45) * 0.65
-            m.bar((x, y, z - 0.12), (x, y, z + 0.95), 0.048, MOSS)
+    # DOP20 and nDOM1 show a lower roof on the parking side. Neither
+    # establishes a doorway or stairs beneath it.
     m.block(-6.34, -7.11, 5.43, 5.57, 3.04, 0.18, "827661", MOSS, "d7d1bf")
     for x in (-6.14, -0.93):
         m.bar((x, -6.95, 0.23), (x, -6.95, 5.44), 0.083, MOSS)

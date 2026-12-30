@@ -4,6 +4,7 @@ import json
 import unittest
 
 import numpy as np
+import school_grounds
 from keeper_dressing import BALL
 from neighbourhood_art import AY, INK, SKINS, Paint, person
 from PIL import Image
@@ -38,6 +39,36 @@ def patch(zoom, x, y):
 
 
 class School(unittest.TestCase):
+    def test_south_wing_west_end_has_terrace_glazing_and_external_stairs(self):
+        # The school's drone view shows a flat glazed frontage above the deck.
+        # The projection to its south is a flight of stairs to the first floor.
+        panes, treads = [], []
+        for points, _ in school_grounds.details():
+            u, v, z, _ = points.T
+            x, y = inverse(u, v, z)
+            # West of the surveyed wall from (820.98, -34.42) to (819.65, -5.5).
+            west = 820.98 - (y + 34.42) * 1.33 / 28.92 - x
+            if not (0 < west.mean() < 4 and z.max() < 20):
+                continue
+            if -23 < y.mean() < -12:
+                self.assertLess(west.max(), 0.5)
+                if 13.9 < z.min() < 14.3 and 16.3 < z.max() < 17.2:
+                    panes.extend(y)
+            if (
+                -32 < y.mean() < -24
+                and np.ptp(west) > 1
+                and np.ptp(y) < 0.5
+                and np.ptp(z) < 0.01
+            ):
+                treads.append((y.mean(), z.mean()))
+        self.assertGreater(len(panes), 4)
+        self.assertAlmostEqual(np.ptp(panes), 11.6, delta=0.6)
+        self.assertGreater(len(treads), 12)
+        heights = np.array(sorted(treads))[:, 1]
+        self.assertTrue(np.all(np.diff(heights) > 0))
+        self.assertAlmostEqual(heights[0], 13.8, delta=0.2)
+        self.assertAlmostEqual(heights[-1], 17, delta=0.2)
+
     def test_albert_schweitzer_green_roof_and_five_skylights(self):
         for zoom in (2, 3):
             with self.subTest(zoom=zoom):

@@ -113,15 +113,21 @@ def school_canopy_mask(west, south):
 
 @cache
 def anchor_records():
-    if not ANCHORS.is_file():
-        return (), ()
-    records = json.loads(ANCHORS.read_text())
-    return records["points"], records.get("removals", [])
+    return json.loads(ANCHORS.read_text()) if ANCHORS.is_file() else {}
+
+
+def neighbouring_roofs(tile):
+    # LoD2 files hold complete buildings. A face on the far side of the
+    # 2 km boundary can be absent from this tile's roof mask. Include only
+    # checked faces here, preserving overhanging trees elsewhere.
+    for record in anchor_records().get("roofClearings", ()):
+        if tuple(record["tile"]) == tile:
+            yield from record["rings"]
 
 
 def local_removals(west, south):
     excluded = np.zeros((SIDE, SIDE), dtype=bool)
-    for record in anchor_records()[1]:
+    for record in anchor_records().get("removals", ()):
         x, y, radius = record["x"] - west, record["y"] - south, record["radius"]
         left, right = max(0, math.floor(x - radius)), min(SIDE, math.ceil(x + radius))
         low, high = max(0, math.floor(y - radius)), min(SIDE, math.ceil(y + radius))
@@ -216,6 +222,7 @@ def survey_trees(tile, canopy, elevation, models, *, clearings=()):
     forest_core = minimum_filter(forest, size=7)
     water = cover_mask("water", west, south)
     farmland = minimum_filter(cover_mask("farmland", west, south), size=5)
+    clearings = chain(clearings, neighbouring_roofs(tile))
     roof = building_mask(models, west, south, clearings) | school_canopy_mask(west, south)
     removed = local_removals(west, south)
     excluded = roof | water | removed
@@ -244,7 +251,7 @@ def survey_trees(tile, canopy, elevation, models, *, clearings=()):
     anchored = set()
     if records:
         positions = cKDTree([(item.x, item.y) for item in records])
-    for anchor in anchor_records()[0]:
+    for anchor in anchor_records().get("points", ()):
         x, y = anchor["x"], anchor["y"]
         j, i = index(x, y)
         if not (0 <= i < SIDE and 0 <= j < SIDE):
@@ -348,7 +355,9 @@ def merge_boundary_trees(trees):
     pairs = cKDTree(points[border]).query_pairs(radius_limit, output_type="ndarray")
     if not len(pairs):
         return trees
-    anchor_positions = {(point["x"], point["y"]) for point in anchor_records()[0]}
+    anchor_positions = {
+        (point["x"], point["y"]) for point in anchor_records().get("points", ())
+    }
     measured_positions = {
         (item.x, item.y) for tile in read_inventory().values() for item in tile
     }
